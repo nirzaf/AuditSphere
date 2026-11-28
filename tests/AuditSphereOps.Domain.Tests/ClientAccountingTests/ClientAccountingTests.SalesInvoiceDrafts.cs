@@ -5,6 +5,7 @@ using AuditSphereOps.Domain.Acceptance;
 using AuditSphereOps.Domain.Accounting;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 
 namespace AuditSphereOps.Domain.Tests;
@@ -107,56 +108,46 @@ public sealed partial class ClientAccountingTests
       var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql, original.Id)); Assert.Equal("23514", error.SqlState);
     }
 
-    Guid corruptHashId;
+    Guid latestDraftId;
     await using (var db = new AuditSphereDbContext(pg.Options))
     {
-      var prior = await db.ClientSalesInvoiceDrafts.AsNoTracking()
-        .Where(x => x.FirmId == scope.FirmId && x.ClientId == scope.ClientA && x.InvoiceId == original.InvoiceId)
-        .OrderByDescending(x => x.Revision).SingleAsync();
-      var corruptHash = db.Entry(prior).CurrentValues.ToObject() as ClientSalesInvoiceDraft
-        ?? throw new InvalidOperationException("Could not clone the immutable sales draft fixture.");
-      corruptHashId = Guid.CreateVersion7();
-      corruptHash.Id = corruptHashId;
-      corruptHash.Revision = prior.Revision + 1;
-      corruptHash.PreviousRevisionId = prior.Id;
-      corruptHash.PreviousRevision = prior.Revision;
-      corruptHash.CommandId = Guid.CreateVersion7();
-      corruptHash.IntentHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(corruptHash.CommandId.ToString())));
-      corruptHash.DraftReference = "CORRUPT-HASH";
-      corruptHash.SnapshotJson = "{}";
-      corruptHash.SnapshotHash = new string('0', 64);
-      db.ClientSalesInvoiceDrafts.Add(corruptHash);
-      await db.SaveChangesAsync();
-    }
-    await using (var db = new AuditSphereDbContext(pg.Options))
-    {
-      var corruptHashRead = await ClientSalesInvoiceWorkflow.GetLifecycleAsync(db, preparer, scope.ClientA, original.InvoiceId);
-      Assert.False(corruptHashRead.Succeeded);
-      Assert.Equal(AuditSphereOps.Domain.Shared.ErrorCodes.ProtectedState, corruptHashRead.ErrorCode);
+      var latest = await db.ClientSalesInvoiceDrafts.AsNoTracking().SingleAsync(x =>
+        x.FirmId == scope.FirmId && x.ClientId == scope.ClientA && x.InvoiceId == original.InvoiceId && x.Revision == 2);
+      latestDraftId = latest.Id;
+      var lifecycle = await ClientSalesInvoiceWorkflow.GetLifecycleAsync(db, preparer, scope.ClientA, original.InvoiceId);
+      Assert.True(lifecycle.Succeeded, lifecycle.ErrorCode);
     }
 
-    await using (var db = new AuditSphereDbContext(pg.Options))
+    // The insert guard refuses corrupt bytes. Fault only the materialized copy to test the read boundary.
+    foreach (var (json, hash) in new[]
     {
-      var prior = await db.ClientSalesInvoiceDrafts.AsNoTracking().SingleAsync(x => x.Id == corruptHashId);
-      var malformed = db.Entry(prior).CurrentValues.ToObject() as ClientSalesInvoiceDraft
-        ?? throw new InvalidOperationException("Could not clone the immutable sales draft fixture.");
-      malformed.Id = Guid.CreateVersion7();
-      malformed.Revision = prior.Revision + 1;
-      malformed.PreviousRevisionId = prior.Id;
-      malformed.PreviousRevision = prior.Revision;
-      malformed.CommandId = Guid.CreateVersion7();
-      malformed.IntentHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(malformed.CommandId.ToString())));
-      malformed.DraftReference = "CORRUPT-JSON";
-      malformed.SnapshotJson = "{";
-      malformed.SnapshotHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(malformed.SnapshotJson)));
-      db.ClientSalesInvoiceDrafts.Add(malformed);
-      await db.SaveChangesAsync();
+      ("{}", new string('0', 64)),
+      ("{", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("{"))))
+    })
+    {
+      var fault = new SalesDraftReadFault(latestDraftId, json, hash);
+      var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(fault).Options;
+      await using var db = new AuditSphereDbContext(options);
+      var read = await ClientSalesInvoiceWorkflow.GetLifecycleAsync(db, preparer, scope.ClientA, original.InvoiceId);
+      Assert.True(fault.Applied);
+      Assert.False(read.Succeeded);
+      Assert.Equal(AuditSphereOps.Domain.Shared.ErrorCodes.ProtectedState, read.ErrorCode);
     }
-    await using (var db = new AuditSphereDbContext(pg.Options))
+  }
+
+  private sealed class SalesDraftReadFault(Guid draftId, string json, string hash) : IMaterializationInterceptor
+  {
+    public bool Applied { get; private set; }
+
+    public object InitializedInstance(MaterializationInterceptionData materializationData, object entity)
     {
-      var malformedRead = await ClientSalesInvoiceWorkflow.GetLifecycleAsync(db, preparer, scope.ClientA, original.InvoiceId);
-      Assert.False(malformedRead.Succeeded);
-      Assert.Equal(AuditSphereOps.Domain.Shared.ErrorCodes.ProtectedState, malformedRead.ErrorCode);
+      if (entity is ClientSalesInvoiceDraft draft && draft.Id == draftId)
+      {
+        draft.SnapshotJson = json;
+        draft.SnapshotHash = hash;
+        Applied = true;
+      }
+      return entity;
     }
   }
 }
