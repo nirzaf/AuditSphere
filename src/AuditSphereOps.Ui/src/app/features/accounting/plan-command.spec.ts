@@ -1,3 +1,4 @@
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -35,11 +36,19 @@ describe('Reviewed native plan commands', () => {
   });
   afterEach(() => { TestBed.inject(HttpTestingController).verify({ ignoreCancelled: true });
     vi.restoreAllMocks(); TestBed.resetTestingModule(); sessionStorage.clear(); });
-  async function open() {
+  function open(withPendingWork = false) {
     const f = TestBed.createComponent(PlanCommand); f.detectChanges(); TestBed.tick();
     const http = TestBed.inject(HttpTestingController); http.expectOne(root + '?page=0').flush(context);
-    await f.whenStable(); TestBed.tick(); const c = f.componentInstance; c.model.set(structuredClone(fields)); TestBed.tick();
-    return { c, f, http };
+    const finishUnrelatedWork = withPendingWork ? TestBed.inject(PendingTasks).add() : undefined;
+    try {
+      TestBed.tick();
+      const c = f.componentInstance;
+      c.model.set(structuredClone(fields));
+      TestBed.tick();
+      return { c, f, http };
+    } finally {
+      finishUnrelatedWork?.();
+    }
   }
   async function prepare(c: PlanCommand, http: HttpTestingController) {
     const task = c.prepare(); http.expectOne(root + '/preview').flush({ value: preview }); await task; TestBed.tick();
@@ -54,7 +63,7 @@ describe('Reviewed native plan commands', () => {
     expect(planFields({ ...fields, journals: [fields.journals[0], fields.journals[0]] })).toBeNull();
   });
   it('requires preview and fresh assent, suppresses double submit and retains exact immutable IDs', async () => {
-    const { c, http } = await open(); await c.execute(); http.expectNone(root);
+    const { c, http } = open(true); await c.execute(); http.expectNone(root);
     await prepare(c, http); await c.execute(); http.expectNone(root);
     c.reviewed.set(true); const task = c.execute(); await c.execute(); const request = http.expectOne(root);
     expect(request.request.body.journals).toEqual(fields.journals); expect(request.request.body.reviewed).toBe(true);
@@ -63,7 +72,7 @@ describe('Reviewed native plan commands', () => {
     await c.prepare(); http.expectNone(root + '/preview');
   });
   it('refuses an immediate unreviewed change and unavailable recovery storage', async () => {
-    const { c, http } = await open(); await prepare(c, http); c.reviewed.set(true);
+    const { c, http } = open(); await prepare(c, http); c.reviewed.set(true);
     c.model.update(m => ({ ...m, journals: [] })); await c.execute(); http.expectNone(root); TestBed.tick();
     expect(c.preview()).toBeNull(); expect(c.reviewed()).toBe(false);
     c.model.set(structuredClone(fields)); TestBed.tick(); await prepare(c, http); c.reviewed.set(true);
@@ -71,7 +80,7 @@ describe('Reviewed native plan commands', () => {
     expect(c.message()).toContain('No command was sent');
   });
   it('keeps unknown commands fenced until an actor-owned persisted receipt is acknowledged', async () => {
-    const { c, http } = await open(); await prepare(c, http); c.reviewed.set(true);
+    const { c, http } = open(); await prepare(c, http); c.reviewed.set(true);
     const task = c.execute(), request = http.expectOne(root), requestId = request.request.body.requestId;
     request.flush({}, { status: 503, statusText: 'Unavailable' }); await task;
     expect(c.uncertain()).toBe(true); expect(await c.confirmNavigation()).toBe(false);
@@ -83,7 +92,7 @@ describe('Reviewed native plan commands', () => {
     expect(c.uncertain()).toBe(true); c.acknowledge(); expect(c.uncertain()).toBe(false); expect(c.dirty()).toBe(false);
   });
   it('receipt absence permits only the identical request after a new preview', async () => {
-    const { c, http } = await open(); await prepare(c, http); c.reviewed.set(true);
+    const { c, http } = open(); await prepare(c, http); c.reviewed.set(true);
     const task = c.execute(); http.expectOne(root).flush({}, { status: 503, statusText: 'Unavailable' }); await task;
     const pending = c.pending()!, check = c.reconcile();
     http.expectOne(`${root}/receipts/${pending.requestId}?requestHash=${pending.requestHash}`).flush({ found: false, receipt: null }); await check;
@@ -93,7 +102,7 @@ describe('Reviewed native plan commands', () => {
     expect(c.preview()).toBeNull(); expect(c.uncertain()).toBe(true); await c.execute(); http.expectNone(root);
   });
   it('restores fields explicitly with no review assent and clears protected context on route or epoch loss', async () => {
-    const { c, f, http } = await open(); expect(c.saveDraft()).toBe(true);
+    const { c, f, http } = open(); expect(c.saveDraft()).toBe(true);
     c.model.update(m => ({ ...m, reason: 'Local unsaved change' })); c.restoreDraft(); TestBed.tick();
     expect(JSON.parse(JSON.stringify(c.model()))).toEqual(fields); expect(c.reviewed()).toBe(false); expect(c.preview()).toBeNull();
     expect(Object.values(sessionStorage).join('')).not.toContain('reviewed');
@@ -104,7 +113,7 @@ describe('Reviewed native plan commands', () => {
     expect(c.context()).toBeNull(); expect(c.pending()).toBeNull(); expect(f.nativeElement.textContent).not.toContain('Synthetic evidence');
   });
   it('ignores a late preview response from a replaced route', async () => {
-    const { c, http } = await open(); const task = c.prepare(); const late = http.expectOne(root + '/preview');
+    const { c, http } = open(); const task = c.prepare(); const late = http.expectOne(root + '/preview');
     params.next(convertToParamMap({ id: actor })); TestBed.tick();
     http.expectOne(`/api/ui/datasets/${actor}/adjustment-plans?page=0`).flush({ code: 'scope.denied' }, { status: 403, statusText: 'Forbidden' });
     late.flush({ value: preview }); await task; TestBed.tick(); expect(c.preview()).toBeNull(); expect(c.model().reason).toBe('');
