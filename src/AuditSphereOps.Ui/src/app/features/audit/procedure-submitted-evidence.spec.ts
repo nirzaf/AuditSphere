@@ -1,3 +1,4 @@
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ProcedureSubmittedEvidence, summarizeSubmittedEvidence } from './procedure-submitted-evidence';
@@ -18,11 +19,14 @@ const snapshot = () => ({ version: 1, selections: [
 describe('Submitted procedure evidence', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('renders only the retained evidence identities and distinguishes physical/manual/legacy observations', async () => {
+  it('renders only the retained evidence identities and distinguishes physical/manual/legacy observations', () => {
     TestBed.configureTestingModule({ imports: [ProcedureSubmittedEvidence] });
     const fixture = TestBed.createComponent(ProcedureSubmittedEvidence);
-    fixture.componentRef.setInput('snapshot', JSON.stringify(snapshot()));
-    await fixture.whenStable();
+    const completeUnrelatedWork = TestBed.inject(PendingTasks).add();
+    try {
+      fixture.componentRef.setInput('snapshot', JSON.stringify(snapshot()));
+      fixture.detectChanges();
+    } finally { completeUnrelatedWork(); }
     const root = fixture.nativeElement as HTMLElement;
     const region = root.querySelector('[aria-label="Evidence retained at submission"]')!;
     expect(region.querySelectorAll('li').length).toBe(4);
@@ -39,7 +43,7 @@ describe('Submitted procedure evidence', () => {
     expect(region.querySelector('a,button,input')).toBeNull();
 
     fixture.componentRef.setInput('snapshot', '{"version":2}');
-    await fixture.whenStable();
+    fixture.detectChanges();
     expect(root.querySelectorAll('li').length).toBe(0);
     expect(root.textContent).not.toContain('retained-bank.csv');
     expect(root.querySelector('[role="status"]')?.textContent).toContain('cannot be summarized');
