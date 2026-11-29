@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { PendingTasks } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -94,27 +95,32 @@ describe('Exact native journal editor and receipt recovery', () => {
     TestBed.resetTestingModule();
     sessionStorage.clear();
   });
-  async function open(view: object = v) {
+  function open(view: object = v) {
     const f = TestBed.createComponent(AdjustmentJournal);
     f.detectChanges();
     TestBed.tick();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(root + '/workspace?historyPage=1').flush(view);
-    await f.whenStable();
     TestBed.tick();
     return { f, c: f.componentInstance, http };
   }
-  it('explains a stale posting source while keeping independent return available', async () => {
-    const stale = 'A different or stale trial balance is currently accepted for this reporting context.';
-    const { f } = await open({ ...v, status: 'Submitted', canEdit: false, canSubmit: false,
-      canReturn: true, canPost: false, postBlocker: stale });
-    f.detectChanges();
-    expect(f.nativeElement.textContent).toContain(stale);
-    const post = f.nativeElement.querySelector('option[value="POST"]') as HTMLOptionElement;
-    expect(post.disabled).toBe(true);
-    const returnOption = f.nativeElement.querySelector('option[value="RETURN"]') as HTMLOptionElement;
-    expect(returnOption.disabled).toBe(false);
-    f.destroy();
+  it('explains a stale posting source while keeping independent return available', () => {
+    // A loaded journal must render while unrelated Angular work is still pending.
+    const finishUnrelatedWork = TestBed.inject(PendingTasks).add();
+    try {
+      const stale = 'A different or stale trial balance is currently accepted for this reporting context.';
+      const { f } = open({ ...v, status: 'Submitted', canEdit: false, canSubmit: false,
+        canReturn: true, canPost: false, postBlocker: stale });
+      f.detectChanges();
+      expect(f.nativeElement.textContent).toContain(stale);
+      const post = f.nativeElement.querySelector('option[value="POST"]') as HTMLOptionElement;
+      expect(post.disabled).toBe(true);
+      const returnOption = f.nativeElement.querySelector('option[value="RETURN"]') as HTMLOptionElement;
+      expect(returnOption.disabled).toBe(false);
+      f.destroy();
+    } finally {
+      finishUnrelatedWork();
+    }
   });
 
   async function prepare(c: AdjustmentJournal, http: HttpTestingController) {
@@ -142,7 +148,7 @@ describe('Exact native journal editor and receipt recovery', () => {
     };
   }
   it('requires fresh preview and assent and dispatches exactly once', async () => {
-    const { f, c, http } = await open();
+    const { f, c, http } = open();
     await c.execute();
     http.expectNone(root + '/actions');
     const trigger = Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
@@ -169,7 +175,7 @@ describe('Exact native journal editor and receipt recovery', () => {
     expect(c.preview()).toBeNull();
   });
   it('does not publish a late journal receipt or clear its recovery reference after destruction', async () => {
-    const { f, c, http } = await open();
+    const { f, c, http } = open();
     await prepare(c, http);
     c.reviewed.set(true);
     const task = c.execute();
@@ -185,7 +191,7 @@ describe('Exact native journal editor and receipt recovery', () => {
     http.expectNone(root + '/workspace?historyPage=1');
   });
   it.each([1, 2])('refuses dispatch when recovery storage write %i fails', async (failedWrite) => {
-    const { c, http } = await open();
+    const { c, http } = open();
     await prepare(c, http);
     c.reviewed.set(true);
     const drafts = TestBed.inject(TabDrafts);
@@ -205,7 +211,7 @@ describe('Exact native journal editor and receipt recovery', () => {
     }
   });
   it.each(['route', 'session'])('ignores a receipt when %s changes before the owner effect runs', async (change) => {
-    const { f, c, http } = await open();
+    const { f, c, http } = open();
     await prepare(c, http);
     c.reviewed.set(true);
     let complete!: (result: CommandOutcome<unknown>) => void;
@@ -230,7 +236,7 @@ describe('Exact native journal editor and receipt recovery', () => {
     f.destroy();
   });
   it('resets preview and assent when a field changes and undo never reverses retained state', async () => {
-    const { c, http } = await open();
+    const { c, http } = open();
     await prepare(c, http);
     c.reviewed.set(true);
     c.model.update((m) => ({ ...m, reason: 'Changed rationale' }));
@@ -245,7 +251,7 @@ describe('Exact native journal editor and receipt recovery', () => {
     http.expectNone(root + '/actions');
   });
   it('refuses a field change even before the clearing effect has run', async () => {
-    const { c, http } = await open();
+    const { c, http } = open();
     await prepare(c, http);
     c.reviewed.set(true);
     c.model.update((m) => ({ ...m, reason: 'Unreviewed immediate edit' }));
@@ -253,7 +259,7 @@ describe('Exact native journal editor and receipt recovery', () => {
     http.expectNone(root + '/actions');
   });
   it('keeps unknown requests fenced until a matching receipt is explicitly acknowledged', async () => {
-    const { c, http } = await open();
+    const { c, http } = open();
     await prepare(c, http);
     c.reviewed.set(true);
     const task = c.execute();
@@ -284,7 +290,7 @@ describe('Exact native journal editor and receipt recovery', () => {
     expect(c.uncertain()).toBe(false);
   });
   it('refuses changed pending intent instead of treating absence as authority to create another request', async () => {
-    const { c, http } = await open();
+    const { c, http } = open();
     await prepare(c, http);
     c.reviewed.set(true);
     const task = c.execute();
@@ -306,8 +312,8 @@ describe('Exact native journal editor and receipt recovery', () => {
     await c.execute();
     http.expectNone(root + '/actions');
   });
-  it('explicit tab recovery restores fields without review and rejects extra draft authority', async () => {
-    const { c, http } = await open();
+  it('explicit tab recovery restores fields without review and rejects extra draft authority', () => {
+    const { c, http } = open();
     c.model.update((m) => ({ ...m, reason: 'Recovered fields' }));
     TestBed.tick();
     expect(c.saveDraft()).toBe(true);
@@ -320,8 +326,8 @@ describe('Exact native journal editor and receipt recovery', () => {
     expect(journalFields({ ...c.model(), reviewed: true })).toBeNull();
     http.expectNone(root + '/actions');
   });
-  it('keeps keyboard focus on a surviving journal control after line removal', async () => {
-    const { f, c, http } = await open();
+  it('keeps keyboard focus on a surviving journal control after line removal', () => {
+    const { f, c, http } = open();
     const remove = (number: number) => f.nativeElement.querySelector(
       `button[aria-label="Remove journal line ${number}"]`) as HTMLButtonElement;
     const add = Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
@@ -329,18 +335,18 @@ describe('Exact native journal editor and receipt recovery', () => {
     // The last row's focused button leaves the DOM; the next keyboard target is Add line.
     remove(2).focus();
     remove(2).click();
-    await f.whenStable(); TestBed.tick();
+    TestBed.tick();
     expect(document.activeElement).toBe(add);
-    c.addLine(); await f.whenStable(); TestBed.tick();
+    c.addLine(); TestBed.tick();
     // Removing an earlier row keeps the reader in the next row's account context.
     remove(1).focus();
     remove(1).click();
-    await f.whenStable(); TestBed.tick();
+    TestBed.tick();
     expect(document.activeElement).toBe(f.nativeElement.querySelector('fieldset.line input'));
     http.expectNone(root + '/actions');
   });
   it('does not steal focus when a preview completes after the user moves elsewhere', async () => {
-    const { f, c, http } = await open();
+    const { f, c, http } = open();
     const trigger = Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
       .find(button => button.textContent?.includes('Preview exact journal action'))!;
     trigger.focus();
@@ -366,7 +372,7 @@ describe('Exact native journal editor and receipt recovery', () => {
     expect(document.activeElement).toBe(document.body);
   });
   it('clears the editor, evidence, drafts and late preview after epoch loss', async () => {
-    const { c, http } = await open();
+    const { c, http } = open();
     const task = c.prepare();
     const request = http.expectOne(root + '/preview');
     TestBed.inject(SessionService).clear();
@@ -387,8 +393,8 @@ describe('Exact native journal editor and receipt recovery', () => {
       decodeJournalPreview({ ...preview, canProceed: true, errors: ['Unbalanced'] }),
     ).toThrow();
   });
-  it('never projects a wrong journal or retained snapshot into this route', async () => {
-    const { c } = await open({ ...v, journalId: actor });
+  it('never projects a wrong journal or retained snapshot into this route', () => {
+    const { c } = open({ ...v, journalId: actor });
     expect(c.journal.data()).toBeNull();
     expect(c.journal.error()).toContain('Unsupported response');
   });
@@ -403,7 +409,7 @@ describe('Exact native journal editor and receipt recovery', () => {
       canReverse: true,
       canReconcileReflection: true,
     };
-    const { c, http } = await open(postedView);
+    const { c, http } = open(postedView);
     expect(c.reflectionState()).toBe('NOT_REFLECTED');
 
     c.reflectionState.set('REFLECTED');

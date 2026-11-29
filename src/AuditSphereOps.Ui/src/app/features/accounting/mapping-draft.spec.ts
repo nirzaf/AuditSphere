@@ -1,3 +1,4 @@
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -137,13 +138,12 @@ describe('Reviewed new mapping version workflow', () => {
     sessionStorage.clear();
     vi.restoreAllMocks();
   });
-  async function open(data = editor) {
+  function open(data = editor) {
     const f = TestBed.createComponent(MappingDraft);
     f.detectChanges();
     TestBed.tick();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(editorUrl).flush(data);
-    await f.whenStable();
     TestBed.tick();
     return { f, c: f.componentInstance, http };
   }
@@ -161,38 +161,43 @@ describe('Reviewed new mapping version workflow', () => {
     c.reviewModel.set({ reviewed: true });
     c.assent({ target: { checked: true } } as unknown as Event);
   }
-  it('keeps exact splits and undo outside paged DOM and requires an explicit paste preview', async () => {
-    const { f, c, http } = await open();
-    c.edit('1000');
-    c.active.set({ ...staged, splits: [{ ...staged.splits[0], fraction: '0.1234567' }] });
-    c.stage();
-    expect(c.changes()).toEqual([]);
-    c.active.set(structuredClone(staged));
-    c.stage();
-    expect(c.changes()).toEqual([staged]);
-    expect(c.active().accountCode).toBe('');
-    c.undo();
-    expect(c.changes()).toEqual([]);
-    c.paste.set({ text: '1000\tCASH\t1\tSynthetic pasted allocation' });
-    c.previewPaste();
-    expect(c.changes()).toEqual([]);
-    expect(c.localBatch().length).toBe(1);
-    c.stageBatch();
-    expect(c.changes()[0].accountCode).toBe('1000');
-    expect(c.paste().text).toBe('');
-    c.filterModel.set({ search: 'cash' });
-    c.filter();
-    TestBed.tick();
-    http
-      .expectOne(root + '/editor?page=1&search=cash')
-      .flush({ ...editor, filteredCount: 1, accounts: [editor.accounts[0]] });
-    await f.whenStable();
-    TestBed.tick();
-    expect(c.changes().length).toBe(1);
-    f.destroy();
+  it('keeps exact splits and undo outside paged DOM and requires an explicit paste preview', () => {
+    // The mocked editor response must render while unrelated work is still pending.
+    const finishUnrelatedWork = TestBed.inject(PendingTasks).add();
+    try {
+      const { f, c, http } = open();
+      c.edit('1000');
+      c.active.set({ ...staged, splits: [{ ...staged.splits[0], fraction: '0.1234567' }] });
+      c.stage();
+      expect(c.changes()).toEqual([]);
+      c.active.set(structuredClone(staged));
+      c.stage();
+      expect(c.changes()).toEqual([staged]);
+      expect(c.active().accountCode).toBe('');
+      c.undo();
+      expect(c.changes()).toEqual([]);
+      c.paste.set({ text: '1000\tCASH\t1\tSynthetic pasted allocation' });
+      c.previewPaste();
+      expect(c.changes()).toEqual([]);
+      expect(c.localBatch().length).toBe(1);
+      c.stageBatch();
+      expect(c.changes()[0].accountCode).toBe('1000');
+      expect(c.paste().text).toBe('');
+      c.filterModel.set({ search: 'cash' });
+      c.filter();
+      TestBed.tick();
+      http
+        .expectOne(root + '/editor?page=1&search=cash')
+        .flush({ ...editor, filteredCount: 1, accounts: [editor.accounts[0]] });
+      TestBed.tick();
+      expect(c.changes().length).toBe(1);
+      f.destroy();
+    } finally {
+      finishUnrelatedWork();
+    }
   });
   it('creates once with fresh exact-preview assent and leaves no review in tab checkpoints', async () => {
-    const { f, c, http } = await open();
+    const { f, c, http } = open();
     const requestId = await prepare(c, http);
     await c.create();
     http.expectNone(root + '/draft');
@@ -209,7 +214,6 @@ describe('Reviewed new mapping version workflow', () => {
     write.flush({ value: receipt(requestId) });
     await task;
     http.expectOne(editorUrl).flush({ ...editor, revision: 'd'.repeat(64) });
-    await f.whenStable();
     TestBed.tick();
     expect(c.receipt()?.mappingId).toBe(next);
     expect(c.uncertain()).toBe(false);
@@ -219,19 +223,18 @@ describe('Reviewed new mapping version workflow', () => {
     f.destroy();
   });
   it('recovers a lost accepted response after reload with a changed base by receipt identity only', async () => {
-    const first = await open(),
+    const first = open(),
       requestId = await prepare(first.c, first.http);
     assent(first.c);
     const task = first.c.create();
     first.http.expectOne(root + '/draft').flush({}, { status: 503, statusText: 'Unknown' });
     await task;
     first.http.expectOne(editorUrl).flush({ ...editor, revision: 'd'.repeat(64) });
-    await first.f.whenStable();
     TestBed.tick();
     expect(first.c.uncertain()).toBe(true);
     expect(await first.c.confirmNavigation()).toBe(false);
     first.f.destroy();
-    const { f, c, http } = await open({ ...editor, revision: 'd'.repeat(64) });
+    const { f, c, http } = open({ ...editor, revision: 'd'.repeat(64) });
     expect(c.uncertain()).toBe(true);
     expect(c.changes()).toEqual([]);
     const read = c.readReceipt();
@@ -245,7 +248,7 @@ describe('Reviewed new mapping version workflow', () => {
     f.destroy();
   });
   it('allows an explicit fresh review of only the same pending request when no receipt is yet retained', async () => {
-    const { f, c, http } = await open(),
+    const { f, c, http } = open(),
       requestId = await prepare(c, http);
     assent(c);
     const first = c.create(),
@@ -254,7 +257,6 @@ describe('Reviewed new mapping version workflow', () => {
     write.flush({}, { status: 503, statusText: 'Unknown' });
     await first;
     http.expectOne(editorUrl).flush(editor);
-    await f.whenStable();
     TestBed.tick();
     const read = c.readReceipt();
     http.expectOne(root + `/draft-receipts/${requestId}`).flush(null);
@@ -275,13 +277,12 @@ describe('Reviewed new mapping version workflow', () => {
     second.flush({ value: receipt(requestId) });
     await retry;
     http.expectOne(editorUrl).flush({ ...editor, revision: 'd'.repeat(64) });
-    await f.whenStable();
     TestBed.tick();
     expect(c.uncertain()).toBe(false);
     f.destroy();
   });
   it('retains fields on a stale write and clears all protected values when the session changes', async () => {
-    const { f, c, http } = await open();
+    const { f, c, http } = open();
     await prepare(c, http);
     assent(c);
     const task = c.create();
@@ -293,7 +294,6 @@ describe('Reviewed new mapping version workflow', () => {
       );
     await task;
     http.expectOne(editorUrl).flush({ ...editor, revision: 'd'.repeat(64) });
-    await f.whenStable();
     TestBed.tick();
     expect(c.changes()).toEqual([staged]);
     expect(c.stale()).toBe(true);
@@ -311,7 +311,7 @@ describe('Reviewed new mapping version workflow', () => {
     f.destroy();
   });
   it('requires safe checkpoint storage and rejects a wrong-context creation receipt', async () => {
-    const { f, c, http } = await open(),
+    const { f, c, http } = open(),
       requestId = await prepare(c, http);
     assent(c);
     const broken = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -330,7 +330,7 @@ describe('Reviewed new mapping version workflow', () => {
     f.destroy();
   });
   it('preserves the pending receipt fence when clearing editable storage succeeds but clearing metadata fails', async () => {
-    const first = await open(),
+    const first = open(),
       requestId = await prepare(first.c, first.http);
     assent(first.c);
     const remove = Storage.prototype.removeItem;
@@ -348,7 +348,7 @@ describe('Reviewed new mapping version workflow', () => {
     expect(sessionStorage.length).toBe(1);
     denied.mockRestore();
     first.f.destroy();
-    const { f, c, http } = await open({ ...editor, revision: 'd'.repeat(64) });
+    const { f, c, http } = open({ ...editor, revision: 'd'.repeat(64) });
     expect(c.uncertain()).toBe(true);
     const read = c.readReceipt();
     http.expectOne(root + `/draft-receipts/${requestId}`).flush(receipt(requestId));
@@ -358,8 +358,8 @@ describe('Reviewed new mapping version workflow', () => {
     expect(sessionStorage.length).toBe(0);
     f.destroy();
   });
-  it('recovers partial active, selection, batch and paste fields only after an explicit fresh-base recovery', async () => {
-    const first = await open();
+  it('recovers partial active, selection, batch and paste fields only after an explicit fresh-base recovery', () => {
+    const first = open();
     first.c.edit('1000');
     first.c.active.update((a) => ({
       ...a,
@@ -374,7 +374,7 @@ describe('Reviewed new mapping version workflow', () => {
     first.c.paste.set({ text: '3000\tCASH\t1\tSynthetic paste draft' });
     expect(first.c.saveDraft()).toBe(true);
     first.f.destroy();
-    const { f, c, http } = await open();
+    const { f, c, http } = open();
     expect(c.active().accountCode).toBe('');
     expect(c.paste().text).toBe('');
     c.recoverDraft();
@@ -387,8 +387,8 @@ describe('Reviewed new mapping version workflow', () => {
     http.expectNone(root + '/draft');
     f.destroy();
   });
-  it('keeps normal form typing shortcuts local and provides arrow navigation only on account edit buttons', async () => {
-    const { f, c } = await open();
+  it('keeps normal form typing shortcuts local and provides arrow navigation only on account edit buttons', () => {
+    const { f, c } = open();
     f.detectChanges();
     const buttons = [
       ...(f.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
@@ -408,8 +408,8 @@ describe('Reviewed new mapping version workflow', () => {
     expect(c.changes()).toEqual([]);
     f.destroy();
   });
-  it('cancels the active mapping editor when Escape bubbles from a form control', async () => {
-    const { f, c } = await open();
+  it('cancels the active mapping editor when Escape bubbles from a form control', () => {
+    const { f, c } = open();
     c.edit('1000');
     f.detectChanges();
     const control = (f.nativeElement as HTMLElement).querySelector(

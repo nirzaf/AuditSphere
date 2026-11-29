@@ -81,7 +81,10 @@ public sealed class AngularPbcScopeParityJourneyTests
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);
     await page.GotoAsync(clientOrigin + "/auth/sign-in?returnUrl=%2Fui%2Fportal");
-    await Assertions.Expect(page.GetByText("Cash", new() { Exact = true })).ToBeVisibleAsync();
+    var cashRequest = page.GetByRole(AriaRole.Region, new() { Name = "Documents to provide (1)", Exact = true })
+      .GetByRole(AriaRole.Link, new() { Name = "Cash", Exact = true });
+    await Assertions.Expect(cashRequest).ToBeVisibleAsync();
+    await Assertions.Expect(cashRequest).ToHaveAttributeAsync("href", $"/ui/portal/requests/{host.RequestId:D}");
     var portal = await page.Locator("main").InnerTextAsync();
     Assert.DoesNotContain(siblingEngagementMarker, portal, StringComparison.Ordinal);
     Assert.DoesNotContain(otherRecipientMarker, portal, StringComparison.Ordinal);

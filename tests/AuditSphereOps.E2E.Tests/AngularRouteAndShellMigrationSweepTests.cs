@@ -112,7 +112,9 @@ public sealed class AngularRouteAndShellMigrationSweepTests
       {
         Assert.NotNull(response);
         Assert.Equal(403, response.Status);
-        Assert.Equal("no-store", response.Headers["cache-control"]);
+        Assert.True(System.Net.Http.Headers.CacheControlHeaderValue.TryParse(
+          response.Headers["cache-control"], out var cacheControl));
+        Assert.True(cacheControl!.NoStore);
         await Assertions.Expect(staffPage.GetByText(
           "Your Microsoft identity has no current AuditSphere access. Contact an authorized AuditSphere administrator to be granted a role and scope.",
           new() { Exact = true })).ToBeVisibleAsync();

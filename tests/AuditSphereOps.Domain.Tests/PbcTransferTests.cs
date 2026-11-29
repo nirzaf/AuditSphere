@@ -605,10 +605,10 @@ public sealed partial class PbcTransferTests
   }
 
   [Fact]
-  public async Task DiscoveredClientTransfer_UsesCurrentUploaderAuthorityAndCompletes()
+  public async Task RetainedClientTransfer_UsesCurrentUploaderAuthorityAndCompletes()
   {
     await using var pg = await PgTestSchema.CreateAsync();
-    var transfer = await CreateDiscoveredClientTransferAsync(pg);
+    var transfer = await CreateRetainedClientTransferAsync(pg);
     try
     {
       var operation = await ReadOperationAsync(pg, transfer.Staged.UploadIntentId);
@@ -634,10 +634,10 @@ public sealed partial class PbcTransferTests
   [InlineData("revoked")]
   [InlineData("disabled")]
   [InlineData("session-epoch")]
-  public async Task DiscoveredClientTransfer_BlocksBeforeProviderWhenOriginatorAuthorityChanges(string change)
+  public async Task RetainedClientTransfer_BlocksBeforeProviderWhenOriginatorAuthorityChanges(string change)
   {
     await using var pg = await PgTestSchema.CreateAsync();
-    var transfer = await CreateDiscoveredClientTransferAsync(pg);
+    var transfer = await CreateRetainedClientTransferAsync(pg);
     try
     {
       var queued = await ReadOperationAsync(pg, transfer.Staged.UploadIntentId);
@@ -792,14 +792,14 @@ public sealed partial class PbcTransferTests
     return new TransferContext(fixture, requestId, staged, providerRoot, worker);
   }
 
-  private async Task<TransferContext> CreateDiscoveredClientTransferAsync(PgTestSchema pg)
+  private async Task<TransferContext> CreateRetainedClientTransferAsync(PgTestSchema pg)
   {
     var fixture = await PbcSeed.SeedAsync(pg);
     var staff = PbcSeed.Actor(fixture.Staff, "Staff");
     var client = PbcSeed.Actor(fixture.Client, "ClientUser");
     var requestId = await PbcSeed.CreateSentAcknowledgedRequestAsync(pg, fixture, staff, client);
     var staged = await PbcSeed.StageUploadAsync(pg, fixture, client, requestId,
-      "%PDF-1.7 client-discovered transfer"u8.ToArray());
+      "%PDF-1.7 retained client transfer"u8.ToArray(), "bank-statements.pdf", "application/pdf");
     var providerRoot = Path.Combine(staged.StagingRoot, "provider");
     var factory = new OperationContextFactory(new PbcSeed.OptionsDbContextFactory(pg.Options));
     var store = new PostgresOperationStore(factory);
@@ -807,7 +807,39 @@ public sealed partial class PbcTransferTests
       new SimulationPbcProviderSink(providerRoot));
     var options = new WorkerOptions(fixture.FirmId, "Test", AllowSimulationAdapters: true);
     var discovery = new PbcTransferDiscovery(factory, store, handler, options);
-    Assert.Equal(1, await discovery.EnqueuePendingAsync(CancellationToken.None));
+    // Recording all chunks is not trusted completion. Discovery must leave this upload alone.
+    Assert.Equal(0, await discovery.EnqueuePendingAsync(CancellationToken.None));
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      // Exercise the worker's retained client-originated operation contract with a synthetic
+      // binding. The supported completion command attributes its operation to current staff.
+      await using var tx = await db.Database.BeginTransactionAsync();
+      var intent = await db.PbcUploadIntents.SingleAsync(x =>
+        x.FirmId == fixture.FirmId && x.Id == staged.UploadIntentId);
+      Assert.Equal(PbcUploadStates.Chunking, intent.State);
+      Assert.Null(intent.TransferOperationId);
+      var revision = intent.Revision + 1;
+      var payload = JsonSerializer.Serialize(new
+      {
+        uploadIntentId = intent.Id.ToString("D"),
+        intentRevision = revision,
+        finalSha256Hex = staged.DeclaredSha256Hex,
+        declaredByteCount = intent.DeclaredByteCount,
+        originatorSessionEpoch = fixture.Client.SessionEpoch
+      });
+      var enqueued = await store.EnqueueAsync(db, new OperationRequest(
+        intent.FirmId, intent.ClientId, intent.EngagementId, PbcDocumentTransferHandler.Kind,
+        intent.Id, revision, FormattableString.Invariant($"pbc-transfer:{intent.Id:D}:{revision}"),
+        payload, fixture.Client.Id), handler, CancellationToken.None);
+      Assert.True(enqueued.Succeeded, enqueued.ErrorCode);
+      intent.State = PbcUploadStates.Staged;
+      intent.TransferOperationId = enqueued.Value;
+      intent.CompletedAt = DateTimeOffset.UtcNow;
+      intent.FinalSha256Hex = staged.DeclaredSha256Hex;
+      intent.Revision = revision;
+      await db.SaveChangesAsync();
+      await tx.CommitAsync();
+    }
     var worker = new WorkerHost(new OperationDispatcher(store,
       new DurableOperationRegistry([handler], options), options), [discovery], NullLogger<WorkerHost>.Instance);
     return new TransferContext(fixture, requestId, staged, providerRoot, worker);

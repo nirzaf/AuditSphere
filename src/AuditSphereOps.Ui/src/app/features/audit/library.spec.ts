@@ -1,3 +1,4 @@
+import { PendingTasks } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -112,32 +113,40 @@ const procedurePage = (sectionNumber = 1, wording = 'Exact source procedure', co
 
 describe('Audit library read lifecycle', () => {
   let fixture: ComponentFixture<AuditProgramLibrary>, page: AuditProgramLibrary, http: HttpTestingController;
-  beforeEach(async () => {
+  beforeEach(() => {
     TestBed.configureTestingModule({ imports: [AuditProgramLibrary], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     TestBed.inject(SessionService).current.set({ userId: id1, firmId: id1, generation: '0', staff: true });
     fixture = TestBed.createComponent(AuditProgramLibrary); page = fixture.componentInstance; http = TestBed.inject(HttpTestingController);
-    TestBed.tick(); http.expectOne('/api/ui/audit/library').flush(library()); await fixture.whenStable();
+    // The library response should render while unrelated Angular work is pending.
+    const finishUnrelatedWork = TestBed.inject(PendingTasks).add();
+    try {
+      TestBed.tick();
+      http.expectOne('/api/ui/audit/library').flush(library());
+      fixture.detectChanges();
+    } finally {
+      finishUnrelatedWork();
+    }
   });
   afterEach(() => { http.verify({ ignoreCancelled: true }); TestBed.resetTestingModule(); });
   it('clears populated metadata and procedures after failed library root refresh and retries successfully', async () => {
     const browse = page.open(id1, 1, '');
     http.expectOne('/api/ui/audit/library/' + id1 + '/sections/1').flush(procedurePage());
-    await browse; await fixture.whenStable();
+    await browse; fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Exact source procedure');
     expect(fixture.nativeElement.textContent).toContain(hash64);
     page.refresh(); TestBed.tick();
     http.expectOne('/api/ui/audit/library').flush({ message: 'Root unavailable.' }, { status: 503, statusText: 'Unavailable' });
-    await fixture.whenStable();
+    fixture.detectChanges();
     expect(page.library()).toBeNull(); expect(page.section()).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain(hash64);
     expect(fixture.nativeElement.textContent).not.toContain('Exact source procedure');
     expect(fixture.nativeElement.querySelector('select[name="version"]')).toBeNull();
-    page.refresh(); TestBed.tick(); http.expectOne('/api/ui/audit/library').flush(library()); await fixture.whenStable();
+    page.refresh(); TestBed.tick(); http.expectOne('/api/ui/audit/library').flush(library()); fixture.detectChanges();
     expect(page.library()?.selectedVersion?.programVersionId).toBe(id1);
     expect(fixture.nativeElement.textContent).toContain(hash64);
     const retry = page.open(id1, 1, '');
     http.expectOne('/api/ui/audit/library/' + id1 + '/sections/1').flush(procedurePage());
-    await retry; await fixture.whenStable();
+    await retry; fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Exact source procedure');
   });
   it('submits search terms longer than 100 characters without truncation', async () => {
@@ -146,18 +155,18 @@ describe('Audit library read lifecycle', () => {
     http.expectOne('/api/ui/audit/library/' + id1 + '/sections/1?search=' + encodeURIComponent(term.trim())).flush(procedurePage(1, '', 0));
     await read; expect(page.appliedSearch()).toBe(term.trim());
   });
-  it('shows empty library and empty selected-version sections honestly', async () => {
-    page.refresh(); TestBed.tick(); http.expectOne('/api/ui/audit/library').flush({ canPrepare: false, canPublish: false, versions: [], selectedVersion: null, sections: [] }); await fixture.whenStable();
+  it('shows empty library and empty selected-version sections honestly', () => {
+    page.refresh(); TestBed.tick(); http.expectOne('/api/ui/audit/library').flush({ canPrepare: false, canPublish: false, versions: [], selectedVersion: null, sections: [] }); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No library version');
-    page.refresh(); TestBed.tick(); http.expectOne('/api/ui/audit/library').flush({ ...library(), sections: [] }); await fixture.whenStable();
+    page.refresh(); TestBed.tick(); http.expectOne('/api/ui/audit/library').flush({ ...library(), sections: [] }); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No sections in the selected version');
   });
   it('clears source rows during reads, renders no matches and clears the actual search term', async () => {
-    const browse = page.open(id1, 1, ''); http.expectOne('/api/ui/audit/library/' + id1 + '/sections/1').flush(procedurePage()); await browse; await fixture.whenStable();
+    const browse = page.open(id1, 1, ''); http.expectOne('/api/ui/audit/library/' + id1 + '/sections/1').flush(procedurePage()); await browse; fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Exact source procedure');
     expect(fixture.nativeElement.textContent).toContain('Signed evidence');
     page.search = 'missing'; const search = page.searchSection();
-    expect(page.section()).toBeNull(); http.expectOne('/api/ui/audit/library/' + id1 + '/sections/1?search=missing').flush(procedurePage(1, '', 0)); await search; await fixture.whenStable();
+    expect(page.section()).toBeNull(); http.expectOne('/api/ui/audit/library/' + id1 + '/sections/1?search=missing').flush(procedurePage(1, '', 0)); await search; fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No procedures in this section match');
     const clear = page.clearSearch(); expect(page.search).toBe('');
     http.expectOne('/api/ui/audit/library/' + id1 + '/sections/1').flush(procedurePage()); await clear;
@@ -189,9 +198,9 @@ describe('Audit library read lifecycle', () => {
   });
   it('hides the protected library after failed search and recovers only through a fresh library read', async () => {
     const search = page.open(id1, 1, 'denied'); http.expectOne(r => r.url.includes('/sections/1')).flush({ message: 'Access denied.' }, { status: 403, statusText: 'Forbidden' });
-    await search; await fixture.whenStable(); expect(page.library()).toBeNull(); expect(page.section()).toBeNull(); expect(page.blocked()).toBe(true);
+    await search; fixture.detectChanges(); expect(page.library()).toBeNull(); expect(page.section()).toBeNull(); expect(page.blocked()).toBe(true);
     expect(fixture.nativeElement.textContent).not.toContain(hash64); expect(fixture.nativeElement.textContent).toContain('Access denied.');
-    page.refresh(); expect(page.library()).toBeNull(); TestBed.tick(); http.expectOne('/api/ui/audit/library').flush(library()); await fixture.whenStable();
+    page.refresh(); expect(page.library()).toBeNull(); TestBed.tick(); http.expectOne('/api/ui/audit/library').flush(library()); fixture.detectChanges();
     expect(page.library()).not.toBeNull(); expect(page.sectionError()).toBe(''); expect(page.blocked()).toBe(false);
   });
   it('refresh fences pending reads even when the same version returns', async () => {
@@ -203,7 +212,7 @@ describe('Audit library read lifecycle', () => {
     const loading = page.open(id1, 1, ''); http.expectOne(r => r.url.endsWith('/sections/1')).flush(procedurePage(2)); await loading;
     expect(page.blocked()).toBe(true); expect(page.section()).toBeNull();
     page.refresh(); TestBed.tick(); http.expectOne('/api/ui/audit/library').flush(library()); TestBed.tick();
-    page.selectVersion(id2); TestBed.tick(); http.expectOne('/api/ui/audit/library?version=2026.2').flush(library()); await fixture.whenStable();
+    page.selectVersion(id2); TestBed.tick(); http.expectOne('/api/ui/audit/library?version=2026.2').flush(library()); fixture.detectChanges();
     expect(page.library()).toBeNull(); expect(page.lib.error()).toContain('Unsupported response');
   });
   it('fences session invalidation and destroyed lifetime without accepting late responses', async () => {

@@ -10,6 +10,9 @@ namespace AuditSphereOps.Api.Tests;
 
 public sealed class CookieSecurityOptionsTests
 {
+  // These host-composition tests never connect to PostgreSQL.
+  private const string UnusedDatabase = "Host=127.0.0.1;Port=1;Database=auditsphere_tests;Username=postgres;Timeout=1";
+
   [Theory]
   [InlineData("Test", CookieSecurePolicy.SameAsRequest)]
   [InlineData("Production", CookieSecurePolicy.Always)]
@@ -24,6 +27,7 @@ public sealed class CookieSecurityOptionsTests
     };
     if (environmentName == "Production")
     {
+      settings["ConnectionStrings:AuditSphere"] = UnusedDatabase;
       settings["Identity:TenantId"] = Guid.NewGuid().ToString("D");
       settings["Identity:ClientId"] = Guid.NewGuid().ToString("D");
       settings["Identity:ClientSecret"] = "synthetic-test-secret";
@@ -44,6 +48,7 @@ public sealed class CookieSecurityOptionsTests
     using var profile = new ProductionKeyProfile();
     var settings = new Dictionary<string, string?>
     {
+      ["ConnectionStrings:AuditSphere"] = UnusedDatabase,
       ["Identity:TenantId"] = Guid.NewGuid().ToString("D"),
       ["Identity:ClientId"] = Guid.NewGuid().ToString("D"),
       ["Identity:ClientSecret"] = "synthetic-test-secret",
@@ -84,6 +89,7 @@ public sealed class CookieSecurityOptionsTests
   {
     var settings = new Dictionary<string, string?>
     {
+      ["ConnectionStrings:AuditSphere"] = UnusedDatabase,
       ["Identity:TenantId"] = Guid.NewGuid().ToString("D"),
       ["Identity:ClientId"] = Guid.NewGuid().ToString("D"),
       ["Identity:ClientSecret"] = "synthetic-test-secret",
@@ -101,6 +107,7 @@ public sealed class CookieSecurityOptionsTests
     using var profile = new ProductionKeyProfile();
     var settings = new Dictionary<string, string?>
     {
+      ["ConnectionStrings:AuditSphere"] = UnusedDatabase,
       ["Identity:TenantId"] = Guid.NewGuid().ToString("D"),
       ["Identity:ClientId"] = Guid.NewGuid().ToString("D"),
       ["Identity:ClientSecret"] = "synthetic-test-secret",

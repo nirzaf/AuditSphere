@@ -1,3 +1,4 @@
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -121,13 +122,12 @@ describe('Native generated GL source adapter', () => {
     TestBed.resetTestingModule();
     sessionStorage.clear();
   });
-  async function open() {
+  function open() {
     const f = TestBed.createComponent(NativeLedgerSourcePage);
     f.detectChanges();
     TestBed.tick();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(tbUrl).flush(tb);
-    await f.whenStable();
     TestBed.tick();
     const c = f.componentInstance;
     if (!c.pending()) c.model.set({ evidenceReference: 'SYNTHETIC-GL-REVIEW' });
@@ -193,7 +193,15 @@ describe('Native generated GL source adapter', () => {
     ).toThrow();
   });
   it('offers all actual preview rows before a fresh assent and one exact seal; never auto-accepts GL', async () => {
-    const { f, c, http } = await open();
+    // The mocked source must render while unrelated Angular work is pending.
+    const finishUnrelatedWork = TestBed.inject(PendingTasks).add();
+    const { f, c, http } = (() => {
+      try {
+        return open();
+      } finally {
+        finishUnrelatedWork();
+      }
+    })();
     await c.makePreview();
     http.expectNone(root + '/preview');
     c.wholePeriod.set(true);
@@ -249,7 +257,7 @@ describe('Native generated GL source adapter', () => {
     http.expectNone(`/api/ui/gl-sources/${batch}/acceptance`);
   });
   it('refuses seal on an immediate evidence edit and discards protected preview after session invalidation', async () => {
-    const { c, http } = await open();
+    const { c, http } = open();
     await prepare(c, http);
     c.reviewed.set(true);
     c.model.set({ evidenceReference: 'CHANGED-UNREVIEWED' });
@@ -273,7 +281,7 @@ describe('Native generated GL source adapter', () => {
     expect(c.canSeal()).toBe(false);
   });
   it('recovers an unknown original request across reload with no automatic retry or saved assent', async () => {
-    let opened = await open();
+    let opened = open();
     const body = await prepare(opened.c, opened.http);
     opened.c.reviewed.set(true);
     const send = opened.c.seal();
@@ -282,7 +290,7 @@ describe('Native generated GL source adapter', () => {
     expect(opened.c.uncertain()).toBe(true);
     expect(opened.c.reviewed()).toBe(false);
     opened.f.destroy();
-    opened = await open();
+    opened = open();
     expect(opened.c.pending()?.requestId).toBe(body.requestId);
     await opened.c.seal();
     opened.http.expectNone(root + '/seal');

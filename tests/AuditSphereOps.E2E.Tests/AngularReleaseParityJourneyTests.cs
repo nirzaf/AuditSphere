@@ -140,12 +140,20 @@ public sealed class AngularReleaseParityJourneyTests
       var documentWidth = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth");
       Assert.True(documentWidth <= width + 1, $"Release page is {documentWidth}px wide at {width}px.");
     }
-    var releaseKey = page.GetByLabel("Authorized release key", new() { Exact = true });
+    var checkpointPanel = page.GetByRole(AriaRole.Region, new() { Name = "Request exact external checkpoint", Exact = true });
+    var releaseKey = page.GetByRole(AriaRole.Region, new() { Name = "Issue exact package", Exact = true })
+      .GetByLabel("Authorized release key", new() { Exact = true });
     var portfolioLink = page.GetByRole(AriaRole.Navigation, new() { Name = "Breadcrumb", Exact = true })
       .GetByRole(AriaRole.Link, new() { Name = "Portfolio", Exact = true });
     await portfolioLink.FocusAsync();
     await page.Keyboard.PressAsync("Tab");
     await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Refresh candidate", Exact = true })).ToBeFocusedAsync();
+    await page.Keyboard.PressAsync("Tab");
+    await Assertions.Expect(checkpointPanel.GetByLabel("Exact candidate manifest file", new() { Exact = true })).ToBeFocusedAsync();
+    await page.Keyboard.PressAsync("Tab");
+    await Assertions.Expect(checkpointPanel.GetByLabel("Authorized release key", new() { Exact = true })).ToBeFocusedAsync();
+    await page.Keyboard.PressAsync("Tab");
+    await Assertions.Expect(checkpointPanel.GetByRole(AriaRole.Checkbox)).ToBeFocusedAsync();
     await page.Keyboard.PressAsync("Tab");
     await Assertions.Expect(releaseKey).ToBeFocusedAsync();
     await Assertions.Expect(releaseKey).ToHaveCSSAsync("outline-style", "solid");
@@ -276,7 +284,8 @@ public sealed class AngularReleaseParityJourneyTests
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(path));
     await Assertions.Expect(page.GetByText("verified — Profile AUDITSPHERE-SYNTHETIC-RECORD", new() { Exact = false }))
       .ToBeVisibleAsync();
-    var keyInput = page.GetByLabel("Authorized release key", new() { Exact = true });
+    var keyInput = page.GetByRole(AriaRole.Region, new() { Name = "Issue exact package", Exact = true })
+      .GetByLabel("Authorized release key", new() { Exact = true });
     var issueButton = page.GetByRole(AriaRole.Button, new() { Name = "Issue release", Exact = true });
     var posts = 0;
     var responseStatuses = new List<int>();
