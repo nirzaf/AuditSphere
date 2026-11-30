@@ -336,11 +336,12 @@ Do not run an unfiltered local test suite after every edit. Use the relevant `sr
 | --- | --- | --- |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Fast push/PR gate: Angular lint/build/specs, .NET Release compilation, contracts, database-free guards and docs | Exact tested SHA and latest result are recorded in [execution status](docs/execution/status.json); this gate is not complete .NET or browser regression |
 | [`.github/workflows/release-verification.yml`](.github/workflows/release-verification.yml) | Nightly/manual, commit-pinned complete Angular and unfiltered Domain/API/Playwright E2E suites with isolated PostgreSQL | Full automated **test** evidence only after every required job and the aggregate gate succeed on the **same SHA** |
-| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Release/evidence-controlled deployment process | Does not remove live-provider, professional or operator acceptance requirements |
+| [`.github/workflows/hostinger-acceptance-images.yml`](.github/workflows/hostinger-acceptance-images.yml) | Trusted master images and automatic Hostinger beta rollout | Verified beta runtime source and health, or a runtime-equivalent no-op |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Retained Azure dispatch path, outside the approved Hostinger beta topology | Separate protected workflow |
 
 Always inspect the [Actions runs](https://github.com/nirzaf/AuditSphere/actions) and `docs/execution/status.json` for the exact **tested commit**. A queued, running, historical or partly successful workflow is not `FULL_CI_PASS`.
 
-**Release and deployment status:** Use the [execution status](docs/execution/status.json) for current exact-SHA CI, image, rehearsal, backup, and acceptance evidence. Past browser checks and code presence do not authorize deployment; preserve the existing mail pause until its separate release conditions are satisfied.
+**Release and deployment status:** For routine changes, follow the [automatic beta release](infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy) through runtime verification and receipt. The [execution status](docs/execution/status.json) records independent verification and acceptance. Keep mail and provider actions within their separately approved scope.
 
 ## Microsoft 365, SharePoint, and operator automation
 

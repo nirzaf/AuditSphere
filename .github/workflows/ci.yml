@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       full_build: ${{ steps.classify.outputs.full_build }}
+      integrity_checks: ${{ steps.classify.outputs.integrity_checks }}
     defaults:
       run:
         shell: bash
@@ -330,6 +331,31 @@ jobs:
             --configuration Release --maxcpucount:1 \
             --filter 'FullyQualifiedName~ArchitectureGuardTests|FullyQualifiedName~MaterialityPracticalRoundingTests' \
             --logger 'trx;LogFileName=fast-guards.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
+
+      - name: Run changed trust and accounting boundary denials on isolated PostgreSQL
+        if: ${{ github.ref == 'refs/heads/master' && needs.change-scope.outputs.integrity_checks != 'false' }}
+        run: |
+          set -euo pipefail
+          database="$(docker run --rm -d -p 127.0.0.1::5432 \
+            -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=auditsphere_tests \
+            postgres:19.0-alpine3.24@sha256:8b0ff4cdf221f0c53d7fcda681d3b461be725c492cd881c5ec9c0ad25023f188)"
+          trap 'docker stop "$database" >/dev/null' EXIT
+          ready=false
+          for _ in {1..30}; do
+            if docker exec "$database" pg_isready -h 127.0.0.1 -U postgres -d auditsphere_tests; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = true
+          port="$(docker port "$database" 5432/tcp | cut -d: -f2)"
+          export AUDITSPHERE_TEST_CONNECTION="Host=127.0.0.1;Port=$port;Database=auditsphere_tests;Username=postgres;Password=postgres;Pooling=false"
+          dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj --no-build --no-restore \
+            --configuration Release --maxcpucount:1 \
+            --filter 'FullyQualifiedName~AuthorizationDecisionTests.CrossFirm_DatasetRead_IsDenied|FullyQualifiedName~FinanceCommandAuthorityTests.CommandWaitingForFirmFence_UsesCommittedAuthority' \
+            --logger 'trx;LogFileName=beta-integrity.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
+          python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-integrity.trx"
 
       # This class generates the real contract in an in-process Test host. It does not
       # create a PostgreSQL fixture or execute the wider authenticated API journeys.

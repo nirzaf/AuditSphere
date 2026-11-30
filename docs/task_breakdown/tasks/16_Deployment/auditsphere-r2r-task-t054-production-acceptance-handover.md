@@ -59,7 +59,7 @@ Hard dependencies must be COMPLETED, with reviewed handoff evidence:
 1. Reconcile the final source/schema/artifact versions and all task/criterion evidence after staged deployment.
 2. Obtain independent owner/accounting/technical acceptance for the exact enabled profile and release candidate.
 3. Record handover, unresolved nonblocking approved limitations and ongoing support boundaries without inventing completion.
-4. Respect separate merge and production authorization, including AUDITSPHERE-MERGE-APPROVED where required.
+4. Follow current repository merge instructions and obtain separate retained-data or production authorization. The beta deployment lane does not satisfy this production acceptance task.
 
 ## 1. Domain Modeling (`.Domain`)
 

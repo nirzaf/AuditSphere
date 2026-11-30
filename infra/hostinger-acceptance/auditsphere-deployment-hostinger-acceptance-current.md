@@ -2,7 +2,37 @@
 
 For a new customer tenant, start with the [CLI setup runbook](../../docs/operations/auditsphere-operations-runbook-client-tenant-microsoft365-current.md) and [configuration inventory](../../docs/operations/auditsphere-operations-reference-microsoft365-configuration-current.md). They explain Entra registrations/consent, certificates, exact SharePoint grants, email authorization/DNS, worker activation and rotation. This guide's dated observations are acceptance history, not new-customer verification. Current base Compose narrows API credentials to six read-only capability mounts. Prepare protected empty capability directories before approved API recreation; inspect actual mounts before staging privileged keys, since older containers can retain the parent mount. The [isolation example](m365-isolation.override.example.yaml) remains available for older base revisions. Microsoft's current Exchange RBAC recommendation and AuditSphere's legacy mail-verifier compatibility limit are documented in the new runbook.
 
-## Current source verification and release boundary (2026-11-26)
+## Approved unattended GBS beta policy
+
+The 30 November 2026 owner decision supersedes earlier software deployment approval, backup, restore and data-preservation gates for **only** `https://audit.steaudit.com`, Hostinger Compose project `auditsphere-gbs-beta`, and its enrolled PostgreSQL 19 `auditsphere` database. [The target record](beta-target.json) binds the machine, original cluster and volume, and installed Compose files. The separate retained-data stack and all professional, tenant, provider, legal and production obligations keep their respective controls.
+
+### Entry points and release evidence
+
+- An authorized change pushed to `master` automatically enters [Hostinger acceptance images](../../.github/workflows/hostinger-acceptance-images.yml) after that commit's trusted fast CI. Pull requests have no deployment access. An explicit repair or redeploy uses the same workflow. Check for a live matching run first.
+- Set the repository variable `AUDITSPHERE_BETA_HOLD=true` before a held push. A root-owned `private/beta-release/HOLD` on the enrolled host fences queued or direct rollout requests. Remove the applicable hold only on owner instruction.
+- For an explicit release with no matching live run, use:
+
+  ```bash
+  git fetch origin master
+  gh workflow run hostinger-acceptance-images.yml --ref master -f source_sha="$(git rev-parse origin/master)"
+  ```
+
+- The lane joins exact-source CI, starts a missing CI run for repair, and reuses existing immutable image manifests. Docs-only changes can return `VERIFIED_NO_OP` after matching the runtime inputs and checking live images and health. A docs change that cannot be shown equivalent takes the normal build path. Task cards bundled by the API count as runtime inputs.
+- Read the run's `hostinger-beta-receipt-<run>-<attempt>` artifact for requested and observed source, image references, migration, reset, health, smoke outcome and attributed timing. Full regression runs nightly or by explicit dispatch. Treat pending or absent full verification as deferred and investigate a confirmed failure. Fast beta success has no production or professional meaning.
+
+### Enrolled transport and recovery
+
+Use the `hostinger-production-beta` GitHub environment restricted to `master`. It has no required-reviewer rule or wait timer. Configure `AUDITSPHERE_BETA_KNOWN_HOSTS` from the independently pinned host key. The environment secret `AUDITSPHERE_BETA_DEPLOY_KEY` must be an authorized release identity dedicated to this beta. Never copy an administrator's key to Actions. The `auditsphere-beta-release` account requires a forced command with no shell, PTY, agent, port, X11 or user-rc forwarding. It invokes the installed root-owned release helper with a private release lock and a bounded JSON request. Give the account only a specific no-argument sudo rule for `/usr/bin/python3 -E -s /usr/local/lib/auditsphere-beta/deploy_hostinger_beta.py`. Keep all helper files and the target record writable only by the host administrator. If the authorized scoped credential or forced-command access is absent, the deployment step reports `BLOCKED_EXTERNAL`.
+
+Install the checked-in `deploy_hostinger_beta.py` and `hostinger_image_manifest.py` into the root-owned helper directory, and the target JSON into the stack's private release directory. Run the helper's administrative `--preflight` before the first request and after host-side configuration changes. Compare deployed helper hashes to the reviewed source. This bootstrap uses the existing pinned administrative path, separate from the workflow key. Verify the actual account restrictions and host pin before enabling unattended rollout.
+
+The helper checks current master before changing the target, verifies the enrolled live cluster and mounts, pulls missing digests before stopping services, and clones only the dedicated PG19 volume when a migration bundle changes. It migrates the candidate copy while preserving the predecessor volume, the installed proxy, protected configuration and unrelated mutable volumes. It restores the predecessor image and database on a failed rollout. The narrowly recognized fiscal-calendar data incompatibility can select a new empty beta volume only when the deployed configuration binds an authorized bootstrap administrator and the copied data confirms the diagnosed violation. Other migration errors fail closed for repair. Leave all external-effect workers inactive. Keep an explicit record of any beta reset or volume switch.
+
+### Timing baseline
+
+The last directly comparable pre-lane run measured about 30 minutes from fast CI creation to completion, with 26 minutes 40 seconds in the .NET Release producer. Image publication followed in about four minutes, with API and migration jobs taking around 80 seconds and the worker job taking 2 minutes 42 seconds. These are observed durations for the 29 November 2026 exact-source runs and omit any target rollout. Measure the new lane separately. Existing bounded compiler settings and all essential checks remain in place. The lane eliminates rebuilds for verified exact-source retries and skips the compile swap setup for the prebuilt worker path. See [fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46289517182) and [image publication](https://github.com/nirzaf/AuditSphere/actions/runs/46292302377).
+
+## Historical source verification and release boundary (2026-11-26)
 
 The verified current `master` candidate is `ba6c2fb5083b5bb020b88ffe817cb2298996c5a5`; `origin/master` matched at observation. Exact-source fast CI [45755904221](https://github.com/nirzaf/AuditSphere/actions/runs/45755904221), image publication [45758769834](https://github.com/nirzaf/AuditSphere/actions/runs/45758769834), and full release verification [45755939166](https://github.com/nirzaf/AuditSphere/actions/runs/45755939166), attempt 1, passed. Full verification reported Domain 2,076/2,076, API 444/444, Chrome/PostgreSQL E2E 351/351, and the complete Angular specs and production build; zero failures or skips. Evidence is retained under `.local/autonomous/evidence/release-ba6c2fb5-20261126/`.
 

@@ -7,6 +7,8 @@ ADR-0001 to ADR-0007, ADR-0009 to ADR-0011, and ADR-0013 to ADR-0015 are approve
 
 ADR-0016 is approved for firm-held X.509 PDF signing under the owner's 2026-10-10 instruction; ADR-0017 and ADR-0018 record the delegated product/reporting decisions dated 2026-10-12. Apply each record only within its stated scope. No repeat approval is needed for an already-approved choice; real certificate/legal acceptance, remaining professional policy and live evidence are separate gates.
 
+The [30 November 2026 approved GBS beta release decision](../../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy) supersedes inherited software rollout and data retention gates for that exact disposable beta only. Production and professional ADRs retain their scoped authority.
+
 | ID | Decision | Status | Supersedes / relates to |
 | --- | --- | --- | --- |
 | [ADR-0001](auditsphere-architecture-adr-0001-modular-monolith-static-capability-services-approved.md) | One modular monolith; static capability services returning `CommandResult`, no mediator layer | APPROVED | Records the variation from R2R-ADR-02 |

@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Exact current master commit SHA with successful fast CI
-        required: true
+        description: Exact current master commit SHA (defaults to master)
+        required: false
         type: string
 
 permissions:
@@ -22,103 +22,55 @@ concurrency:
 
 jobs:
   resolve-source:
-    name: Resolve current master and verified fast-CI artifact
+    name: Resolve trusted beta candidate and reuse exact-source evidence
     if: >-
       ${{
-        github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'workflow_run' &&
-         github.event.workflow_run.conclusion == 'success' &&
-         github.event.workflow_run.event == 'push' &&
-         github.event.workflow_run.head_branch == 'master' &&
-         github.event.workflow_run.repository.full_name == github.repository)
+        github.repository == 'nirzaf/AuditSphere' &&
+        github.ref == 'refs/heads/master' &&
+        (github.event_name == 'workflow_dispatch' ||
+         (github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'master' &&
+          github.event.workflow_run.head_repository.full_name == github.repository))
       }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 95
     permissions:
       contents: read
-      actions: read
+      actions: write # Explicit repair can start a missing exact-master fast CI run.
     outputs:
       source_sha: ${{ steps.resolve.outputs.source_sha }}
-      should_build: ${{ steps.resolve.outputs.should_build }}
+      runtime_inputs: ${{ steps.resolve.outputs.runtime_inputs }}
+      mode: ${{ steps.resolve.outputs.mode }}
+      ci_run_id: ${{ steps.resolve.outputs.ci_run_id }}
       build_run_id: ${{ steps.resolve.outputs.run_id }}
       build_run_attempt: ${{ steps.resolve.outputs.run_attempt }}
       build_artifact_name: ${{ steps.resolve.outputs.artifact_name }}
+      manifest_id: ${{ steps.resolve.outputs.manifest_id }}
+      image_run_id: ${{ steps.resolve.outputs.image_run_id }}
+      image_run_attempt: ${{ steps.resolve.outputs.image_run_attempt }}
     steps:
-      - name: Check out master workflow helpers
+      - name: Check out immutable trusted source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: master
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
-      - name: Resolve current source and exact-source fast-CI artifact
+      - name: Select CI outputs and image manifest
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-          API_URL: ${{ github.api_url }}
-          REPOSITORY: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
-          MANUAL_SOURCE_SHA: ${{ inputs.source_sha }}
-          TRIGGER_SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
-          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
-          TRIGGER_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha || inputs.source_sha || github.sha }}
+          BETA_HOLD: ${{ vars.AUDITSPHERE_BETA_HOLD }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == "workflow_run" ]]; then
-            source_sha="$TRIGGER_SOURCE_SHA"
-          else
-            source_sha="$MANUAL_SOURCE_SHA"
-            if [[ "$GITHUB_REF" != "refs/heads/master" ]]; then
-              echo "::error::Manual image publication must be dispatched from master."
-              exit 1
-            fi
-          fi
-          if [[ ! "$source_sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::source_sha must be a full lowercase 40-character commit SHA."
-            exit 1
-          fi
-
-          git fetch origin master --no-tags --depth=1
-          current_master="$(git rev-parse FETCH_HEAD)"
-          if [[ "$source_sha" != "$current_master" ]]; then
-            if [[ "$EVENT_NAME" == "workflow_run" ]]; then
-              echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
-              echo "should_build=false" >> "$GITHUB_OUTPUT"
-              echo "A newer master commit superseded this completed CI run; its image build is skipped." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            echo "::error::Requested source_sha is not the current origin/master tip."
-            exit 1
-          fi
-
-          python3 scripts/release/ci_build_artifact.py find \
-            --api-url "$API_URL" \
-            --repository "$REPOSITORY" \
-            --branch master \
-            --source-sha "$source_sha" \
-            --github-output "$GITHUB_OUTPUT"
-          if ! grep -Fxq 'available=true' "$GITHUB_OUTPUT"; then
-            if [[ "$EVENT_NAME" == "workflow_run" ]]; then
-              build_result="$(gh api "repos/$REPOSITORY/actions/runs/$TRIGGER_RUN_ID/attempts/$TRIGGER_RUN_ATTEMPT/jobs?per_page=100" \
-                --jq '[.jobs[] | select(.name == "Build · .NET Release outputs") | .conclusion] | first // ""')"
-              if [[ "$build_result" == "skipped" ]]; then
-                echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
-                echo "should_build=false" >> "$GITHUB_OUTPUT"
-                echo "The successful fast-CI run skipped .NET Release outputs; no application image is needed." >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-            fi
-            echo "::error::No successful, retained fast-CI Release artifact matches this exact source SHA."
-            exit 1
-          fi
-
-          echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
-          echo "should_build=true" >> "$GITHUB_OUTPUT"
-          echo "Building images for current master $source_sha with its verified exact-source Release artifact." \
-            >> "$GITHUB_STEP_SUMMARY"
+          test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
+          python3 scripts/release/beta_release_source.py
 
   build-and-push:
     needs: resolve-source
-    if: ${{ needs.resolve-source.outputs.should_build == 'true' }}
+    if: ${{ needs.resolve-source.outputs.mode == 'build' }}
     name: Build and publish private linux/amd64 image (${{ matrix.name }})
     runs-on: ubuntu-24.04
     # The migration image builds the startup host and then publishes an EF bundle.
@@ -156,6 +108,7 @@ jobs:
           persist-credentials: false
 
       - name: Add temporary swap for image compilation
+        if: ${{ matrix.key != 'worker' }}
         run: |
           set -euo pipefail
           # Cold image builds can exceed runner RAM, including the API compile.
@@ -335,7 +288,7 @@ jobs:
   summarize:
     name: Summarize image references
     needs: [resolve-source, build-and-push]
-    if: ${{ always() && needs.resolve-source.outputs.should_build == 'true' && needs.build-and-push.result == 'success' }}
+    if: ${{ always() && needs.resolve-source.outputs.mode == 'build' && needs.build-and-push.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -426,3 +379,64 @@ jobs:
         run: |
           jq -r '"Source commit: `\(.sourceSha)`\n\nImmutable GHCR image references:\n" + ([.images[] | "- `\(.immutableReference)`"] | join("\n"))' \
             "$RUNNER_TEMP/hostinger-image-manifest.json" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-beta:
+    name: Deploy or verify the enrolled Hostinger beta
+    needs: [resolve-source, summarize]
+    if: >-
+      ${{ always() && needs.resolve-source.result == 'success' &&
+          (needs.resolve-source.outputs.mode == 'reuse' ||
+           needs.resolve-source.outputs.mode == 'probe' ||
+           (needs.resolve-source.outputs.mode == 'build' && needs.summarize.result == 'success')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    environment: hostinger-production-beta
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out exact-source release helpers
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve-source.outputs.source_sha }}
+          persist-credentials: false
+
+      - name: Download previous verified image manifest
+        if: ${{ needs.resolve-source.outputs.mode == 'reuse' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.resolve-source.outputs.manifest_id }}
+          path: ${{ runner.temp }}/beta-manifest
+          run-id: ${{ needs.resolve-source.outputs.image_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Download this run's image manifest
+        if: ${{ needs.resolve-source.outputs.mode == 'build' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: hostinger-image-manifest-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/beta-manifest
+
+      - name: Request verified beta rollout over pinned SSH
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.resolve-source.outputs.source_sha }}
+          RUNTIME_INPUTS: ${{ needs.resolve-source.outputs.runtime_inputs }}
+          CI_RUN_ID: ${{ needs.resolve-source.outputs.ci_run_id }}
+          RELEASE_MODE: ${{ needs.resolve-source.outputs.mode }}
+          IMAGE_RUN_ID: ${{ needs.resolve-source.outputs.image_run_id || github.run_id }}
+          IMAGE_RUN_ATTEMPT: ${{ needs.resolve-source.outputs.image_run_attempt || github.run_attempt }}
+          BETA_HOLD: ${{ vars.AUDITSPHERE_BETA_HOLD }}
+          BETA_DEPLOY_KEY: ${{ secrets.AUDITSPHERE_BETA_DEPLOY_KEY }}
+          BETA_KNOWN_HOSTS: ${{ vars.AUDITSPHERE_BETA_KNOWN_HOSTS }}
+        run: bash scripts/release/request_hostinger_beta.sh
+
+      - name: Retain verified beta receipt
+        if: ${{ hashFiles('.beta-release-receipt.json') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hostinger-beta-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .beta-release-receipt.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90

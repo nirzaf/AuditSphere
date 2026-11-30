@@ -1,5 +1,7 @@
 # Production Configuration Guide
 
+This page governs retained-data and real production operation. For the enrolled disposable GBS beta, follow the [approved unattended beta policy](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy). Production approval and recovery requirements on this page do not gate beta software rollout.
+
 AuditSphereOps uses Microsoft Entra ID for staff identity, local database grants for application authorization, and selected-resource SharePoint Online/Graph access for approved document storage.
 
 This Wiki is the primary source for deployment guidance. Update it when the implementation, approved topology, or operational procedure changes; do not rely on a copied Google Doc as the current runbook.

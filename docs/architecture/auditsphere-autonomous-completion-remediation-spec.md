@@ -94,6 +94,8 @@ For this completion assignment, proceed without asking the owner to review each 
 | Unknown provider effect | Read/reconcile the original operation. A new request ID, another app, a browser click or a changed transport must not cause a second unverified effect. |
 | A permissions dialog imposed by Codex, an organization or the OS | Respect it. Preconfiguration may reduce prompts where permitted; a Markdown file cannot override managed policy or OS permissions. |
 
+The [approved Hostinger beta policy](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy) governs beta software rollout. An implementation request authorizes direct-to-master verification, commit, push and the unattended beta release. Monitor its exact run until the runtime is healthy at the verified source or the runtime-equivalent no-op is verified. Compare stage timings and apply evidence-backed acceleration. Nightly/manual full verification and real production acceptance are separate evidence. References below to protected recovery and production release apply to retained data or separately authorized production.
+
 No repeated approval request is permitted for a choice already resolved by an applicable approved ADR. First search the current decision register and protected deployment record. Ask only for a truly missing external fact, consolidate the request once, and continue all independent work.
 
 ## 1.3 Code review versus professional review

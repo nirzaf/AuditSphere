@@ -31,6 +31,9 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         if raw_path in PG19_PREFLIGHT_PATHS:
             has_pg19_preflight = True
             continue
+        # API publication includes the task cards as runtime content.
+        if raw_path.startswith("docs/task_breakdown/tasks/"):
+            return "application-paths"
         docs_markdown = path.suffix.lower() == ".md" and (
             raw_path.startswith("docs/") or path.parts[:2] == ("infra", "hostinger-acceptance")
         )
@@ -46,13 +49,27 @@ def requires_application_checks(paths: list[str]) -> bool:
     return classify_paths(paths) == "application-paths"
 
 
-def _set_output(full_build: bool, reason: str) -> None:
+def requires_integrity_checks(paths: list[str]) -> bool:
+    """Run a small PostgreSQL denial cohort for changed trust or ledger boundaries."""
+    prefixes = (
+        "src/AuditSphereOps.Application/Authorization/", "src/AuditSphereOps.Domain/Security/",
+        "src/AuditSphereOps.Api/Authentication/", "src/AuditSphereOps.Api/HttpBoundary/",
+        "src/AuditSphereOps.Application/Accounting/", "src/AuditSphereOps.Domain/Accounting/",
+        "src/AuditSphereOps.Application/Practice/Ledger", "src/AuditSphereOps.Domain/Practice/FirmLedger",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/",
+    )
+    markers = ("Authorization", "TrustedActorResolver", "DbContext.Security", "UiEndpoints.Finance")
+    return not paths or any(path.startswith(prefixes) or any(marker in path for marker in markers) for path in paths)
+
+
+def _set_output(full_build: bool, reason: str, integrity_checks: bool = True) -> None:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if not output_path:
         raise RuntimeError("GITHUB_OUTPUT is required")
     with open(output_path, "a", encoding="utf-8") as output:
         output.write(f"full_build={'true' if full_build else 'false'}\n")
         output.write(f"classification={reason}\n")
+        output.write(f"integrity_checks={'true' if integrity_checks else 'false'}\n")
 
 
 def main() -> int:
@@ -104,7 +121,7 @@ def main() -> int:
     preflight_files_present = all(path.is_file() for path in map(Path, PG19_PREFLIGHT_PATHS))
     reason = classify_paths(paths, preflight_files_present=preflight_files_present)
     full_build = reason == "application-paths"
-    _set_output(full_build, reason)
+    _set_output(full_build, reason, full_build and requires_integrity_checks(paths))
     print(f"CI classification: {reason}; changed paths: {len(paths)}.")
     if not paths:
         print("An empty diff fails closed to full application checks.")

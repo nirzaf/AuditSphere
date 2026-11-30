@@ -1,5 +1,7 @@
 # Production Readiness Checklist
 
+This page governs retained-data and real production operation. For the enrolled disposable GBS beta, follow the [approved unattended beta policy](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy). Production approval and recovery requirements on this page do not gate beta software rollout.
+
 Use this checklist in order. Mark an item complete only with observed evidence for the exact release, deployment epoch, identity, resource binding, and configuration revision. Local tests and screenshots of configuration are not live provider acceptance.
 
 ## 1. Source and deployment

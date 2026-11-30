@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Resolve the public-beta lane against trusted GitHub runs and immutable source."""
+
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import time
+import zipfile
+
+from ci_build_artifact import find_fast_build_artifact
+from ci_change_scope import classify_paths
+
+REPO = "nirzaf/AuditSphere"
+CI = "ci.yml"
+IMAGES = "hostinger-acceptance-images.yml"
+SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def api(path):
+    return json.loads(subprocess.check_output(["gh", "api", f"repos/{REPO}/{path}"]))
+
+
+def master():
+    return api("branches/master")["commit"]["sha"]
+
+
+def runs(workflow, sha):
+    query = f"actions/workflows/{workflow}/runs?branch=master&head_sha={sha}&per_page=30"
+    return [
+        run for run in api(query)["workflow_runs"]
+        if run["head_sha"] == sha and run["head_branch"] == "master"
+        and run["head_repository"]["full_name"] == REPO
+        and run["repository"]["full_name"] == REPO
+        and run["event"] in {"push", "workflow_dispatch", "workflow_run"}
+    ]
+
+
+def artifact(run, name):
+    match = [
+        item for item in api(f"actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
+        if item["name"] == name and not item["expired"] and 0 < item["size_in_bytes"] <= 65536
+    ]
+    if len(match) > 1:
+        raise ValueError("duplicate exact-run artifact")
+    return match[0]["id"] if match else None
+
+
+def previous_runtime_matches(inputs):
+    query = f"actions/workflows/{IMAGES}/runs?branch=master&status=success&per_page=20"
+    for run in api(query)["workflow_runs"]:
+        if (run["head_repository"]["full_name"] != REPO or run["repository"]["full_name"] != REPO
+                or run["event"] not in {"workflow_run", "workflow_dispatch"}):
+            continue
+        artifact_id = artifact(run, f"hostinger-beta-receipt-{run['id']}-{run['run_attempt']}")
+        if artifact_id is None:
+            continue
+        archive = subprocess.check_output(["gh", "api", f"repos/{REPO}/actions/artifacts/{artifact_id}/zip"])
+        with zipfile.ZipFile(io.BytesIO(archive)) as contents:
+            if contents.namelist() != [".beta-release-receipt.json"]:
+                raise ValueError("unexpected beta receipt archive")
+            with contents.open(".beta-release-receipt.json") as handle:
+                payload = handle.read(65537)
+            if len(payload) > 65536:
+                raise ValueError("beta receipt exceeds limit")
+        receipt = json.loads(payload)
+        if receipt.get("status") not in {"DEPLOYED", "VERIFIED_NO_OP"}:
+            continue
+        return receipt.get("runtimeInputs") == inputs
+    return False
+
+
+def fingerprint(sha):
+    tree = subprocess.check_output(["git", "ls-tree", "-rz", sha])
+    digest = hashlib.sha256()
+    for entry in tree.split(b"\0"):
+        if not entry:
+            continue
+        path = entry.split(b"\t", 1)[1].decode()
+        if classify_paths([path]) != "docs-content-only" and path not in {"AGENTS.md", "README.md"}:
+            digest.update(entry + b"\0")
+    return digest.hexdigest()
+
+
+def emit(**values):
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+        for key, value in values.items():
+            print(f"{key}={value}", file=output)
+
+
+def resolve():
+    sha = os.environ["SOURCE_SHA"]
+    if not SHA.fullmatch(sha) or os.environ["GITHUB_REPOSITORY"] != REPO:
+        raise ValueError("invalid beta source")
+    if os.environ["GITHUB_REF"] != "refs/heads/master":
+        raise ValueError("beta requires the trusted master ref")
+    if master() != sha:
+        emit(mode="superseded")
+        return
+    if os.environ.get("BETA_HOLD", "").lower() == "true":
+        emit(mode="held")
+        return
+    inputs = fingerprint(sha)
+    emit(source_sha=sha, runtime_inputs=inputs)
+
+    dispatched = False
+    deadline = time.monotonic() + 5400
+    while time.monotonic() < deadline:
+        if master() != sha:
+            emit(mode="superseded")
+            return
+        ci_runs = [run for run in runs(CI, sha) if run["event"] in {"push", "workflow_dispatch"}]
+        active = [run for run in ci_runs if run["status"] != "completed"]
+        success = next((run for run in ci_runs if run["conclusion"] == "success"), None)
+        if success is not None:
+            emit(ci_run_id=success["id"])
+            # A prior rollout may fail after publication. Its successfully assembled
+            # exact-attempt image manifest remains valid for a deployment retry.
+            for run in runs(IMAGES, sha):
+                name = f"hostinger-image-manifest-{run['id']}-{run['run_attempt']}"
+                manifest = artifact(run, name)
+                if manifest is not None:
+                    emit(mode="reuse", manifest_id=manifest,
+                         image_run_id=run["id"], image_run_attempt=run["run_attempt"])
+                    return
+            build = find_fast_build_artifact(
+                api_url="https://api.github.com", token=os.environ["GH_TOKEN"],
+                repository=REPO, branch="master", source_sha=sha,
+            )
+            if build["available"]:
+                emit(mode="build", run_id=build["runId"], run_attempt=build["runAttempt"],
+                     artifact_name=build["artifactName"])
+                return
+            jobs = api(f"actions/runs/{success['id']}/attempts/{success['run_attempt']}/jobs?per_page=100")
+            if (not dispatched and not active
+                    and any(job["name"] == "Build · .NET Release outputs"
+                            and job["conclusion"] == "skipped" for job in jobs["jobs"])
+                    and previous_runtime_matches(inputs)):
+                emit(mode="probe")
+                return
+        if active:
+            time.sleep(20)
+            continue
+        if ci_runs and success is None:
+            raise ValueError("exact-source fast CI failed; repair the failed job before rollout")
+        if dispatched:
+            time.sleep(15)
+            continue
+        subprocess.run(["gh", "workflow", "run", CI, "--repo", REPO, "--ref", "master"], check=True)
+        dispatched = True
+        time.sleep(10)
+    raise TimeoutError("timed out awaiting exact-source CI outputs")
+
+
+if __name__ == "__main__":
+    resolve()

@@ -1,0 +1,171 @@
+"""Regression gates for beta release identity, recovery and evidence."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import beta_release_source as source
+import ci_change_scope
+import deploy_hostinger_beta as deploy
+from hostinger_image_manifest import create_image_record
+
+SHA = "a" * 40
+INPUTS = "b" * 64
+REFS = {name: f"image:{name}" for name in ("api", "worker", "migrations")}
+
+
+def release_request():
+    records = {
+        name: create_image_record(metadata={"containerimage.digest": "sha256:" + INPUTS},
+                                  image_key=name, repository=source.REPO, source_sha=SHA,
+                                  run_id=12, attempt=1)
+        for name in REFS
+    }
+    manifest = {key: records["api"][key] for key in (
+        "schemaVersion", "repository", "workflow", "workflowRunId", "workflowRunAttempt", "sourceSha", "platform",
+    )}
+    manifest["images"] = records
+    return {"sourceSha": SHA, "runtimeInputs": INPUTS, "runId": 23, "runAttempt": 1, "ciRunId": 3,
+            "imageRunId": 12, "imageRunAttempt": 1, "manifest": manifest,
+            "requestedAt": "2026-11-30T01:02:03Z", "fullVerification": "PENDING"}
+
+
+class ReleaseIdentityTests(unittest.TestCase):
+    def test_full_regression_pending_does_not_invalidate_exact_images(self):
+        _, images = deploy.request(json.dumps(release_request()).encode())
+        self.assertTrue(all(value.endswith("@" + "sha256:" + INPUTS) for value in images.values()))
+
+    def test_wrong_source_or_unpinned_image_or_run_is_refused(self):
+        for field, value in (("sourceSha", "f" * 40), ("imageRunId", 24), ("runId", True)):
+            data = release_request()
+            data[field] = value
+            with self.subTest(field=field), self.assertRaises((deploy.Refused, ValueError)):
+                deploy.request(json.dumps(data).encode())
+        data = release_request()
+        data["manifest"]["images"]["api"]["immutableReference"] = "some/other:latest"
+        with self.assertRaises(ValueError):
+            deploy.request(json.dumps(data).encode())
+
+    def test_bundle_task_card_is_runtime_input(self):
+        self.assertTrue(ci_change_scope.requires_application_checks(["docs/task_breakdown/tasks/x.md"]))
+        self.assertFalse(ci_change_scope.requires_application_checks(["docs/operations/guide.md"]))
+
+    def test_integrity_cohort_only_skips_known_off_boundary_changes(self):
+        for path in ("src/AuditSphereOps.Api/Authentication/TrustedActorResolver.cs",
+                     "src/AuditSphereOps.Application/Practice/LedgerService.cs",
+                     "src/AuditSphereOps.Infrastructure/Persistence/Migrations/New.cs"):
+            with self.subTest(path=path):
+                self.assertTrue(ci_change_scope.requires_integrity_checks([path]))
+        self.assertTrue(ci_change_scope.requires_integrity_checks([]))
+        self.assertFalse(ci_change_scope.requires_integrity_checks(["scripts/release/deploy_hostinger_beta.py"]))
+
+    def test_no_op_cannot_claim_assets_from_another_digest(self):
+        state = {"sha": SHA, "runtimeInputs": INPUTS, "images": REFS, "volume": deploy.BASE_VOLUME,
+                 "migration": {"status": "APPLIED"}, "reset": False}
+        data = release_request()
+        data["sourceSha"] = "c" * 40
+        receipt = deploy.receipt(data, state, "VERIFIED_NO_OP", 1.0)
+        self.assertEqual(receipt["deployedSha"], SHA)
+        self.assertNotEqual(receipt["requestedSha"], receipt["deployedSha"])
+
+    def test_retained_data_volume_refused_before_docker(self):
+        with patch.object(deploy, "inspect") as inspect:
+            with self.assertRaises(deploy.Refused):
+                deploy.volume_path("auditsphere-acceptance_postgres_data")
+            inspect.assert_not_called()
+
+    def test_expected_health_does_not_mask_wrong_image_or_missing_worker(self):
+        services = "\n".join((*deploy.CORES, "db"))
+        with patch.object(deploy, "output", return_value=services) as command, patch.object(
+            deploy, "inspect", return_value={"State": {"Running": True, "Restarting": False}, "Image": "other"}
+        ):
+            with self.assertRaisesRegex(deploy.Refused, "wrong image"):
+                deploy.verify_runtime({"api": "expected"})
+            self.assertEqual(command.call_count, 1)
+            command.return_value = "db\napi"
+            with self.assertRaisesRegex(deploy.Refused, "missing a core"):
+                deploy.verify_runtime({"api": "expected"})
+
+    def test_reset_needs_bound_bootstrap_and_proven_conflicting_data(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(deploy, "db_query", return_value="t") as query:
+            log = Path(root) / "migration.log"
+            log.write_text("23514: violation of ck_client_accounting_profile_values")
+            config = {"services": {"api": {"environment": {}}}}
+            self.assertFalse(deploy.expected_reset_failure(log, config))
+            query.assert_not_called()
+            env = config["services"]["api"]["environment"]
+            env.update({"Setup__InitialAdministratorTenantId": "11111111-1111-4111-8111-111111111111",
+                        "Identity__TenantId": "11111111-1111-4111-8111-111111111111", "Setup__InitialAdministratorObjectId": "22222222-2222-4222-8222-222222222222",
+                        "Setup__BootstrapProofHash": "c" * 64})
+            self.assertTrue(deploy.expected_reset_failure(log, config))
+            query.return_value = "f"
+            self.assertFalse(deploy.expected_reset_failure(log, config))
+            log.write_text("connection refused")
+            self.assertFalse(deploy.expected_reset_failure(log, config))
+
+
+class ResolverTests(unittest.TestCase):
+    def setUp(self):
+        environment = {
+            "SOURCE_SHA": SHA, "GITHUB_REPOSITORY": source.REPO, "GITHUB_REF": "refs/heads/master",
+            "GH_TOKEN": "test", "BETA_HOLD": "false",
+        }
+        self.enterContext(patch.dict(os.environ, environment, clear=True))
+        self.enterContext(patch.object(source, "master", return_value=SHA))
+        self.enterContext(patch.object(source, "fingerprint", return_value=INPUTS))
+        self.emit = self.enterContext(patch.object(source, "emit"))
+
+    def test_hold_and_superseded_skip_ci(self):
+        with patch.object(source, "runs") as runs:
+            os.environ["BETA_HOLD"] = "true"
+            source.resolve()
+            self.emit.assert_called_once_with(mode="held")
+            self.emit.reset_mock()
+            source.master.return_value = "c" * 40
+            source.resolve()
+            self.emit.assert_called_once_with(mode="superseded")
+            runs.assert_not_called()
+
+    def test_existing_exact_manifest_skips_image_rebuild(self):
+        ci = {"id": 10, "status": "completed", "conclusion": "success", "event": "push"}
+        with patch.object(source, "runs", side_effect=[[ci], [{"id": 13, "run_attempt": 2}]]), patch.object(
+            source, "artifact", return_value=15
+        ), patch.object(source, "find_fast_build_artifact") as finder:
+            source.resolve()
+            finder.assert_not_called()
+            self.emit.assert_called_with(mode="reuse", manifest_id=15, image_run_id=13, image_run_attempt=2)
+
+    def test_missing_ci_is_dispatched_once_and_exact_evidence_is_joined(self):
+        ci = {"id": 10, "status": "completed", "conclusion": "success", "event": "workflow_dispatch"}
+        build = {"available": True, "runId": 10, "runAttempt": 1, "artifactName": "ci-build"}
+        with patch.object(source, "runs", side_effect=[[], [ci], []]), patch.object(
+            source, "find_fast_build_artifact", return_value=build
+        ), patch.object(source.time, "sleep"), patch.object(subprocess, "run") as command:
+            source.resolve()
+            command.assert_called_once_with(
+                ["gh", "workflow", "run", source.CI, "--repo", source.REPO, "--ref", "master"], check=True)
+            self.emit.assert_called_with(mode="build", run_id=10, run_attempt=1, artifact_name="ci-build")
+
+    def test_failed_ci_stops_before_release(self):
+        ci = {"id": 10, "status": "completed", "conclusion": "failure", "event": "push"}
+        with patch.object(source, "runs", return_value=[ci]):
+            with self.assertRaisesRegex(ValueError, "fast CI failed"):
+                source.resolve()
+
+    def test_docs_with_verified_equivalence_go_to_live_probe(self):
+        ci = {"id": 10, "status": "completed", "conclusion": "success", "event": "push", "run_attempt": 1}
+        checks = {"jobs": [{"name": "Build · .NET Release outputs", "conclusion": "skipped"}]}
+        with patch.object(source, "runs", side_effect=[[ci], []]), patch.object(
+            source, "find_fast_build_artifact", return_value={"available": False}
+        ), patch.object(source, "api", return_value=checks), patch.object(
+            source, "previous_runtime_matches", return_value=True
+        ):
+            source.resolve()
+            self.emit.assert_called_with(mode="probe")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,6 +6,10 @@ This Wiki is the operational entry point for the self-hosted AuditSphereOps depl
 
 This Wiki is the primary source for deployment-guidance documentation. Update these pages first; Google Docs and other copied guides are non-authoritative convenience copies and may be stale.
 
+## Release lanes
+
+The [enrolled Hostinger GBS beta release lane](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy) deploys trusted completed master changes automatically. Its job verifies exact-source evidence and observed runtime health. Use the pages below for protected retained-data/production procedures and the applicable external/provider requirements.
+
 ## Pages
 
 - [Development Tenant and Local Verification](auditsphere-m365-development-verification-historical.md) — non-production Entra sign-in, scoped synthetic fixtures, and local capacity evidence
