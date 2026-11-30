@@ -27,7 +27,7 @@ describe('native evidence action review and receipt recovery',()=>{
     {provide:ActivatedRoute,useValue:{paramMap:params}}]});http=TestBed.inject(HttpTestingController);TestBed.inject(SessionService).current.set({userId:actor,firmId:id,generation:'1',staff:true});});
   afterEach(()=>{try{http.verify({ignoreCancelled:true});}finally{TestBed.resetTestingModule();sessionStorage.clear();}});
   async function open(s:object=state){const f=TestBed.createComponent(EvidenceActions);f.detectChanges();TestBed.tick();http.expectOne(root+'?page=0').flush(view);http.expectOne(root+'/actions?page=0').flush(s);
-    await f.whenStable();TestBed.tick();http.expectOne(root+'/procedure-results?page=0').flush({kind:'ECL',evidenceId:id,reviewBasis:view.reviewBasis,page:0,count:1,hasMore:false,rows:[candidate]});TestBed.tick();return {f,c:f.componentInstance};}
+    f.detectChanges();TestBed.tick();http.expectOne(root+'/procedure-results?page=0').flush({kind:'ECL',evidenceId:id,reviewBasis:view.reviewBasis,page:0,count:1,hasMore:false,rows:[candidate]});TestBed.tick();return {f,c:f.componentInstance};}
   async function prepare(c:EvidenceActions){c.model.set({...fields});TestBed.tick();const pending=c.prepare();http.expectOne(root+'/preview').flush({value:preview});await pending;TestBed.tick();}
   it('requires a current preview and new assent, and sends one exact request',async()=>{
     const {c}=await open();await c.execute();http.expectNone(root+'/actions');await prepare(c);await c.execute();http.expectNone(root+'/actions');c.reviewed.set(true);
