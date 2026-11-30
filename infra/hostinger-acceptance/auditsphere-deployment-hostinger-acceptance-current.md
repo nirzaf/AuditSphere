@@ -38,6 +38,10 @@ Install the checked-in `deploy_hostinger_beta.py` and `hostinger_image_manifest.
 
 The helper checks current master before changing the target, verifies the enrolled live cluster and mounts, pulls missing digests before stopping services, and clones only the dedicated PG19 volume when a migration bundle changes. It migrates the candidate copy while preserving the predecessor volume, the installed proxy, protected configuration and unrelated mutable volumes. It restores the predecessor image and database on a failed rollout. The narrowly recognized fiscal-calendar data incompatibility can select a new empty beta volume only when the deployed configuration binds an authorized bootstrap administrator and the copied data confirms the diagnosed violation. Other migration errors fail closed for repair. Leave all external-effect workers inactive. Keep an explicit record of any beta reset or volume switch.
 
+### API image build
+
+Fast CI retains its verified Linux API publication with the Angular browser assets already included. The beta image job checks the successful master run, exact SHA and attempt, and the GitHub artifact SHA-256 before packaging those bytes in the Docker runtime stage. A missing or rejected publication falls back to the source build. The image manifest and live rollout checks apply to either path.
+
 ### Timing baseline
 
 The last directly comparable pre-lane run measured about 30 minutes from fast CI creation to completion, with 26 minutes 40 seconds in the .NET Release producer. Image publication followed in about four minutes, with API and migration jobs taking around 80 seconds and the worker job taking 2 minutes 42 seconds. These are observed durations for the 29 November 2026 exact-source runs and omit any target rollout. Measure the new lane separately. Existing bounded compiler settings and all essential checks remain in place. The lane eliminates rebuilds for verified exact-source retries and skips the compile swap setup for the prebuilt worker path. See [fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46289517182) and [image publication](https://github.com/nirzaf/AuditSphere/actions/runs/46292302377).

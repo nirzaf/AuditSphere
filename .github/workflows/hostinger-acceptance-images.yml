@@ -111,8 +111,26 @@ jobs:
           ref: ${{ needs.resolve-source.outputs.source_sha }}
           persist-credentials: false
 
+      - name: Stage verified exact-source API publication
+        id: stage-api
+        if: ${{ matrix.key == 'api' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.resolve-source.outputs.source_sha }}
+          CI_RUN_ID: ${{ needs.resolve-source.outputs.ci_run_id }}
+        run: |
+          set -euo pipefail
+          staged="$(mktemp -d "$RUNNER_TEMP/api-publish.XXXXXXXX")"
+          if python3 scripts/release/stage_api_publish.py "$GITHUB_REPOSITORY" "$SOURCE_SHA" \
+            "$CI_RUN_ID" "$RUNNER_TEMP" "$staged"; then
+            mv -- "$staged" release-assets/api-publish
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'API publication could not be reused. Building from source.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Add temporary swap for image compilation
-        if: ${{ matrix.key != 'worker' }}
+        if: ${{ matrix.key != 'worker' && steps.stage-api.outputs.available != 'true' }}
         run: |
           set -euo pipefail
           # Cold image builds can exceed runner RAM, including the API compile.
@@ -131,7 +149,7 @@ jobs:
 
       - name: Find optional retained Angular artifact for this exact source SHA
         id: find-angular
-        if: ${{ matrix.name == 'API' }}
+        if: ${{ matrix.name == 'API' && steps.stage-api.outputs.available != 'true' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -148,7 +166,7 @@ jobs:
 
       - name: Download exact-source Angular bundle when retained
         id: download-angular
-        if: ${{ matrix.name == 'API' && steps.find-angular.outputs.run_id != '' }}
+        if: ${{ matrix.name == 'API' && steps.stage-api.outputs.available != 'true' && steps.find-angular.outputs.run_id != '' }}
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -217,12 +235,12 @@ jobs:
             >> "$GITHUB_STEP_SUMMARY"
 
       - name: Discard incomplete optional bundle download
-        if: ${{ matrix.name == 'API' && steps.download-angular.outcome == 'failure' }}
+        if: ${{ matrix.name == 'API' && steps.stage-api.outputs.available != 'true' && steps.download-angular.outcome == 'failure' }}
         run: rm -rf -- "$RUNNER_TEMP/release-angular-ui"
 
       - name: Prepare verified Angular bundle or Dockerfile source-build fallback
         id: prepare-angular
-        if: ${{ matrix.name == 'API' }}
+        if: ${{ matrix.name == 'API' && steps.stage-api.outputs.available != 'true' }}
         run: |
           set -euo pipefail
           python3 scripts/release/ci_build_artifact.py prepare-angular-context \
@@ -250,11 +268,12 @@ jobs:
 
       - name: Build and push image
         env:
+          USE_API_PUBLISH: ${{ matrix.key == 'api' && steps.stage-api.outputs.available == 'true' }}
           IMAGE_KEY: ${{ matrix.key }}
           IMAGE_NAME: ${{ matrix.image }}
           DOCKERFILE: ${{ matrix.dockerfile }}
           SOURCE_SHA: ${{ needs.resolve-source.outputs.source_sha }}
-          USE_PREBUILT_ANGULAR: ${{ matrix.name == 'API' && steps.prepare-angular.outputs.available == 'true' }}
+          USE_PREBUILT_ANGULAR: ${{ matrix.name == 'API' && steps.stage-api.outputs.available != 'true' && steps.prepare-angular.outputs.available == 'true' }}
           USE_PREBUILT_RELEASE: ${{ matrix.key == 'worker' }}
           WORKER_RELEASE_BUILD_SHA256: ${{ steps.prepare-worker.outputs.sha256 }}
         run: |
@@ -262,8 +281,12 @@ jobs:
           metadata_file="$RUNNER_TEMP/buildx-metadata.json"
           record_dir="$RUNNER_TEMP/hostinger-image-records"
           mkdir -p "$record_dir"
+          target=()
+          if [[ "$USE_API_PUBLISH" == true ]]; then
+            target=(--target api-artifact)
+          fi
           bash scripts/diagnostics/image-build-memory.sh buildx_buildkit_hostinger-acceptance0 -- \
-            docker buildx build --platform linux/amd64 --push \
+            docker buildx build --platform linux/amd64 --push "${target[@]}" \
             --cache-from "type=registry,ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}:buildcache" \
             --cache-to "type=registry,ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}:buildcache,mode=max" \
             --tag "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}:${SOURCE_SHA}" \

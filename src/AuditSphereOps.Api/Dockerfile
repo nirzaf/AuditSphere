@@ -48,10 +48,8 @@ RUN DOTNET_gcServer=0 DOTNET_GCConserveMemory=9 dotnet publish src/AuditSphereOp
   -p:RunAnalyzers=false -p:DebugType=None -p:DebugSymbols=false \
   && test -f /out/AuditSphereOps.Api.dll
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime-base
 WORKDIR /app
-COPY --from=api /out/ .
-COPY --from=api /ui-assets/ ./ui/
 RUN mkdir -p /app/data-protection-home /var/lib/auditsphere/pbc-staging /var/lib/auditsphere/release-checkpoints \
   && chown -R $APP_UID:$APP_UID /app/data-protection-home /var/lib/auditsphere
 ENV ASPNETCORE_URLS=http://+:8080 \
@@ -59,3 +57,12 @@ ENV ASPNETCORE_URLS=http://+:8080 \
 # The aspnet image ships a non-root user; the host binds 8080 and writes nothing outside mounted volumes.
 USER $APP_UID
 ENTRYPOINT ["dotnet", "AuditSphereOps.Api.dll"]
+
+# This target needs only the exact-source standalone API publish output.
+FROM runtime-base AS api-artifact
+COPY release-assets/api-publish/ /app/
+
+# Default target for a normal source build, or when the CI artifact is unavailable.
+FROM runtime-base AS runtime
+COPY --from=api /out/ /app/
+COPY --from=api /ui-assets/ /app/ui/
