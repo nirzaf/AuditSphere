@@ -3,9 +3,9 @@
 set -euo pipefail
 umask 077
 [[ "$GITHUB_REPOSITORY" == nirzaf/AuditSphere && "$GITHUB_REF" == refs/heads/master ]]
-[[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
 transport_check=${BETA_TRANSPORT_CHECK:-false}
 if [[ "$transport_check" != true ]]; then
+  [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
   if [[ "${BETA_HOLD,,}" == true ]]; then
     echo 'Beta deployment is held.' >> "$GITHUB_STEP_SUMMARY"
     exit 0

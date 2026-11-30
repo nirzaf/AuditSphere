@@ -33,6 +33,19 @@ def release_request():
             "requestedAt": "2026-11-30T01:02:03Z", "fullVerification": "PENDING"}
 
 
+class TransportDispatchTests(unittest.TestCase):
+    def test_probe_requires_credentials_without_resolving_release_source(self):
+        script = Path(__file__).with_name("request_hostinger_beta.sh")
+        result = subprocess.run(
+            ["bash", str(script)], capture_output=True, text=True, check=False,
+            env={"PATH": os.environ["PATH"], "GITHUB_REPOSITORY": "nirzaf/AuditSphere",
+                 "GITHUB_REF": "refs/heads/master", "BETA_TRANSPORT_CHECK": "true"},
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("BLOCKED_EXTERNAL", result.stdout)
+        self.assertEqual(result.stderr, "")
+
+
 class ReleaseIdentityTests(unittest.TestCase):
     def test_full_regression_pending_does_not_invalidate_exact_images(self):
         _, images = deploy.request(json.dumps(release_request()).encode())
