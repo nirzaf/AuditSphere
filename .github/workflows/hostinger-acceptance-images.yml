@@ -11,12 +11,16 @@ on:
         description: Exact current master commit SHA (defaults to master)
         required: false
         type: string
+      transport_check:
+        description: Test Cloudflare Access and SSH without deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: hostinger-acceptance-images-master
+  group: ${{ inputs.transport_check && 'hostinger-beta-transport-check' || 'hostinger-acceptance-images-master' }}
   # Never cancel a source-bound image publication after it has started.
   cancel-in-progress: false
 
@@ -27,7 +31,7 @@ jobs:
       ${{
         github.repository == 'nirzaf/AuditSphere' &&
         github.ref == 'refs/heads/master' &&
-        (github.event_name == 'workflow_dispatch' ||
+        ((github.event_name == 'workflow_dispatch' && !inputs.transport_check) ||
          (github.event_name == 'workflow_run' &&
           github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.event == 'push' &&
@@ -417,7 +421,7 @@ jobs:
           name: hostinger-image-manifest-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/beta-manifest
 
-      - name: Request verified beta rollout over pinned SSH
+      - name: Request verified beta rollout over Cloudflare Access and pinned SSH
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.resolve-source.outputs.source_sha }}
@@ -429,6 +433,8 @@ jobs:
           BETA_HOLD: ${{ vars.AUDITSPHERE_BETA_HOLD }}
           BETA_DEPLOY_KEY: ${{ secrets.AUDITSPHERE_BETA_DEPLOY_KEY }}
           BETA_KNOWN_HOSTS: ${{ vars.AUDITSPHERE_BETA_KNOWN_HOSTS }}
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.AUDITSPHERE_ACCESS_CLIENT_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.AUDITSPHERE_ACCESS_CLIENT_SECRET }}
         run: bash scripts/release/request_hostinger_beta.sh
 
       - name: Retain verified beta receipt
@@ -440,3 +446,24 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 90
+
+  transport-check:
+    name: Verify restricted beta transport without deployment
+    if: ${{ github.repository == 'nirzaf/AuditSphere' && github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' && inputs.transport_check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: hostinger-production-beta
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Probe enrolled Hostinger beta through Access
+        env:
+          BETA_TRANSPORT_CHECK: 'true'
+          BETA_DEPLOY_KEY: ${{ secrets.AUDITSPHERE_BETA_DEPLOY_KEY }}
+          BETA_KNOWN_HOSTS: ${{ vars.AUDITSPHERE_BETA_KNOWN_HOSTS }}
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.AUDITSPHERE_ACCESS_CLIENT_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.AUDITSPHERE_ACCESS_CLIENT_SECRET }}
+        run: bash scripts/release/request_hostinger_beta.sh

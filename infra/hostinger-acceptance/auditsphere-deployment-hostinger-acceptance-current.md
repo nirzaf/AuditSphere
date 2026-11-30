@@ -22,7 +22,17 @@ The 30 November 2026 owner decision supersedes earlier software deployment appro
 
 ### Enrolled transport and recovery
 
-Use the `hostinger-production-beta` GitHub environment restricted to `master`. It has no required-reviewer rule or wait timer. Configure `AUDITSPHERE_BETA_KNOWN_HOSTS` from the independently pinned host key. The environment secret `AUDITSPHERE_BETA_DEPLOY_KEY` must be an authorized release identity dedicated to this beta. Never copy an administrator's key to Actions. The `auditsphere-beta-release` account requires a forced command with no shell, PTY, agent, port, X11 or user-rc forwarding. It invokes the installed root-owned release helper with a private release lock and a bounded JSON request. Give the account only a specific no-argument sudo rule for `/usr/bin/python3 -E -s /usr/local/lib/auditsphere-beta/deploy_hostinger_beta.py`. Keep all helper files and the target record writable only by the host administrator. If the authorized scoped credential or forced-command access is absent, the deployment step reports `BLOCKED_EXTERNAL`.
+The production beta workflow reaches Hostinger through `beta-ssh.steaudit.com`. The dedicated Cloudflare Tunnel routes only to `ssh://127.0.0.1:2226`. The Access app uses a Service Auth policy scoped to the AuditSphere GitHub beta service token. GitHub stores that token as `AUDITSPHERE_ACCESS_CLIENT_ID` and `AUDITSPHERE_ACCESS_CLIENT_SECRET` in the master-only `hostinger-production-beta` environment. The separate `AUDITSPHERE_BETA_DEPLOY_KEY` authenticates the SSH account. The workflow downloads the SHA-256-pinned cloudflared build used by the Garrison deployment and verifies the Hostinger host key pinned under the Access hostname in `AUDITSPHERE_BETA_KNOWN_HOSTS`. Keep the administrator key and Garrison credentials outside this environment. The workflow has no direct SSH fallback.
+
+The [host configuration](beta-ssh/) supplies a loopback-only SSH daemon, the forced command, exact sudo rules, and the dedicated tunnel service. Install the SSH public key in root-owned `/etc/auditsphere-beta-ssh/authorized_keys` with the `restrict` option. Give the deployment account a root-owned empty home and no membership in privileged groups. The only accepted operations are the JSON rollout request on standard input and the read-only `probe` command. Install the tunnel credential as root-readable `/etc/auditsphere-beta-ssh/tunnel-token`. Test the SSH configuration and sudoers before starting the dedicated services. The existing administrative SSH service stays separate.
+
+Run a transport-only check without building or deploying:
+
+```bash
+gh workflow run hostinger-acceptance-images.yml --ref master -f transport_check=true
+```
+
+The probe checks the live enrolled target, denies unauthenticated Access and an unapproved SSH key, and verifies that the forced command rejects an arbitrary command. For transport rollback, set the beta deployment hold and stop the two dedicated units from the independently pinned administrative session. The application stack and its proxy do not depend on these units.
 
 Install the checked-in `deploy_hostinger_beta.py` and `hostinger_image_manifest.py` into the root-owned helper directory, and the target JSON into the stack's private release directory. Run the helper's administrative `--preflight` before the first request and after host-side configuration changes. Compare deployed helper hashes to the reviewed source. This bootstrap uses the existing pinned administrative path, separate from the workflow key. Verify the actual account restrictions and host pin before enabling unattended rollout.
 

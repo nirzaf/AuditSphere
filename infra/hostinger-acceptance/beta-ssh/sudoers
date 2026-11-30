@@ -1,0 +1,1 @@
+auditsphere-beta-release ALL=(root) NOPASSWD: /usr/bin/python3 -E -s /usr/local/lib/auditsphere-beta/deploy_hostinger_beta.py, /usr/bin/python3 -E -s /usr/local/lib/auditsphere-beta/deploy_hostinger_beta.py --preflight

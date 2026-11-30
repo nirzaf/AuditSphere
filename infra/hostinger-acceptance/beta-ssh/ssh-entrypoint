@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  '')
+    exec /usr/bin/sudo -n /usr/bin/python3 -E -s /usr/local/lib/auditsphere-beta/deploy_hostinger_beta.py
+    ;;
+  probe)
+    exec /usr/bin/sudo -n /usr/bin/python3 -E -s /usr/local/lib/auditsphere-beta/deploy_hostinger_beta.py --preflight
+    ;;
+  *)
+    echo 'Unsupported SSH command.' >&2
+    exit 64
+    ;;
+esac

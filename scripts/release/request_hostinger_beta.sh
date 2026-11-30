@@ -4,24 +4,58 @@ set -euo pipefail
 umask 077
 [[ "$GITHUB_REPOSITORY" == nirzaf/AuditSphere && "$GITHUB_REF" == refs/heads/master ]]
 [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-if [[ "${BETA_HOLD,,}" == true ]]; then
-  echo 'Beta deployment is held.' >> "$GITHUB_STEP_SUMMARY"
-  exit 0
+transport_check=${BETA_TRANSPORT_CHECK:-false}
+if [[ "$transport_check" != true ]]; then
+  if [[ "${BETA_HOLD,,}" == true ]]; then
+    echo 'Beta deployment is held.' >> "$GITHUB_STEP_SUMMARY"
+    exit 0
+  fi
+  if [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/master" --jq .commit.sha)" != "$SOURCE_SHA" ]]; then
+    echo 'A newer master superseded this beta rollout.' >> "$GITHUB_STEP_SUMMARY"
+    exit 0
+  fi
 fi
-if [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/master" --jq .commit.sha)" != "$SOURCE_SHA" ]]; then
-  echo 'A newer master superseded this beta rollout.' >> "$GITHUB_STEP_SUMMARY"
-  exit 0
-fi
-if [[ -z "${BETA_DEPLOY_KEY:-}" || -z "${BETA_KNOWN_HOSTS:-}" ]]; then
-  echo '::error::BLOCKED_EXTERNAL: hostinger-production-beta requires an enrolled forced-command SSH key and pinned host key.'
+if [[ -z "${BETA_DEPLOY_KEY:-}" || -z "${BETA_KNOWN_HOSTS:-}" ||
+      -z "${TUNNEL_SERVICE_TOKEN_ID:-}" || -z "${TUNNEL_SERVICE_TOKEN_SECRET:-}" ]]; then
+  echo '::error::BLOCKED_EXTERNAL: enroll the beta SSH key, pinned host key and Cloudflare Access service token.'
   exit 1
 fi
 work="$(mktemp -d)"
-trap 'rm -f "$work/identity" "$work/known_hosts" "$work/request.json"; rmdir "$work"' EXIT
+trap 'rm -f "$work/identity" "$work/known_hosts" "$work/request.json" "$work/cloudflared" "$work/wrong_key" "$work/wrong_key.pub"; rmdir "$work"' EXIT
 printf '%s\n' "$BETA_DEPLOY_KEY" > "$work/identity"
 printf '%s\n' "$BETA_KNOWN_HOSTS" > "$work/known_hosts"
 unset BETA_DEPLOY_KEY BETA_KNOWN_HOSTS
-ssh-keygen -F 72.62.252.165 -f "$work/known_hosts" >/dev/null
+host=beta-ssh.steaudit.com
+ssh-keygen -F "$host" -f "$work/known_hosts" >/dev/null
+version=2026.10.7
+checksum=1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872
+curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+  "https://github.com/cloudflare/cloudflared/releases/download/$version/cloudflared-linux-amd64" \
+  --output "$work/cloudflared"
+printf '%s  %s\n' "$checksum" "$work/cloudflared" | sha256sum --check --status
+chmod 0700 "$work/cloudflared"
+
+ssh_args=(-T -F /dev/null -i "$work/identity" -o BatchMode=yes -o IdentitiesOnly=yes
+  -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$work/known_hosts" -o GlobalKnownHostsFile=/dev/null
+  -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3
+  -o "ProxyCommand=$work/cloudflared access ssh --hostname %h" "auditsphere-beta-release@$host")
+if [[ "$transport_check" == true ]]; then
+  ssh "${ssh_args[@]}" probe
+  denied=$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' "https://$host")
+  [[ "$denied" == 403 ]]
+  status=0
+  ssh "${ssh_args[@]}" id || status=$?
+  [[ "$status" == 64 ]]
+  ssh-keygen -q -t ed25519 -N '' -f "$work/wrong_key"
+  # Swap the identity argument so the authorized key is never offered by this test.
+  wrong_args=("${ssh_args[@]}")
+  wrong_args[4]="$work/wrong_key"
+  status=0
+  denial=$(ssh "${wrong_args[@]}" probe 2>&1) || status=$?
+  [[ "$status" == 255 && "$denial" == *"Permission denied (publickey)"* ]]
+  echo 'Access without a token, an unapproved SSH key, and an arbitrary SSH command were refused.'
+  exit
+fi
 
 manifest="$RUNNER_TEMP/beta-manifest/hostinger-image-manifest.json"
 if [[ "$RELEASE_MODE" == probe ]]; then
@@ -51,10 +85,7 @@ jq -n --arg sha "$SOURCE_SHA" --arg inputs "$RUNTIME_INPUTS" --arg verification 
     imageRunAttempt:$imageAttempt,manifest:($manifest[0] // null),requestedAt:$requested,fullVerification:$verification}' > "$work/request.json"
 
 # A forced command ignores remote shell commands and accepts bounded JSON via stdin.
-ssh -T -i "$work/identity" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-  -o UserKnownHostsFile="$work/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10 \
-  -o ServerAliveInterval=15 -o ServerAliveCountMax=3 auditsphere-beta-release@72.62.252.165 \
-  < "$work/request.json" > .beta-release-receipt.json
+ssh "${ssh_args[@]}" < "$work/request.json" > .beta-release-receipt.json
 jq -e --arg sha "$SOURCE_SHA" --arg mode "$RELEASE_MODE" '
   .requestedSha == $sha and .target == "https://audit.steaudit.com" and
   .composeProject == "auditsphere-gbs-beta" and .internalHealth == "PASS" and

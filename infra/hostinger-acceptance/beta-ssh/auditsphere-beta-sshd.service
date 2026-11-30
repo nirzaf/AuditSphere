@@ -1,0 +1,11 @@
+[Unit]
+Description=Loopback-only AuditSphere beta deployment SSH
+After=network.target
+
+[Service]
+ExecStartPre=/usr/sbin/sshd -t -f /etc/auditsphere-beta-ssh/sshd.conf
+ExecStart=/usr/sbin/sshd -D -e -f /etc/auditsphere-beta-ssh/sshd.conf
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
