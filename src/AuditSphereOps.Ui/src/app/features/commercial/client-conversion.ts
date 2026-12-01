@@ -288,7 +288,7 @@ export class ClientConversion implements NavigationProtected {
   async execute() {
     const p = this.preview(),
       owner = this.owner();
-    if (!p || !this.reviewed || this.busy() || this.uncertain() || !this.state.data()?.canConvert)
+    if (!p?.existingClientId || !this.reviewed || this.busy() || this.uncertain() || !this.state.data()?.canConvert)
       return;
     const ref = { requestId: p.requestId, requestHash: p.requestHash };
     if (!this.drafts.save(this.scope(true), ref, pendingRequestReference, true)) {

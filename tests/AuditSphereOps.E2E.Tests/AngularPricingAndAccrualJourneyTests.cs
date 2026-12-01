@@ -42,6 +42,12 @@ public sealed class AngularPricingAndAccrualJourneyTests
     await Assertions.Expect(authorPage.GetByRole(AriaRole.Heading,
       new() { Name = "Commercial settings", Exact = true })).ToBeVisibleAsync();
     var policy = authorPage.Locator("section[aria-labelledby='pricing-policy-title']");
+    await authorPage.SetViewportSizeAsync(320, 900);
+    var sections = authorPage.GetByRole(AriaRole.Navigation, new() { Name = "Commercial settings sections", Exact = true });
+    await sections.GetByRole(AriaRole.Link, new() { Name = "Pricing basis and limits", Exact = true }).PressAsync("Enter");
+    await Assertions.Expect(policy).ToBeFocusedAsync();
+    Assert.True(await authorPage.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"));
+    await authorPage.SetViewportSizeAsync(1024, 900);
     await Assertions.Expect(policy.GetByText("No pricing policy is configured for any currency; quotations are not bounded yet.",
       new() { Exact = true })).ToBeVisibleAsync();
     await policy.GetByLabel("Currency", new() { Exact = true }).FillAsync("QAR");

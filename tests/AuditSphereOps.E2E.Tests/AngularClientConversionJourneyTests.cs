@@ -14,8 +14,14 @@ public sealed class AngularClientConversionJourneyTests
   var origin=await host.StartApiForIdentityAsync(f.Admin,new Dictionary<string,string>{["AngularUi__Enabled"]="true",["AngularUi__CanonicalRoutes"]=canonical.ToString()});
   using var playwright=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
   var path=(canonical?"":"/ui")+"/app/practice/proposals/"+id+"/client-conversion";await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(path));
+  await page.GetByLabel("Legal name",new(){Exact=true}).FillAsync("Unmatched synthetic prospect");
+  await page.GetByRole(AriaRole.Button,new(){Name="Review client conversion",Exact=true}).ClickAsync();
+  var review=page.GetByRole(AriaRole.Region,new(){Name="Client conversion review",Exact=true});
+  await Assertions.Expect(review).ToContainTextAsync("No evaluated prospect matches these identity details.");
+  await Assertions.Expect(review.GetByRole(AriaRole.Button,new(){Name="Confirm client conversion",Exact=true})).ToHaveCountAsync(0);
+  await review.GetByRole(AriaRole.Button,new(){Name="Cancel review",Exact=true}).ClickAsync();
   await page.GetByLabel("Legal name",new(){Exact=true}).FillAsync("Reviewed prospect");await page.GetByRole(AriaRole.Button,new(){Name="Review client conversion",Exact=true}).ClickAsync();
-  var review=page.GetByRole(AriaRole.Region,new(){Name="Client conversion review",Exact=true});await Assertions.Expect(review).ToContainTextAsync("No invitation or portal access is granted");
+  await Assertions.Expect(review).ToContainTextAsync("No invitation or portal access is granted");
   await Assertions.Expect(review.GetByRole(AriaRole.Heading,new(){Name="Reuse existing canonical client",Exact=true})).ToBeVisibleAsync();
   await Assertions.Expect(review).ToContainTextAsync("Reviewed prospect · ACCEPTED");
   await Assertions.Expect(page.GetByRole(AriaRole.Button,new(){Name="Confirm client conversion",Exact=true})).ToBeDisabledAsync();
