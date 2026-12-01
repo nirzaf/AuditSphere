@@ -35,11 +35,13 @@ Text tokens keep at least 4.5:1 contrast on white and on the canvas; control bor
 | Key figures | A row of tiles, each a short label above one tabular value, with a rotating accent stripe and an optional corner icon | `section.portfolio-metrics > article > span.tile-icon? + h2 + strong` |
 | Filter strip | Search and filter controls, stacked label over control, actions aligned to the controls | `.filter-bar` (also `.lead-filters`, `.invoice-filters`, `.pipeline-filters`) |
 | Segmented control | Views switched with `aria-pressed` buttons, or a record's section shortcuts | `nav.analytics-views`, `nav.queue-views`, `nav.invoice-sections`, `nav.proposal-sections` |
-| Data table | Tables live in `.table-scroll` cards; numbers use `.number`; dates that must not wrap use `.nowrap` | `table`, `.table-scroll` |
+| Data table | Put wide tables in a named, focusable scroll region. Use a caption, scoped headers and aligned numeric cells. | `table`, `.table-scroll`, `role="region"`, `tabindex="0"` |
 | Amount strip | A record's headline amounts in one line above its sections | `.amount-strip` |
 | Hint | Explanatory scope or basis text under a control or heading | `.hint` |
 | Status | Persisted workflow states with a semantic tone | `<audit-status>` |
 | Readable codes and times | Stored status, role and reason codes in plain words; stored instants as "27 Oct 2026, 03:16 UTC". Operator diagnostic pages that deliberately show exact state codes keep them. | `codeLabel` and `utcTime` pipes |
+
+Place a selected account editor or supporting evidence alongside its source when both fit. Stack them in source-first reading order at narrow widths. The [client progress tracker](auditsphere-design-client-progress-tracker-current.md) displays exact scoped cohort totals and separate lifecycle and task measures for each engagement.
 
 Material form fields use `appearance="outline" subscriptSizing="dynamic"` on each field at density -3. A global default provider is not used because importing the token eagerly grew the initial bundle.
 
