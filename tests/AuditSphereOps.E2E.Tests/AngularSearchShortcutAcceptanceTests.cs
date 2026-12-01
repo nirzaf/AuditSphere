@@ -48,6 +48,17 @@ public sealed class AngularSearchShortcutAcceptanceTests
     await Assertions.Expect(status).ToHaveCountAsync(0);
     await Assertions.Expect(searchField).ToBeFocusedAsync();
 
+    await searchRegion.GetByRole(AriaRole.Button, new() { Name = "Search", Exact = true }).ClickAsync();
+    await Assertions.Expect(status).ToContainTextAsync("results");
+    await searchRegion.GetByRole(AriaRole.Button, new() { Name = "Close search results", Exact = true }).PressAsync("Enter");
+    await Assertions.Expect(status).ToHaveCountAsync(0);
+    await Assertions.Expect(searchField).ToBeFocusedAsync();
+
+    await searchField.FillAsync("synthetic-no-match-728114");
+    await Assertions.Expect(status).ToContainTextAsync("0 results");
+    await Assertions.Expect(searchRegion.GetByText("Try a different name or reference.", new() { Exact = true })).ToBeVisibleAsync();
+    await searchField.PressAsync("Escape");
+
     // A slash typed inside a real field belongs to that field: search is not hijacked.
     var filter = page.GetByRole(AriaRole.Textbox, new() { Name = "Search client name or ID", Exact = true });
     await filter.ClickAsync();
