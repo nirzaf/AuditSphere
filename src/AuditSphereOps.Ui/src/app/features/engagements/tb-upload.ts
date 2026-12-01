@@ -80,7 +80,7 @@ import {
         <p class="identity">
           Original file SHA-256 <code>{{ p.fileSha256 }}</code>
         </p>
-        <div class="table-scroll">
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Upload preview and period receipts">
           <table aria-label="Periods in the file">
             <thead>
               <tr>

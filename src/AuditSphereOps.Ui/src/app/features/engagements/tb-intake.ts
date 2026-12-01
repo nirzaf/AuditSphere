@@ -59,30 +59,37 @@ export const decodeMemory = obj({
     <a [routerLink]="['/app/engagements', id()]">← Back to engagement</a>
     <audit-state [loading]="ws.loading()" [error]="ws.error()" label="trial balance intake" />
     @if (ws.data(); as w) {
+      <section class="panel" aria-labelledby="intake-sources-heading">
+        <h2 id="intake-sources-heading">Imported trial balances</h2>
+        @if (availableDatasets().length) {
+          <label class="dataset-picker">
+            Dataset
+            <select [(ngModel)]="datasetId" name="dataset" (ngModelChange)="resetMemory()">
+              <option value="">Choose a dataset</option>
+              @for (d of availableDatasets(); track d.id) {
+                <option [value]="d.id">
+                  {{ d.periodCode }} · {{ d.currency }} · {{ d.importedAt | utcTime }}
+                </option>
+              }
+            </select>
+          </label>
+          <p>Inspect the selected source and its validation before preparing a mapping.</p>
+        } @else {
+          <p>No trial balances are listed for this engagement. Upload a file to start.</p>
+        }
+      </section>
       <audit-tb-upload
         [engagementId]="w.engagementId"
         [clientId]="w.clientId"
         (imported)="refreshDatasets()"
       />
+      <audit-tb-source
+        [datasetId]="datasetId || null"
+        [clientId]="w.clientId"
+        [engagementId]="w.engagementId"
+      />
       <section class="panel" aria-labelledby="mm-heading">
         <h2 id="mm-heading">Mapping memory</h2>
-        <label
-          >Dataset
-          <select [(ngModel)]="datasetId" name="dataset" (ngModelChange)="resetMemory()">
-            <option value="">Select</option>
-            @for (d of availableDatasets(); track d.id) {
-              <option [value]="d.id">
-                {{ d.periodCode }} · {{ d.currency }} ·
-                {{ d.importedAt.slice(0, 16).replace('T', ' ') }}
-              </option>
-            }
-          </select></label
-        >
-        <audit-tb-source
-          [datasetId]="datasetId || null"
-          [clientId]="w.clientId"
-          [engagementId]="w.engagementId"
-        />
         <div class="inline-form">
           <button matButton="outlined" (click)="propose()" [disabled]="cmd.busy() || !datasetId">
             Propose mapping from history
@@ -99,7 +106,7 @@ export const decodeMemory = obj({
                 : 'Proposals from approved mapping v' + m.sourceMappingVersion + '.'
             }}
           </p>
-          <div class="table-scroll">
+          <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable mapping proposals">
             <table aria-label="Mapping proposals">
               <thead>
                 <tr>
@@ -160,6 +167,10 @@ export const decodeMemory = obj({
       />
     }
     <audit-command-message [message]="cmd.message()" [failed]="cmd.failed()" />
+  `,
+  styles: `
+    .dataset-picker { display: grid; gap: 8px; max-inline-size: 28rem; }
+    .dataset-picker select { min-inline-size: 0; max-inline-size: 100%; }
   `,
 })
 export class TrialBalanceIntake {

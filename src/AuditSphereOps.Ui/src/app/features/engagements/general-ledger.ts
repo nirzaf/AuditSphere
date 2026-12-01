@@ -39,16 +39,15 @@ type JournalRiskCandidate = ReturnType<typeof decodeJournalRiskCandidates>[numbe
       >
       <section class="panel" aria-labelledby="catalogue-heading">
         <h2 id="catalogue-heading">Sealed ledger sources</h2>
-        <p>
-          Client <code>{{ c.clientId }}</code> · Engagement <code>{{ c.engagementId }}</code>
-        </p>
+        <details>
+          <summary>Ledger scope</summary>
+          <p>Client <code>{{ c.clientId }}</code> · Engagement <code>{{ c.engagementId }}</code></p>
+        </details>
         @for (item of c.items; track item.id) {
           <article class="source-choice">
             <div>
               <strong>{{ item.entity }} · {{ item.periodCode }} · {{ item.currency }}</strong>
-              <p>
-                <code>{{ item.id }}</code> · {{ item.rowCount }} source rows · {{ item.importedAt }}
-              </p>
+              <p>{{ item.rowCount }} source rows · {{ item.importedAt | utcTime }}</p>
               <p>
                 Origin {{ item.originKind
                 }}{{
@@ -57,6 +56,10 @@ type JournalRiskCandidate = ReturnType<typeof decodeJournalRiskCandidates>[numbe
                     : ''
                 }}
               </p>
+              <details>
+                <summary>Source identity</summary>
+                <code>{{ item.id }}</code>
+              </details>
             </div>
             <button
               matButton="outlined"

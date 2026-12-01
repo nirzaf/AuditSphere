@@ -12,6 +12,12 @@ public sealed class AngularGeneralLedgerJourneyTests
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Admin,new Dictionary<string,string>{{"AngularUi__Enabled","true"}});
     using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(Route(host.Fixture.EngagementId)));
+    var catalogue = page.GetByRole(AriaRole.Region, new() { Name = "Sealed ledger sources", Exact = true });
+    await Assertions.Expect(catalogue).ToContainTextAsync("UTC", new() { Timeout = 3500 });
+    var sourceIdentity = catalogue.GetByText(id.ToString("D"), new() { Exact = true });
+    await Assertions.Expect(sourceIdentity).ToBeHiddenAsync();
+    await catalogue.GetByText("Source identity", new() { Exact = true }).ClickAsync();
+    await Assertions.Expect(sourceIdentity).ToBeVisibleAsync();
     await page.GetByRole(AriaRole.Button,new(){Name="Inspect ledger "+id,Exact=true}).ClickAsync();await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="General ledger lines",Exact=true})).ToContainTextAsync("100.123456");
     await page.GetByRole(AriaRole.Button,new(){Name="Next ledger lines",Exact=true}).ClickAsync();await Assertions.Expect(page.GetByRole(AriaRole.Navigation,new(){Name="Ledger line pages",Exact=true})).ToContainTextAsync("Page 2 of 2");
     await page.GetByLabel("Account code prefix",new(){Exact=true}).FillAsync("100");await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="General ledger lines",Exact=true})).Not.ToBeVisibleAsync();

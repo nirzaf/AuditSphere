@@ -42,7 +42,11 @@ public sealed class AngularTrialBalanceUploadJourneyTests
         new[] { ("1000", multilineName, 100.123456m), ("3000", "Synthetic equity", -100.123456m) },
         rows.Select(x => (x.AccountCode, x.AccountName, x.Amount)));
     }
-    await page.GetByRole(AriaRole.Combobox, new() { Name = "Dataset", Exact = true }).SelectOptionAsync(sourceId.ToString("D"));
+    var datasets = page.GetByRole(AriaRole.Region, new() { Name = "Imported trial balances", Exact = true });
+    var dataset = datasets.GetByRole(AriaRole.Combobox, new() { Name = "Dataset", Exact = true });
+    await Assertions.Expect(dataset.Locator("option").Filter(new() { HasText = "FY25" })).ToContainTextAsync("QAR");
+    await Assertions.Expect(dataset.Locator("option").Filter(new() { HasText = "FY25" })).ToContainTextAsync("UTC");
+    await dataset.SelectOptionAsync(sourceId.ToString("D"));
     var sourceRows = page.GetByRole(AriaRole.Table, new() { Name = "Trial balance source rows", Exact = true });
     var cashRow = sourceRows.GetByRole(AriaRole.Row).Filter(new() { HasText = "Synthetic cash, restricted" });
     await Assertions.Expect(cashRow).ToContainTextAsync("Operating \"reserve\"");
