@@ -12,6 +12,7 @@ import { SessionService } from '../../core/session';
 import { PlanningCommandState } from './planning-command-state';
 import { PlanningCommandReview } from './planning-command-review';
 import { SHARED } from '../../core/ui';
+import { SectionTabs, type PageSection } from '../../core/section-tabs';
 import { TabDrafts } from '../../core/tab-drafts';
 import { FieldworkProcedureState } from './fieldwork-procedure-state';
 import { ProcedureSubmittedEvidence } from './procedure-submitted-evidence';
@@ -70,7 +71,7 @@ function bankCommandPending(raw: unknown): PendingBankCommand | null {
 
 @Component({
   selector: 'audit-fieldwork',
-  imports: [DatePipe, FormsModule, RouterLink, MatButtonModule, MatTabsModule, PlanningCommandReview, ProcedureSubmittedEvidence, ...SHARED],
+  imports: [DatePipe, FormsModule, RouterLink, MatButtonModule, MatTabsModule, PlanningCommandReview, ProcedureSubmittedEvidence, SectionTabs, ...SHARED],
   templateUrl: './fieldwork.html',
   styles: '.submitted-evidence-json { white-space:pre-wrap; overflow-wrap:anywhere; max-inline-size:100%; }',
 })
@@ -98,6 +99,25 @@ export class AuditFieldwork {
   readonly focusedRisks = computed(() => focusRisks(this.ws.data()?.risks ?? [], this.statementFocus.line));
   readonly ws = this.api.resource(() => (this.id() ? `/api/ui/engagements/${this.id()}/fieldwork` : null), decodeFieldwork,
     'Fieldwork unavailable: an authorized internal engagement scope is required.');
+  readonly fieldworkSections = computed(() => {
+    const workspace = this.ws.data();
+    const sections: PageSection[] = [];
+    if (!workspace) return sections;
+    if (workspace.canReviewSelections) {
+      sections.push({ id: 'fieldwork-manager-review', label: 'Manager review' });
+    }
+    if (workspace.canManageFieldwork || workspace.canViewReviewNotes || workspace.canReviewSelections) {
+      sections.push({ id: 'fieldwork-tools', label: workspace.canManageFieldwork ? 'Fieldwork tools' : 'Procedure review' });
+    }
+    if (workspace.canManageFieldwork) {
+      sections.push({ id: 'fieldwork-program', label: 'Audit program' });
+      if (workspace.differences.length) sections.push({ id: 'fieldwork-differences', label: 'Differences' });
+    }
+    if (workspace.program) {
+      sections.push({ id: 'fieldwork-procedures', label: 'Procedures' });
+    }
+    return sections;
+  });
   readonly programOptions = this.api.resource(() => this.id() && this.ws.data()?.canManageFieldwork
     ? `/api/ui/engagements/${this.id()}/fieldwork/program-options` : null, decodeProgramOptions,
     'Published programme options unavailable for this authorized engagement.');

@@ -5,6 +5,9 @@
     <audit-page-header title="Controlled audit fieldwork" eyebrow="Engagement audit" [description]="ws.data()?.canManageFieldwork ? 'Fieldwork procedures, differences, and aggregate conclusion on this engagement.' : 'Review submitted procedure results and resolve review notes for this engagement.'" />
     <audit-state [loading]="ws.loading()" [error]="ws.error()" label="fieldwork coverage" />
     @if (ws.data(); as w) {
+      @if (fieldworkSections().length) {
+        <audit-section-tabs [sections]="fieldworkSections()" label="Fieldwork sections" />
+      }
       @if (w.canManageFieldwork) {
         <button #bankCommandTrigger mat-button type="button" aria-controls="bank-reconciliation-command-workspace"
           [attr.aria-expanded]="bankInspectionOpen()" (click)="openBankInspection($event.currentTarget)">
@@ -13,7 +16,7 @@
       }
       @if (w.program) { <p role="status">{{ w.procedures.length }} adopted procedures · {{ count(w, 'APPLICABLE') }} applicable · {{ reviewed(w) }} reviewed</p> }
       @if (w.canReviewSelections) {
-        <section class="panel" aria-labelledby="manager-review-summary-heading">
+        <section class="panel" id="fieldwork-manager-review" aria-labelledby="manager-review-summary-heading">
           <h2 id="manager-review-summary-heading">Manager review and handoff</h2>
           <audit-state [loading]="managerReview.loading()" [error]="managerReview.error()" label="manager review summary" />
           @if (managerReview.data(); as summary) {
@@ -218,7 +221,7 @@
         </section>
       }
       @if (w.canManageFieldwork || w.canViewReviewNotes || w.canReviewSelections) {
-      <section class="panel" aria-labelledby="fieldwork-tools-heading">
+      <section class="panel" id="fieldwork-tools" aria-labelledby="fieldwork-tools-heading">
         <h2 id="fieldwork-tools-heading">{{ w.canManageFieldwork ? 'Fieldwork tools' : 'Procedure review' }}</h2>
         @if (procedure.procedureReceiptCheckpointProblem()) {
           <p role="alert" class="error-text">A pending procedure receipt checkpoint is unavailable or invalid. Restore readable tab storage and refresh before sending another fieldwork command.</p>
@@ -753,7 +756,7 @@
       }
 
       @if (w.canManageFieldwork) {
-      <section class="panel" aria-labelledby="program-heading">
+      <section class="panel" id="fieldwork-program" aria-labelledby="program-heading">
         <h2 id="program-heading">Versioned audit program</h2>
         <p>The controlled source catalog contains {{ w.catalogProcedureCount }} procedures across 20 sections. Applicability and evidence status are persisted per engagement.</p>
         @if (w.program; as p) {
@@ -787,7 +790,7 @@
       </section>
 
       @if (w.differences.length) {
-        <section class="panel" aria-labelledby="difference-summary-heading">
+        <section class="panel" id="fieldwork-differences" aria-labelledby="difference-summary-heading">
           <h2 id="difference-summary-heading">Aggregate differences and reporting assessment</h2>
           <p>Review gross and signed amounts separately by currency. These totals do not determine materiality or an audit opinion; the engagement team records the professional conclusion.</p>
           <div class="table-scroll"><table>
@@ -808,7 +811,7 @@
       }
 
       @if (w.program) {
-        <section class="panel" aria-labelledby="coverage-heading">
+        <section class="panel" id="fieldwork-procedures" aria-labelledby="coverage-heading">
           <h2 id="coverage-heading">Procedure applicability and evidence coverage</h2>
           <p>An applicable procedure cannot be completed from a title alone. Link its financial-statement risk so execution and review use current qualitative risk and mapped FSLI exposure. Submit work, evidence and a current independent review through the guarded commands.</p>
           <div class="inline-form">
@@ -817,7 +820,7 @@
               @for (g of sections(w); track g.key) { <option [ngValue]="g.key">{{ g.key === -2 ? 'Unclassified' : 'Section ' + g.key }} — {{ g.title }} ({{ g.count }})</option> }</select></label>
             <span>Showing {{ visible(w).length }} of {{ w.procedures.length }} authorized procedures</span>
           </div>
-          <div class="table-scroll"><table>
+          <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable procedure coverage"><table>
             <thead><tr><th scope="col">Source</th><th scope="col">Section</th><th scope="col">Procedure</th><th scope="col">Instructions and provenance</th><th scope="col">Applicability</th><th scope="col">Linked risk</th><th scope="col">Evidence</th><th scope="col">Action</th></tr></thead>
             <tbody>@for (p of visible(w); track p.id) {
               <tr [id]="'procedure-' + p.id"><td><code>{{ p.sourceProcedureId }}</code></td><td>{{ p.sourceSectionTitle }}</td><td>{{ p.title }}</td>

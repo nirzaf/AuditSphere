@@ -270,6 +270,18 @@ public sealed class AngularAuditFieldworkParityJourneyTests
     await Assertions.Expect(program.GetByText("165", new() { Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByText("Showing 9 of 165 authorized procedures", new() { Exact = true })).ToBeVisibleAsync();
 
+    await page.SetViewportSizeAsync(390, 844);
+    if (Environment.GetEnvironmentVariable("VERIFICATION_LOG_DIR") is { Length: > 0 })
+      await page.ScreenshotAsync(new() { Path = Path.Combine(host.EvidenceRoot, "fieldwork-390.png") });
+    var fieldworkSections = page.GetByRole(AriaRole.Navigation, new() { Name = "Fieldwork sections", Exact = true });
+    await fieldworkSections.GetByRole(AriaRole.Link, new() { Name = "Procedures", Exact = true })
+      .PressAsync("Enter", new() { Timeout = 5000 });
+    var coverage = page.GetByRole(AriaRole.Region,
+      new() { Name = "Procedure applicability and evidence coverage", Exact = true });
+    await Assertions.Expect(coverage).ToBeFocusedAsync();
+    Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth + 1"));
+    await page.SetViewportSizeAsync(1440, 900);
+
     var section = page.Locator("select[name='section']");
     await section.SelectOptionAsync(new SelectOptionValue { Label = "All sections" });
     await Assertions.Expect(page.GetByText("Showing 165 of 165 authorized procedures", new() { Exact = true })).ToBeVisibleAsync();
