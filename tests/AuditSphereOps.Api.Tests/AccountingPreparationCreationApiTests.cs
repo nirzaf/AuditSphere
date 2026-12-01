@@ -74,6 +74,7 @@ public sealed class AccountingPreparationCreationApiTests
   }
 
   [Fact]
+  [Trait("CompletionUnit", "WU-015")]
   public async Task WrongScopeClosedPeriodAndRevokedSessionCannotPreviewOrCreate()
   {
     await using var pg=await OwnedPostgresDatabase.CreateAsync("API-ANALYSIS-CREATION-SCOPE");var seed=await ReconciliationReviewSeed.SeedAsync(pg);var f=seed.Fixture;
@@ -81,8 +82,28 @@ public sealed class AccountingPreparationCreationApiTests
     using var portalFactory=Factory(pg,f.Client);using var portal=portalFactory.CreateClient();await SignIn(portal);
     var reconUrl=$"/api/ui/engagements/{f.EngagementId}/reconciliation-preparation";
     Assert.Equal(HttpStatusCode.Forbidden,(await portal.GetAsync(reconUrl)).StatusCode);
-    Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync($"/api/ui/engagements/{Guid.NewGuid()}/reconciliation-preparation")).StatusCode);
-    await using var db=new AuditSphereDbContext(pg.Options);var dataset=await db.TrialBalanceDatasets.AsNoTracking().SingleAsync(x=>x.Id==seed.SourceId);var periodId=dataset.PeriodId!.Value;
+    await using var db=new AuditSphereDbContext(pg.Options);
+    var siblingEngagementId = await db.AccountingReconciliations.AsNoTracking()
+      .Where(x => x.Id == seed.SiblingId).Select(x => x.EngagementId).SingleAsync();
+    var missingEngagementId = Guid.NewGuid();
+    foreach (var workspace in new[] { "analytical-preparation", "reconciliation-preparation", "specialist-preparation" })
+    {
+      var ownContext = await Read(client, $"/api/ui/engagements/{f.EngagementId:D}/{workspace}");
+      Assert.Equal(f.EngagementId, ownContext.GetProperty("engagementId").GetGuid());
+
+      using var siblingResponse = await client.GetAsync($"/api/ui/engagements/{siblingEngagementId:D}/{workspace}");
+      using var missingResponse = await client.GetAsync($"/api/ui/engagements/{missingEngagementId:D}/{workspace}");
+      Assert.Equal(HttpStatusCode.Forbidden, siblingResponse.StatusCode);
+      Assert.Equal(siblingResponse.StatusCode, missingResponse.StatusCode);
+      var siblingBody = await siblingResponse.Content.ReadAsStringAsync();
+      Assert.DoesNotContain("HIDDEN SYNTHETIC CLIENT", siblingBody, StringComparison.OrdinalIgnoreCase);
+      using var siblingError = JsonDocument.Parse(siblingBody);
+      using var missingError = JsonDocument.Parse(await missingResponse.Content.ReadAsStringAsync());
+      Assert.Equal(missingError.RootElement.GetProperty("code").GetString(), siblingError.RootElement.GetProperty("code").GetString());
+      Assert.Equal(missingError.RootElement.GetProperty("message").GetString(), siblingError.RootElement.GetProperty("message").GetString());
+    }
+
+    var dataset=await db.TrialBalanceDatasets.AsNoTracking().SingleAsync(x=>x.Id==seed.SourceId);var periodId=dataset.PeriodId!.Value;
     var state=await Read(client,$"{reconUrl}/state?sourceKind=TRIAL_BALANCE&sourceId={seed.SourceId}");
     var request=new ReconciliationPreparationRequest(Guid.NewGuid(),state.GetProperty("reviewBasis").GetString()!,
       new("TRIAL_BALANCE",seed.SourceId,periodId,dataset.BookId,"CASH",["1000"],new DateOnly(2026,12,31)),"Synthetic reason","SYNTHETIC-REF");

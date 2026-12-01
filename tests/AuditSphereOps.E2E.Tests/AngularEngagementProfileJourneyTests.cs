@@ -1,3 +1,4 @@
+using System.Net;
 using AuditSphereOps.Domain.Tests;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
@@ -18,14 +19,33 @@ public sealed class AngularEngagementProfileJourneyTests
     await using var context=await browser.NewContextAsync(); var page=await context.NewPageAsync();
     var errors=new List<string>(); page.PageError+=(_,e)=>errors.Add(e);
     var path="/app/engagements/"+f.EngagementId;
+    const string roleGuidance = "Ask your firm administrator to confirm your AuditSphere role and client or engagement scope.";
+    const string scopeUnavailable = "This information is unavailable in your current scope.";
+    (string Path, string ApiSegment, string Title, string DenialText)[] preparationRoutes =
+    [
+      ("analysis/new", "analytical-preparation", "Prepare analytical review", roleGuidance),
+      ("reconciliation/new", "reconciliation-preparation", "Prepare reconciliation", scopeUnavailable),
+      ("specialists/new", "specialist-preparation", "Prepare specialist schedule", scopeUnavailable)
+    ];
+
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(path));
-    await Assertions.Expect(page.GetByRole(AriaRole.Heading,new(){Name="Engagement details",Exact=true})).ToBeVisibleAsync();
-    foreach(var name in new[]{"Prepare analytical review","Prepare reconciliation","Prepare specialist schedule"})
-      await Assertions.Expect(page.GetByRole(AriaRole.Link,new(){Name=name,Exact=true})).ToHaveCountAsync(0);
-    await page.GotoAsync(origin+path+"/analysis/new");
-    await Assertions.Expect(page.GetByRole(AriaRole.Heading,new(){Name="Prepare analytical review",Exact=true})).ToBeVisibleAsync();
-    await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync(
-      "Ask your firm administrator to confirm your AuditSphere role and client or engagement scope.");
+    var profile = page.GetByRole(AriaRole.Region, new() { Name = "Engagement profile", Exact = true });
+    await Assertions.Expect(profile).ToContainTextAsync(f.EngagementId.ToString("D"));
+    await Assertions.Expect(page.GetByRole(AriaRole.Navigation, new() { Name = "Engagement workflows", Exact = true }))
+      .ToBeVisibleAsync();
+    foreach (var route in preparationRoutes)
+      await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = route.Title, Exact = true })).ToHaveCountAsync(0);
+
+    foreach (var route in preparationRoutes)
+    {
+      var apiPath = $"/api/ui/engagements/{f.EngagementId:D}/{route.ApiSegment}";
+      var (status, _) = await PlaywrightResponseCapture.RunAsync(page,
+        request => request.Method == "GET" && new Uri(request.Url).AbsolutePath == apiPath,
+        () => page.GotoAsync($"{origin}{path}/{route.Path}"));
+      Assert.Equal((int)HttpStatusCode.Forbidden, status);
+      await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = route.Title, Exact = true })).ToBeVisibleAsync();
+      await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync(route.DenialText);
+    }
     Assert.Empty(errors);
   }
 
@@ -50,18 +70,18 @@ public sealed class AngularEngagementProfileJourneyTests
     var errors=new List<string>(); page.PageError+=(_,e)=>errors.Add(e);
     var path=prefix+"/app/engagements/"+f.EngagementId;
     var planningPath=$"/api/ui/engagements/{f.EngagementId:D}/planning";
+    var profile=page.GetByRole(AriaRole.Region,new(){Name="Engagement profile",Exact=true});
     var (planningStatus, planningResponseBody) = await PlaywrightResponseCapture.RunAsync(page,
       request => request.Method=="GET" && new Uri(request.Url).AbsolutePath.Equals(planningPath,StringComparison.OrdinalIgnoreCase),
       async () =>
       {
         await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(path));
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading,new(){Name="Engagement details",Exact=true})).ToBeVisibleAsync();
+        await Assertions.Expect(profile).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="Engagement planning",Exact=true}))
           .ToBeVisibleAsync();
       });
     Assert.True(planningStatus is >= 200 and < 300,
       $"Engagement planning returned HTTP {planningStatus}: {planningResponseBody}");
-    var profile=page.GetByRole(AriaRole.Region,new(){Name="Engagement profile",Exact=true});
     await Assertions.Expect(profile).ToContainTextAsync("Synthetic annual audit profile");
     await Assertions.Expect(profile).ToContainTextAsync("2026-01-02 12:30 UTC");
     await Assertions.Expect(profile).ToContainTextAsync("9007199254740993");
@@ -115,7 +135,7 @@ public sealed class AngularEngagementProfileJourneyTests
       async()=>
       {
         await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(path));
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading,new(){Name="Engagement details",Exact=true})).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="Engagement profile",Exact=true})).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="Engagement planning",Exact=true}))
           .ToBeVisibleAsync();
       });
