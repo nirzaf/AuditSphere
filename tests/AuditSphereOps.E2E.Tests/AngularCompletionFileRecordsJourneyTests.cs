@@ -133,6 +133,19 @@ public sealed class AngularCompletionFileRecordsJourneyTests
         new() { Name = "File freeze and activity trail", Exact = true })).ToBeVisibleAsync();
     }
     await OpenCompletionAsync();
+    await page.SetViewportSizeAsync(390, 844);
+    var gates = page.GetByRole(AriaRole.Region, new() { Name = "Completion gates", Exact = true });
+    var variance = page.GetByRole(AriaRole.Region,
+      new() { Name = "Analytical completion variance investigation", Exact = true });
+    await Assertions.Expect(gates).ToBeVisibleAsync();
+    if (Environment.GetEnvironmentVariable("VERIFICATION_LOG_DIR") is { Length: > 0 })
+      await page.ScreenshotAsync(new() { Path = Path.Combine(host.EvidenceRoot, "completion-390.png") });
+    Assert.True((await gates.BoundingBoxAsync())!.Y < (await variance.BoundingBoxAsync())!.Y,
+      "Professional readiness should precede investigation forms.");
+    await Assertions.Expect(gates.GetByRole(AriaRole.Region, new() { Name = "Scrollable completion gates", Exact = true }))
+      .ToHaveAttributeAsync("tabindex", "0");
+    Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth + 1"));
+    await page.SetViewportSizeAsync(1440, 900);
     var earlyLock = page.GetByRole(AriaRole.Region,
       new() { Name = "Early compliance lock (STE 4.4.3)", Exact = true });
     await Assertions.Expect(earlyLock.GetByText("Reviewed readiness digest:", new() { Exact = false })).ToBeVisibleAsync();

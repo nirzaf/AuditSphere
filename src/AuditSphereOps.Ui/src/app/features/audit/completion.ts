@@ -122,6 +122,17 @@ const REPORTS: [string, string][] = [['AUDIT_FINDINGS_REPORT', 'Audit Findings R
     <nav aria-label="Breadcrumb"><a routerLink="/app">Portfolio</a> / <a [routerLink]="['/app/engagements', id()]">Engagement</a> / <span>Completion</span></nav>
     <audit-page-header title="Engagement completion checklist" eyebrow="Engagement audit" description="Completion gates, unresolved items, and the exact state required before release." />
     <audit-state [loading]="ws.loading()" [error]="ws.error()" label="completion state" />
+    @if (ws.data(); as w) {
+      <p role="status">{{ w.gates.length }} gate rows · {{ obtained(w) }} / {{ w.representations.length }} representations obtained · release candidate {{ w.releaseCandidateId ? 'recorded' : 'not recorded' }}</p>
+      <section class="panel" aria-labelledby="gates-heading">
+        <h2 id="gates-heading">Completion gates</h2>
+        <p>Gates reflect recorded evidence; applicability and issuance are determined by the authoritative commands. A paid invoice cannot clear any professional gate.</p>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable completion gates"><table>
+          <thead><tr><th scope="col">Gate</th><th scope="col">Status</th><th scope="col">Authority</th><th scope="col">Date</th></tr></thead>
+          <tbody>@for (g of w.gates; track g.name) { <tr><td>{{ g.name }}</td><td><audit-status [value]="g.status" /></td><td>{{ g.authority ?? '—' }}</td><td>@if (g.date) { <time [attr.datetime]="g.date" [attr.title]="g.date">{{ g.date | utcTime }}</time> } @else { — }</td></tr> }</tbody>
+        </table></div>
+      </section>
+    }
     @if (id(); as engagementId) { <audit-going-concern [engagementId]="engagementId" (refreshed)="ws.reload()" /><audit-subsequent-events [engagementId]="engagementId" (refreshed)="ws.reload()" /><audit-opening-balances [engagementId]="engagementId" (refreshed)="ws.reload()" /> }
     <section class="panel" aria-labelledby="variance-investigation-heading" data-variance-investigation>
       <h2 id="variance-investigation-heading">Analytical completion variance investigation</h2>
@@ -223,7 +234,7 @@ const REPORTS: [string, string][] = [['AUDIT_FINDINGS_REPORT', 'Audit Findings R
         }
         <h3>Financial package review decisions</h3>
         @if (w.packageReviews.length) {
-          <div class="table-scroll"><table aria-label="Exact financial package review decisions">
+          <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable exact financial package review decisions"><table aria-label="Exact financial package review decisions">
             <thead><tr><th scope="col">Decision identity</th><th scope="col">Package basis</th><th scope="col">Presentation and artifact</th><th scope="col">Recorded decision</th></tr></thead>
             <tbody>@for (r of w.packageReviews; track r.id) {
               <tr [attr.data-package-review]="r.id">
@@ -373,7 +384,7 @@ const REPORTS: [string, string][] = [['AUDIT_FINDINGS_REPORT', 'Audit Findings R
         <h3>Deliverables</h3>
         <p class="actions">@for (r of reports; track r[0]) { <button matButton="outlined" (click)="report(r[0])" [disabled]="cmd.busy()">Generate {{ r[1] }}</button> }</p>
         @if (w.deliverables.length) {
-          <div class="table-scroll"><table aria-label="Generated deliverables">
+          <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable generated deliverables"><table aria-label="Generated deliverables">
             <thead><tr><th>Document</th><th>Version</th><th>State</th><th>SHA-256</th><th><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>@for (d of w.deliverables; track d.id) {
               <tr [attr.data-completion-deliverable]="d.id"><td><a [href]="'/api/deliverables/' + d.id + '/download'">{{ d.title }}</a><br /><small>Document ID: <code>{{ d.id }}</code></small></td><td>v{{ d.version }}{{ d.signatureKind === 'CERTIFICATE' ? ' certificate-signed' : d.signed ? ' signed (image only)' : '' }}@if (d.certificateSubject) { <small>{{ d.certificateSubject }}</small> }</td><td>{{ d.current ? 'Current' : 'Stale' }}</td><td><code>{{ d.contentSha256 }}</code></td>
@@ -463,15 +474,6 @@ const REPORTS: [string, string][] = [['AUDIT_FINDINGS_REPORT', 'Audit Findings R
         } @else { <p>The activity trail is available to Managers, Partners and reviewers.</p> }
       </section>
 
-      <p role="status">{{ w.gates.length }} gate rows · {{ obtained(w) }} / {{ w.representations.length }} representations obtained · release candidate {{ w.releaseCandidateId ? 'recorded' : 'not recorded' }}</p>
-      <section class="panel" aria-labelledby="gates-heading">
-        <h2 id="gates-heading">Completion gates</h2>
-        <p>Gates reflect recorded evidence; applicability and issuance are determined by the authoritative commands. A paid invoice cannot clear any professional gate.</p>
-        <div class="table-scroll"><table>
-          <thead><tr><th scope="col">Gate</th><th scope="col">Status</th><th scope="col">Authority</th><th scope="col">Date</th></tr></thead>
-          <tbody>@for (g of w.gates; track g.name) { <tr><td>{{ g.name }}</td><td><audit-status [value]="g.status" /></td><td>{{ g.authority ?? '—' }}</td><td>{{ g.date ? g.date.slice(0, 16).replace('T', ' ') : '—' }}</td></tr> }</tbody>
-        </table></div>
-      </section>
       <section class="panel" aria-labelledby="rep-heading">
         <h2 id="rep-heading">Written representations</h2>
         <p>Management representation records are shown separately from their received status and any signed-letter evidence.</p>
