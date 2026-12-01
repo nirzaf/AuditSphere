@@ -337,29 +337,26 @@ public sealed class AngularPracticeBillingLedgerParityTests
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" +
       Uri.EscapeDataString($"/app/practice/proposals/{proposalId:D}"));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = leadName, Exact = true })).ToBeVisibleAsync();
-    var acceptedScope = page.Locator("audit-proposal > dl").GetByText(latestScope, new() { Exact = true });
-    await Assertions.Expect(acceptedScope).ToHaveCountAsync(2);
+    var acceptedScope = page.Locator(".proposal-terms").GetByText(latestScope, new() { Exact = true });
+    await Assertions.Expect(acceptedScope).ToHaveCountAsync(1);
     await Assertions.Expect(acceptedScope.First).ToBeVisibleAsync();
-    await Assertions.Expect(acceptedScope.Nth(1)).ToBeVisibleAsync();
-    var quotationPlaceholder = page.GetByText("Quotation pricing and approvals", new() { Exact = true });
-    if (await quotationPlaceholder.CountAsync() > 0) await quotationPlaceholder.ScrollIntoViewIfNeededAsync();
+    var feeText = await page.Locator(".proposal-fee").InnerTextAsync();
+    Assert.Contains("1234.56", feeText.Replace(",", "", StringComparison.Ordinal));
+    Assert.Contains("QAR", feeText);
+    await Assertions.Expect(page.Locator(".proposal-state")).ToHaveAttributeAsync("data-status", "DRAFT");
+    await Assertions.Expect(page.Locator(".proposal-terms")).ToContainTextAsync("SYN-PAR-009-DELIVERABLES");
+    await page.GetByText("Technical details / evidence", new() { Exact = true }).ClickAsync();
+    await Assertions.Expect(page.Locator("#proposal-overview-heading")).ToContainTextAsync(f.Admin.DisplayName);
+    await Assertions.Expect(page.Locator("#proposal-overview-heading")).ToContainTextAsync("Proposal author");
+    await Assertions.Expect(page.Locator("#proposal-overview-heading")).ToContainTextAsync("2026-01-01 to 2026-12-31");
+    await page.GetByRole(AriaRole.Button, new() { Name = "History", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.Locator("#proposal-revisions-heading")).ToContainTextAsync("SUPERSEDED");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.Locator("#proposal-workflow-heading")).ToContainTextAsync("Sending queues exactly one durable email");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true }).ClickAsync();
     await Assertions.Expect(page.Locator("audit-quotation").GetByRole(AriaRole.Heading,
       new() { Name = "Calculated quotation", Exact = true })).ToBeVisibleAsync();
     var body = await page.Locator("body").InnerTextAsync();
-    Assert.Contains("DRAFT", body);
-    var feeText = await page.Locator("audit-proposal > dl > dd").Nth(5).InnerTextAsync();
-    Assert.True(feeText.Replace(",", "", StringComparison.Ordinal).Contains("1234.56", StringComparison.Ordinal),
-      $"Proposal fee rendered as '{feeText}'.");
-    Assert.Contains("QAR", feeText);
-    Assert.Contains("SYN-PAR-009-DELIVERABLES", body);
-    Assert.Contains("SUPERSEDED", body);
-    Assert.Contains("Proposal author", body);
-    Assert.Contains(f.Admin.DisplayName, body);
-    Assert.Contains("Period", body);
-    Assert.Contains("2026-01-01 to 2026-12-31", body);
-    Assert.Contains("Commercial workflow", body);
-    Assert.Contains("Sending queues exactly one durable email", body);
-    Assert.Contains("Calculated quotation", body);
     Assert.DoesNotContain("Acme Holdings W.L.L.", body);
     Assert.DoesNotContain("Senior Manager A", body);
 
@@ -389,7 +386,7 @@ public sealed class AngularPracticeBillingLedgerParityTests
       Assert.Equal(discoveryPostings, await db.FirmPostings.CountAsync());
     }
     await page.GotoAsync(origin + $"/app/practice/proposals/{proposalId:D}");
-    await Assertions.Expect(acceptedScope).ToHaveCountAsync(2);
+    await Assertions.Expect(acceptedScope).ToHaveCountAsync(1);
 
     await OwnedBrowserFixtureHandoff.WaitAsync(origin,
       $"/app/practice/proposals/{proposalId:D}", "ux-commercial-firm-role");
@@ -406,7 +403,7 @@ public sealed class AngularPracticeBillingLedgerParityTests
     Assert.Equal(token, await page.EvaluateAsync<string>("window.__proposalParityToken"));
 
     await PushRouteAsync(page, $"/app/practice/proposals/{proposalId:D}");
-    await Assertions.Expect(acceptedScope).ToHaveCountAsync(2);
+    await Assertions.Expect(acceptedScope).ToHaveCountAsync(1);
     await using (var db = host.CreateDbContext())
     {
       var grant = await db.RoleGrants.SingleAsync(x => x.FirmId == f.FirmId && x.UserId == f.Staff.Id &&

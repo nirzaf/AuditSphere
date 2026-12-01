@@ -200,6 +200,9 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
       @if (loading()) {
         <mat-progress-bar mode="indeterminate" aria-label="Loading fee agreement" />
       }
+      @if (!financeMode() && !loading() && !error() && !data()?.agreementId) {
+        <p>Billing milestones will appear once an agreed fee is available for this proposal.</p>
+      }
       @if (error()) {
         <p role="alert">{{ error() }}</p>
       }

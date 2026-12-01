@@ -119,11 +119,12 @@ public sealed class AngularProposalWorkflowJourneyTests
     await page.GotoAsync(origin + $"/app/practice/proposals/{proposalId:D}");
     await Assertions.Expect(page.GetByRole(AriaRole.Heading,
       new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
     var assent = page.GetByLabel(
       "I reviewed this revision and confirm the selected commercial action.", new() { Exact = true });
     await assent.CheckAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Mark as sent", Exact = true }).ClickAsync();
-    await Assertions.Expect(page.GetByText("SENT · Revision 1", new() { Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(page.Locator(".proposal-state[data-status=SENT]").GetByText("Revision 1", new() { Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByText(
       "Email queued for lifecycle@example.test; awaiting the isolated mail worker.", new() { Exact = true })).ToBeVisibleAsync();
 
@@ -266,6 +267,7 @@ public sealed class AngularProposalWorkflowJourneyTests
         Uri.EscapeDataString($"/ui/app/practice/proposals/{proposalId:D}"));
       await Assertions.Expect(authorPage.GetByRole(AriaRole.Heading,
         new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
+      await authorPage.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
       await Assertions.Expect(authorPage.GetByText(
         "An independent commercial reviewer must review your proposal.", new() { Exact = true })).ToBeVisibleAsync();
       await Assertions.Expect(authorPage.GetByRole(AriaRole.Button,
@@ -281,20 +283,21 @@ public sealed class AngularProposalWorkflowJourneyTests
       Uri.EscapeDataString($"/ui/app/practice/proposals/{proposalId:D}"));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading,
       new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
 
     var assent = page.GetByLabel(
       "I reviewed this revision and confirm the selected commercial action.", new() { Exact = true });
     await assent.CheckAsync();
     await page.GetByRole(AriaRole.Button,
       new() { Name = "Submit for independent internal review", Exact = true }).ClickAsync();
-    await Assertions.Expect(page.GetByText("INTERNAL_REVIEW · Revision 1", new() { Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(page.Locator(".proposal-state[data-status=INTERNAL_REVIEW]").GetByText("Revision 1", new() { Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByText(
       "Sending queues exactly one durable email bound to the exact dispatched offer identity; its delivery state is tracked by the mail worker below. A commercial acceptance does not activate professional work.",
       new() { Exact = true })).ToBeVisibleAsync();
 
     await assent.CheckAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Mark as sent", Exact = true }).ClickAsync();
-    await Assertions.Expect(page.GetByText("SENT · Revision 1", new() { Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(page.Locator(".proposal-state[data-status=SENT]").GetByText("Revision 1", new() { Exact = true })).ToBeVisibleAsync();
     // The dispatch evidence is visible before any response is recorded: one queued email bound to the offer.
     await Assertions.Expect(page.GetByText("Offer dispatch", new() { Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByText("Email queued for workflow@example.test; awaiting the isolated mail worker.",
@@ -320,9 +323,11 @@ public sealed class AngularProposalWorkflowJourneyTests
       await page.GetByLabel("Client response reason", new() { Exact = true }).FillAsync(declineReason);
       await assent.CheckAsync();
       await page.GetByRole(AriaRole.Button, new() { Name = "Record client decline", Exact = true }).ClickAsync();
+      await page.GetByRole(AriaRole.Button, new() { Name = "Overview", Exact = true }).ClickAsync();
+      await page.GetByText("Technical details / evidence", new() { Exact = true }).ClickAsync();
       await Assertions.Expect(page.GetByText(declineReason, new() { Exact = true })).ToBeVisibleAsync();
     }
-    await Assertions.Expect(page.GetByText($"{decision} · Revision 1", new() { Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(page.Locator($".proposal-state[data-status={decision}]").GetByText("Revision 1", new() { Exact = true })).ToBeVisibleAsync();
 
     await using (var db = host.CreateDbContext())
     {

@@ -612,6 +612,8 @@ public sealed class AngularCommercialJourneyTests
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(routePath));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading,
       new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
+    await page.GetByText("Create a revised proposal", new() { Exact = true }).ClickAsync();
     await page.GetByLabel("Scope", new() { Exact = true }).FillAsync(acceptedScope);
     await page.GetByLabel("Deliverables", new() { Exact = true }).FillAsync("Committed revision report");
     await page.GetByLabel("Fee", new() { Exact = true }).FillAsync("1100.25");
@@ -642,6 +644,8 @@ public sealed class AngularCommercialJourneyTests
       RegexOptions.IgnoreCase));
     Assert.Equal(1, revisionPosts);
 
+    await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
+    await page.GetByText("Create a revised proposal", new() { Exact = true }).ClickAsync();
     await page.GetByLabel("Scope", new() { Exact = true }).FillAsync(acceptedScope);
     await page.GetByLabel("Deliverables", new() { Exact = true }).FillAsync("Retried revision report");
     await page.GetByLabel("Fee", new() { Exact = true }).FillAsync("1200.50");
@@ -654,6 +658,7 @@ public sealed class AngularCommercialJourneyTests
     Assert.NotEqual(committedRequestId, retryRequestId);
 
     await page.ReloadAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Proposal recovery", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByLabel("Scope", new() { Exact = true }))
       .ToHaveValueAsync(acceptedScope);
     await Assertions.Expect(page.GetByRole(AriaRole.Button,
@@ -687,12 +692,16 @@ public sealed class AngularCommercialJourneyTests
       Assert.Equal("Committed revision report", proposals[1].Deliverables);
       Assert.Equal("Retried revision report", proposals[2].Deliverables);
     }
+    await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
+    await page.GetByText("Create a revised proposal", new() { Exact = true }).ClickAsync();
     await page.GetByLabel("Deliverables", new() { Exact = true }).FillAsync("Unsubmitted comparison draft");
+    await page.GetByRole(AriaRole.Button, new() { Name = "History", Exact = true }).ClickAsync();
     await page.GetByLabel("Compare recorded revision", new() { Exact = true }).SelectOptionAsync(proposalId.ToString("D"));
     var comparison = page.Locator("table.revision-comparison");
     await Assertions.Expect(comparison).ToContainTextAsync(acceptedScope);
     await Assertions.Expect(comparison).ToContainTextAsync("Retried revision report");
     await Assertions.Expect(comparison).ToContainTextAsync("1000");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByLabel("Deliverables", new() { Exact = true }))
       .ToHaveValueAsync("Unsubmitted comparison draft");
     Assert.Equal(3, revisionPosts);
@@ -752,8 +761,7 @@ public sealed class AngularCommercialJourneyTests
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString("/ui/app/practice/proposals/" + proposalId));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Angular quotation client", Exact = true })).ToBeVisibleAsync();
-    var placeholder = page.GetByText("Quotation pricing and approvals", new() { Exact = true });
-    if (await placeholder.CountAsync() > 0) await placeholder.ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true }).ClickAsync();
     var quotation = page.Locator("audit-quotation");
     await Assertions.Expect(quotation.GetByRole(AriaRole.Heading, new() { Name = "Calculated quotation", Exact = true })).ToBeVisibleAsync();
     var quotationSavePosts = 0;
@@ -776,16 +784,19 @@ public sealed class AngularCommercialJourneyTests
     await Assertions.Expect(quotation.GetByText("Outcome unconfirmed. Refresh and review persisted versions before another command.", new() { Exact = true })).ToBeVisibleAsync();
     await quotation.GetByRole(AriaRole.Button, new() { Name = "Refresh quotation", Exact = true }).ClickAsync();
     await Assertions.Expect(quotation.GetByRole(AriaRole.Heading, new() { NameRegex = new Regex(@"^Revision 1 · DRAFT · ") })).ToBeVisibleAsync();
-    await Assertions.Expect(page.Locator("audit-proposal > dl").GetByText(new Regex(@"^7500(?:\.0+)? QAR$"))).ToBeVisibleAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Overview", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.Locator(".proposal-fee")).ToHaveTextAsync(new Regex(@"^7500(?:\.0+)? QAR$"));
+    await page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true }).ClickAsync();
     await quotation.GetByRole(AriaRole.Button, new() { Name = "I reviewed the persisted outcome", Exact = true }).ClickAsync();
     await quotation.GetByRole(AriaRole.Button, new() { Name = "Calculate preview", Exact = true }).ClickAsync();
     await Assertions.Expect(quotation.GetByText("Server preview:", new() { Exact = false })).ToContainTextAsync("7500");
     await quotation.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed these inputs and the server-calculated total.", Exact = true }).CheckAsync();
     await quotation.GetByRole(AriaRole.Button, new() { Name = "Save quotation version", Exact = true }).ClickAsync();
-    await Assertions.Expect(page.Locator("audit-proposal > dl").GetByText(new Regex(@"^7500(?:\.0+)? QAR$"))).ToBeVisibleAsync();
-    // Saving reloads the parent because its persisted fee changed; scroll the deferred child back into view.
+    await page.GetByRole(AriaRole.Button, new() { Name = "Overview", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.Locator(".proposal-fee")).ToHaveTextAsync(new Regex(@"^7500(?:\.0+)? QAR$"));
+    await page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true }).ClickAsync();
+    // Inspect the persisted fee on Overview and return to the mounted quotation.
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
-    if (await placeholder.CountAsync() > 0) await placeholder.ScrollIntoViewIfNeededAsync();
     await Assertions.Expect(quotation.GetByRole(AriaRole.Button, new() { Name = "Approve quotation (no matrix approval required)", Exact = true })).ToBeVisibleAsync();
     await quotation.GetByRole(AriaRole.Button, new() { Name = "Approve quotation (no matrix approval required)", Exact = true }).ClickAsync();
     await Assertions.Expect(quotation.GetByRole(AriaRole.Heading, new() { Name = "Revision 1 · APPROVED", Exact = false })).ToBeVisibleAsync();
@@ -797,8 +808,7 @@ public sealed class AngularCommercialJourneyTests
       Assert.Equal(7500m, (await db.Proposals.SingleAsync(p => p.Id == proposalId)).Fee);
     }
     Assert.Equal(2, quotationSavePosts);
-    var documentPlaceholder = page.GetByText("Commercial document generation and downloads", new() { Exact = true });
-    if (await documentPlaceholder.CountAsync() > 0) await documentPlaceholder.ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     var documents = page.Locator("audit-commercial-documents");
     await Assertions.Expect(documents.GetByRole(AriaRole.Heading, new() { Name = "Commercial documents", Exact = true })).ToBeVisibleAsync();
     await documents.GetByRole(AriaRole.Button, new() { Name = "Refresh document state", Exact = true }).ClickAsync();
@@ -853,6 +863,7 @@ public sealed class AngularCommercialJourneyTests
       Assert.True((await PracticeCrmService.ApproveProposalAsync(db, reviewer, proposalId)).Succeeded);
     }
     await page.ReloadAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
     var dispatchPreview = page.GetByRole(AriaRole.Region, new() { Name = "Proposal dispatch preview", Exact = true });
     await Assertions.Expect(dispatchPreview).ToBeVisibleAsync();
     await Assertions.Expect(dispatchPreview).ToContainTextAsync("COMMERCIAL");
@@ -873,10 +884,10 @@ public sealed class AngularCommercialJourneyTests
     }
     await page.ReloadAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Angular quotation client", Exact = true })).ToBeVisibleAsync();
+    await page.GetByText("Technical details / evidence", new() { Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByText(new Regex(@"Recorded by .+prospect primary contact frozen at dispatch"))).ToBeVisibleAsync();
     var fees = page.Locator("audit-fee-agreement");
-    // The container survives the viewport-triggered replacement of its lazy placeholder.
-    await page.Locator("#proposal-fee-agreement").ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Billing", Exact = true }).ClickAsync();
     await Assertions.Expect(fees.GetByRole(AriaRole.Heading, new() { Name = "Agreed fee and billing milestones", Exact = true })).ToBeVisibleAsync();
     await fees.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed this fee, milestone, payment details and selected action.", Exact = true }).CheckAsync();
     var feeAgreementPosts = 0;
@@ -1050,27 +1061,31 @@ public sealed class AngularCommercialJourneyTests
     var url = origin + "/ui/app/practice/proposals/" + proposalId;
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString("/ui/app/practice/proposals/" + proposalId));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
-    var quotationPlaceholder = page.GetByText("Quotation pricing and approvals", new() { Exact = true });
-    var quotation = page.Locator("audit-quotation");
-    if (await quotation.CountAsync() == 0)
+    var overview = page.GetByRole(AriaRole.Button, new() { Name = "Overview", Exact = true });
+    await Assertions.Expect(overview).ToHaveAttributeAsync("aria-pressed", "true");
+    await Assertions.Expect(page.Locator("audit-quotation")).ToHaveCountAsync(0);
+    foreach (var width in new[] { 1440, 1024, 768, 390, 320 })
     {
-      await quotationPlaceholder.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-      await quotationPlaceholder.ScrollIntoViewIfNeededAsync();
+      await page.SetViewportSizeAsync(width, 900);
+      Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= innerWidth"));
     }
+    await page.SetViewportSizeAsync(1280, 900);
+    await page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true }).ClickAsync();
+    var quotation = page.Locator("audit-quotation");
     await quotation.GetByRole(AriaRole.Heading, new() { Name = "Calculated quotation", Exact = true }).WaitForAsync();
     var quotationState = await quotation.InnerTextAsync();
     Assert.DoesNotContain("No approved rates", quotationState);
     Assert.DoesNotContain("Quotation unavailable", quotationState);
     await quotation.GetByRole(AriaRole.Textbox, new() { Name = "Hours 1", Exact = true }).FillAsync("12.25");
-    var documentsPlaceholder = page.GetByText("Commercial document generation and downloads", new() { Exact = true });
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     var documents = page.Locator("audit-commercial-documents");
-    if (await documents.CountAsync() == 0)
-    {
-      await documentsPlaceholder.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-      await documentsPlaceholder.ScrollIntoViewIfNeededAsync();
-    }
     await documents.GetByRole(AriaRole.Textbox, new() { Name = "Assigned Partner and team CVs", Exact = true }).FillAsync("Synthetic reviewed team draft");
     await documents.GetByRole(AriaRole.Textbox, new() { Name = "Deliverables timeline", Exact = true }).FillAsync("Synthetic delivery draft");
+    await Assertions.Expect(quotation).ToBeHiddenAsync();
+    var quotationSection = page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true });
+    await quotationSection.PressAsync("Enter");
+    await Assertions.Expect(quotation.GetByRole(AriaRole.Textbox, new() { Name = "Hours 1", Exact = true })).ToHaveValueAsync("12.25");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     await page.Locator("audit-proposal").GetByRole(AriaRole.Link, new() { Name = "Leads", Exact = true }).ClickAsync();
     var dialog = page.GetByRole(AriaRole.Dialog);
     await Assertions.Expect(dialog.GetByRole(AriaRole.Heading, new() { Name = "Unsubmitted edits", Exact = true })).ToBeVisibleAsync();
@@ -1080,21 +1095,13 @@ public sealed class AngularCommercialJourneyTests
     await dialog.GetByRole(AriaRole.Button, new() { Name = "Save draft and continue", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Practice leads", Exact = true })).ToBeVisibleAsync();
     await page.GotoAsync(url);
-    if (await quotation.CountAsync() == 0)
-    {
-      await quotationPlaceholder.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-      await quotationPlaceholder.ScrollIntoViewIfNeededAsync();
-    }
+    await page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true }).ClickAsync();
     await quotation.GetByRole(AriaRole.Button, new() { Name = "Recover quotation tab draft", Exact = true }).ClickAsync();
     await Assertions.Expect(quotation.GetByRole(AriaRole.Textbox, new() { Name = "Hours 1", Exact = true })).ToHaveValueAsync("12.25");
     await Assertions.Expect(quotation.GetByText("Server preview:", new() { Exact = false })).ToHaveCountAsync(0);
     await quotation.GetByRole(AriaRole.Button, new() { Name = "Calculate preview", Exact = true }).ClickAsync();
     await Assertions.Expect(quotation.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed these inputs and the server-calculated total.", Exact = true })).Not.ToBeCheckedAsync();
-    if (await documents.CountAsync() == 0)
-    {
-      await documentsPlaceholder.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-      await documentsPlaceholder.ScrollIntoViewIfNeededAsync();
-    }
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     await documents.GetByRole(AriaRole.Button, new() { Name = "Recover document tab draft", Exact = true }).ClickAsync();
     await Assertions.Expect(documents.GetByRole(AriaRole.Textbox, new() { Name = "Deliverables timeline", Exact = true })).ToHaveValueAsync("Synthetic delivery draft");
     await Assertions.Expect(documents.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed this quotation, firm profile and document action.", Exact = true })).Not.ToBeCheckedAsync();
@@ -1174,7 +1181,7 @@ public sealed class AngularCommercialJourneyTests
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Heading,
       new() { Name = "Synthetic tender input client", Exact = true })).ToBeVisibleAsync();
-    await page.Locator("#proposal-fee-agreement").ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     var documents = page.Locator("audit-commercial-documents");
     await Assertions.Expect(documents.GetByRole(AriaRole.Heading,
       new() { Name = "Commercial documents", Exact = true })).ToBeVisibleAsync(new() { Timeout = 15000 });

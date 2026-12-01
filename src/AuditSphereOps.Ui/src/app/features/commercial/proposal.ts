@@ -1,3 +1,4 @@
+import { CodeLabelPipe, StatusChip } from '../../core/ui';
 import { Component, DestroyRef, ElementRef, HostListener, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -200,7 +201,10 @@ export function isResponseChannel(value: string): boolean {
 
 @Component({
   selector: 'audit-proposal',
+  styleUrl: './proposal.scss',
   imports: [
+    CodeLabelPipe,
+    StatusChip,
     FeeAgreement,
     CommercialDocuments,
     Quotation,
@@ -210,8 +214,18 @@ export function isResponseChannel(value: string): boolean {
     MatProgressBarModule,
   ],
   template: `
-    <a routerLink="/app/practice/leads">Leads</a> · <a routerLink="/app/practice/pipeline">Opportunity pipeline</a>
-    <h1>Proposal</h1>
+    <nav aria-label="Breadcrumb" class="breadcrumb">
+      <a routerLink="/app/practice/leads">Leads</a><span aria-hidden="true"> / </span>
+      <a routerLink="/app/practice/pipeline">Opportunity pipeline</a>
+      <span aria-hidden="true"> / </span><span aria-current="page">Proposal</span>
+    </nav>
+    <header class="proposal-header">
+      <h1>Proposal</h1>
+      @if (data(); as proposal) {
+        <h2 class="proposal-client">{{ proposal.leadName }}</h2>
+        <p class="proposal-state" [attr.data-status]="proposal.status"><audit-status [value]="proposal.status" /> <span>Revision {{ proposal.revision }}</span></p>
+      }
+    </header>
     @if (loading()) {
       <mat-progress-bar mode="indeterminate" aria-label="Loading proposal" />
     }
@@ -220,14 +234,65 @@ export function isResponseChannel(value: string): boolean {
       <button matButton (click)="load()">Retry</button>
     }
     @if (data(); as proposal) {
-      <h2 id="proposal-overview-heading" tabindex="-1">{{ proposal.leadName }}</h2>
-      <p>{{ proposal.status }} · Revision {{ proposal.revision }}</p>
       <nav class="proposal-sections" aria-label="Proposal sections">
-        <button matButton type="button" (click)="jump('proposal-overview-heading')">Overview</button>
-        @if (proposal.status === 'INTERNAL_REVIEW') { <button matButton type="button" (click)="jump('proposal-dispatch-heading')">Dispatch preview</button> }
-        <button matButton type="button" (click)="jump('proposal-workflow-heading')">Commercial workflow</button>
-        <button matButton type="button" (click)="jump('proposal-revisions-heading')">Recorded revisions</button>
+        @for (section of sections; track section) {
+          <button matButton type="button" [id]="'proposal-select-' + section"
+            [attr.aria-pressed]="activeSection() === section"
+            [attr.aria-controls]="panelId(section)" (click)="selectSection(section)">{{ section }}</button>
+        }
       </nav>
+      @if (revisionCreatePending() || uncertain() || quotationEditor()?.uncertain() ||
+           documentEditor()?.uncertain() || feeEditor()?.uncertain()) {
+        <aside class="proposal-card" aria-label="Unconfirmed outcomes">
+          <p role="status">Check persisted results before retrying an unconfirmed action.</p>
+          @if (revisionCreatePending() || uncertain()) {
+            <button matButton (click)="openWorkflow(true)">Proposal recovery</button>
+          }
+          @if (quotationEditor()?.uncertain()) { <button matButton (click)="openSection('Quotation')">Quotation recovery</button> }
+          @if (documentEditor()?.uncertain()) { <button matButton (click)="openSection('Documents')">Document recovery</button> }
+          @if (feeEditor()?.uncertain()) { <button matButton (click)="openSection('Billing')">Billing recovery</button> }
+        </aside>
+      }
+      <section id="proposal-overview-heading" aria-labelledby="proposal-select-Overview" [hidden]="activeSection() !== 'Overview'">
+        <div class="proposal-overview">
+          <article class="proposal-card">
+            <h2>Proposal summary</h2>
+            <p class="proposal-fee">{{ proposal.fee }} {{ proposal.currency }}</p>
+            <dl class="proposal-facts">
+              <div><dt>Reporting period</dt><dd>{{ proposal.periodStart }} to {{ proposal.periodEnd }}</dd></div>
+              <div><dt>Service</dt><dd>{{ proposal.serviceRoute | codeLabel }} · {{ proposal.serviceProfile }}</dd></div>
+              <div><dt>Commercial owner</dt><dd>{{ proposal.ownerName }}</dd></div>
+              <div><dt>Timeline</dt><dd>{{ proposal.timeline || 'Not offered' }}</dd></div>
+            </dl>
+          </article>
+          <aside class="proposal-card">
+            <h2>Current action</h2>
+            @switch (proposal.status) {
+              @case ('DRAFT') {
+                <p>{{ proposal.canApprove ? 'Review the proposal and its quotation before recording independent approval.' :
+                  'An independent commercial reviewer is needed before this proposal can proceed.' }}</p>
+              }
+              @case ('INTERNAL_REVIEW') {
+                <p>{{ proposal.dispatchPreview.canQueue ? 'Review the resolved recipient and offer before dispatch.' :
+                  (proposal.dispatchPreview.message || 'Review the dispatch conditions before queuing this offer.') }}</p>
+              }
+              @case ('SENT') { <p>Record the client’s response against the exact offer once evidence is available.</p> }
+              @case ('ACCEPTED') { <p>Commercial acceptance is recorded. See the available client or conversion action.</p> }
+              @default { <p>Review the recorded outcome and available workflow actions.</p> }
+            }
+            <button matButton="filled" (click)="openWorkflow()">Open workflow</button>
+          </aside>
+          <article class="proposal-card">
+            <h2>Proposal terms</h2>
+            <dl class="proposal-terms">
+              <dt>Scope</dt><dd>{{ proposal.scope }}</dd>
+              <dt>Exclusions</dt><dd>{{ proposal.exclusions }}</dd>
+              <dt>Deliverables</dt><dd>{{ proposal.deliverables }}</dd>
+              <dt>Dependencies</dt><dd>{{ proposal.dependencies }}</dd>
+            </dl>
+          </article>
+        </div>
+        <details class="proposal-card"><summary>Technical details / evidence</summary>
       <dl>
         <dt>Proposal ID</dt>
         <dd>
@@ -252,7 +317,7 @@ export function isResponseChannel(value: string): boolean {
           {{ proposal.reviewerName
           }}{{
             proposal.approvedAt
-              ? ' · ' + proposal.approvedAt.slice(0, 16).replace('T', ' ') + ' UTC'
+              ? ' · ' + proposal.approvedAt
               : ' · Not recorded'
           }}
         </dd>
@@ -260,7 +325,7 @@ export function isResponseChannel(value: string): boolean {
         <dd>
           {{
             proposal.sentAt
-              ? 'Recorded sent ' + proposal.sentAt.slice(0, 16).replace('T', ' ') + ' UTC'
+              ? 'Recorded sent ' + proposal.sentAt
               : 'Not recorded as sent'
           }}
         </dd>
@@ -270,8 +335,7 @@ export function isResponseChannel(value: string): boolean {
             proposal.responseAt
               ? proposal.status +
                 ' · ' +
-                proposal.responseAt.slice(0, 16).replace('T', ' ') +
-                ' UTC'
+                proposal.responseAt
               : 'Not recorded'
           }}
         </dd>
@@ -281,7 +345,7 @@ export function isResponseChannel(value: string): boolean {
             {{
               proposal.dispatchState +
                 (proposal.dispatchedAt
-                  ? ' · provider receipt ' + proposal.dispatchedAt.slice(0, 16).replace('T', ' ') + ' UTC'
+                  ? ' · provider receipt ' + proposal.dispatchedAt
                   : ' · no delivery confirmation recorded') +
                 ' → ' +
                 (proposal.dispatchRecipient ?? 'recipient not recorded')
@@ -322,19 +386,21 @@ export function isResponseChannel(value: string): boolean {
             <code>{{ proposal.supersedesId }}</code>
           </dd>
         }
-        <dt>Scope</dt>
-        <dd>{{ proposal.scope }}</dd>
-        <dt>Exclusions</dt>
-        <dd>{{ proposal.exclusions }}</dd>
-        <dt>Deliverables</dt>
-        <dd>{{ proposal.deliverables }}</dd>
-        <dt>Dependencies</dt>
-        <dd>{{ proposal.dependencies }}</dd>
-        <dt>Timeline</dt>
-        <dd>{{ proposal.timeline || 'Not offered' }}</dd>
         <dt>Response note</dt>
         <dd>{{ proposal.responseReason ?? 'Not recorded' }}</dd>
       </dl>
+        </details>
+      </section>
+      <section id="proposal-panel-Quotation" class="proposal-card" aria-labelledby="proposal-select-Quotation" [hidden]="activeSection() !== 'Quotation'">
+        @if (opened().has('Quotation')) { <audit-quotation [proposalId]="proposal.id" (changed)="load()" /> }
+      </section>
+      <section id="proposal-panel-Documents" class="proposal-card" aria-labelledby="proposal-select-Documents" [hidden]="activeSection() !== 'Documents'">
+        @if (opened().has('Documents')) { <audit-commercial-documents [proposalId]="proposal.id" /> }
+      </section>
+      <section id="proposal-fee-agreement" class="proposal-card" aria-labelledby="proposal-select-Billing" [hidden]="activeSection() !== 'Billing'">
+        @if (opened().has('Billing')) { <audit-fee-agreement [proposalId]="proposal.id" /> }
+      </section>
+      <section id="proposal-workflow-heading" class="proposal-card" aria-labelledby="proposal-select-Workflow" [hidden]="activeSection() !== 'Workflow'">
       @if (proposal.status === 'INTERNAL_REVIEW') {
         <section aria-label="Proposal dispatch preview">
           <h2 id="proposal-dispatch-heading" tabindex="-1">Dispatch preview</h2>
@@ -363,24 +429,7 @@ export function isResponseChannel(value: string): boolean {
           <button matButton [disabled]="busy()" (click)="load()">Refresh dispatch preview</button>
         </section>
       }
-      @defer (on viewport) {
-        <audit-quotation [proposalId]="proposal.id" (changed)="load()" />
-      } @placeholder {
-        <p>Quotation pricing and approvals</p>
-      }
-      @defer (on viewport) {
-        <audit-commercial-documents [proposalId]="proposal.id" />
-      } @placeholder {
-        <p>Commercial document generation and downloads</p>
-      }
-      <section id="proposal-fee-agreement" aria-label="Fee agreement and billing milestones">
-        @defer (on viewport) {
-          <audit-fee-agreement [proposalId]="proposal.id" />
-        } @placeholder {
-          <p>Fee agreement and billing milestones</p>
-        }
-      </section>
-      <h2 id="proposal-workflow-heading" tabindex="-1">Commercial workflow</h2>
+      <h2>Commercial workflow</h2>
       <p>
         Sending queues exactly one durable email bound to the exact dispatched offer identity; its
         delivery state is tracked by the mail worker below. A commercial acceptance does not activate
@@ -528,7 +577,8 @@ export function isResponseChannel(value: string): boolean {
         proposal.status !== 'ACCEPTED' &&
         !proposal.clientId
       ) {
-        <h2>Create a revised proposal</h2>
+        <details class="revision-editor" [open]="revisionOpen() || revisionCreatePending()" (toggle)="revisionOpen.set($any($event.target).open)">
+        <summary>Create a revised proposal</summary>
         <p>
           This creates a new draft and supersedes the current revision. Independent review is
           required again.
@@ -659,7 +709,6 @@ export function isResponseChannel(value: string): boolean {
             }
           </section>
         }
-      }
       <p>
         Tab drafts retain only unsubmitted fields, never assent. Recovery requires this current
         proposal revision and session.
@@ -678,7 +727,12 @@ export function isResponseChannel(value: string): boolean {
       >
         Recover proposal tab draft
       </button>
-      <h2 id="proposal-revisions-heading" tabindex="-1">Recorded revisions</h2>
+        </details>
+      }
+      </section>
+      <section id="proposal-revisions-heading" class="proposal-card" aria-labelledby="proposal-select-History" [hidden]="activeSection() !== 'History'">
+      <h2>Recorded revisions</h2>
+      @if (!proposal.versions.length) { <p>Recorded proposal revisions will appear here as they are saved.</p> }
       <label>Compare recorded revision
         <select aria-label="Compare recorded revision" [value]="comparisonRevisionId()"
           (change)="compareRevision($any($event.target).value)" [disabled]="loading()">
@@ -692,7 +746,7 @@ export function isResponseChannel(value: string): boolean {
       @if (comparisonMessage()) { <p role="status">{{ comparisonMessage() }}</p> }
       @if (comparison(); as compared) {
         <p>Read-only comparison. Each offer retains its own acceptance and exact response evidence.</p>
-        <div class="table-scroll"><table class="revision-comparison">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Proposal revision comparison"><table class="revision-comparison">
           <caption>Proposal revision {{ proposal.revision }} compared with selected revision {{ compared.revision }}</caption>
           <thead><tr><th scope="col">Field</th><th scope="col">Revision {{ proposal.revision }}</th><th scope="col">Revision {{ compared.revision }}</th><th scope="col">Difference</th></tr></thead>
           <tbody>@for (row of comparisonRows(proposal, compared); track row[0]) {
@@ -713,6 +767,7 @@ export function isResponseChannel(value: string): boolean {
           </li>
         }
       </ul>
+      </section>
     }
     @if (uncertain() && !revisionCreatePending()) {
       <button matButton [disabled]="busy() || loading()" (click)="refreshUncertainState()">
@@ -725,20 +780,37 @@ export function isResponseChannel(value: string): boolean {
 export class ProposalDetail {
   private readonly http = inject(HttpClient);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  /** Section shortcuts only move focus; every section and its pending command state stay rendered. */
-  jump(id: string): void {
-    const heading = this.host.nativeElement.querySelector<HTMLElement>('#' + id);
-    heading?.scrollIntoView?.({ block: 'start' });
-    heading?.focus();
+  readonly sections = ['Overview', 'Quotation', 'Documents', 'Billing', 'Workflow', 'History'] as const;
+  readonly activeSection = signal<(typeof this.sections)[number]>('Overview');
+  readonly opened = signal<ReadonlySet<string>>(new Set());
+  readonly revisionOpen = signal(false);
+
+  panelId(section: (typeof this.sections)[number]): string {
+    if (section === 'Billing') return 'proposal-fee-agreement';
+    if (section === 'History') return 'proposal-revisions-heading';
+    if (section === 'Overview' || section === 'Workflow') return 'proposal-' + section.toLowerCase() + '-heading';
+    return 'proposal-panel-' + section;
+  }
+  selectSection(section: (typeof this.sections)[number]): void {
+    this.opened.update(opened => opened.has(section) ? opened : new Set([...opened, section]));
+    this.activeSection.set(section);
+  }
+  openSection(section: (typeof this.sections)[number]): void {
+    this.selectSection(section);
+    this.host.nativeElement.querySelector<HTMLElement>('#proposal-select-' + section)?.focus();
+  }
+  openWorkflow(revise = false): void {
+    if (revise) this.revisionOpen.set(true);
+    this.openSection('Workflow');
   }
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
   private readonly drafts = inject(Drafts);
   private readonly dialog = inject(MatDialog);
-  private readonly quotationEditor = viewChild(Quotation);
-  private readonly documentEditor = viewChild(CommercialDocuments);
-  private readonly feeEditor = viewChild(FeeAgreement);
+  protected readonly quotationEditor = viewChild(Quotation);
+  protected readonly documentEditor = viewChild(CommercialDocuments);
+  protected readonly feeEditor = viewChild(FeeAgreement);
   readonly tabDraft = new CommercialFormDraft(
     () => ({ ...this.draft, reason: this.reason }),
     (v) =>
@@ -898,6 +970,9 @@ export class ProposalDetail {
     });
   }
   private reset(): void {
+    this.activeSection.set('Overview');
+    this.opened.set(new Set());
+    this.revisionOpen.set(false);
     this.clearComparison();
     this.tabDraft.reset();
     this.request?.unsubscribe();

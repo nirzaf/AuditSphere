@@ -106,6 +106,16 @@ export function decodeDocuments(value: unknown): Workspace {
     '(document:pointerdown)': 'recordFocusInteraction()',
     '(document:keydown)': 'recordFocusInteraction()',
   },
+  styles: `
+    .document-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-block: 1rem; }
+    article { min-width: 0; border: 1px solid var(--as-line); border-radius: var(--as-radius-md); padding: 1rem; }
+    article h3 { margin-top: 0; }
+    article ul:empty { display: none; }
+    .document-tender { grid-column: 1 / -1; }
+    .document-tender label { display: grid; gap: .375rem; margin-block: .75rem; }
+    textarea { width: 100%; min-width: 0; }
+    code, a, p, li { overflow-wrap: anywhere; }
+  `,
   template: `
     <section aria-labelledby="commercial-documents-heading">
       <h2 id="commercial-documents-heading">Commercial documents</h2>
@@ -145,7 +155,8 @@ export function decodeDocuments(value: unknown): Workspace {
           ><input type="checkbox" [(ngModel)]="reviewed" [disabled]="busy()" />I reviewed this
           quotation, firm profile and document action.</label
         >
-        <h3>Brief quotation</h3>
+        <div class="document-grid">
+        <article><h3>Brief quotation</h3>
         <ul>
           @for (b of quotationBlockers(w); track b) {
             <li>{{ b }}</li>
@@ -158,7 +169,8 @@ export function decodeDocuments(value: unknown): Workspace {
         >
           Generate brief quotation
         </button>
-        <h3>Engagement letter</h3>
+        </article>
+        <article><h3>Engagement letter</h3>
         <ul>
           @for (b of w.letterBlockers; track b) {
             <li>{{ b }}</li>
@@ -171,7 +183,8 @@ export function decodeDocuments(value: unknown): Workspace {
         >
           Generate engagement letter
         </button>
-        <h3>Comprehensive five-chapter proposal</h3>
+        </article>
+        <article class="document-tender"><h3>Comprehensive five-chapter proposal</h3>
         <p>
           Review the actual firm chapters, assigned team and delivery timeline. No credentials or
           team CVs are invented.
@@ -220,7 +233,9 @@ export function decodeDocuments(value: unknown): Workspace {
         >
           Generate comprehensive proposal
         </button>
-        <h3>Latest 100 immutable artifacts</h3>
+        </article>
+        </div>
+        <h3>Generated documents</h3>
         <ul>
           @for (d of w.documents; track d.id) {
             <li>
@@ -231,10 +246,10 @@ export function decodeDocuments(value: unknown): Workspace {
                 {{ d.kind }} · template {{ d.templateVersion }} · profile {{ d.profileVersion }} ·
                 {{ d.createdAt }}
               </p>
-              <p>
+              <details><summary>Immutable identity</summary>
                 Document <code>{{ d.id }}</code> · quotation <code>{{ d.quotationId }}</code> ·
                 SHA-256 <code>{{ d.sha256 }}</code>
-              </p>
+              </details>
             </li>
           } @empty {
             <li>No generated artifacts yet.</li>

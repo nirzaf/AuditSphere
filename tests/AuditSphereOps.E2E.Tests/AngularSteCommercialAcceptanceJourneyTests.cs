@@ -98,7 +98,7 @@ public sealed class AngularSteCommercialAcceptanceJourneyTests
       Uri.EscapeDataString($"/app/practice/proposals/{proposalId:D}"));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading,
       new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
-    await page.Locator("#proposal-fee-agreement").ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
 
     var documents = page.Locator("audit-commercial-documents");
     await Assertions.Expect(documents).ToContainTextAsync(
@@ -251,7 +251,13 @@ public sealed class AngularSteCommercialAcceptanceJourneyTests
     var route = $"/app/practice/proposals/{proposalId:D}";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(route));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
-    await page.Locator("#proposal-fee-agreement").ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Billing", Exact = true }).ClickAsync();
+    var fees = page.Locator("audit-fee-agreement");
+    await Assertions.Expect(fees.GetByRole(AriaRole.Heading,
+      new() { Name = "Agreed fee and billing milestones", Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(fees.Locator("[data-testid='advance-preparation']"))
+      .ToContainTextAsync("Create the fee agreement to establish the 50% advance milestone.");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     var documents = page.Locator("audit-commercial-documents");
     await Assertions.Expect(documents.GetByRole(AriaRole.Heading,
       new() { Name = "Commercial documents", Exact = true })).ToBeVisibleAsync();
@@ -270,11 +276,7 @@ public sealed class AngularSteCommercialAcceptanceJourneyTests
     await Assertions.Expect(letterLink).ToBeVisibleAsync();
     await Assertions.Expect(documents).ToContainTextAsync(expectedTemplate);
 
-    var fees = page.Locator("audit-fee-agreement");
-    await Assertions.Expect(fees.GetByRole(AriaRole.Heading,
-      new() { Name = "Agreed fee and billing milestones", Exact = true })).ToBeVisibleAsync();
-    await Assertions.Expect(fees.Locator("[data-testid='advance-preparation']"))
-      .ToContainTextAsync("Create the fee agreement to establish the 50% advance milestone.");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Billing", Exact = true }).ClickAsync();
     await fees.GetByRole(AriaRole.Checkbox,
       new() { Name = "I reviewed this fee, milestone, payment details and selected action.", Exact = true }).CheckAsync();
     await fees.GetByRole(AriaRole.Button,

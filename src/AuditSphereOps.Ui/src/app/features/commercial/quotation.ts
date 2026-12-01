@@ -270,6 +270,12 @@ export function decodeQuotation(value: unknown): Workspace {
 @Component({
   selector: 'audit-quotation',
   imports: [FormsModule, MatButtonModule, MatProgressBarModule],
+  styles: `
+    fieldset { min-inline-size: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+    label { display: grid; gap: .375rem; min-width: 0; }
+    select, input, textarea { max-width: 100%; }
+    code, p, li { overflow-wrap: anywhere; }
+  `,
   template: `
     <section aria-labelledby="quotation-heading">
       <h2 id="quotation-heading">Calculated quotation</h2>

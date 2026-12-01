@@ -59,7 +59,7 @@ public sealed class CommercialJourneyTests
     page.PageError += (_, error) => diagnostics.Add($"page-error: {error}");
     page.Console += (_, message) => diagnostics.Add($"console-{message.Type}: {message.Text}");
     await page.GotoAsync($"{origin}/auth/sign-in?returnUrl={Uri.EscapeDataString($"/app/practice/proposals/{proposalId:D}")}");
-    await page.GetByText("Quotation pricing and approvals").ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true }).ClickAsync();
     await page.GetByRole(AriaRole.Heading, new() { Name = "Calculated quotation" }).WaitForAsync(new() { Timeout = 20000 });
     await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
@@ -76,8 +76,7 @@ public sealed class CommercialJourneyTests
     await Assertions.Expect(quotation.GetByRole(AriaRole.Heading, new() { Name = "Revision 1 · APPROVED", Exact = false })).ToBeVisibleAsync();
 
     // The current Angular workspace explains and disables document generation until a profile exists.
-    var deferredDocumentAnchor = page.Locator("#proposal-fee-agreement");
-    await deferredDocumentAnchor.ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     var documents = page.Locator("audit-commercial-documents");
     await Assertions.Expect(documents.GetByText("Configure the firm commercial profile before generating documents.", new() { Exact = true }).First).ToBeVisibleAsync();
     await Assertions.Expect(documents.GetByRole(AriaRole.Button, new() { Name = "Generate brief quotation", Exact = true })).ToBeDisabledAsync();
@@ -93,8 +92,7 @@ public sealed class CommercialJourneyTests
     await Assertions.Expect(page.GetByText("Settings recorded. Existing documents and quotation approvals retain their original identities.", new() { Exact = true })).ToBeVisibleAsync();
 
     await page.GotoAsync($"{origin}/app/practice/proposals/{proposalId:D}");
-    deferredDocumentAnchor = page.Locator("#proposal-fee-agreement");
-    await deferredDocumentAnchor.ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     documents = page.Locator("audit-commercial-documents");
     await Assertions.Expect(documents.GetByRole(AriaRole.Heading, new() { Name = "Commercial documents", Exact = true })).ToBeVisibleAsync();
     await documents.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed this quotation, firm profile and document action.", Exact = true }).CheckAsync();
@@ -128,6 +126,7 @@ public sealed class CommercialJourneyTests
     Assert.NotEqual(200, unknown.Status);
 
     // The proposal now passes the quotation gate for independent internal review, then can be marked sent.
+    await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
     await page.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed this revision and confirm the selected commercial action.", Exact = true }).CheckAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Submit for independent internal review", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Status).Last).ToContainTextAsync("Commercial action recorded.");
@@ -156,7 +155,7 @@ public sealed class CommercialJourneyTests
     }
     var missingTimelinePath = $"/app/practice/proposals/{missingTimelineProposalId:D}";
     await page.GotoAsync(origin + missingTimelinePath);
-    await page.Locator("#proposal-fee-agreement").ScrollIntoViewIfNeededAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     documents = page.Locator("audit-commercial-documents");
     await Assertions.Expect(documents.GetByText("Add an estimated execution timeline in a new proposal revision before generating a new brief quotation.", new() { Exact = true })).ToBeVisibleAsync();
     await documents.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed this quotation, firm profile and document action.", Exact = true }).CheckAsync();
