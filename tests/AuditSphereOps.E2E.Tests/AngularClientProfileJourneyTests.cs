@@ -164,7 +164,7 @@ public sealed class AngularClientProfileJourneyTests
     var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     var path = prefix + "/app/clients/" + f.ClientId;
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(path));
-    await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Client profile", Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "PBC TEST CLIENT", Exact = true, Level = 1 })).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByText("Trading as: Synthetic trading name", new() { Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(page.Locator("audit-client dl")).ToContainTextAsync("SYNTHETIC-REG-001");
     await Assertions.Expect(page.Locator("audit-client dl")).ToContainTextAsync("9007199254740993");

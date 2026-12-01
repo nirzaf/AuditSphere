@@ -218,10 +218,11 @@ public sealed class AngularRouteAndShellMigrationSweepTests
   {
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-MIGRATION-RESPONSIVE-SWEEP");
     var sibling = await SiblingClientSeed.SeedAsync(host.Database, host.Fixture.FirmId, "ANGULAR-SWEEP");
+    const string legalName = "Responsive Sweep Holdings International Limited With An Intentionally Long Registered Name";
     await using (var db = host.CreateDbContext())
     {
       var client = await db.PracticeClients.FindAsync(sibling.Fixture.ClientId);
-      client!.LegalName = "Responsive Sweep Holdings International Limited With An Intentionally Long Registered Name";
+      client!.LegalName = legalName;
       await db.SaveChangesAsync();
     }
 
@@ -239,8 +240,8 @@ public sealed class AngularRouteAndShellMigrationSweepTests
         .Where(x => x.Route is not "/" and not "/auth/access-not-assigned")
         .Concat(new (string Route, string Heading)[]
         {
-          ($"/app/clients/{sibling.Fixture.ClientId:D}", "Client profile"),
-          ($"/app/engagements/{engagement:D}", "Engagement details"),
+          ($"/app/clients/{sibling.Fixture.ClientId:D}", legalName),
+          ($"/app/engagements/{engagement:D}", $"Financial Statement Audit — {legalName}"),
           ($"/app/engagements/{engagement:D}/pbc", "Prepared-by-client requests"),
           ($"/app/engagements/{engagement:D}/audit-plan", "Audit plan & strategy"),
           ($"/app/engagements/{engagement:D}/audit-fieldwork", "Controlled audit fieldwork"),

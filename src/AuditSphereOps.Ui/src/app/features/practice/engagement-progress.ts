@@ -214,6 +214,15 @@ export class ProgressSummary {
       </div>
       <audit-state [loading]="view.loading()" [error]="view.error()" label="engagement progress" />
       @if (view.data(); as p) {
+        <dl class="facts">
+          <dt>Current phase</dt><dd>{{ p.phase }}
+            @if (p.stageLabel) { · stage {{ p.stageIndex }} of 11, {{ p.stageLabel }}
+            } @else if (p.lifecycleRoute) { · Lifecycle unavailable }</dd>
+          <dt>Responsible</dt><dd>{{ p.responsibleName ?? p.responsibleRole ?? 'Unavailable' }}@if (p.responsibleName && p.responsibleRole) { · {{ p.responsibleRole }} }</dd>
+          <dt>Next due</dt><dd>{{ p.nextDueDate ?? 'No due date recorded' }}</dd>
+          <dt>Next action</dt><dd>@if (link(p.nextActionLink); as l) { <a [routerLink]="l.path" [queryParams]="l.query">{{ p.nextAction }}</a> }
+            @else { {{ p.nextAction ?? 'No next action recorded' }} }</dd>
+        </dl>
         @if (p.lifecycleRoute && p.stageIndex !== null) {
           <ol class="tracker-phases" aria-label="Audit lifecycle phases">
             @for (phase of auditPhases; track phase) {
@@ -241,15 +250,6 @@ export class ProgressSummary {
           <li>Optional: <strong>{{ p.optionalCompleted }}</strong> of {{ p.optionalApplicable }}</li>
         </ul>
         }
-        <dl class="facts">
-          <dt>Current phase</dt><dd>{{ p.phase }}
-            @if (p.stageLabel) { · stage {{ p.stageIndex }} of 11, {{ p.stageLabel }}
-            } @else if (p.lifecycleRoute) { · Lifecycle unavailable }</dd>
-          <dt>Responsible</dt><dd>{{ p.responsibleName ?? 'Unassigned' }}@if (p.responsibleRole) { · {{ p.responsibleRole }} }</dd>
-          <dt>Next due</dt><dd>{{ p.nextDueDate ?? 'No due date recorded' }}</dd>
-          <dt>Next action</dt><dd>@if (link(p.nextActionLink); as l) { <a [routerLink]="l.path" [queryParams]="l.query">{{ p.nextAction }}</a> }
-            @else { {{ p.nextAction ?? 'No next action recorded' }} }</dd>
-        </dl>
         @if (p.gates.length) {
           <div class="tracker-gates" role="note">
             <h3>{{ p.evaluationComplete && p.applicableRequired > 0 && p.completedRequired === p.applicableRequired
