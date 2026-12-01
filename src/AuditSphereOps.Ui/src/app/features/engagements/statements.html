@@ -36,27 +36,6 @@
       {{ v.basis.periodStart }} to {{ v.basis.periodEnd }} · {{ v.basis.currency }} · Mapping
       version {{ v.basis.mappingVersion }} · Input generation {{ v.basis.generation }}
     </p>
-    <dl>
-      <dt>Dataset / revision</dt>
-      <dd>
-        <code>{{ v.basis.datasetId }}</code> · {{ v.basis.datasetRevision }}
-      </dd>
-      <dt>Source digest</dt>
-      <dd>
-        <code>{{ v.basis.datasetDigest }}</code>
-      </dd>
-      <dt>Mapping / taxonomy</dt>
-      <dd>
-        <a [routerLink]="['/app/accounting/mappings', v.basis.mappingId]">{{
-          v.basis.mappingId
-        }}</a>
-        · {{ v.basis.taxonomyVersion }}
-      </dd>
-      <dt>Exact chart</dt>
-      <dd>{{ v.basis.chartVersionId ?? 'Legacy source has no chart binding' }}</dd>
-      <dt>Independent reviewer / timestamp</dt>
-      <dd>{{ v.basis.reviewerId }} · {{ v.basis.reviewedAt }}</dd>
-    </dl>
     <p role="status">
       {{
         v.balances
@@ -64,6 +43,30 @@
           : 'The statements do not reconcile; review the mapping.'
       }}
     </p>
+    <details class="basis-details">
+      <summary>Technical basis and independent review</summary>
+      <dl>
+        <dt>Dataset / revision</dt>
+        <dd>
+          <code>{{ v.basis.datasetId }}</code> · {{ v.basis.datasetRevision }}
+        </dd>
+        <dt>Source digest</dt>
+        <dd>
+          <code>{{ v.basis.datasetDigest }}</code>
+        </dd>
+        <dt>Mapping / taxonomy</dt>
+        <dd>
+          <a [routerLink]="['/app/accounting/mappings', v.basis.mappingId]">{{
+            v.basis.mappingId
+          }}</a>
+          · {{ v.basis.taxonomyVersion }}
+        </dd>
+        <dt>Exact chart</dt>
+        <dd>{{ v.basis.chartVersionId ?? 'Legacy source has no chart binding' }}</dd>
+        <dt>Independent reviewer / timestamp</dt>
+        <dd>{{ v.basis.reviewerId }} · <time [attr.datetime]="v.basis.reviewedAt" [attr.title]="v.basis.reviewedAt">{{ v.basis.reviewedAt | utcTime }}</time></dd>
+      </dl>
+    </details>
     <button
       matButton
       (click)="inspectSource()"
@@ -118,7 +121,6 @@
     <section class="panel split-section profit-section" aria-label="Statement of profit or loss">
       <div class="section-header">
         <h2>Statement of profit or loss (P&L)</h2>
-        <span class="badge">Upper section</span>
       </div>
       @if (profitSummary(); as pSum) {
         <p class="section-meta">{{ pSum.lineCount }} lines in statement</p>
@@ -297,7 +299,6 @@
     >
       <div class="section-header">
         <h2>Statement of financial position (B/S)</h2>
-        <span class="badge">Lower section</span>
       </div>
       @if (positionSummary(); as posSum) {
         <p class="section-meta">{{ posSum.lineCount }} lines in statement</p>
@@ -487,142 +488,144 @@
       label="statement contributions"
     />
     @if (currentDetail(); as d) {
-      <section class="panel" aria-label="Exact account contributions">
-        <h2>{{ d.destinationCode }} · Source contributions</h2>
-        <p>
-          Complete line total {{ d.lineTotal | money }} {{ d.basis.currency }} · Exact
-          {{ d.lineTotal }} · {{ d.accountCount }} accounts
-        </p>
-        <div
-          class="table-scroll"
-          tabindex="0"
-          role="region"
-          aria-label="Contribution table scroll area"
-        >
-          <table aria-label="Source account contributions">
-            <thead>
-              <tr>
-                <th scope="col">Account</th>
-                <th scope="col">Name</th>
-                <th scope="col" class="number">Contribution</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (a of d.accounts; track a.accountCode) {
+      <div class="statement-line-workspace" [class.with-evidence]="!!location()?.procedure">
+        <section class="panel" aria-label="Exact account contributions">
+          <h2>{{ d.destinationCode }} · Source contributions</h2>
+          <p>
+            Complete line total {{ d.lineTotal | money }} {{ d.basis.currency }} · Exact
+            {{ d.lineTotal }} · {{ d.accountCount }} accounts
+          </p>
+          <div
+            class="table-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Contribution table scroll area"
+          >
+            <table aria-label="Source account contributions">
+              <thead>
                 <tr>
-                  <th scope="row">{{ a.accountCode }}</th>
-                  <td>{{ a.accountName }}</td>
-                  <td class="number">
-                    {{ a.amount | money }}<small>Exact {{ a.amount }}</small>
-                  </td>
+                  <th scope="col">Account</th>
+                  <th scope="col">Name</th>
+                  <th scope="col" class="number">Contribution</th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <nav class="actions" aria-label="Contribution pages">
-          <button
-            matButton
-            (click)="navigate({ accounts: d.page - 1, procedure: null })"
-            [disabled]="d.page === 1 || downloading()"
-          >
-            Previous contributions</button
-          ><span>Page {{ d.page }} of {{ pages(d.accountCount) }}</span>
-          <button
-            matButton
-            (click)="navigate({ accounts: d.page + 1, procedure: null })"
-            [disabled]="d.page >= pages(d.accountCount) || downloading()"
-          >
-            Next contributions
-          </button>
-        </nav>
-        <h3>Relevant audit procedures</h3>
-        <p>
-          Coverage links do not establish performed work, sufficient evidence or a professional
-          conclusion.
-        </p>
-        @for (p of d.procedures; track p.procedureId) {
-          <article class="procedure">
+              </thead>
+              <tbody>
+                @for (a of d.accounts; track a.accountCode) {
+                  <tr>
+                    <th scope="row">{{ a.accountCode }}</th>
+                    <td>{{ a.accountName }}</td>
+                    <td class="number">
+                      {{ a.amount | money }}<small>Exact {{ a.amount }}</small>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <nav class="actions" aria-label="Contribution pages">
             <button
               matButton
-              (click)="navigate({ procedure: p.procedureId })"
-              [attr.aria-label]="'Inspect procedure ' + p.sourceProcedureId"
-              [disabled]="downloading()"
+              (click)="navigate({ accounts: d.page - 1, procedure: null })"
+              [disabled]="d.page === 1 || downloading()"
             >
-              {{ p.sourceProcedureId }} · {{ p.title }}</button
-            ><audit-status [value]="p.status" />
-          </article>
-        } @empty {
+              Previous contributions</button
+            ><span>Page {{ d.page }} of {{ pages(d.accountCount) }}</span>
+            <button
+              matButton
+              (click)="navigate({ accounts: d.page + 1, procedure: null })"
+              [disabled]="d.page >= pages(d.accountCount) || downloading()"
+            >
+              Next contributions
+            </button>
+          </nav>
+          <h3>Relevant audit procedures</h3>
           <p>
-            No matching procedures are available. Evidence coverage is unavailable, not a zero
-            balance.
+            Coverage links do not establish performed work, sufficient evidence or a professional
+            conclusion.
           </p>
-        }
-        <nav class="actions" aria-label="Procedure pages">
-          <button
-            matButton
-            (click)="navigate({ procedures: d.procedurePage - 1, procedure: null })"
-            [disabled]="d.procedurePage === 1 || downloading()"
-          >
-            Previous procedures</button
-          ><span
-            >{{ d.procedureCount }} procedures · Page {{ d.procedurePage }} of
-            {{ pages(d.procedureCount) }}</span
-          >
-          <button
-            matButton
-            (click)="navigate({ procedures: d.procedurePage + 1, procedure: null })"
-            [disabled]="d.procedurePage >= pages(d.procedureCount) || downloading()"
-          >
-            Next procedures
-          </button>
-        </nav>
-      </section>
-      @if (location()?.procedure) {
-        <aside class="panel" aria-label="Supporting procedure evidence">
-          <h2>Supporting procedure evidence</h2>
-          <button matButton (click)="navigate({ procedure: null })">
-            Return to statement line
-          </button>
-          <audit-state
-            [loading]="evidence.loading()"
-            [error]="evidence.error()"
-            label="supporting procedure"
-          />
-          @if (currentEvidence(); as e) {
-            @if (e.currentResult; as r) {
-              <h3>Current result revision {{ r.revision }}</h3>
-              <p class="prose">{{ r.workPerformed }}</p>
-              <p class="prose">{{ r.conclusion ?? 'No conclusion recorded.' }}</p>
-            } @else {
-              <p>No performed-work result is available for this procedure.</p>
-            }
-            @for (f of e.evidence; track f.linkId) {
-              <article>
-                <a [href]="'/api/pbc/uploads/' + f.uploadIntentId + '/download'">{{
-                  f.fileName
-                }}</a>
-                <p>
-                  Exact SHA-256 <code>{{ f.contentSha256 }}</code> · Linked {{ f.linkedAt }}
-                </p>
-                @if (f.note) {
-                  <p class="prose">{{ f.note }}</p>
-                }
-              </article>
-            } @empty {
-              <p>
-                No linked received files are available. This is missing supporting evidence, not
-                zero contribution.
-              </p>
-            }
-            <a
-              [routerLink]="['/app/engagements', id(), 'audit-fieldwork']"
-              [fragment]="'procedure-' + e.procedureId"
-              >Open controlled fieldwork</a
-            >
+          @for (p of d.procedures; track p.procedureId) {
+            <article class="procedure">
+              <button
+                matButton
+                (click)="navigate({ procedure: p.procedureId })"
+                [attr.aria-label]="'Inspect procedure ' + p.sourceProcedureId"
+                [disabled]="downloading()"
+              >
+                {{ p.sourceProcedureId }} · {{ p.title }}</button
+              ><audit-status [value]="p.status" />
+            </article>
+          } @empty {
+            <p>
+              No matching procedures are available. Evidence coverage is unavailable, not a zero
+              balance.
+            </p>
           }
-        </aside>
-      }
+          <nav class="actions" aria-label="Procedure pages">
+            <button
+              matButton
+              (click)="navigate({ procedures: d.procedurePage - 1, procedure: null })"
+              [disabled]="d.procedurePage === 1 || downloading()"
+            >
+              Previous procedures</button
+            ><span
+              >{{ d.procedureCount }} procedures · Page {{ d.procedurePage }} of
+              {{ pages(d.procedureCount) }}</span
+            >
+            <button
+              matButton
+              (click)="navigate({ procedures: d.procedurePage + 1, procedure: null })"
+              [disabled]="d.procedurePage >= pages(d.procedureCount) || downloading()"
+            >
+              Next procedures
+            </button>
+          </nav>
+        </section>
+        @if (location()?.procedure) {
+          <aside class="panel" aria-label="Supporting procedure evidence">
+            <h2>Supporting procedure evidence</h2>
+            <button matButton (click)="navigate({ procedure: null })">
+              Return to statement line
+            </button>
+            <audit-state
+              [loading]="evidence.loading()"
+              [error]="evidence.error()"
+              label="supporting procedure"
+            />
+            @if (currentEvidence(); as e) {
+              @if (e.currentResult; as r) {
+                <h3>Current result revision {{ r.revision }}</h3>
+                <p class="prose">{{ r.workPerformed }}</p>
+                <p class="prose">{{ r.conclusion ?? 'No conclusion recorded.' }}</p>
+              } @else {
+                <p>No performed-work result is available for this procedure.</p>
+              }
+              @for (f of e.evidence; track f.linkId) {
+                <article>
+                  <a [href]="'/api/pbc/uploads/' + f.uploadIntentId + '/download'">{{
+                    f.fileName
+                  }}</a>
+                  <p>
+                    Exact SHA-256 <code>{{ f.contentSha256 }}</code> · Linked {{ f.linkedAt }}
+                  </p>
+                  @if (f.note) {
+                    <p class="prose">{{ f.note }}</p>
+                  }
+                </article>
+              } @empty {
+                <p>
+                  No linked received files are available. This is missing supporting evidence, not
+                  zero contribution.
+                </p>
+              }
+              <a
+                [routerLink]="['/app/engagements', id(), 'audit-fieldwork']"
+                [fragment]="'procedure-' + e.procedureId"
+                >Open controlled fieldwork</a
+              >
+            }
+          </aside>
+        }
+      </div>
     }
   }
   @if (sourceOpen() && !stale()) {

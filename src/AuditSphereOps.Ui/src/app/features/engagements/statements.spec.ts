@@ -470,8 +470,9 @@ describe('Statement review protected async state', () => {
     const text = f.nativeElement.textContent;
     expect(text).toContain('Statement of profit or loss (P&L)');
     expect(text).toContain('Statement of financial position (B/S)');
-    expect(text).toContain('Upper section');
-    expect(text).toContain('Lower section');
+    expect(text.indexOf('Statement of profit or loss (P&L)')).toBeLessThan(
+      text.indexOf('Statement of financial position (B/S)'),
+    );
 
     // Revenue in P&L
     expect(text).toContain('REV');
