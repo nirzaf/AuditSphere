@@ -1,6 +1,24 @@
 :host {
   display: block;
   min-width: 0;
+  container-type: inline-size;
+}
+.mapping-account-workspace > section {
+  min-inline-size: 0;
+}
+@container (min-width: 56rem) {
+  .mapping-account-workspace:has(.account-editor) {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .account-editor .split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .account-editor .split label:has(textarea) {
+    grid-column: 1 / -1;
+  }
 }
 .actions {
   display: flex;

@@ -33,6 +33,9 @@
   <section class="panel" aria-labelledby="mapping-review-heading">
     <h2 id="mapping-review-heading">Exact version and applicability</h2>
     <audit-status [value]="p.status" />
+    @if (p.blocker) {
+      <p role="status">{{ p.blocker }}</p>
+    }
     <dl>
       <dt>Mapping / version</dt>
       <dd>
@@ -73,9 +76,6 @@
       Suggestions remain review-only. This approval does not select a source or issue a financial
       package.
     </p>
-    @if (p.blocker) {
-      <p role="status">{{ p.blocker }}</p>
-    }
     @for (generation of [resetGeneration()]; track generation) {
       <label
         ><input type="checkbox" [formField]="fields.reviewed" (change)="assent($event)" /> I
