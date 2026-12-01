@@ -74,7 +74,7 @@
         },
         "test": {
           "builder": "@angular/build:unit-test",
-          "options": { "setupFiles": ["testing/browser-setup.ts"] }
+          "options": { "setupFiles": ["testing/browser-setup.ts"], "isolate": true }
         },
         "lint": {
           "builder": "@angular-eslint/builder:lint",

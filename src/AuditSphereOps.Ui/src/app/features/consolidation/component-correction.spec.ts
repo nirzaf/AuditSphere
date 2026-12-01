@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -78,10 +79,11 @@ describe('consolidation component correction handoff', () => {
     return fixture;
   }
 
-  it('re-reads and shows exact pinned scope, component and package evidence with a new-scope link', async () => {
+  it('re-reads and shows exact pinned scope, component and package evidence with a new-scope link', () => {
     const fixture = createComponent();
     http.expectOne(scopeUrl).flush(workspace());
-    await fixture.whenStable();
+    fixture.componentRef.onDestroy(TestBed.inject(PendingTasks).add());
+    TestBed.tick();
     fixture.detectChanges();
 
     const page = fixture.nativeElement as HTMLElement;
@@ -102,26 +104,26 @@ describe('consolidation component correction handoff', () => {
     http.expectNone(request => request.method !== 'GET');
   });
 
-  it('resolves a component beyond the first page and refuses mismatched resolved identity', async () => {
+  it('resolves a component beyond the first page and refuses mismatched resolved identity', () => {
     const fixture = createComponent();
     const original = workspace().components[0];
     http.expectOne(scopeUrl).flush(workspace({ components: [{ ...original, id: wrongScopeId }], componentPaging: { totalCount: 2, page: 1, pageSize: 1 }, resolvedComponent: original }));
-    await fixture.whenStable();
+    TestBed.tick();
     fixture.detectChanges();
     expect(fixture.componentInstance.source().state).toBe('ready');
     fixture.componentRef.setInput('componentId', clientId);
     fixture.detectChanges();
     http.expectOne(`/api/ui/consolidation/scopes/${scopeId}?selectedComponentId=${clientId}`).flush(workspace({ resolvedComponent: original }));
-    await fixture.whenStable();
+    TestBed.tick();
     fixture.detectChanges();
     expect(fixture.componentInstance.source().state).toBe('unknown-component');
     expect(fixture.nativeElement.querySelector('a[href*="/app/consolidation"]')).toBeNull();
   });
 
-  it('withholds evidence and the correction link when the fetched scope belongs to another group', async () => {
+  it('withholds evidence and the correction link when the fetched scope belongs to another group', () => {
     const fixture = createComponent();
     http.expectOne(scopeUrl).flush(workspace({ scope: { ...workspace().scope, groupId: wrongGroupId } }));
-    await fixture.whenStable();
+    TestBed.tick();
     fixture.detectChanges();
 
     const page = fixture.nativeElement as HTMLElement;
@@ -131,10 +133,10 @@ describe('consolidation component correction handoff', () => {
     http.expectNone(request => request.method !== 'GET');
   });
 
-  it('rejects stale scope and unknown component identities', async () => {
+  it('rejects stale scope and unknown component identities', () => {
     const staleFixture = createComponent();
     http.expectOne(scopeUrl).flush(workspace({ scope: { ...workspace().scope, id: wrongScopeId } }));
-    await staleFixture.whenStable();
+    TestBed.tick();
     staleFixture.detectChanges();
     expect((staleFixture.nativeElement as HTMLElement).textContent).toContain('scope identity no longer matches');
     expect((staleFixture.nativeElement as HTMLElement).querySelector('a[href*="/app/consolidation"]')).toBeNull();
@@ -142,22 +144,22 @@ describe('consolidation component correction handoff', () => {
 
     const unknownFixture = createComponent({ scopeId, groupId, componentId: wrongScopeId });
     http.expectOne(`/api/ui/consolidation/scopes/${scopeId}?selectedComponentId=${wrongScopeId}`).flush(workspace());
-    await unknownFixture.whenStable();
+    TestBed.tick();
     unknownFixture.detectChanges();
     expect((unknownFixture.nativeElement as HTMLElement).textContent).toContain('component identity is not present');
     expect((unknownFixture.nativeElement as HTMLElement).querySelector('a[href*="/app/consolidation"]')).toBeNull();
     http.expectNone(request => request.method !== 'GET');
   });
 
-  it('does not fetch when a source identity is malformed', async () => {
+  it('does not fetch when a source identity is malformed', () => {
     const fixture = createComponent({ scopeId: 'invalid', groupId, componentId });
-    await fixture.whenStable();
+    TestBed.tick();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('missing or invalid');
     http.expectNone(() => true);
     fixture.destroy();
     const failed = createComponent();
     http.expectOne(scopeUrl).flush({}, { status: 503, statusText: 'Unavailable' });
-    await failed.whenStable();
+    TestBed.tick();
     failed.detectChanges();
     const page = failed.nativeElement as HTMLElement;
     expect(page.querySelectorAll('[role="alert"]')).toHaveLength(1);
