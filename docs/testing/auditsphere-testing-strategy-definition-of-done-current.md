@@ -17,6 +17,10 @@ Pin third-party actions and checkout to full commit SHAs. Prefer native Node 24 
 
 For ordinary implementation, push the finished slice directly to `master` and follow the [automatic beta rollout](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy) through exact image and health verification. A hold prevents deployment. The fast build, relevant changed-behavior checks and runtime gates are essential. Full regression runs independently, with exact-SHA results recorded separately. Compare release-stage timings and optimize verified bottlenecks on each release. Retained-data releases keep full verification and recovery requirements.
 
+Fast CI selects an isolated PostgreSQL cohort for changes to access grants, role administration, accounting authority or the integrity gate itself. The cohort checks cross-firm denial, expired grant revocation and committed finance authority.
+
+Root `AGENTS.md` guidance and eligible documentation changes use the documentation checks. The beta lane verifies a runtime-equivalent no-op when the deployed inputs match.
+
 For release checks, use the completed fast build for the same commit when its outputs are still available. Full verification checks artifact provenance and falls back to a clean Release build when reuse is unavailable. Starting the workflows in parallel can repeat the compile, since the full job selects its inputs before building. Keep the full verification gate in either case.
 
 When rerunning a failed .NET job, retain its GitHub job log and any needed TRX before rerunning. The workflow retains command logs for each attempt and replaces only that cohort’s canonical TRX artifact. The release contract checks each cohort’s most recent retained command log at or before the aggregate attempt, including logs from successful jobs carried forward. It binds actual artifact names, IDs and digests to the same source commit and still requires all cohorts.

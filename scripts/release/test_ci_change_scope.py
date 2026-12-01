@@ -65,6 +65,14 @@ class CiChangeScopeTests(unittest.TestCase):
             )
         )
 
+    def test_root_agent_guidance_can_accompany_docs_markdown(self) -> None:
+        paths = [
+            "AGENTS.md",
+            "docs/architecture/auditsphere-angular-conventions-current.md",
+            "docs/execution/status.json",
+        ]
+        self.assertEqual("docs-content-only", ci_change_scope.classify_paths(paths))
+
     def test_hostinger_acceptance_markdown_can_skip_application_builds(self) -> None:
         self.assertFalse(
             ci_change_scope.requires_application_checks(
@@ -116,6 +124,23 @@ class CiChangeScopeTests(unittest.TestCase):
         for path in ("docs/../src/Program.cs", "/docs/guide.md", "docs\\guide.md"):
             with self.subTest(path=path):
                 self.assertTrue(ci_change_scope.requires_application_checks([path]))
+
+    def test_access_grant_and_integrity_gate_changes_run_the_denial_cohort(self) -> None:
+        for path in (
+            "src/AuditSphereOps.Application/Security/RoleAssignmentService.cs",
+            "src/AuditSphereOps.Application/Security/RoleAdministrationService.cs",
+            "src/AuditSphereOps.Application/Security/RoleGrantExpiry.cs",
+            "src/AuditSphereOps.Api/Ui/UiEndpoints.Administration.cs",
+            "scripts/release/ci_change_scope.py",
+            ".github/workflows/ci.yml",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(ci_change_scope.requires_integrity_checks([path]))
+
+    def test_navigation_presentation_alone_does_not_run_the_denial_cohort(self) -> None:
+        paths = ["src/AuditSphereOps.Ui/src/app/core/workspace-navigation.ts"]
+        self.assertTrue(ci_change_scope.requires_application_checks(paths))
+        self.assertFalse(ci_change_scope.requires_integrity_checks(paths))
 
 
 if __name__ == "__main__":
