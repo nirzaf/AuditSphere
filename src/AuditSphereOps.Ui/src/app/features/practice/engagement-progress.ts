@@ -131,6 +131,9 @@ export function progressResource<T>(url: () => string | null, decoder: Decoder<T
   selector: 'audit-progress-summary',
   imports: [RouterLink, MatProgressBarModule, CodeLabelPipe],
   styles: [`
+    table { min-inline-size: 56rem; }
+    th, td { vertical-align: top; }
+    .phase, .next-action { min-inline-size: 9rem; overflow-wrap: break-word; }
     .progress-cell { display: grid; gap: .25rem; min-width: 8rem; }
     .progress-cell strong { font-variant-numeric: tabular-nums; }
   `],
@@ -143,7 +146,7 @@ export function progressResource<T>(url: () => string | null, decoder: Decoder<T
         <tr>
           <th scope="row"><a [routerLink]="['/app/engagements', p.engagementId]">{{ p.serviceRoute ? (p.serviceRoute | codeLabel) : 'Engagement' }}</a>
             <small>{{ p.clientName }}@if (p.periodStart && p.periodEnd) { · {{ p.periodStart }} to {{ p.periodEnd }} }</small></th>
-          <td>{{ p.phase }}
+          <td class="phase">{{ p.phase }}
             @if (p.lifecycleRoute && p.stageIndex !== null) { <small>Stage {{ p.stageIndex }} of 11 · {{ p.stageLabel }}</small> }
             @if (p.lifecycleRoute && p.stageIndex === null) { <small>Lifecycle unavailable</small> }
             @if (p.gateOpen) {
@@ -161,7 +164,7 @@ export function progressResource<T>(url: () => string | null, decoder: Decoder<T
           </div></td>
           <td class="number">{{ p.evaluationComplete ? p.blockedRequired : '—' }}</td>
           <td class="nowrap">{{ p.nextDueDate ?? '—' }}</td>
-          <td>@if (link(p.nextActionLink); as l) { <a [routerLink]="l.path" [queryParams]="l.query">{{ p.nextAction }}</a> }
+          <td class="next-action">@if (link(p.nextActionLink); as l) { <a [routerLink]="l.path" [queryParams]="l.query">{{ p.nextAction }}</a> }
             @else { {{ p.nextAction ?? 'No next action recorded' }} }</td>
           <td>{{ p.responsibleName ?? p.responsibleRole ?? 'Unavailable' }}</td>
         </tr>

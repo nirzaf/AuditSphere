@@ -321,16 +321,22 @@ public sealed class AngularPortfolioJourneyTests
       await page.Locator("audit-engagement").GetByRole(AriaRole.Link, new() { Name = "Client progress tracker", Exact = true }).ClickAsync();
       await Assertions.Expect(tracker.GetByLabel("Client name or exact ID", new() { Exact = true })).ToHaveValueAsync("PORTFOLIO-A");
       await Assertions.Expect(detail).ToBeVisibleAsync();
+      var phaseCell = detail.Locator("tbody tr > td:first-of-type").First;
       foreach (var width in new[] { 1920, 1440, 1024, 768, 760, 390, 320 })
       {
-        await page.SetViewportSizeAsync(width, 900);
+        await page.SetViewportSizeAsync(width, 780);
         Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"),
           $"Portfolio client progress has page-level overflow at {width}px.");
+        Assert.True(await phaseCell.EvaluateAsync<bool>("cell => cell.clientWidth >= 135 && getComputedStyle(cell).overflowWrap === 'break-word'"),
+          $"The engagement phase column splits ordinary words at {width}px.");
         if (canonical && (width is 1440 or 320) && Environment.GetEnvironmentVariable("VERIFICATION_LOG_DIR") is { Length: > 0 })
         {
           await page.EvaluateAsync("window.scrollTo(0, 0)");
           await page.WaitForFunctionAsync("() => scrollY === 0");
           await page.ScreenshotAsync(new() { Path = Path.Combine(host.EvidenceRoot, $"portfolio-tracker-{width}.png") });
+          if (width == 1440)
+            await tracker.GetByRole(AriaRole.Region, new() { Name = "Matching engagement details", Exact = true })
+              .ScreenshotAsync(new() { Path = Path.Combine(host.EvidenceRoot, "portfolio-tracker-expanded.png") });
         }
       }
       await page.SetViewportSizeAsync(390,844); Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"));
