@@ -626,7 +626,7 @@ public sealed class AngularProcedureCommandJourneyTests
     await OpenQueueViewAsync(reviewerPage, reviewerOrigin, "Under review");
     await Assertions.Expect(taskCards).ToHaveCountAsync(0);
     await Assertions.Expect(reviewerPage.GetByText(
-      "1 current submission(s) awaiting review outside the task queue.", new() { Exact = true })).ToBeVisibleAsync();
+      "1 submission awaiting review on this page.", new() { Exact = true })).ToBeVisibleAsync();
     var unrepresentedRow = reviewInbox.GetByRole(AriaRole.Row).Filter(new() { HasText = "AWP-02-01" });
     await Assertions.Expect(unrepresentedRow).ToHaveCountAsync(1);
     await Assertions.Expect(unrepresentedRow).ToContainTextAsync("Revision 3");

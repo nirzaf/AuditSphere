@@ -205,14 +205,6 @@ const queueViews: { key: QueueView; label: string }[] = [
     @if (availability.current(); as access) {
       @if (access.tasks === 'not_enabled' && access.reviews === 'not_enabled') { <p role="status">Workflow work is not enabled on this server.</p> }
     }
-    @if (availability.current()?.destinations?.includes('reviews')) {
-      <section aria-labelledby="package-review-handoff-heading">
-        <h2 id="package-review-handoff-heading">Audit file review</h2>
-        <p>Package review is separate from operational tasks and procedure submissions. Open the authorized queue to check current stages and older packages; no package total is loaded here.</p>
-        <a matButton routerLink="/app/accounting/reviews">Open audit file review queue</a>
-        <p>Each package rechecks your current review eligibility. Opening the queue records no approval.</p>
-      </section>
-    }
     @if (taskRefused()) { <p role="alert">The task queue is unavailable in your current scope. <button matButton (click)="retrySection('tasks')">Retry task queue</button></p> }
     @if (reviewRefused()) { <p role="alert">The review inbox is unavailable in your current scope. <button matButton (click)="retrySection('reviews')">Retry review inbox</button></p> }
     @if (priorSessionFenceAvailable()) {
@@ -220,9 +212,6 @@ const queueViews: { key: QueueView; label: string }[] = [
         <button matButton (click)="releasePriorSessionFence()">Check earlier session storage</button></p>
     }
     @if (priorFenceMessage()) { <p role="status">{{ priorFenceMessage() }}</p> }
-    @if (taskAccessCurrent()) {
-    @if (availability.current()?.templates === 'available') { <p><a matButton routerLink="/app/practice/workflow-templates">Manage workflow templates</a></p> }
-    }
     @if (taskAccessCurrent() && queueLocationValid()) {
     <section class="work-summary" aria-labelledby="work-summary-heading">
       <h2 id="work-summary-heading">Work overview</h2>
@@ -251,7 +240,7 @@ const queueViews: { key: QueueView; label: string }[] = [
       <p>These submissions are not represented in Under review. Earlier operational tasks may still exist. Opening fieldwork rechecks review eligibility and current evidence.</p>
       <audit-state [loading]="reviews.loading()" [error]="reviews.error()" label="review inbox" />
       @if (reviews.data(); as inbox) {
-        <p role="status">{{ inbox.reviews.length }} current submission(s) awaiting review outside the task queue.</p>
+        <p role="status">{{ inbox.reviews.length }} {{ inbox.reviews.length === 1 ? 'submission' : 'submissions' }} awaiting review on this page.</p>
         <div class="table-scroll" role="region" aria-label="Submitted procedure reviews" aria-describedby="work-table-scroll-instructions" tabindex="0" (keydown)="scrollWorkTable($event)"><table>
           <caption>Current procedure submissions awaiting independent review</caption>
           <thead><tr><th scope="col">Submitted</th><th scope="col">Client / engagement</th><th scope="col">Procedure</th><th scope="col">Prepared by</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
@@ -274,6 +263,17 @@ const queueViews: { key: QueueView; label: string }[] = [
         }
       }
     </section>
+    }
+    @if (availability.current()?.destinations?.includes('reviews')) {
+      <section aria-labelledby="package-review-handoff-heading">
+        <h2 id="package-review-handoff-heading">Audit file review</h2>
+        <p>Package review is separate from operational tasks and procedure submissions. Open the authorized queue to check current stages and older packages; no package total is loaded here.</p>
+        <a matButton routerLink="/app/accounting/reviews">Open audit file review queue</a>
+        <p>Each package rechecks your current review eligibility. Opening the queue records no approval.</p>
+      </section>
+    }
+    @if (taskAccessCurrent()) {
+    @if (availability.current()?.templates === 'available') { <p><a matButton routerLink="/app/practice/workflow-templates">Manage workflow templates</a></p> }
     }
     @if (taskAccessCurrent()) {
     @if (queueLocationError()) {
@@ -457,7 +457,7 @@ const queueViews: { key: QueueView; label: string }[] = [
       </article>
     </ng-template>
     @if (queueLocationValid() ? queue.data() : null; as result) {
-      <p role="status">{{ labelFor(result.view) }}: {{ result.tasks.length }} {{ result.view === 'MY_TASKS' ? 'assigned to you' : 'in this authorized view' }}. Client and engagement rows are limited to your current grants.</p>
+      <p role="status">{{ labelFor(result.view) }} · {{ result.tasks.length }} {{ result.tasks.length === 1 ? 'task' : 'tasks' }} shown on this page.</p>
       @if (display() === 'BOARD') {
         <p class="queue-note">The board groups this page of tasks by operational status. A task changes column only through its own action; cards cannot be dragged.</p>
         <div class="board" role="group" [attr.aria-label]="labelFor(result.view) + ' board'">
