@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, PendingTasks, signal } from '@angular/core';
 import { APP_BASE_HREF } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -49,7 +49,11 @@ const workspace = () => ({ search: '', clients: { items: [{ id: client, name: 'C
 class StubPortfolioProgress {}
 
 describe('portfolio destination choices', () => {
-  afterEach(() => { TestBed.resetTestingModule(); vi.useRealTimers(); vi.restoreAllMocks(); });
+  let finishUnrelatedWork: (() => void) | undefined;
+  afterEach(() => {
+    finishUnrelatedWork?.(); finishUnrelatedWork = undefined;
+    TestBed.resetTestingModule(); vi.useRealTimers(); vi.restoreAllMocks();
+  });
   function setup(base = '/') {
     const available = signal(true), revision = signal(1);
     const availability = { current: () => available() ? {} : null, revision,
@@ -215,27 +219,32 @@ describe('portfolio destination choices', () => {
   it('retains no-grant guidance after a forbidden workspace read invalidates availability', async () => {
     const { http, fixture, available, revision, session } = setup();
     const component = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const switchOwner = async (userId: string, generation: string) => {
+      session.current.set({ userId, firmId: other, generation, staff: true });
+      TestBed.tick();
+      await navigate.mock.results.at(-1)!.value;
+      TestBed.tick();
+    };
     component.view.reload();
     http.expectOne(request => request.url.split('?')[0] === '/api/ui/portfolio/workspace')
       .flush({}, { status: 403, statusText: 'Forbidden' });
     expect(available()).toBe(false);
-    await fixture.whenStable();
+    finishUnrelatedWork = TestBed.inject(PendingTasks).add();
+    TestBed.tick();
     expect(component.workspaceData()).toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Client A');
     const alerts = (fixture.nativeElement as HTMLElement).querySelectorAll('[role="alert"]');
     expect(alerts).toHaveLength(1);
     expect(alerts[0].textContent)
       .toContain('No portfolio data is shown without an active AuditSphere grant');
-    session.current.set({ userId: client, firmId: other, generation: '2', staff: true });
-    await fixture.whenStable();
+    await switchOwner(client, '2');
     expect((fixture.nativeElement as HTMLElement).textContent)
       .not.toContain('No portfolio data is shown without an active AuditSphere grant');
-    session.current.set({ userId: other, firmId: other, generation: '1', staff: true });
-    await fixture.whenStable();
+    await switchOwner(other, '1');
     expect((fixture.nativeElement as HTMLElement).textContent)
       .not.toContain('No portfolio data is shown without an active AuditSphere grant');
-    session.current.set({ userId: client, firmId: other, generation: '2', staff: true });
-    await fixture.whenStable();
+    await switchOwner(client, '2');
     available.set(true);
     revision.update(value => value + 1);
     fixture.detectChanges();

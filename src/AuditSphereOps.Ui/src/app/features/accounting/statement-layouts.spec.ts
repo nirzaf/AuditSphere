@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialogModule } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -35,6 +36,7 @@ const resultReceipt = (body: Record<string, any>, action: 'SAVE' | 'PUBLISH' = '
 
 describe('Client statement layout producer', () => {
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let finishUnrelatedWork: (() => void) | undefined;
   beforeEach(() => {
     sessionStorage.clear(); params = new BehaviorSubject(convertToParamMap({ clientId }));
     TestBed.configureTestingModule({ imports: [StatementLayoutSetup, MatDialogModule], providers: [provideHttpClient(),
@@ -42,13 +44,15 @@ describe('Client statement layout producer', () => {
     TestBed.inject(SessionService).current.set({ userId: actorId, firmId: clientId, generation: '1', staff: true });
   });
   afterEach(() => {
+    finishUnrelatedWork?.(); finishUnrelatedWork = undefined;
     TestBed.inject(HttpTestingController).verify({ ignoreCancelled: true }); vi.restoreAllMocks();
     TestBed.resetTestingModule(); sessionStorage.clear();
   });
-  async function open(items: unknown[] = [], canCreate = true, canPublish = true) {
+  function open(items: unknown[] = [], canCreate = true, canPublish = true, withPendingWork = false) {
     const fixture = TestBed.createComponent(StatementLayoutSetup); fixture.detectChanges(); TestBed.tick();
     const http = TestBed.inject(HttpTestingController); http.expectOne(root).flush(catalogue(items, canCreate, canPublish));
-    await fixture.whenStable(); TestBed.tick(); return { c: fixture.componentInstance, fixture, http };
+    if (withPendingWork) finishUnrelatedWork = TestBed.inject(PendingTasks).add();
+    TestBed.tick(); return { c: fixture.componentInstance, http };
   }
   function fillNew(c: StatementLayoutSetup) {
     c.setModel({ frameworkPolicy: 'IFRS 2026', name: 'Primary layout', lines: [{ ...c.model().lines[0], lineCode: 'ASSETS', label: 'Assets' }] });
@@ -65,7 +69,7 @@ describe('Client statement layout producer', () => {
   });
 
   it('creates from an empty catalogue through the reviewed draft route and requires receipt acknowledgement', async () => {
-    const { c, http, fixture } = await open(); c.newDraft(); fillNew(c); c.reviewed.set(true);
+    const { c, http } = open([], true, true, true); c.newDraft(); fillNew(c); c.reviewed.set(true);
     const task = c.save(), request = http.expectOne(root + '/drafts');
     expect(request.request.body.draft.clientId).toBe(clientId);
     expect(request.request.body.draft.supersedesLayoutId).toBeNull();
@@ -78,7 +82,7 @@ describe('Client statement layout producer', () => {
     TestBed.tick();
     http.expectOne(`${root}/${saved.layoutVersionId}`).flush({ ...detail('VALIDATED', true, false),
       layoutVersionId: saved.layoutVersionId, authorId: actorId, layoutHash: saved.resultLayoutHash });
-    await fixture.whenStable(); TestBed.tick();
+    TestBed.tick();
     expect(c.layoutVersionId()).toBe(saved.layoutVersionId);
     expect(c.dirty()).toBe(false);
     expect(await c.confirmNavigation()).toBe(true);
@@ -86,7 +90,7 @@ describe('Client statement layout producer', () => {
   });
 
   it('recovers a lost response by receipt and retries only the fixed original intent after explicit assent', async () => {
-    const { c, http } = await open(); c.newDraft(); fillNew(c); c.reviewed.set(true);
+    const { c, http } = open(); c.newDraft(); fillNew(c); c.reviewed.set(true);
     const first = c.save(), body = http.expectOne(root + '/drafts'); const original = structuredClone(body.request.body);
     body.flush({}, { status: 503, statusText: 'Unavailable' }); await first;
     expect(c.uncertain()).toBe(true); expect(c.pending()?.requestId).toBe(original.requestId);
@@ -100,8 +104,8 @@ describe('Client statement layout producer', () => {
   });
 
   it('lets an accounting reviewer read a validated layout and publish only as a different author', async () => {
-    const { c, http, fixture } = await open([item()], false, true); c.open(item().layoutVersionId); TestBed.tick();
-    http.expectOne(`${root}/${item().layoutVersionId}`).flush(detail()); await fixture.whenStable(); TestBed.tick();
+    const { c, http } = open([item()], false, true); c.open(item().layoutVersionId); TestBed.tick();
+    http.expectOne(`${root}/${item().layoutVersionId}`).flush(detail()); TestBed.tick();
     expect(c.selected()?.canPublish).toBe(true); expect(c.editing()).toBe(false);
     c.publishReason.set('Independent layout review'); c.reviewed.set(true);
     const task = c.publish(), request = http.expectOne(`${root}/${item().layoutVersionId}/publish`);
