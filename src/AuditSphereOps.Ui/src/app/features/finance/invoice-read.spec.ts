@@ -108,7 +108,8 @@ describe('Invoice exact read and allocation pagination', () => {
     expect(allocationRows().length).toBe(10);
     expect(allocationRows()[0].textContent).toContain(id(200));
     expect(allocationRows()[0].textContent).toContain('BANK-0');
-    expect(allocationRows()[0].textContent).toContain('2026-10-01 09:15 UTC');
+    expect(allocationRows()[0].querySelector('time')?.textContent).toContain('01 Oct 2026, 09:15 UTC');
+    expect(allocationRows()[0].querySelector('time')?.getAttribute('datetime')).toBe('2026-10-01T09:15:00Z');
     const summary = () => Array.from(f.nativeElement.querySelectorAll('p') as NodeListOf<HTMLParagraphElement>)
       .find(p => p.textContent?.includes('original total'))!.textContent;
     expect(summary()).toContain('26 allocations · original total 32.50 QAR');

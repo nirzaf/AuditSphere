@@ -52,7 +52,7 @@ public sealed class AngularBillingWorkspaceJourneyTests
       db.Receipts.AddRange(Enumerable.Range(1, 101).Select(i => new Receipt
       {
         Id = HistoryId(i), FirmId = f.FirmId, BillingAccountId = accountId,
-        Amount = 1m, Currency = "QAR", Reference = $"SYN-PAGE-R-{i:D3}",
+        Amount = i == 101 ? 1.000001m : 1m, Currency = "QAR", Reference = $"SYN-PAGE-R-{i:D3}",
         RecordedByUserId = f.Admin.Id, ReceivedAt = sameInstant
       }));
       db.CreditNotes.AddRange(Enumerable.Range(1, 101).Select(i => new CreditNote
@@ -76,6 +76,16 @@ public sealed class AngularBillingWorkspaceJourneyTests
     var route = $"/app/practice/invoices/{invoiceId:D}";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(route));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "SYN-ANG-E2E-INV-001" })).ToBeVisibleAsync();
+    var latestReceipt = page.GetByRole(AriaRole.Row).Filter(new() { HasText = "SYN-PAGE-R-101" });
+    await Assertions.Expect(latestReceipt).ToContainTextAsync("1.000001", new() { Timeout = 5000 });
+    await page.SetViewportSizeAsync(320, 844);
+    var recentReceipts = page.GetByRole(AriaRole.Region, new() { Name = "Scrollable recent receipts", Exact = true });
+    await recentReceipts.PressAsync("ArrowRight");
+    await Assertions.Expect(recentReceipts).ToBeFocusedAsync();
+    Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth + 1"));
+    if (Environment.GetEnvironmentVariable("VERIFICATION_LOG_DIR") is { Length: > 0 })
+      await page.ScreenshotAsync(new() { Path = Path.Combine(host.EvidenceRoot, "invoice-receipts-320.png") });
+    await page.SetViewportSizeAsync(1440, 900);
 
     var invalidCursorResponses = await page.EvaluateAsync<string>("""
       async () => {
@@ -148,8 +158,11 @@ public sealed class AngularBillingWorkspaceJourneyTests
     var allocationRow = allocationTable.GetByRole(AriaRole.Row).Filter(new() { HasText = receiptId.ToString("D") });
     await Assertions.Expect(allocationRow).ToContainTextAsync("SYN-ANG-BANK-001");
     await Assertions.Expect(allocationRow).ToContainTextAsync(receiptId.ToString("D"));
-    await Assertions.Expect(allocationRow.GetByRole(AriaRole.Cell).Nth(0)).ToHaveTextAsync(
-      allocationTime.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC");
+    var retainedAllocationTime = allocationRow.GetByRole(AriaRole.Cell).Nth(0).Locator("time");
+    await Assertions.Expect(retainedAllocationTime).ToHaveTextAsync(
+      allocationTime.ToUniversalTime().ToString("dd MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC");
+    Assert.Equal(allocationTime, DateTimeOffset.Parse((await retainedAllocationTime.GetAttributeAsync("datetime"))!,
+      System.Globalization.CultureInfo.InvariantCulture));
     await Assertions.Expect(allocationRow.GetByRole(AriaRole.Cell).Nth(1)).ToHaveTextAsync(
       allocationAmount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) + " QAR");
     Assert.Equal(1, allocationCalls);

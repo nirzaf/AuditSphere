@@ -54,7 +54,7 @@ describe('FirmInvoices', () => {
       expect(totals[1]).toContain('Not yet posted (draft, review, approved)');
       expect(totals[1]).toContain('Not receivable');
       expect(totals[2]).toContain('USD');
-      expect(host.textContent).toContain('Complete for all 3 invoices matching the filters, not only this page.');
+      expect(host.textContent).toContain('Totals cover all 3 invoices matching the filters, grouped by currency and posting basis.');
       const rows = [...host.querySelectorAll('table')[1].querySelectorAll('tbody tr')].map(r => r.textContent?.replace(/\s+/g, ' ').trim());
       expect(rows[0]).toContain('Recorded as sent by staff; no dispatch or delivery evidence.');
       expect(rows[0]).toContain('No balance outstanding');

@@ -85,24 +85,24 @@ const NO_FILTERS: Filters = { clientId: '', clientName: '', status: '', currency
       @if (v.accessMode === 'READ_ONLY') { <p role="status">Read-only — Administrator oversight. Invoice operations require their own finance authority.</p> }
       <section class="panel" aria-labelledby="invoice-totals-heading">
         <h2 id="invoice-totals-heading">Totals by currency</h2>
-        <p class="invoice-scope">Complete for all {{ v.total }} invoices matching the filters, not only this page. Currencies are never combined.
+        <p class="invoice-scope">Totals cover all {{ v.total }} invoices matching the filters, grouped by currency and posting basis.
           Outstanding is today's balance after issued credit notes and receipt allocations less approved reversals; pending corrections are excluded.
           For a balance at a past date use <a routerLink="/app/finance/receivables-aging">Receivables ageing</a>.</p>
-        <div class="table-scroll"><table>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable invoice totals by currency"><table>
           <caption>Invoice totals by currency and posting basis</caption>
           <thead><tr><th scope="col">Currency</th><th scope="col">Basis</th><th class="number" scope="col">Invoices</th><th class="number" scope="col">Invoice total</th>
             <th class="number" scope="col">Credited</th><th class="number" scope="col">Allocated</th><th class="number" scope="col">Outstanding</th></tr></thead>
           <tbody>@for (t of v.totals; track t.currency + t.basis) {
-            <tr><th scope="row">{{ t.currency }}</th><td>{{ basisLabel(t.basis) }}</td><td class="number">{{ t.count }}</td><td class="number">{{ t.total | money }}</td>
-              <td class="number">{{ t.credited === null ? 'Not applicable' : (t.credited | money) }}</td>
-              <td class="number">{{ t.allocated === null ? 'Not applicable' : (t.allocated | money) }}</td>
-              <td class="number">{{ t.outstanding === null ? 'Not receivable' : (t.outstanding | money) }}</td></tr>
+            <tr><th scope="row">{{ t.currency }}</th><td>{{ basisLabel(t.basis) }}</td><td class="number">{{ t.count }}</td><td class="number">{{ t.total | money: 'exact' }}</td>
+              <td class="number">{{ t.credited === null ? 'Not applicable' : (t.credited | money: 'exact') }}</td>
+              <td class="number">{{ t.allocated === null ? 'Not applicable' : (t.allocated | money: 'exact') }}</td>
+              <td class="number">{{ t.outstanding === null ? 'Not receivable' : (t.outstanding | money: 'exact') }}</td></tr>
           } @empty { <tr><td colspan="7">No invoices match these filters.</td></tr> }</tbody>
         </table></div>
       </section>
       <section class="panel" aria-labelledby="invoice-list-heading">
         <h2 id="invoice-list-heading">Invoices</h2>
-        <div class="table-scroll"><table>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable firm invoices"><table>
           <caption>Firm invoices, newest first, page {{ v.page + 1 }}</caption>
           <thead><tr><th scope="col">Invoice</th><th scope="col">Client</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Currency</th>
             <th class="number" scope="col">Total</th><th class="number" scope="col">Credited</th><th class="number" scope="col">Allocated</th>
@@ -114,9 +114,9 @@ const NO_FILTERS: Filters = { clientId: '', clientName: '', status: '', currency
               <td>{{ statusLabel(r.status) }}
                 @if (r.status === 'SENT') { <small>Recorded as sent by staff; no dispatch or delivery evidence.</small> }
                 @if (settlement(r); as s) { <small>{{ s }}</small> }</td>
-              <td>{{ r.currency }}</td><td class="number">{{ r.total | money }}</td><td class="number">{{ r.credited | money }}</td>
-              <td class="number">{{ r.allocated | money }}</td>
-              <td class="number">{{ r.status === 'POSTED' || r.status === 'SENT' ? (r.outstanding | money) : 'Not receivable' }}</td>
+              <td>{{ r.currency }}</td><td class="number">{{ r.total | money: 'exact' }}</td><td class="number">{{ r.credited | money: 'exact' }}</td>
+              <td class="number">{{ r.allocated | money: 'exact' }}</td>
+              <td class="number">{{ r.status === 'POSTED' || r.status === 'SENT' ? (r.outstanding | money: 'exact') : 'Not receivable' }}</td>
               <td>{{ r.approvedDueDate ?? 'No approved terms' }}@if (r.paymentTermsPending) { <small>Terms revision pending review</small> }</td></tr>
           } @empty { <tr><td colspan="10">No invoices on this page.</td></tr> }</tbody>
         </table></div>
