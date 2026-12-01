@@ -178,6 +178,7 @@ public sealed class AngularCommercialJourneyTests
     }
     await page.GetByRole(AriaRole.Link, new() { Name = leadName, Exact = true }).PressAsync("Enter");
     var history = page.GetByRole(AriaRole.Region, new() { Name = "Lead history", Exact = true });
+    await page.GetByText("Lead activity", new() { Exact = true }).PressAsync("Enter");
     await Assertions.Expect(history.Locator("li")).ToHaveCountAsync(200);
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = leadName, Exact = true })).ToBeVisibleAsync();
     var older = history.GetByRole(AriaRole.Button, new() { Name = "Load older activity", Exact = true });
@@ -305,8 +306,9 @@ public sealed class AngularCommercialJourneyTests
 
     var routePath = $"/ui/app/practice/leads/{leadId:D}";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(routePath));
-    await Assertions.Expect(page.GetByRole(AriaRole.Heading,
-      new() { Name = "Opportunities", Exact = true, Level = 1 })).ToBeVisibleAsync();
+    var leadHeading = page.GetByRole(AriaRole.Heading,
+      new() { Name = "Synthetic opportunity recovery lead", Exact = true, Level = 1 });
+    await Assertions.Expect(leadHeading).ToBeVisibleAsync();
     await using (var leadResponse = await context.APIRequest.GetAsync(origin + $"/api/ui/leads/{leadId:D}"))
     {
       var leadJson = await leadResponse.TextAsync();
@@ -315,8 +317,16 @@ public sealed class AngularCommercialJourneyTests
       Assert.Equal("QUALIFIED", leadBody.RootElement.GetProperty("status").GetString());
       Assert.NotEmpty(leadBody.RootElement.GetProperty("serviceRoutes").EnumerateArray());
     }
-    await Assertions.Expect(page.GetByText("Synthetic opportunity recovery lead", new() { Exact = true })).ToBeVisibleAsync();
+    var discoveryForm = page.GetByText("Record discovery opportunity", new() { Exact = true });
+    await Assertions.Expect(page.GetByLabel("Prospective client legal name", new() { Exact = true })).ToBeHiddenAsync();
+    await discoveryForm.PressAsync("Enter");
     await page.GetByLabel("Prospective client legal name", new() { Exact = true }).FillAsync("Synthetic opportunity recovery prospect");
+    await page.Locator("main").GetByRole(AriaRole.Link, new() { Name = "Leads", Exact = true }).ClickAsync();
+    var discard = page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Heading, new() { Name = "Unsubmitted edits", Exact = true });
+    await Assertions.Expect(discard).ToBeVisibleAsync();
+    await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Keep editing", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.GetByLabel("Prospective client legal name", new() { Exact = true }))
+      .ToHaveValueAsync("Synthetic opportunity recovery prospect");
     await page.GetByLabel("Service route", new() { Exact = true }).SelectOptionAsync("FinancialStatementAudit");
     await Assertions.Expect(page.GetByLabel("Entity scope", new() { Exact = true }))
       .ToHaveValueAsync("Audit of the standalone financial statements of Synthetic opportunity recovery prospect.");
@@ -331,14 +341,14 @@ public sealed class AngularCommercialJourneyTests
     Assert.NotEqual(Guid.Empty, requestIdentity);
 
     await page.ReloadAsync();
-    await Assertions.Expect(page.GetByRole(AriaRole.Heading,
-      new() { Name = "Opportunities", Exact = true, Level = 1 })).ToBeVisibleAsync();
+    await Assertions.Expect(leadHeading).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByText("Persisted result found.", new() { Exact = false })).ToBeVisibleAsync();
     var recovery = page.GetByRole(AriaRole.Button,
       new() { Name = "Resolve saved opportunity request", Exact = true });
     await Assertions.Expect(recovery).ToHaveCountAsync(0);
     Assert.Equal(1, postCount);
 
+    await discoveryForm.PressAsync("Enter");
     await page.GetByLabel("Prospective client legal name", new() { Exact = true }).FillAsync("Synthetic opportunity recovery prospect");
     await page.GetByLabel("Service route", new() { Exact = true }).SelectOptionAsync("InternalAudit");
     await page.GetByLabel("Entity scope", new() { Exact = true }).FillAsync("Internal audit services for Synthetic opportunity recovery prospect, limited to the approved operations scope.");
@@ -351,8 +361,7 @@ public sealed class AngularCommercialJourneyTests
     Assert.NotEqual(Guid.Empty, retryIdentity);
 
     await page.ReloadAsync();
-    await Assertions.Expect(page.GetByRole(AriaRole.Heading,
-      new() { Name = "Opportunities", Exact = true, Level = 1 })).ToBeVisibleAsync();
+    await Assertions.Expect(leadHeading).ToBeVisibleAsync();
     recovery = page.GetByRole(AriaRole.Button,
       new() { Name = "Resolve saved opportunity request", Exact = true });
     await Assertions.Expect(recovery).ToBeVisibleAsync();
@@ -484,7 +493,7 @@ public sealed class AngularCommercialJourneyTests
     var routePath = $"/ui/app/practice/leads/{leadId:D}";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(routePath));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading,
-      new() { Name = "Opportunities", Exact = true, Level = 1 })).ToBeVisibleAsync();
+      new() { Name = "Synthetic proposal recovery lead", Exact = true, Level = 1 })).ToBeVisibleAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Prepare initial proposal", Exact = true }).First.ClickAsync();
     await page.GetByRole(AriaRole.Textbox, new() { Name = "Service profile", Exact = true }).FillAsync("Committed recovery profile");
     await page.GetByRole(AriaRole.Textbox, new() { Name = "Deliverables", Exact = true }).FillAsync("Committed recovery report");
@@ -511,7 +520,7 @@ public sealed class AngularCommercialJourneyTests
 
     await page.GotoAsync(origin + $"/ui/app/practice/leads/{leadId:D}");
     await Assertions.Expect(page.GetByRole(AriaRole.Heading,
-      new() { Name = "Opportunities", Exact = true, Level = 1 })).ToBeVisibleAsync();
+      new() { Name = "Synthetic proposal recovery lead", Exact = true, Level = 1 })).ToBeVisibleAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Prepare initial proposal", Exact = true }).ClickAsync();
     await page.GetByRole(AriaRole.Textbox, new() { Name = "Service profile", Exact = true }).FillAsync("Retry recovery profile");
     await page.GetByRole(AriaRole.Textbox, new() { Name = "Deliverables", Exact = true }).FillAsync("Retry recovery report");

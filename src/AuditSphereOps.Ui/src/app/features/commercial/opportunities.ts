@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   effect,
+  HostListener,
   inject,
   Injector,
   signal,
@@ -15,11 +16,14 @@ import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Subscription, timeout } from 'rxjs';
+import { firstValueFrom, Subscription, timeout } from 'rxjs';
 import { SessionService } from '../../core/session';
 import { Drafts } from '../../core/drafts';
 import { exactDecimal, guidPattern } from '../../core/contracts';
+import { PageHeader, StatusChip, UtcTimePipe } from '../../core/ui';
+import { UnsavedChangesDialog } from '../../core/unsaved-changes';
 interface Opportunity {
   id: string;
   serviceRoute: string;
@@ -203,27 +207,32 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
 }
 @Component({
   selector: 'audit-opportunities',
-  imports: [RouterLink, FormsModule, MatButtonModule, MatProgressBarModule],
+  imports: [RouterLink, FormsModule, MatButtonModule, MatProgressBarModule, PageHeader, StatusChip, UtcTimePipe],
   host: {
     '(document:pointerdown)': 'recordFocusInteraction()',
     '(document:keydown)': 'recordFocusInteraction()',
   },
   template: `
-    <a routerLink="/app/practice/leads">Leads</a> · <a routerLink="/app/practice/pipeline">Opportunity pipeline</a>
-    <h1>Opportunities</h1>
+    <nav aria-label="Lead navigation">
+      <a matButton routerLink="/app/practice/leads">Leads</a>
+      <a matButton routerLink="/app/practice/pipeline">Opportunity pipeline</a>
+    </nav>
+    <audit-page-header [title]="data()?.name ?? 'Opportunities'" eyebrow="Lead opportunities">
+      <button matButton [disabled]="busy()" (click)="load()">Refresh persisted state</button>
+    </audit-page-header>
     @if (loading()) {
       <mat-progress-bar mode="indeterminate" aria-label="Loading opportunities" />
     }
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
-    <button matButton [disabled]="busy()" (click)="load()">Refresh persisted state</button>
     @if (data(); as lead) {
-      <h2>{{ lead.name }}</h2>
-      <p>{{ lead.status }}</p>
-      <p>Source: {{ lead.source }} · Owner: {{ lead.ownerName }} · Created: {{ lead.createdAt }}</p>
+      <p><audit-status [value]="lead.status" /> · {{ lead.source }} · {{ lead.ownerName }} ·
+        Created <time [attr.datetime]="lead.createdAt">{{ lead.createdAt | utcTime }}</time></p>
+      <details class="panel">
+        <summary>Lead activity</summary>
       <section #historySection tabindex="-1" aria-labelledby="lead-history-heading">
-        <h2 id="lead-history-heading">Lead history</h2>
+        <h2 id="lead-history-heading" class="sr-only">Lead history</h2>
         @if (lead.hasLegacyHistoryGap) {
           <p role="note">
             This lead predates retained activity history. Its original source is preserved; older actions and their
@@ -237,7 +246,7 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
             @for (event of lead.history; track event.id) {
               <li>
                 <strong>{{ activityLabel(event.action) }}</strong>
-                <time [attr.datetime]="event.occurredAt">{{ event.occurredAt }}</time>
+                <time [attr.datetime]="event.occurredAt">{{ event.occurredAt | utcTime }}</time>
                 <span> · {{ event.actorName }}</span>
                 @if (event.fromState || event.toState) {
                   <span> · {{ event.fromState ?? '—' }} → {{ event.toState ?? '—' }}</span>
@@ -276,10 +285,12 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
           }
         }
       </section>
+      </details>
       @if (lead.status === 'QUALIFIED') {
-        <h2>Record discovery opportunity</h2>
+        <details class="panel" [open]="discoveryOpen() || createPending()" (toggle)="onDiscoveryToggle($event)">
+        <summary>Record discovery opportunity</summary>
         <p>Discovery records service scope and reporting period. Professional acceptance or continuance must be completed before proposal or quotation work.</p>
-        <form (ngSubmit)="createOpportunity()">
+        <form (input)="discoveryEdited = true" (ngSubmit)="createOpportunity()">
           <label>Prospective client legal name
             <input name="prospectiveLegalName" [(ngModel)]="draft.prospectiveLegalName"
               (ngModelChange)="identityChanged()" required maxlength="300"
@@ -350,6 +361,7 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
             Resolve saved opportunity request
           </button>
         }
+        </details>
       }
       <section #opportunitiesSection tabindex="-1" aria-labelledby="lead-opportunities-heading">
         <h2 id="lead-opportunities-heading">Opportunities</h2>
@@ -394,7 +406,7 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
         <p>
           Current unconditional Partner acceptance is recorded for this exact scope. Enter commercial terms below; this creates a draft requiring independent review.
         </p>
-        <form (ngSubmit)="createProposal()">
+        <form (input)="proposalEdited = true" (ngSubmit)="createProposal()">
           <label
             >Service profile<input
               name="profile"
@@ -483,6 +495,7 @@ export class Opportunities {
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
   private readonly drafts = inject(Drafts);
+  private readonly dialog = inject(MatDialog);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly renderInjector = inject(Injector);
   private readonly historySection = viewChild<ElementRef<HTMLElement>>('historySection');
@@ -497,6 +510,7 @@ export class Opportunities {
   private requestId: string = crypto.randomUUID();
   private proposalRequestId: string = crypto.randomUUID();
   private savedProposalIntent: ProposalCreateIntent | null = null;
+  private discardDialog?: MatDialogRef<UnsavedChangesDialog>;
   private fence = 0;
   readonly data = signal<LeadWorkspace | null>(null);
   readonly loading = signal(false);
@@ -513,6 +527,9 @@ export class Opportunities {
   readonly recoverableProposalCreate = signal(false);
   readonly commandStatus = signal('');
   readonly selected = signal<Opportunity | null>(null);
+  readonly discoveryOpen = signal(false);
+  discoveryEdited = false;
+  proposalEdited = false;
   draft = {
     prospectiveLegalName: '',
     prospectiveRegistrationNumber: '',
@@ -571,6 +588,7 @@ export class Opportunities {
     });
     inject(DestroyRef).onDestroy(() => {
       this.fence++;
+      this.discardDialog?.close();
       route.unsubscribe();
       this.request?.unsubscribe();
       this.historyRequest?.unsubscribe();
@@ -580,6 +598,7 @@ export class Opportunities {
   }
   private reset(): void {
     this.fence++;
+    this.discardDialog?.close();
     this.request?.unsubscribe();
     this.historyRequest?.unsubscribe();
     this.opportunitiesRequest?.unsubscribe();
@@ -592,6 +611,8 @@ export class Opportunities {
     this.write?.unsubscribe();
     this.data.set(null);
     this.selected.set(null);
+    this.discoveryOpen.set(false);
+    this.discoveryEdited = this.proposalEdited = false;
     this.busy.set(false);
     this.uncertain.set(false);
     this.createPending.set(false);
@@ -617,12 +638,43 @@ export class Opportunities {
     this.requestId = crypto.randomUUID();
     this.proposalRequestId = crypto.randomUUID();
   }
-  select(o: Opportunity): void {
-    if (this.proposalCreatePending() || !o.canPrepareCommercial) return;
+  async select(o: Opportunity): Promise<void> {
+    if (this.busy() || this.proposalCreatePending() || !o.canPrepareCommercial || this.selected()?.id === o.id) return;
+    if (this.proposalEdited && !await this.confirmDiscard()) return;
     this.selected.set(o);
+    this.discoveryOpen.set(false);
+    this.proposalEdited = false;
     this.proposalReviewed = false;
+    this.profile = this.deliverables = this.exclusions = this.dependencies = this.timeline = '';
     this.proposalFee = '';
     this.proposalCurrency = '';
+  }
+  onDiscoveryToggle(event: Event): void {
+    if (!(event.target instanceof HTMLDetailsElement)) return;
+    event.target.open ||= this.createPending();
+    this.discoveryOpen.set(event.target.open);
+  }
+  confirmNavigation(): boolean | Promise<boolean> {
+    if (this.busy()) return false;
+    return !this.hasUnsubmittedEdits() || this.confirmDiscard();
+  }
+  @HostListener('window:beforeunload', ['$event'])
+  beforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.busy() && !this.hasUnsubmittedEdits()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }
+  private hasUnsubmittedEdits(): boolean {
+    return (this.discoveryEdited && !this.createPending()) || (this.proposalEdited && !this.proposalCreatePending());
+  }
+  private async confirmDiscard(): Promise<boolean> {
+    if (this.discardDialog) return false;
+    const fence = this.fence;
+    const dialog = this.dialog.open(UnsavedChangesDialog, { data: { allowSave: false } });
+    this.discardDialog = dialog;
+    const choice = await firstValueFrom(dialog.afterClosed());
+    this.discardDialog = undefined;
+    return fence === this.fence && !this.busy() && choice === 'discard';
   }
   validCurrency(value: string): boolean { return /^[A-Z]{3}$/.test(value); }
   exactDecimal(value: string): boolean { return exactDecimal(value); }
@@ -870,6 +922,7 @@ export class Opportunities {
           this.drafts.clear(this.intentScope());
           this.createPending.set(false);
           this.recoverableCreate.set(false);
+          this.discoveryEdited = false;
           this.reviewed = false;
           this.requestId = crypto.randomUUID();
           this.commandStatus.set('Opportunity recorded.');
@@ -1039,6 +1092,7 @@ export class Opportunities {
     if (!intent) return;
     const opportunity = workspace.opportunities.find((o) => o.id === intent.opportunityId);
     if (opportunity?.proposalId === intent.requestId) {
+      this.proposalEdited = false;
       this.clearProposalIntent();
       this.uncertain.set(false);
       this.proposalReviewed = false;
@@ -1122,6 +1176,7 @@ export class Opportunities {
             );
             return;
           }
+          this.proposalEdited = false;
           this.clearProposalIntent();
           this.uncertain.set(false);
           this.commandStatus.set('Proposal draft recorded.');
@@ -1185,6 +1240,7 @@ export class Opportunities {
                 this.drafts.clear(this.intentScope());
                 this.createPending.set(false);
                 this.recoverableCreate.set(false);
+                this.discoveryEdited = false;
               }
               this.uncertain.set(false);
               this.reviewed = this.proposalReviewed = false;
