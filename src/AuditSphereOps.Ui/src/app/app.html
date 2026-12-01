@@ -32,7 +32,7 @@
       <audit-nav-icon name="log-out" /><span class="sign-out-label">Sign out</span>
     </button>
   }
-  @if (session.current() && !publicSetup()) {
+  @if (session.current() && !publicSetup() && compact()) {
     <button class="shell-button navigation-toggle" aria-haspopup="dialog"
       [attr.aria-expanded]="navigationOpen()" [attr.aria-busy]="navigationLoading()"
       [attr.aria-disabled]="navigationLoading()" (click)="openNavigation()">
@@ -44,11 +44,11 @@
   <audit-workspace-context />
 }
 <audit-pending-outcomes />
-<div class="workspace" [class.nav-compact]="navigationCompact()"
+<div class="workspace" [class.nav-compact]="navigationCompact() && !compact()"
   [class.full-width]="!session.current() || publicSetup()">
-  @if (session.current() && !publicSetup()) {
+  @if (session.current() && !publicSetup() && !compact()) {
     <aside id="workspace-navigation">
-      <audit-workspace-navigation [compactNavigation]="navigationCompact()" />
+      <audit-workspace-navigation [compactNavigation]="navigationCompact()" (expandRequested)="expandDesktopNavigation()" />
     </aside>
   }
   <main id="main" tabindex="-1">

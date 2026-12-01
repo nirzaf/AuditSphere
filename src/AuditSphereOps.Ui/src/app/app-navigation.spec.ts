@@ -11,7 +11,7 @@ import { SessionService } from './core/session';
 import { unsavedChangesGuard } from './core/unsaved-changes.guard';
 import { provideWorkspaceAvailabilityForTests } from './core/workspace-availability.testing';
 import type { WorkspaceAvailabilityView } from './core/workspace-availability';
-import { NAVIGATION } from './navigation';
+import { SIDEBAR_NAVIGATION } from './navigation';
 
 const contextId = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
 const engagementContextBody = (id: string, clientId: string, clientName: string, serviceRoute: string) => ({
@@ -35,7 +35,12 @@ class TestWorkspace {
 }
 
 describe('responsive workspace navigation', () => {
-  afterEach(() => TestBed.resetTestingModule());
+  const densityKey = 'auditsphere.sidebar-density.v1';
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.removeItem(densityKey);
+    TestBed.resetTestingModule();
+  });
   async function setup(availability: Partial<WorkspaceAvailabilityView> = {}) {
     const layout = new BehaviorSubject({ matches: true, breakpoints: {} });
     let allow = true;
@@ -70,10 +75,14 @@ describe('responsive workspace navigation', () => {
   }
   it('renders only readable destinations and omits empty groups for an accounting reviewer', async () => {
     const s = await setup({ destinations: ['reviews'], tasks: 'not_authorized', reviews: 'not_authorized' });
+    s.layout.next({ matches: false, breakpoints: {} });
     await s.fixture.whenStable();
     const nav = s.fixture.nativeElement.querySelector('nav.workspace-navigation') as HTMLElement;
+    expect(nav.querySelectorAll('a')).toHaveLength(0);
+    expect([...nav.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Review & Reporting']);
+    nav.querySelector('button.disclosure')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await s.fixture.whenStable();
     expect([...nav.querySelectorAll('a')].map(link => link.textContent?.trim())).toEqual(['Audit file review']);
-    expect([...nav.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toEqual(['Review, Reporting & Close']);
     expect(nav.querySelector('a[href$="/app/work"]')).toBeNull();
     s.fixture.destroy();
   });
@@ -129,6 +138,7 @@ describe('responsive workspace navigation', () => {
     expect(toggle.getAttribute('aria-label')).toBe('Compact sidebar navigation');
     expect(toggle.getAttribute('title')).toBe('Compact navigation');
     expect(toggle.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    toggle.focus();
     toggle.click();
     await s.fixture.whenStable();
     expect(s.app.navigationCompact()).toBe(true);
@@ -139,19 +149,66 @@ describe('responsive workspace navigation', () => {
     expect(s.fixture.nativeElement.querySelector('.workspace-navigation.compact-navigation')).toBeTruthy();
     expect(s.fixture.nativeElement.querySelector('a[aria-label="Portfolio"]')).toBeTruthy();
     expect(s.fixture.nativeElement.querySelector('a[title="Portfolio"]')).toBeTruthy();
+    expect(document.activeElement).toBe(toggle);
+    expect(window.localStorage.getItem(densityKey)).toBe('compact');
+    const rail = s.fixture.nativeElement.querySelector('.workspace-navigation.compact-navigation') as HTMLElement;
+    expect(rail.querySelectorAll('a')).toHaveLength(3);
+    expect(rail.querySelectorAll('button.disclosure')).toHaveLength(SIDEBAR_NAVIGATION.length - 1);
+    const library = rail.querySelector<HTMLButtonElement>('button[aria-label="Knowledge Library"]')!;
+    library.focus();
+    library.click();
+    await s.fixture.whenStable();
+    expect(s.app.navigationCompact()).toBe(false);
+    expect(library.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(library);
+    expect(window.localStorage.getItem(densityKey)).toBe('expanded');
     s.fixture.destroy();
   });
-  it('draws one decorative icon per staff destination and group, leaving labels as the accessible names', async () => {
+  it('reuses icon names for groups and Workspace links, and renders nested links only for the opened group', async () => {
     const s = await setup();
+    s.layout.next({ matches: false, breakpoints: {} });
+    await s.fixture.whenStable();
     const nav = s.fixture.nativeElement.querySelector('nav.workspace-navigation') as HTMLElement;
-    const links = nav.querySelectorAll('a');
-    expect(links.length).toBe(NAVIGATION.reduce((count, group) => count + group.items.length, 0));
-    for (const link of links) expect(link.querySelector('svg[aria-hidden="true"] path')).toBeTruthy();
-    for (const heading of nav.querySelectorAll('h2')) expect(heading.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    expect(nav.querySelectorAll('a')).toHaveLength(3);
+    for (const control of nav.querySelectorAll('a, button.disclosure')) expect(control.querySelector('svg[aria-hidden="true"] path')).toBeTruthy();
+    const finance = nav.querySelector<HTMLButtonElement>('[data-sidebar-group="finance"] button')!;
+    finance.click();
+    await s.fixture.whenStable();
     expect(nav.querySelector('a[href$="/app/finance/books"]')?.textContent?.trim()).toBe('Firm books');
-    expect(Array.from(nav.querySelectorAll('h3')).map(heading => heading.textContent?.trim())).toEqual([
-      'Client Accounting', 'Group Consolidation',
-    ]);
+    expect(nav.querySelector('a[href$="/app/finance/books"] svg')).toBeNull();
+    expect(nav.querySelectorAll('button[aria-expanded="true"]')).toHaveLength(1);
+    expect(nav.querySelectorAll('h3')).toHaveLength(0);
+    s.deny();
+    expect(await s.router.navigateByUrl('/other')).toBe(false);
+    await s.fixture.whenStable();
+    expect(finance.getAttribute('aria-expanded')).toBe('true');
+    s.fixture.destroy();
+  });
+  it.each([['compact', true], ['expanded', false], ['invalid', false]])('reads the %s device density without persisting mobile state', async (stored, compact) => {
+    window.localStorage.setItem(densityKey, stored);
+    const s = await setup();
+    expect(s.app.navigationCompact()).toBe(compact);
+    expect(s.fixture.nativeElement.querySelector('.workspace.nav-compact')).toBeNull();
+    await s.app.openNavigation();
+    expect(s.app.navigationOpen()).toBe(true);
+    expect(window.localStorage.getItem(densityKey)).toBe(stored);
+    s.fixture.destroy();
+  });
+  it('uses the expanded default and still toggles when storage is inaccessible', async () => {
+    const getter = Storage.prototype.getItem;
+    const setter = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      if (key === densityKey) throw new Error('Blocked storage');
+      return getter.call(this, key);
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === densityKey) throw new Error('Blocked storage');
+      setter.call(this, key, value);
+    });
+    const s = await setup();
+    expect(s.app.navigationCompact()).toBe(false);
+    s.app.toggleNavigationCompact();
+    expect(s.app.navigationCompact()).toBe(true);
     s.fixture.destroy();
   });
   it('reports a safe load failure and allows retry', async () => {

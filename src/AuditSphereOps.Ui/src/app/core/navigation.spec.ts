@@ -1,10 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { routes } from '../app.routes';
-import { NAVIGATION, navigationOwner } from '../navigation';
+import { NAVIGATION, SIDEBAR_NAVIGATION, navigationOwner } from '../navigation';
 import { NAV_ICON_PATHS } from '../navigation-icons';
 import { migratedHref, workspaceRoute, workspaceSignInHref } from './navigation';
 
 describe('Angular workspace navigation ownership', () => {
+  it('projects every canonical destination once, with one Portfolio-backed shortcut', () => {
+    expect(SIDEBAR_NAVIGATION.map(group => [group.title, group.items.map(item => item.id)])).toEqual([
+      ['Workspace', ['my-work', 'portfolio', 'client-progress']],
+      ['Clients & Commercial', ['leads', 'pipeline']],
+      ['Engagements & Planning', ['resources']],
+      ['Client Accounting', ['accounting', 'mappings', 'adjustments', 'differences', 'evidence', 'fx-policies', 'fx-remeasurement']],
+      ['Group Consolidation', ['consolidation']],
+      ['Review & Reporting', ['reviews', 'roll-forward', 'restatements']],
+      ['Firm Finance & Time', ['time', 'firm-ledger', 'firm-books', 'firm-invoices', 'fee-settlements', 'analytics']],
+      ['Knowledge Library', ['program-library', 'technical-library']],
+      ['Administration', ['administration', 'users-access', 'microsoft365', 'operations']],
+    ]);
+    expect(SIDEBAR_NAVIGATION.filter(group => group.utility).map(group => group.id)).toEqual(['library', 'administration']);
+    const canonical = NAVIGATION.flatMap(group => group.items);
+    const entries = SIDEBAR_NAVIGATION.flatMap(group => group.items);
+    expect(new Set(entries.map(item => item.id)).size).toBe(entries.length);
+    expect(entries).toHaveLength(canonical.length + 1);
+    for (const item of canonical) expect(entries.find(entry => entry.id === item.id)).toEqual({ ...item, destinationId: item.id });
+    expect(entries.find(item => item.queryParams)).toEqual({
+      id: 'client-progress', destinationId: 'portfolio', label: 'Client progress', path: '/app', exact: true,
+      icon: 'chart-no-axes-combined', queryParams: { view: 'progress' },
+    });
+    expect(SIDEBAR_NAVIGATION.every(group => NAV_ICON_PATHS[group.icon]?.length > 0)).toBe(true);
+  });
   it('orders every destination by lifecycle without mixing the financial domains', () => {
     expect(NAVIGATION.map(group => group.title)).toEqual([
       'My Work & Portfolio', 'Clients & Commercial', 'Engagements & Planning', 'Work Execution',

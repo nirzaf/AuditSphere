@@ -267,7 +267,7 @@ public sealed class AngularRouteAndShellMigrationSweepTests
       {
         await page.SetViewportSizeAsync(1440, 900);
         await page.GotoAsync(origin + route);
-        // The workspace navigation also renders the current section as an h2; the page title is the level-1 heading.
+        // The page title is the level-1 heading independently of the sidebar disclosure.
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = heading, Exact = true, Level = 1 }))
           .ToBeVisibleAsync(new() { Timeout = 15000 });
         Assert.True(await page.Locator("audit-workspace-navigation nav a[aria-current='page']").CountAsync() <= 1,
@@ -327,15 +327,16 @@ public sealed class AngularRouteAndShellMigrationSweepTests
   {
     var expected = route switch
     {
-      "/" or "/app" or "/app/work" => "My Work & Portfolio",
-      _ when route.StartsWith("/app/administration", StringComparison.Ordinal) || route == "/app/operations" ||
-        route is "/app/audit/library" or "/app/library" => "Reference & Administration",
+      "/" or "/app" or "/app/work" => "Workspace",
+      "/app/audit/library" or "/app/library" => "Knowledge Library",
+      _ when route.StartsWith("/app/administration", StringComparison.Ordinal) || route == "/app/operations" => "Administration",
       _ when Regex.IsMatch(route, @"^/app/accounting/(reviews|rollforward|restatements|packages|periods)(?:/|$)") ||
-        Regex.IsMatch(route, @"^/app/engagements/[^/]+/(completion|financial-package|statements)(?:/|$)") => "Review, Reporting & Close",
-      _ when route.StartsWith("/app/accounting", StringComparison.Ordinal) || route.StartsWith("/app/consolidation", StringComparison.Ordinal) ||
-        Regex.IsMatch(route, @"^/app/engagements/[^/]+/(audit-fieldwork|confirmations|pbc)(?:/|$)") => "Work Execution",
+        Regex.IsMatch(route, @"^/app/engagements/[^/]+/(completion|financial-package|statements)(?:/|$)") => "Review & Reporting",
+      _ when route.StartsWith("/app/consolidation", StringComparison.Ordinal) => "Group Consolidation",
+      _ when route.StartsWith("/app/accounting", StringComparison.Ordinal) ||
+        Regex.IsMatch(route, @"^/app/engagements/[^/]+/(tb-intake|general-ledger)(?:/|$)") => "Client Accounting",
       _ when route == "/app/practice/resources" ||
-        Regex.IsMatch(route, @"^/app/engagements/[^/]+(?:/audit-plan)?$") ||
+        Regex.IsMatch(route, @"^/app/engagements/[^/]+(?:/(audit-plan|audit-fieldwork|confirmations|pbc))?$") ||
         Regex.IsMatch(route, @"^/app/clients/[^/]+/engagements(?:/|$)") => "Engagements & Planning",
       _ when route.StartsWith("/app/finance", StringComparison.Ordinal) ||
         route is "/app/practice/time" or "/app/practice/analytics" => "Firm Finance & Time",
@@ -344,17 +345,14 @@ public sealed class AngularRouteAndShellMigrationSweepTests
       _ => null
     };
 
-    var marked = page.Locator("audit-workspace-navigation nav h2[aria-current='location']");
+    var marked = page.Locator("audit-workspace-navigation nav :is(h2, button)[aria-current='location']");
     if (expected is null)
     {
       Assert.Equal(0, await marked.CountAsync());
       return;
     }
 
-    var expectedSection = page.GetByRole(AriaRole.Navigation,
-        new() { Name = "Workspace navigation", Exact = true })
-      .GetByRole(AriaRole.Heading, new() { Name = expected, Exact = true });
-    await Assertions.Expect(expectedSection).ToHaveAttributeAsync("aria-current", "location");
+    await Assertions.Expect(marked).ToHaveCountAsync(1);
     var headings = await marked.AllInnerTextsAsync();
     Assert.True(headings.Count == 1, $"{route} should mark only the {expected} navigation section as current; found [{string.Join(", ", headings)}].");
     Assert.Equal(expected.ToUpperInvariant(), headings[0].Trim().ToUpperInvariant());

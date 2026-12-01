@@ -51,7 +51,7 @@ html {
   --as-shell-active: #1d4ed8;
   --as-canvas: #f3f6f9;
   --as-sidebar-expanded-width: 16rem;
-  --as-sidebar-compact-width: 5rem;
+  --as-sidebar-compact-width: 4.5rem;
   --as-shell-header-height: 4rem;
   --as-ink: #12385d;
   --as-ink-soft: #315476;
@@ -1065,17 +1065,20 @@ app-root {
     grid-template-columns: var(--as-sidebar-expanded-width, 16rem) minmax(0, 1fr);
     min-height: calc(100vh - var(--as-shell-header-height, 4rem));
     background: var(--as-canvas, #f1f5f9);
-    transition: grid-template-columns 0.15s var(--as-ease, ease);
-    &.nav-compact { grid-template-columns: var(--as-sidebar-compact-width, 5rem) minmax(0, 1fr); }
+    transition-property: none;
+    &.nav-compact { grid-template-columns: var(--as-sidebar-compact-width, 4.5rem) minmax(0, 1fr); }
     &.full-width { grid-template-columns: minmax(0, 1fr); }
     > aside {
       position: sticky;
       top: var(--as-shell-header-height, 4rem);
       align-self: start;
       box-sizing: border-box;
-      height: calc(100vh - var(--as-shell-header-height, 4rem));
+      height: calc(100dvh - var(--as-shell-header-height, 4rem));
       overflow-y: auto;
-      padding: 1rem 0.75rem 1.5rem;
+      scrollbar-width: thin;
+      scrollbar-gutter: stable;
+      scrollbar-color: var(--as-shell-border) var(--as-shell-dark);
+      padding: 0.75rem 0.5rem;
       background: var(--as-shell-dark, #0f172a);
       border-right: 1px solid var(--as-shell-border, #475569);
     }
@@ -1131,7 +1134,6 @@ app-root {
   }
   @media (forced-colors: active) {
     > .app-header, > .workspace > aside { border: 1px solid CanvasText; }
-    .workspace-navigation a.active { outline: 1px solid Highlight; }
   }
 }
 

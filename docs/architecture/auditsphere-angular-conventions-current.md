@@ -60,6 +60,14 @@ implemented patterns; acceptance claims always belong to `docs/execution/status.
   kept in step with the `SpaRoutes` table in
   `UiEndpoints.Infrastructure.cs`, and deep links must survive reload.
 
+## Workspace sidebar
+
+`navigation.ts` retains the destination catalogue and canonical route owners used by page headers, progress links and availability decoding. Its presentation groups use only destinations from the current `WorkspaceAvailability` response. Workspace keeps My work, Portfolio and the Portfolio-authorized Client progress shortcut visible. The shortcut opens `/app?view=progress` through the current router base. The tracker applies its existing access checks when it loads.
+
+The desktop sidebar and mobile dialog share `WorkspaceNavigation`. Clients & Commercial, Engagements & Planning, Client Accounting, Group Consolidation, Review & Reporting, and Firm Finance & Time expand one at a time. Knowledge Library and Administration follow in the utility area. Successful navigation selects the exact page or its contextual parent and opens the owning visible group. Manual disclosure stays in memory and is cleared on session change or when its group becomes unavailable. The client portal keeps its single entry.
+
+The expanded sidebar is 16rem wide. Its 4.5rem rail shows Workspace links and one button per authorized module. A module button expands the sidebar and retains focus on that module. The device-local `auditsphere.sidebar-density.v1` preference stores only `expanded` or `compact`. At 700 CSS px and below the existing Material dialog supplies the same disclosures with its own focus trap and scroll region. Verify the menu with the responsive shell journey and distinguish its isolated browser results from signed-in beta verification.
+
 ## Task-first workspaces
 
 - Lead with the record or list identity, current status, a few decision-relevant facts and one primary action for the selected task. Keep precise blockers visible near the action. Use existing surface and control tokens, semantic headings and locally labelled, keyboard-scrollable tables.

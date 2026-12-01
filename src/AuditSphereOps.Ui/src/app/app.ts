@@ -15,6 +15,14 @@ import { WorkspaceNavigation } from './core/workspace-navigation';
 import { WorkspaceNavigationIcon } from './core/workspace-navigation-icon';
 import type { WorkspaceNavigationDialog } from './core/workspace-navigation-dialog';
 import { WorkspaceContext } from './core/workspace-context';
+
+const sidebarDensityKey = 'auditsphere.sidebar-density.v1';
+
+function storedCompactNavigation(): boolean {
+  try { return window.localStorage.getItem(sidebarDensityKey) === 'compact'; }
+  catch { return false; }
+}
+
 @Component({
   selector: 'app-root',
   imports: [GlobalSearch, WorkspaceNavigation, WorkspaceNavigationIcon, RouterOutlet, PendingOutcomesBanner, UserAccount, WorkspaceContext],
@@ -33,14 +41,22 @@ export class App {
   private readonly tabDrafts = inject(TabDrafts);
   private readonly navigationDialog = signal<MatDialogRef<WorkspaceNavigationDialog> | null>(null);
   readonly navigationOpen = computed(() => this.navigationDialog() !== null);
-  /** Cosmetic density preference; it is intentionally in-memory and carries no user or business state. */
-  readonly navigationCompact = signal(false);
+  /** Device-local density only. Authorization and open groups are owned separately. */
+  readonly navigationCompact = signal(storedCompactNavigation());
   readonly navigationLoading = signal(false);
   readonly navigationFailure = signal('');
   private navigationOwner = '';
   private destroyed = false;
   toggleNavigationCompact(): void {
-    this.navigationCompact.update(value => !value);
+    this.setNavigationCompact(!this.navigationCompact());
+  }
+  expandDesktopNavigation(): void {
+    if (!this.compact() && this.session.current() && !this.publicSetup()) this.setNavigationCompact(false);
+  }
+  private setNavigationCompact(compact: boolean): void {
+    this.navigationCompact.set(compact);
+    try { window.localStorage.setItem(sidebarDensityKey, compact ? 'compact' : 'expanded'); }
+    catch { /* The current layout still updates when device storage is unavailable. */ }
   }
   readonly signInHref = workspaceSignInHref(location.pathname, location.search, presentationBase());
   readonly signOutFailure = signal('');
