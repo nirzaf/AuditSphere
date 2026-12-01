@@ -194,6 +194,7 @@ export const routes: Routes = [
   {
     path: 'app/practice/leads/:id',
     canActivate: [staffGuard],
+    canDeactivate: [unsavedChangesGuard],
     title: 'Opportunities · AuditSphere',
     loadComponent: () => import('./features/commercial/opportunities').then((m) => m.Opportunities),
   },
