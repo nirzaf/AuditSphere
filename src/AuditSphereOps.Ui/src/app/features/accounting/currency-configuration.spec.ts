@@ -1,3 +1,4 @@
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -197,11 +198,16 @@ describe('Native firm currency configuration', () => {
     expect(checkbox.checked).toBe(true);
     input.value = '3.700001';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    await f.whenStable();
-    f.detectChanges();
-    expect(c.model().rate).toBe('3.700001');
-    expect(c.reviewed()).toBe(false);
-    expect(checkbox.checked).toBe(false);
+    const finishUnrelatedWork = TestBed.inject(PendingTasks).add();
+    try {
+      TestBed.tick();
+      f.detectChanges();
+      expect(c.model().rate).toBe('3.700001');
+      expect(c.reviewed()).toBe(false);
+      expect(checkbox.checked).toBe(false);
+    } finally {
+      finishUnrelatedWork();
+    }
   });
   it('resets the native checkbox when edits arrive before its checked state has rendered', async () => {
     const { c, f } = open(); await newSet(c); c.invalidateReview(); f.detectChanges();
@@ -209,7 +215,9 @@ describe('Native firm currency configuration', () => {
     const code = Array.from(f.nativeElement.querySelectorAll('label')).find((x: unknown) => (x as HTMLLabelElement).textContent?.trim() === 'Code') as HTMLLabelElement;
     checkbox.checked = true; checkbox.dispatchEvent(new Event('input', { bubbles: true })); checkbox.dispatchEvent(new Event('change', { bubbles: true }));
     const input = code.querySelector('input')!; input.value = 'SYN-CHANGED'; input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(checkbox.checked).toBe(false); await f.whenStable(); expect(c.reviewed()).toBe(false);
+    expect(checkbox.checked).toBe(false);
+    TestBed.tick();
+    expect(c.reviewed()).toBe(false);
   });
   it('clears protected details, intent and tab storage when the session changes', async () => {
     const { c } = open();
