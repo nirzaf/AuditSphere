@@ -21,7 +21,7 @@ if [[ -z "${BETA_DEPLOY_KEY:-}" || -z "${BETA_KNOWN_HOSTS:-}" ||
   exit 1
 fi
 work="$(mktemp -d)"
-trap 'rm -f "$work/identity" "$work/known_hosts" "$work/request.json" "$work/cloudflared" "$work/wrong_key" "$work/wrong_key.pub"; rmdir "$work"' EXIT
+trap 'rm -f "$work/identity" "$work/known_hosts" "$work/request.json" "$work/cloudflared" "$work/wrong_key" "$work/wrong_key.pub" "$work/ssh-client.log"; rmdir "$work"' EXIT
 printf '%s\n' "$BETA_DEPLOY_KEY" > "$work/identity"
 printf '%s\n' "$BETA_KNOWN_HOSTS" > "$work/known_hosts"
 unset BETA_DEPLOY_KEY BETA_KNOWN_HOSTS
@@ -85,7 +85,30 @@ jq -n --arg sha "$SOURCE_SHA" --arg inputs "$RUNTIME_INPUTS" --arg verification 
     imageRunAttempt:$imageAttempt,manifest:($manifest[0] // null),requestedAt:$requested,fullVerification:$verification}' > "$work/request.json"
 
 # A forced command ignores remote shell commands and accepts bounded JSON via stdin.
-ssh "${ssh_args[@]}" < "$work/request.json" > .beta-release-receipt.json
+send_rollout() {
+  : > "$work/ssh-client.log" &&
+    ssh -E "$work/ssh-client.log" "${ssh_args[@]}" < "$work/request.json" > .beta-release-receipt.json
+}
+ssh_status=0
+send_rollout || ssh_status=$?
+# OpenSSH reports this before the remote command channel exists.
+# Use the client log to tie the retry to the handshake.
+if (( ssh_status == 255 )) && [[ ! -s .beta-release-receipt.json ]] &&
+    grep -Fxq 'Connection timed out during banner exchange' "$work/ssh-client.log"; then
+  sleep 2
+  if [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/master" --jq .commit.sha)" == "$SOURCE_SHA" ]]; then
+    cat "$work/ssh-client.log" >&2
+    echo 'Retrying the beta SSH handshake once.' >&2
+    ssh_status=0
+    send_rollout || ssh_status=$?
+  else
+    echo 'Could not reconfirm master for the beta SSH retry.' >&2
+  fi
+fi
+if [[ -f "$work/ssh-client.log" ]]; then
+  cat "$work/ssh-client.log" >&2
+fi
+(( ssh_status == 0 )) || exit "$ssh_status"
 jq -e --arg sha "$SOURCE_SHA" --arg mode "$RELEASE_MODE" '
   .requestedSha == $sha and .target == "https://audit.steaudit.com" and
   .composeProject == "auditsphere-gbs-beta" and .internalHealth == "PASS" and

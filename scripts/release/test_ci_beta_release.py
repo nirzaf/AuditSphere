@@ -34,6 +34,76 @@ def release_request():
 
 
 class TransportDispatchTests(unittest.TestCase):
+    def run_simulated_rollout(self, scenario):
+        script = Path(__file__).with_name("request_hostinger_beta.sh").resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            command = root / "command"
+            command.write_text(r"""#!/usr/bin/env bash
+set -euo pipefail
+case "${0##*/}" in
+  git) printf '%s\n' "$SOURCE_SHA" ;;
+  gh)
+    case "$2" in
+      */branches/master)
+        if [[ "$TRANSPORT_SCENARIO" == superseded && -s "$STUB_ROOT/requests" ]]; then
+          printf '%040d\n' 0
+        else
+          printf '%s\n' "$SOURCE_SHA"
+        fi ;;
+      */release-verification.yml/runs\?*) ;;
+      */actions/runs/*) printf '%s\n' '2026-12-01T00:00:00Z' ;;
+      *) exit 2 ;;
+    esac ;;
+  curl) : > "${!#}" ;;
+  sha256sum) cat >/dev/null ;;
+  ssh-keygen|sleep) ;;
+  ssh)
+    first=false
+    if [[ ! -s "$STUB_ROOT/requests" ]]; then first=true; fi
+    jq -c . >> "$STUB_ROOT/requests"
+    diagnostics=/dev/stderr
+    if [[ "$1" == -E ]]; then diagnostics=$2; fi
+    case "$TRANSPORT_SCENARIO:$first" in
+      recovered:true|repeated:*|superseded:true)
+        echo 'Connection timed out during banner exchange' >> "$diagnostics"
+        exit 255 ;;
+      authentication:*)
+        echo 'Permission denied (publickey).' >> "$diagnostics"
+        exit 255 ;;
+      lost-response:*)
+        echo 'Connection timed out during banner exchange' >&2
+        echo 'Connection closed after request' >> "$diagnostics"
+        exit 255 ;;
+      *) cat "$STUB_ROOT/receipt" ;;
+    esac ;;
+  *) exit 2 ;;
+esac
+""")
+            command.chmod(0o700)
+            for name in ("git", "gh", "curl", "sha256sum", "ssh-keygen", "sleep", "ssh"):
+                (root / name).symlink_to(command)
+            (root / "receipt").write_text(json.dumps({
+                "requestedSha": SHA, "deployedSha": SHA, "target": "https://audit.steaudit.com",
+                "composeProject": "auditsphere-gbs-beta", "internalHealth": "PASS", "httpsReadiness": "PASS",
+                "imageIdentity": "PASS", "status": "DEPLOYED", "durationSeconds": 1, "fullVerification": "NOT_RUN",
+            }))
+            result = subprocess.run(
+                ["bash", str(script)], cwd=root, capture_output=True, text=True, check=False, timeout=15,
+                env={
+                    "PATH": f"{root}{os.pathsep}{os.environ['PATH']}", "STUB_ROOT": str(root),
+                    "TRANSPORT_SCENARIO": scenario, "GITHUB_REPOSITORY": source.REPO,
+                    "GITHUB_REF": "refs/heads/master", "SOURCE_SHA": SHA, "BETA_HOLD": "false",
+                    "BETA_DEPLOY_KEY": "synthetic", "BETA_KNOWN_HOSTS": "synthetic",
+                    "TUNNEL_SERVICE_TOKEN_ID": "synthetic", "TUNNEL_SERVICE_TOKEN_SECRET": "synthetic",
+                    "RELEASE_MODE": "probe", "RUNTIME_INPUTS": INPUTS, "RUNNER_TEMP": str(root),
+                    "GITHUB_STEP_SUMMARY": str(root / "summary"), "GITHUB_RUN_ID": "23",
+                    "GITHUB_RUN_ATTEMPT": "1", "CI_RUN_ID": "3",
+                },
+            )
+            requests = [json.loads(line) for line in (root / "requests").read_text().splitlines()]
+            return result, requests
+
     def test_probe_requires_credentials_without_resolving_release_source(self):
         script = Path(__file__).with_name("request_hostinger_beta.sh")
         result = subprocess.run(
@@ -44,6 +114,21 @@ class TransportDispatchTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("BLOCKED_EXTERNAL", result.stdout)
         self.assertEqual(result.stderr, "")
+
+    def test_pre_command_banner_timeout_retries_one_exact_request(self):
+        result, requests = self.run_simulated_rollout("recovered")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(requests[0], requests[1])
+        self.assertEqual(requests[1]["sourceSha"], SHA)
+        self.assertIn("Connection timed out during banner exchange", result.stderr)
+
+    def test_retry_stops_on_repeat_failure_supersession_or_non_banner_error(self):
+        for scenario, expected in (("repeated", 2), ("superseded", 1), ("authentication", 1), ("lost-response", 1)):
+            with self.subTest(scenario=scenario):
+                result, requests = self.run_simulated_rollout(scenario)
+                self.assertEqual(result.returncode, 255, result.stderr)
+                self.assertEqual(len(requests), expected)
 
 
 class ReleaseIdentityTests(unittest.TestCase):

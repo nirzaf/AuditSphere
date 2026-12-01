@@ -26,6 +26,8 @@ The production beta workflow reaches Hostinger through `beta-ssh.steaudit.com`. 
 
 The [host configuration](beta-ssh/) supplies a loopback-only SSH daemon, the forced command, exact sudo rules, and the dedicated tunnel service. Install the SSH public key in root-owned `/etc/auditsphere-beta-ssh/authorized_keys` with the `restrict` option. Give the deployment account a root-owned empty home and no membership in privileged groups. The only accepted operations are the JSON rollout request on standard input and the read-only `probe` command. Install the tunnel credential as root-readable `/etc/auditsphere-beta-ssh/tunnel-token`. Test the SSH configuration and sudoers before starting the dedicated services. The existing administrative SSH service stays separate.
 
+The rollout job retries an OpenSSH banner timeout once after rechecking the exact master commit. A connection loss after the remote command starts is handled through the canonical repair workflow and receipt verification.
+
 Run a transport-only check without building or deploying:
 
 ```bash
