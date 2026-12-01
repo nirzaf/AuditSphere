@@ -140,64 +140,7 @@ export function isLeadChannel(value: string): boolean {
     <h1 id="leads-page-heading" tabindex="-1">Practice leads</h1>
     <a routerLink="/app/practice/commercial-settings">Commercial settings</a>
     <p>Commercial qualification remains separate from client acceptance and credit decisions.</p>
-    <form class="lead-filters" (ngSubmit)="load()" aria-label="Lead search and filters">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic"
-        ><mat-label>Search lead name</mat-label
-        ><input matInput name="search" [(ngModel)]="search" maxlength="100" /></mat-form-field
-      ><mat-form-field appearance="outline" subscriptSizing="dynamic"
-        ><mat-label>Status</mat-label
-        ><select
-          matNativeControl
-          name="statusFilter"
-          aria-label="Filter by lead status"
-          [(ngModel)]="statusFilter"
-          (ngModelChange)="load()"
-        >
-          <option value="">All statuses</option>
-          @for (status of statuses; track status) {
-            <option [value]="status">{{ statusLabel(status) }}</option>
-          }
-        </select></mat-form-field
-      ><mat-form-field appearance="outline" subscriptSizing="dynamic"
-        ><mat-label>Channel</mat-label
-        ><select
-          matNativeControl
-          name="sourceFilter"
-          aria-label="Filter by lead channel"
-          [(ngModel)]="sourceFilter"
-          (ngModelChange)="load()"
-        >
-          <option value="">All channels</option>
-          @for (channel of channels; track channel) {
-            <option [value]="channel">{{ channel }}</option>
-          }
-        </select></mat-form-field
-      ><mat-form-field appearance="outline" subscriptSizing="dynamic"
-        ><mat-label>Owner</mat-label
-        ><select
-          matNativeControl
-          name="ownerFilter"
-          aria-label="Filter by lead owner"
-          [(ngModel)]="ownerFilter"
-          (ngModelChange)="load()"
-        >
-          <option value="">Any owner</option>
-          <option value="me">My leads</option>
-          <option value="unassigned">Unassigned</option>
-        </select></mat-form-field
-      ><button matButton type="submit">Search</button
-      ><button matButton type="button" [disabled]="!hasFilters()" (click)="clearFilters()">
-        Clear filters
-      </button>
-    </form>
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading leads" />
-    }
-    @if (error()) {
-      <p role="alert">{{ error() }}</p>
-      <button matButton (click)="load()">Retry</button>
-    }
-    @if (data(); as leads) {
+    @if (data()) {
       <details class="lead-create" [open]="createOpen() || createPending()" (toggle)="onCreateToggle($event)">
         <summary>Record a new lead</summary>
         <form (ngSubmit)="create()">
@@ -268,6 +211,65 @@ export function isLeadChannel(value: string): boolean {
           </button>
         }
       </details>
+    }
+    <form class="lead-filters" (ngSubmit)="load()" aria-label="Lead search and filters">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Search lead name</mat-label
+        ><input matInput name="search" [(ngModel)]="search" maxlength="100" /></mat-form-field
+      ><mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Status</mat-label
+        ><select
+          matNativeControl
+          name="statusFilter"
+          aria-label="Filter by lead status"
+          [(ngModel)]="statusFilter"
+          (ngModelChange)="load()"
+        >
+          <option value="">All statuses</option>
+          @for (status of statuses; track status) {
+            <option [value]="status">{{ statusLabel(status) }}</option>
+          }
+        </select></mat-form-field
+      ><mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Channel</mat-label
+        ><select
+          matNativeControl
+          name="sourceFilter"
+          aria-label="Filter by lead channel"
+          [(ngModel)]="sourceFilter"
+          (ngModelChange)="load()"
+        >
+          <option value="">All channels</option>
+          @for (channel of channels; track channel) {
+            <option [value]="channel">{{ channel }}</option>
+          }
+        </select></mat-form-field
+      ><mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Owner</mat-label
+        ><select
+          matNativeControl
+          name="ownerFilter"
+          aria-label="Filter by lead owner"
+          [(ngModel)]="ownerFilter"
+          (ngModelChange)="load()"
+        >
+          <option value="">Any owner</option>
+          <option value="me">My leads</option>
+          <option value="unassigned">Unassigned</option>
+        </select></mat-form-field
+      ><button matButton type="submit">Search</button
+      ><button matButton type="button" [disabled]="!hasFilters()" (click)="clearFilters()">
+        Clear filters
+      </button>
+    </form>
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading leads" />
+    }
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+      <button matButton (click)="load()">Retry</button>
+    }
+    @if (data(); as leads) {
       <section class="portfolio-metrics" aria-label="Lead summary">
         @if (leads.summary; as summary) {
           <article>
@@ -371,7 +373,7 @@ export function isLeadChannel(value: string): boolean {
       </nav>
       @if (qualification(); as lead) {
         <section role="alert">
-          <h2>Qualify {{ lead.name }}?</h2>
+          <h2 id="lead-qualification-heading" tabindex="-1">Qualify {{ lead.name }}?</h2>
           <p>Record ID: {{ lead.id }}</p>
           <p>This does not grant professional acceptance or client access.</p>
           <button matButton [disabled]="busy() || uncertain()" (click)="qualify(lead.id, $event.currentTarget)">
@@ -675,6 +677,12 @@ export class Leads {
   startQualification(lead: Lead, trigger: EventTarget | null): void {
     this.qualificationTrigger = trigger instanceof HTMLButtonElement ? trigger : null;
     this.qualification.set(lead);
+    const generation = this.session.invalidation(), interaction = this.focusInteraction;
+    afterNextRender(() => {
+      if (!this.destroyed && generation === this.session.invalidation() &&
+          interaction === this.focusInteraction && this.qualification()?.id === lead.id)
+        this.document.getElementById('lead-qualification-heading')?.focus();
+    }, { injector: this.renderInjector });
   }
   cancelQualification(): void {
     const trigger = this.qualificationTrigger;
