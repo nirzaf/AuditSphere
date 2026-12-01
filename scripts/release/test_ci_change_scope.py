@@ -141,6 +141,36 @@ class CiChangeScopeTests(unittest.TestCase):
         paths = ["src/AuditSphereOps.Ui/src/app/core/workspace-navigation.ts"]
         self.assertTrue(ci_change_scope.requires_application_checks(paths))
         self.assertFalse(ci_change_scope.requires_integrity_checks(paths))
+        self.assertFalse(ci_change_scope.requires_http_boundary_checks(paths))
+
+    def test_http_host_and_session_changes_run_the_api_boundary_cohort(self) -> None:
+        for path in (
+            "src/AuditSphereOps.Api/ApiHost.cs",
+            "src/AuditSphereOps.Api/ApiHost.Authentication.cs",
+            "src/AuditSphereOps.Api/ApiHost.AuthenticationEndpoints.cs",
+            "src/AuditSphereOps.Api/ApiHost.ForwardedHeaders.cs",
+            "src/AuditSphereOps.Api/ApiHost.HttpBoundary.cs",
+            "src/AuditSphereOps.Api/Authentication/TrustedActorResolver.cs",
+            "src/AuditSphereOps.Api/HttpBoundary/SecurityHeadersMiddleware.cs",
+            "src/AuditSphereOps.Api/Ui/UiEndpoints.cs",
+            "tests/AuditSphereOps.Api.Tests/HttpBoundarySecurityTests.cs",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(ci_change_scope.requires_http_boundary_checks([path]))
+
+    def test_http_and_finance_cohorts_are_independently_selected(self) -> None:
+        http = "src/AuditSphereOps.Api/ApiHost.Authentication.cs"
+        finance = "src/AuditSphereOps.Api/Ui/UiEndpoints.Finance.cs"
+        self.assertFalse(ci_change_scope.requires_integrity_checks([http]))
+        self.assertTrue(ci_change_scope.requires_integrity_checks([finance]))
+        self.assertFalse(ci_change_scope.requires_http_boundary_checks([finance]))
+        self.assertTrue(ci_change_scope.requires_integrity_checks([http, finance]))
+        self.assertTrue(ci_change_scope.requires_http_boundary_checks([http, finance]))
+
+    def test_http_boundary_cohort_runs_when_scope_is_empty_or_the_gate_changes(self) -> None:
+        for paths in ([], ["scripts/release/ci_change_scope.py"], [".github/workflows/ci.yml"]):
+            with self.subTest(paths=paths):
+                self.assertTrue(ci_change_scope.requires_http_boundary_checks(paths))
 
 
 if __name__ == "__main__":

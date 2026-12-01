@@ -14,6 +14,7 @@ PG19_PREFLIGHT_PATHS = frozenset(
         "scripts/db/tests/test_postgresql_major_upgrade_preflight.py",
     }
 )
+FAST_GATE_PATHS = frozenset({"scripts/release/ci_change_scope.py", ".github/workflows/ci.yml"})
 
 
 def classify_paths(paths: list[str], *, preflight_files_present: bool = True) -> str:
@@ -58,11 +59,7 @@ def requires_integrity_checks(paths: list[str]) -> bool:
         "src/AuditSphereOps.Application/Practice/Ledger", "src/AuditSphereOps.Domain/Practice/FirmLedger",
         "src/AuditSphereOps.Infrastructure/Persistence/Migrations/",
     )
-    owners = (
-        "src/AuditSphereOps.Api/Ui/UiEndpoints.Administration.cs",
-        "scripts/release/ci_change_scope.py",
-        ".github/workflows/ci.yml",
-    )
+    owners = FAST_GATE_PATHS | {"src/AuditSphereOps.Api/Ui/UiEndpoints.Administration.cs"}
     markers = ("Authorization", "TrustedActorResolver", "DbContext.Security", "UiEndpoints.Finance")
     return not paths or any(
         path in owners or path.startswith(prefixes) or any(marker in path for marker in markers)
@@ -70,7 +67,26 @@ def requires_integrity_checks(paths: list[str]) -> bool:
     )
 
 
-def _set_output(full_build: bool, reason: str, integrity_checks: bool = True) -> None:
+def requires_http_boundary_checks(paths: list[str]) -> bool:
+    """Select the API host, session and HTTP middleware verification cohort."""
+    prefixes = (
+        "src/AuditSphereOps.Api/Authentication/",
+        "src/AuditSphereOps.Api/HttpBoundary/",
+        "src/AuditSphereOps.Api/ApiHost.Authentication",
+    )
+    owners = FAST_GATE_PATHS | {
+        "src/AuditSphereOps.Api/ApiHost.cs",
+        "src/AuditSphereOps.Api/ApiHost.ForwardedHeaders.cs",
+        "src/AuditSphereOps.Api/ApiHost.HttpBoundary.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.cs",
+        "tests/AuditSphereOps.Api.Tests/HttpBoundarySecurityTests.cs",
+    }
+    return not paths or any(path in owners or path.startswith(prefixes) for path in paths)
+
+
+def _set_output(
+    full_build: bool, reason: str, *, integrity_checks: bool = True, http_boundary_checks: bool = True
+) -> None:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if not output_path:
         raise RuntimeError("GITHUB_OUTPUT is required")
@@ -78,6 +94,7 @@ def _set_output(full_build: bool, reason: str, integrity_checks: bool = True) ->
         output.write(f"full_build={'true' if full_build else 'false'}\n")
         output.write(f"classification={reason}\n")
         output.write(f"integrity_checks={'true' if integrity_checks else 'false'}\n")
+        output.write(f"http_boundary_checks={'true' if http_boundary_checks else 'false'}\n")
 
 
 def main() -> int:
@@ -129,7 +146,12 @@ def main() -> int:
     preflight_files_present = all(path.is_file() for path in map(Path, PG19_PREFLIGHT_PATHS))
     reason = classify_paths(paths, preflight_files_present=preflight_files_present)
     full_build = reason == "application-paths"
-    _set_output(full_build, reason, full_build and requires_integrity_checks(paths))
+    _set_output(
+        full_build,
+        reason,
+        integrity_checks=full_build and requires_integrity_checks(paths),
+        http_boundary_checks=full_build and requires_http_boundary_checks(paths),
+    )
     print(f"CI classification: {reason}; changed paths: {len(paths)}.")
     if not paths:
         print("An empty diff fails closed to full application checks.")

@@ -35,6 +35,7 @@ jobs:
     outputs:
       full_build: ${{ steps.classify.outputs.full_build }}
       integrity_checks: ${{ steps.classify.outputs.integrity_checks }}
+      http_boundary_checks: ${{ steps.classify.outputs.http_boundary_checks }}
     defaults:
       run:
         shell: bash
@@ -203,8 +204,8 @@ jobs:
           compression-level: 0
 
   # Fast push/PR gate: compile all projects, run database-free guards and OpenAPI semantics,
-  # check model/contract drift and publication. PostgreSQL and full API/browser regressions are
-  # deferred to release-verification.yml (nightly + manual, complete suites with verified API shards).
+  # check model/contract drift and publication, and run the PostgreSQL cohorts selected below.
+  # Full API/browser regressions run in release-verification.yml (nightly and manual).
   dotnet-build:
     needs: [change-scope, ui-build, dotnet-release-compile]
     if: ${{ always() && (needs.change-scope.result != 'success' || (needs.change-scope.outputs.full_build != 'false' && needs.ui-build.result == 'success' && (needs.dotnet-release-compile.result == 'success' || needs.dotnet-release-compile.result == 'skipped'))) }}
@@ -332,8 +333,11 @@ jobs:
             --filter 'FullyQualifiedName~ArchitectureGuardTests|FullyQualifiedName~MaterialityPracticalRoundingTests' \
             --logger 'trx;LogFileName=fast-guards.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
 
-      - name: Run changed trust and accounting boundary denials on isolated PostgreSQL
-        if: ${{ github.ref == 'refs/heads/master' && needs.change-scope.outputs.integrity_checks != 'false' }}
+      - name: Verify changed HTTP, trust and accounting boundaries on isolated PostgreSQL
+        if: ${{ github.ref == 'refs/heads/master' && (needs.change-scope.outputs.integrity_checks != 'false' || needs.change-scope.outputs.http_boundary_checks != 'false') }}
+        env:
+          INTEGRITY_CHECKS: ${{ needs.change-scope.outputs.integrity_checks }}
+          HTTP_BOUNDARY_CHECKS: ${{ needs.change-scope.outputs.http_boundary_checks }}
         run: |
           set -euo pipefail
           database="$(docker run --rm -d -p 127.0.0.1::5432 \
@@ -351,11 +355,20 @@ jobs:
           test "$ready" = true
           port="$(docker port "$database" 5432/tcp | cut -d: -f2)"
           export AUDITSPHERE_TEST_CONNECTION="Host=127.0.0.1;Port=$port;Database=auditsphere_tests;Username=postgres;Password=postgres;Pooling=false"
-          dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj --no-build --no-restore \
-            --configuration Release --maxcpucount:1 \
-            --filter 'FullyQualifiedName~AuthorizationDecisionTests.CrossFirm_DatasetRead_IsDenied|FullyQualifiedName~RoleAssignmentTests.ExpiredGrantsNeverAuthorize_AndAreRevokedWithEvidence|FullyQualifiedName~FinanceCommandAuthorityTests.CommandWaitingForFirmFence_UsesCommittedAuthority' \
-            --logger 'trx;LogFileName=beta-integrity.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
-          python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-integrity.trx"
+          if [[ "$INTEGRITY_CHECKS" != false ]]; then
+            dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj --no-build --no-restore \
+              --configuration Release --maxcpucount:1 \
+              --filter 'FullyQualifiedName~AuthorizationDecisionTests.CrossFirm_DatasetRead_IsDenied|FullyQualifiedName~RoleAssignmentTests.ExpiredGrantsNeverAuthorize_AndAreRevokedWithEvidence|FullyQualifiedName~FinanceCommandAuthorityTests.CommandWaitingForFirmFence_UsesCommittedAuthority' \
+              --logger 'trx;LogFileName=beta-integrity.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
+            python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-integrity.trx"
+          fi
+          if [[ "$HTTP_BOUNDARY_CHECKS" != false ]]; then
+            dotnet test tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj --no-build --no-restore \
+              --configuration Release --maxcpucount:1 \
+              --filter 'FullyQualifiedName~AuditSphereOps.Api.Tests.HttpBoundarySecurityTests|FullyQualifiedName~PortfolioWorkspaceApiTests.CurrentCookieScopeCsrfExportAndRevocationFenceEveryProjection' \
+              --logger 'trx;LogFileName=beta-http-boundary.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
+            python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-http-boundary.trx"
+          fi
 
       # This class generates the real contract in an in-process Test host. It does not
       # create a PostgreSQL fixture or execute the wider authenticated API journeys.
