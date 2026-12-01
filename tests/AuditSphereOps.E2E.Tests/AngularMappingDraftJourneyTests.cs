@@ -19,7 +19,22 @@ public sealed class AngularMappingDraftJourneyTests
     var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString($"/ui/app/accounting/mappings/{parent}"));
     await page.GetByRole(AriaRole.Link, new() { Name = "Prepare new mapping version", Exact = true }).ClickAsync();
+    await page.SetViewportSizeAsync(1440, 900);
     await page.GetByRole(AriaRole.Button, new() { Name = "Edit 1000", Exact = true }).ClickAsync();
+    var accounts = page.GetByRole(AriaRole.Region, new() { Name = "Source accounts", Exact = true });
+    var accountEditor = page.GetByRole(AriaRole.Region, new() { Name = "Edit account 1000", Exact = true });
+    await Assertions.Expect(accountEditor).ToBeVisibleAsync();
+    if (Environment.GetEnvironmentVariable("VERIFICATION_LOG_DIR") is { Length: > 0 })
+      await page.ScreenshotAsync(new() { Path = Path.Combine(host.EvidenceRoot, "mapping-1440.png") });
+    Assert.True((await accountEditor.BoundingBoxAsync())!.X > (await accounts.BoundingBoxAsync())!.X,
+      "The selected account editor should sit beside its source accounts when space permits.");
+    await Assertions.Expect(accounts.GetByRole(AriaRole.Region, new() { Name = "Paged source accounts", Exact = true }))
+      .ToContainTextAsync("100.123456");
+    await page.SetViewportSizeAsync(320, 844);
+    Assert.True((await accountEditor.BoundingBoxAsync())!.Y > (await accounts.BoundingBoxAsync())!.Y);
+    Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth + 1"));
+    if (Environment.GetEnvironmentVariable("VERIFICATION_LOG_DIR") is { Length: > 0 })
+      await page.ScreenshotAsync(new() { Path = Path.Combine(host.EvidenceRoot, "mapping-320.png") });
     await page.GetByLabel("Fraction 1", new() { Exact = true }).FillAsync("0.5");
     await page.GetByLabel("Rationale 1", new() { Exact = true }).FillAsync("Synthetic independently reviewed split");
     await page.GetByRole(AriaRole.Button, new() { Name = "Add destination split", Exact = true }).ClickAsync();

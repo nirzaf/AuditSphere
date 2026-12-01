@@ -99,166 +99,166 @@
       </button>
     </section>
   }
-  <section class="panel" aria-labelledby="accounts-heading">
-    <h2 id="accounts-heading">Source accounts</h2>
-    <p id="keyboard-help">
-      Use Tab / Shift+Tab normally. On an Edit button use ↑ / ↓ to move, Enter or F2 to edit. Escape
-      cancels the active form. Changes stay keyed to account codes across pages and filters.
-    </p>
-    <form class="actions" (submit)="$event.preventDefault(); filter()">
-      <label>Search source accounts<input [formField]="filterFields.search" /></label>
-      <button matButton="outlined" [disabled]="busy() || uncertain() || !!active().accountCode">
-        Filter accounts
-      </button>
-    </form>
-    <p role="status">
-      {{ p.filteredCount }} matching accounts · {{ selected().length }} explicitly selected ·
-      {{ changes().length }} locally changed (maximum 200)
-    </p>
-    <div
-      class="table-scroll"
-      tabindex="0"
-      aria-label="Paged source accounts"
-      aria-describedby="keyboard-help"
-    >
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Select</th>
-            <th scope="col">Account</th>
-            <th scope="col" class="number">Source balance</th>
-            <th scope="col">Retained allocations</th>
-            <th scope="col">Edit</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (a of p.accounts; track a.accountCode) {
+  <div class="mapping-account-workspace">
+    <section class="panel" aria-labelledby="accounts-heading">
+      <h2 id="accounts-heading">Source accounts</h2>
+      <p id="keyboard-help">
+        Use Tab / Shift+Tab normally. On an Edit button use ↑ / ↓ to move, Enter or F2 to edit. Escape
+        cancels the active form. Changes stay keyed to account codes across pages and filters.
+      </p>
+      <form class="actions" (submit)="$event.preventDefault(); filter()">
+        <label>Search source accounts<input [formField]="filterFields.search" /></label>
+        <button matButton="outlined" [disabled]="busy() || uncertain() || !!active().accountCode">
+          Filter accounts
+        </button>
+      </form>
+      <p role="status">
+        {{ p.filteredCount }} matching accounts · {{ selected().length }} explicitly selected ·
+        {{ changes().length }} locally changed (maximum 200)
+      </p>
+      <div
+        class="table-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Paged source accounts"
+        aria-describedby="keyboard-help"
+      >
+        <table>
+          <thead>
             <tr>
-              <td>
-                <input
-                  type="checkbox"
-                  [attr.aria-label]="'Select account ' + a.accountCode"
-                  [checked]="selected().includes(a.accountCode)"
-                  [disabled]="!editable()"
-                  (change)="select(a.accountCode, $event)"
-                />
-              </td>
-              <th scope="row">
-                <code>{{ a.accountCode }}</code
-                ><small>{{ a.accountName }}</small>
-              </th>
-              <td class="number">{{ a.amount | money }} {{ a.currency }}</td>
-              <td>
-                @for (s of a.allocations; track $index) {
-                  <div>{{ s.destinationCode }} × {{ s.fraction }}</div>
-                } @empty {
-                  <span>Unmapped</span>
-                }
-              </td>
-              <td>
+              <th scope="col">Select</th>
+              <th scope="col">Account</th>
+              <th scope="col" class="number">Source balance</th>
+              <th scope="col">Retained allocations</th>
+              <th scope="col">Edit</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of p.accounts; track a.accountCode) {
+              <tr>
+                <td>
+                  <input
+                    type="checkbox"
+                    [attr.aria-label]="'Select account ' + a.accountCode"
+                    [checked]="selected().includes(a.accountCode)"
+                    [disabled]="!editable()"
+                    (change)="select(a.accountCode, $event)"
+                  />
+                </td>
+                <th scope="row">
+                  <code>{{ a.accountCode }}</code
+                  ><small>{{ a.accountName }}</small>
+                </th>
+                <td class="number">{{ a.amount | money: 'exact' }} {{ a.currency }}</td>
+                <td>
+                  @for (s of a.allocations; track $index) {
+                    <div>{{ s.destinationCode }} × {{ s.fraction }}</div>
+                  } @empty {
+                    <span>Unmapped</span>
+                  }
+                </td>
+                <td>
+                  <button
+                    matButton
+                    data-account-edit
+                    (keydown)="keyboard($event, a.accountCode)"
+                    (click)="edit(a.accountCode)"
+                    [disabled]="!editable() || !!active().accountCode"
+                  >
+                    Edit {{ a.accountCode }}
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5">No source accounts match this filter.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button
+          matButton="outlined"
+          (click)="changePage(-1)"
+          [disabled]="p.page <= 1 || busy() || uncertain() || !!active().accountCode"
+        >
+          Previous accounts
+        </button>
+        <span>Page {{ p.page }}</span
+        ><button
+          matButton="outlined"
+          (click)="changePage(1)"
+          [disabled]="
+            p.page * p.pageSize >= p.filteredCount || busy() || uncertain() || !!active().accountCode
+          "
+        >
+          Next accounts
+        </button>
+      </div>
+    </section>
+    @if (active().accountCode) {
+      <section class="panel account-editor" aria-labelledby="active-heading">
+        <h2 id="active-heading">Edit account {{ active().accountCode }}</h2>
+        <form (submit)="$event.preventDefault(); stage()">
+          <fieldset [disabled]="!editable()">
+            <legend>Exact destination splits</legend>
+            @for (s of active().splits; track $index; let i = $index) {
+              <div class="split">
+                <label
+                  >Destination {{ i + 1
+                  }}<select
+                    [id]="'active-destination-' + i"
+                    [attr.aria-label]="'Destination ' + (i + 1)"
+                    [formField]="fields.splits[i].destinationCode"
+                  >
+                    <option value="">Choose approved posting destination</option>
+                    @for (d of p.destinations; track d.code) {
+                      <option [value]="d.code">{{ d.code }} · {{ d.name }}</option>
+                    }
+                  </select></label
+                >
+                <label
+                  >Fraction {{ i + 1
+                  }}<input [formField]="fields.splits[i].fraction" inputmode="decimal"
+                /></label>
+                <label
+                  >Rationale {{ i + 1 }}<textarea [formField]="fields.splits[i].rationale"></textarea>
+                </label>
+                <label
+                  >Audit area {{ i + 1 }} (optional)<input [formField]="fields.splits[i].auditArea"
+                /></label>
                 <button
                   matButton
-                  data-account-edit
-                  (keydown)="keyboard($event, a.accountCode)"
-                  (click)="edit(a.accountCode)"
-                  [disabled]="!editable() || !!active().accountCode"
+                  type="button"
+                  (click)="removeSplit(i)"
+                  [disabled]="active().splits.length <= 1"
                 >
-                  Edit {{ a.accountCode }}
+                  Remove split {{ i + 1 }}
                 </button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="5">No source accounts match this filter.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    <div class="actions">
-      <button
-        matButton="outlined"
-        (click)="changePage(-1)"
-        [disabled]="p.page <= 1 || busy() || uncertain() || !!active().accountCode"
-      >
-        Previous accounts
-      </button>
-      <span>Page {{ p.page }}</span
-      ><button
-        matButton="outlined"
-        (click)="changePage(1)"
-        [disabled]="
-          p.page * p.pageSize >= p.filteredCount || busy() || uncertain() || !!active().accountCode
-        "
-      >
-        Next accounts
-      </button>
-    </div>
-  </section>
-  @if (active().accountCode) {
-    <section
-      class="panel"
-      aria-labelledby="active-heading"
-    >
-      <h2 id="active-heading">Edit account {{ active().accountCode }}</h2>
-      <form (submit)="$event.preventDefault(); stage()">
-        <fieldset [disabled]="!editable()">
-          <legend>Exact destination splits</legend>
-          @for (s of active().splits; track $index; let i = $index) {
-            <div class="split">
-              <label
-                >Destination {{ i + 1
-                }}<select
-                  [id]="'active-destination-' + i"
-                  [attr.aria-label]="'Destination ' + (i + 1)"
-                  [formField]="fields.splits[i].destinationCode"
-                >
-                  <option value="">Choose approved posting destination</option>
-                  @for (d of p.destinations; track d.code) {
-                    <option [value]="d.code">{{ d.code }} · {{ d.name }}</option>
-                  }
-                </select></label
-              >
-              <label
-                >Fraction {{ i + 1
-                }}<input [formField]="fields.splits[i].fraction" inputmode="decimal"
-              /></label>
-              <label
-                >Rationale {{ i + 1 }}<textarea [formField]="fields.splits[i].rationale"></textarea>
-              </label>
-              <label
-                >Audit area {{ i + 1 }} (optional)<input [formField]="fields.splits[i].auditArea"
-              /></label>
+              </div>
+            }
+            <p>
+              Fractions must total exactly 1, using at most six decimal places. No browser rounding or
+              suggested allocation is applied.
+            </p>
+            <div class="actions">
               <button
                 matButton
                 type="button"
-                (click)="removeSplit(i)"
-                [disabled]="active().splits.length <= 1"
+                (click)="addSplit()"
+                [disabled]="active().splits.length >= 20"
               >
-                Remove split {{ i + 1 }}
+                Add destination split
               </button>
+              <button matButton="filled">Stage account change</button
+              ><button matButton type="button" (click)="cancelEdit()">Cancel active edit</button>
             </div>
-          }
-          <p>
-            Fractions must total exactly 1, using at most six decimal places. No browser rounding or
-            suggested allocation is applied.
-          </p>
-          <div class="actions">
-            <button
-              matButton
-              type="button"
-              (click)="addSplit()"
-              [disabled]="active().splits.length >= 20"
-            >
-              Add destination split
-            </button>
-            <button matButton="filled">Stage account change</button
-            ><button matButton type="button" (click)="cancelEdit()">Cancel active edit</button>
-          </div>
-        </fieldset>
-      </form>
-    </section>
-  }
+          </fieldset>
+        </form>
+      </section>
+    }
+  </div>
   <details class="panel">
     <summary>Assign selected accounts or paste exact allocations</summary>
     <fieldset [disabled]="!editable() || !!active().accountCode">
@@ -385,7 +385,7 @@
         Request <code>{{ v.requestId }}</code
         >. The source, chart, taxonomy and period remain bound to this reviewed base.
       </p>
-      <div class="table-scroll" tabindex="0" aria-label="Exact before and after allocations">
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Exact before and after allocations">
         <table>
           <thead>
             <tr>
