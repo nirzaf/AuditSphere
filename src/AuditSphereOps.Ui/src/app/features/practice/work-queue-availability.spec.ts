@@ -37,7 +37,7 @@ describe('work availability and session fencing', () => {
     http.expectOne(tasksUrl).flush({ view: 'MY_TASKS', tasks: [], hasMore: false, nextCursor: null, summary: null });
     TestBed.tick();
     expect(fixture.nativeElement.textContent).not.toContain('Submitted work awaiting review');
-    expect(fixture.nativeElement.textContent).toContain('My tasks: 0');
+    expect(fixture.nativeElement.textContent).toContain('My tasks · 0 tasks shown on this page.');
     expect(fixture.nativeElement.querySelector('a[href="/app/accounting/reviews"]')).toBeNull();
     http.verify({ ignoreCancelled: true }); fixture.destroy();
   });

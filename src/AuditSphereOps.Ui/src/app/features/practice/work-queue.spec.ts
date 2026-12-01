@@ -743,7 +743,7 @@ describe('workflow queue assignment filters', () => {
       expect(countOf('My tasks')).toBe('101');
       expect(countOf('Overdue')).toBe('1,234,567');
       expect(countOf('Due today')).toBe('0');
-      expect(host.textContent).toContain('1 assigned to you.');
+      expect(host.textContent).toContain('1 task shown on this page.');
       expect(overview().textContent).toContain('As of 2026-10-15 (UTC)');
       expect(overview().textContent).toContain('Counts cover each default view in your current authorized scope.');
       expect(overview().textContent).toContain('Counts may overlap. Assignment filters affect the task list below.');
@@ -794,12 +794,12 @@ describe('workflow queue assignment filters', () => {
       expect(component.selectedView()).toBe('CHANGES_REQUIRED');
       expect(component.ownerFilter()).toBe('ALL');
       expect(host.textContent).toContain('Changes required — workflow tasks');
-      expect([...host.querySelectorAll('[role="status"]')].some(x => x.textContent?.includes('Changes required: 0 in this authorized view.'))).toBe(true);
+      expect([...host.querySelectorAll('[role="status"]')].some(x => x.textContent?.includes('Changes required · 0 tasks shown on this page.'))).toBe(true);
       component.selectView('UNDER_REVIEW'); await fixture.whenStable(); TestBed.tick();
       http.expectOne(tasksUrl('view=UNDER_REVIEW&pageSize=50&includeSummary=true'))
         .flush({ view: 'UNDER_REVIEW', tasks: [], hasMore: false, nextCursor: null, summary: summary() });
       TestBed.tick();
-      expect([...host.querySelectorAll('[role="status"]')].some(x => x.textContent?.includes('Under review: 0 in this authorized view.'))).toBe(true);
+      expect([...host.querySelectorAll('[role="status"]')].some(x => x.textContent?.includes('Under review · 0 tasks shown on this page.'))).toBe(true);
 
 
       component.selectView('CANCELLED'); await fixture.whenStable(); TestBed.tick();
