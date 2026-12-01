@@ -321,6 +321,27 @@ public sealed class AngularPortfolioJourneyTests
       await page.Locator("audit-engagement").GetByRole(AriaRole.Link, new() { Name = "Client progress tracker", Exact = true }).ClickAsync();
       await Assertions.Expect(tracker.GetByLabel("Client name or exact ID", new() { Exact = true })).ToHaveValueAsync("PORTFOLIO-A");
       await Assertions.Expect(detail).ToBeVisibleAsync();
+
+      // A slow planning read must explain the navigation guard before the user tries to return.
+      var planningResponse = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      await page.RouteAsync($"**/api/ui/engagements/{a.Fixture.EngagementId:D}/planning", async route =>
+      {
+        await planningResponse.Task;
+        await route.ContinueAsync();
+      });
+      var returnToTracker = page.Locator("audit-engagement")
+        .GetByRole(AriaRole.Link, new() { Name = "Client progress tracker", Exact = true });
+      try
+      {
+        await trackerEngagement.ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Progressbar, new() { Name = "Loading planning", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(returnToTracker).ToBeDisabledAsync();
+        await Assertions.Expect(page.GetByText("Checking saved planning work before leaving.", new() { Exact = true })).ToBeVisibleAsync();
+      }
+      finally { planningResponse.TrySetResult(); }
+      await returnToTracker.ClickAsync();
+      await Assertions.Expect(tracker.GetByLabel("Client name or exact ID", new() { Exact = true })).ToHaveValueAsync("PORTFOLIO-A");
+      await Assertions.Expect(detail).ToBeVisibleAsync();
       var phaseCell = detail.Locator("tbody tr > td:first-of-type").First;
       foreach (var width in new[] { 1920, 1440, 1024, 768, 760, 390, 320 })
       {

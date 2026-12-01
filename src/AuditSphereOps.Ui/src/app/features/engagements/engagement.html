@@ -1,6 +1,11 @@
+@let checkingPlanning = planning()?.loading() ?? false;
 <nav aria-label="Engagement navigation">
-  <a matButton routerLink="/app" [queryParams]="portfolioNavigation.params()">{{ portfolioNavigation.label() }}</a>
+  <a matButton routerLink="/app" [queryParams]="portfolioNavigation.params()" [disabled]="checkingPlanning"
+    [attr.aria-describedby]="checkingPlanning ? 'engagement-return-status' : null">{{ portfolioNavigation.label() }}</a>
   <button matButton (click)="load()" [disabled]="pagingBlocked()">Refresh engagement</button>
+  @if (checkingPlanning) {
+    <span id="engagement-return-status" role="status">Checking saved planning work before leaving.</span>
+  }
 </nav>
 <audit-page-header
   title="Engagement details"

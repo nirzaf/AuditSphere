@@ -481,7 +481,8 @@ public sealed class AngularCommercialJourneyTests
     await page.ReloadAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Heading,
       new() { Name = "Proposal", Exact = true })).ToBeVisibleAsync();
-    await Assertions.Expect(page.GetByText("Committed recovery profile", new() { Exact = false })).ToBeVisibleAsync();
+    await Assertions.Expect(page.GetByText("Financial Statement Audit · Committed recovery profile",
+      new() { Exact = true })).ToBeVisibleAsync();
     Assert.Equal(1, proposalPosts);
     Assert.Contains(committedTargetOpportunityId, new[] { committedOpportunityId, retryOpportunityId });
     await using (var db = host.CreateDbContext())

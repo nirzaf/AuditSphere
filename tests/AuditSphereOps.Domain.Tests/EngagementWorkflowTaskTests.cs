@@ -69,10 +69,11 @@ public sealed class EngagementWorkflowTaskTests
     Guid taskA;
     Guid taskASecond;
     Guid taskB;
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
     await using (var db = new AuditSphereDbContext(pg.Options))
     {
       var requestA = new WorkflowTaskCreateRequest("Prepare planning memo", WorkflowTaskPhases.AuditPlanning, 1,
-        new DateOnly(2026, 11, 30), PlannedEffortMinutes: 90,
+        today.AddDays(7), PlannedEffortMinutes: 90,
         AssignedRole: StaffingLevels.AuditManager, IdempotencyKey: Guid.NewGuid());
       var createdA = await EngagementWorkflowTaskService.CreateAsync(db, managerActor, engagementA,
         requestA);
@@ -81,7 +82,7 @@ public sealed class EngagementWorkflowTaskTests
           IdempotencyKey: Guid.NewGuid()));
       var createdASecond = await EngagementWorkflowTaskService.CreateAsync(db, managerActor, engagementA,
         new WorkflowTaskCreateRequest("Review planning evidence", WorkflowTaskPhases.AuditPlanning, 2,
-          new DateOnly(2026, 10, 10), IdempotencyKey: Guid.NewGuid()));
+          today.AddDays(-7), IdempotencyKey: Guid.NewGuid()));
       Assert.True(createdA.Succeeded, createdA.Message);
       Assert.True(createdB.Succeeded, createdB.Message);
       Assert.True(createdASecond.Succeeded, createdASecond.Message);
