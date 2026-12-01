@@ -353,7 +353,7 @@ jobs:
           export AUDITSPHERE_TEST_CONNECTION="Host=127.0.0.1;Port=$port;Database=auditsphere_tests;Username=postgres;Password=postgres;Pooling=false"
           dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj --no-build --no-restore \
             --configuration Release --maxcpucount:1 \
-            --filter 'FullyQualifiedName~AuthorizationDecisionTests.CrossFirm_DatasetRead_IsDenied|FullyQualifiedName~FinanceCommandAuthorityTests.CommandWaitingForFirmFence_UsesCommittedAuthority' \
+            --filter 'FullyQualifiedName~AuthorizationDecisionTests.CrossFirm_DatasetRead_IsDenied|FullyQualifiedName~RoleAssignmentTests.ExpiredGrantsNeverAuthorize_AndAreRevokedWithEvidence|FullyQualifiedName~FinanceCommandAuthorityTests.CommandWaitingForFirmFence_UsesCommittedAuthority' \
             --logger 'trx;LogFileName=beta-integrity.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
           python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-integrity.trx"
 

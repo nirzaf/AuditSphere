@@ -26,7 +26,7 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         path = PurePosixPath(raw_path)
         if path.is_absolute() or ".." in path.parts or "\\" in raw_path:
             return "application-paths"
-        if raw_path == "docs/execution/status.json":
+        if raw_path in {"AGENTS.md", "docs/execution/status.json"}:
             continue
         if raw_path in PG19_PREFLIGHT_PATHS:
             has_pg19_preflight = True
@@ -52,14 +52,22 @@ def requires_application_checks(paths: list[str]) -> bool:
 def requires_integrity_checks(paths: list[str]) -> bool:
     """Run a small PostgreSQL denial cohort for changed trust or ledger boundaries."""
     prefixes = (
-        "src/AuditSphereOps.Application/Authorization/", "src/AuditSphereOps.Domain/Security/",
+        "src/AuditSphereOps.Application/Security/", "src/AuditSphereOps.Domain/Security/",
         "src/AuditSphereOps.Api/Authentication/", "src/AuditSphereOps.Api/HttpBoundary/",
         "src/AuditSphereOps.Application/Accounting/", "src/AuditSphereOps.Domain/Accounting/",
         "src/AuditSphereOps.Application/Practice/Ledger", "src/AuditSphereOps.Domain/Practice/FirmLedger",
         "src/AuditSphereOps.Infrastructure/Persistence/Migrations/",
     )
+    owners = (
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.Administration.cs",
+        "scripts/release/ci_change_scope.py",
+        ".github/workflows/ci.yml",
+    )
     markers = ("Authorization", "TrustedActorResolver", "DbContext.Security", "UiEndpoints.Finance")
-    return not paths or any(path.startswith(prefixes) or any(marker in path for marker in markers) for path in paths)
+    return not paths or any(
+        path in owners or path.startswith(prefixes) or any(marker in path for marker in markers)
+        for path in paths
+    )
 
 
 def _set_output(full_build: bool, reason: str, integrity_checks: bool = True) -> None:
