@@ -42,12 +42,13 @@ RUN if [ "$USE_PREBUILT_RELEASE" = "true" ]; then \
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
-COPY --from=build /out/ .
+# Reuse runtime packages when the published worker changes.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /var/lib/auditsphere/pbc-staging /var/lib/auditsphere/release-checkpoints \
   && chown -R $APP_UID:$APP_UID /var/lib/auditsphere
+COPY --from=build /out/ .
 ENV DOTNET_gcServer=1
 USER $APP_UID
 ENTRYPOINT ["dotnet", "AuditSphereOps.Worker.dll"]

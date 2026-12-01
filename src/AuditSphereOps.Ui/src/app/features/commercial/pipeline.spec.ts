@@ -20,8 +20,8 @@ const board = () => ({
   stages: [
     { stage: 'DISCOVERY', count: 4, totals: [{ currency: 'QAR', count: 3, expectedFee: '300.00' }, { currency: 'USD', count: 1, expectedFee: '2500.50' }],
       unavailableCurrencyCount: 0, items: [card(1), card(2)], hasMore: true },
-    { stage: 'PROPOSAL', count: 1, totals: [{ currency: 'QAR', count: 1, expectedFee: '15000.00' }], unavailableCurrencyCount: 0,
-      items: [{ ...card(5, 'QAR', '15000.00'), proposalId: id(50), proposalRevision: '2', proposalStatus: 'DRAFT', proposalRevisions: 2 }], hasMore: false },
+    { stage: 'PROPOSAL', count: 1, totals: [{ currency: 'QAR', count: 1, expectedFee: '15000.012345' }], unavailableCurrencyCount: 0,
+      items: [{ ...card(5, 'QAR', '15000.012345'), proposalId: id(50), proposalRevision: '2', proposalStatus: 'DRAFT', proposalRevisions: 2 }], hasMore: false },
     empty('NEGOTIATION'), empty('WON'), empty('LOST'),
   ],
 });
@@ -64,6 +64,8 @@ describe('CommercialPipeline', () => {
       expect(discovery.textContent).toContain('Showing 2 of 4');
       const proposal = host.querySelector('section[aria-labelledby="pipeline-PROPOSAL"]')!;
       expect(proposal.textContent).toMatch(/Proposal revision 2\s*· Draft · 2 revisions/);
+      expect(proposal.textContent).toContain('Expected fee 15,000.012345 QAR');
+      expect(host.querySelector('[role="region"][aria-label="Opportunity stages board"][tabindex="0"]')).not.toBeNull();
       expect(host.textContent).toContain('Nothing is converted or weighted by probability');
       const buttons = [...host.querySelectorAll('button')].map(b => b.textContent?.trim());
       expect(buttons).toEqual(['Apply filters', 'Clear filters', 'Show more discovery']);
@@ -73,6 +75,7 @@ describe('CommercialPipeline', () => {
       fixture.detectChanges();
       expect([...host.querySelectorAll('[data-opportunity-id]')].map(row => row.getAttribute('data-opportunity-id'))).toEqual(before);
       expect(host.querySelector('table caption')?.textContent).toContain('same loaded records as the board');
+      expect(host.querySelector('[role="region"][aria-label="Discovery opportunity table"][tabindex="0"]')).not.toBeNull();
       fixture.componentInstance.stageScope.set('open');
       fixture.detectChanges();
       expect(host.querySelector('section[aria-labelledby="pipeline-WON"]')).toBeNull();

@@ -92,25 +92,29 @@ const NO_FILTERS: Filters = { owner: '', service: '', currency: '', clientId: ''
     <audit-state [loading]="board.loading()" [error]="board.error()" label="opportunity pipeline" />
     @if (moreError()) { <p role="alert">{{ moreError() }}</p> }
     @if (columns(); as stages) {
-      <div class="pipeline-board" [class.pipeline-tables]="display() === 'table'">
+      <div class="pipeline-board" [class.pipeline-tables]="display() === 'table'"
+        [attr.role]="display() === 'board' ? 'region' : null"
+        [attr.aria-label]="display() === 'board' ? 'Opportunity stages board' : null"
+        [attr.tabindex]="display() === 'board' ? 0 : null">
         @for (column of stages; track column.stage) { @if (showsStage(column.stage)) {
           <section class="pipeline-stage" [attr.aria-labelledby]="'pipeline-' + column.stage">
             <h2 [id]="'pipeline-' + column.stage"><span>{{ stageLabel(column.stage) }}</span><span>{{ column.count }}</span></h2>
             <ul class="pipeline-totals" [attr.aria-label]="stageLabel(column.stage) + ' expected fees by currency'">
               @for (total of column.totals; track total.currency) {
-                <li>{{ total.expectedFee | money }} {{ total.currency }} · {{ total.count }} {{ total.count === 1 ? 'opportunity' : 'opportunities' }}</li>
+                <li>{{ total.expectedFee | money:'exact' }} {{ total.currency }} · {{ total.count }} {{ total.count === 1 ? 'opportunity' : 'opportunities' }}</li>
               } @empty { <li>No opportunities</li> }
               @if (column.unavailableCurrencyCount > 0) { <li>{{ column.unavailableCurrencyCount }} with an unavailable currency, not totalled</li> }
             </ul>
             @if (column.count > 0) { <p class="pipeline-window">Showing {{ column.items.length }} of {{ column.count }}</p> }
             @if (display() === 'table') {
-              <div class="table-scroll"><table><caption>{{ stageLabel(column.stage) }} opportunities · same loaded records as the board</caption>
+              <div class="table-scroll" role="region" [attr.aria-label]="stageLabel(column.stage) + ' opportunity table'" tabindex="0">
+                <table><caption>{{ stageLabel(column.stage) }} opportunities · same loaded records as the board</caption>
                 <thead><tr><th scope="col">Opportunity / client</th><th scope="col">Service / period</th><th scope="col">Owner</th><th scope="col">Expected fee</th><th scope="col">Proposal / next action</th></tr></thead>
                 <tbody>@for (item of column.items; track item.id) { <tr [attr.data-opportunity-id]="item.id">
                   <td><a [routerLink]="['/app/practice/leads', item.leadId]">{{ item.leadName }}</a><small>{{ item.clientName ?? 'No converted client' }} · {{ item.id }}</small></td>
-                  <td>{{ item.serviceRoute }} · {{ item.periodStart }} to {{ item.periodEnd }}</td><td>{{ ownerLabel(item) }}</td>
-                  <td>@if (item.expectedFee !== null) { {{ item.expectedFee | money }} {{ item.currency }} } @else { Not priced }</td><td>@if (item.proposalId) { <a [routerLink]="['/app/practice/proposals', item.proposalId]">Proposal revision {{ item.proposalRevision }}</a> · {{ proposalLabel(item.proposalStatus) }} } @else { No proposal yet }
-                    · Acceptance: {{ item.acceptanceStatus }}
+                  <td>{{ item.serviceRoute | codeLabel }} · {{ item.periodStart }} to {{ item.periodEnd }}</td><td>{{ ownerLabel(item) }}</td>
+                  <td>@if (item.expectedFee !== null) { {{ item.expectedFee | money:'exact' }} {{ item.currency }} } @else { Not priced }</td><td>@if (item.proposalId) { <a [routerLink]="['/app/practice/proposals', item.proposalId]">Proposal revision {{ item.proposalRevision }}</a> · {{ proposalLabel(item.proposalStatus) }} } @else { No proposal yet }
+                    · Acceptance: {{ item.acceptanceStatus | codeLabel }}
                     @if (!item.canPrepareCommercial && item.clientId) { · <a [routerLink]="['/app/clients', item.clientId, 'assessment']" [queryParams]="{ opportunityId: item.id }">Open {{ item.acceptanceProcess === 'CONTINUANCE' ? 'continuance' : 'acceptance' }}</a> }
                     @if (item.nextAction) { <p>{{ item.nextAction }}</p> }</td>
                 </tr> } @empty { <tr><td colspan="5">No opportunities in this stage.</td></tr> }</tbody>
@@ -120,10 +124,10 @@ const NO_FILTERS: Filters = { owner: '', service: '', currency: '', clientId: ''
               @for (item of column.items; track item.id) {
                 <li><article class="pipeline-card" [attr.data-opportunity-id]="item.id">
                   <h3><a [routerLink]="['/app/practice/leads', item.leadId]">{{ item.leadName }}</a></h3>
-                  <p>{{ item.serviceRoute }} · {{ item.periodStart }} to {{ item.periodEnd }}</p>
+                  <p>{{ item.serviceRoute | codeLabel }} · {{ item.periodStart }} to {{ item.periodEnd }}</p>
                   @if (item.clientName) { <p>Client: {{ item.clientName }}</p> }
-                  @if (item.expectedFee !== null) { <p>Expected fee {{ item.expectedFee | money }} {{ item.currency }}@if (item.probability !== null) { · recorded probability {{ plain(item.probability) }}% }</p> } @else { <p>Not priced during discovery</p> }
-                  <p>Acceptance: {{ item.acceptanceStatus }}</p>
+                  @if (item.expectedFee !== null) { <p>Expected fee {{ item.expectedFee | money:'exact' }} {{ item.currency }}@if (item.probability !== null) { · recorded probability {{ plain(item.probability) }}% }</p> } @else { <p>Not priced during discovery</p> }
+                  <p>Acceptance: {{ item.acceptanceStatus | codeLabel }}</p>
                   @if (!item.canPrepareCommercial && item.clientId) { <a [routerLink]="['/app/clients', item.clientId, 'assessment']" [queryParams]="{ opportunityId: item.id }">Open {{ item.acceptanceProcess === 'CONTINUANCE' ? 'continuance' : 'acceptance' }}</a> }
                   <p>Owner: {{ ownerLabel(item) }}</p>
                   @if (item.nextAction) { <p>Next action: {{ item.nextAction }}</p> }

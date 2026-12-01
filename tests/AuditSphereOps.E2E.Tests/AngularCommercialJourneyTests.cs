@@ -227,6 +227,23 @@ public sealed class AngularCommercialJourneyTests
       Assert.All(rows, row => Assert.Equal("DISCOVERY", row.Stage));
       Assert.False(await db.Proposals.AnyAsync(p => db.Opportunities.Any(o => o.Id == p.OpportunityId && o.LeadId == leadId)));
     }
+    if (canonical)
+    {
+      await page.Locator("main").GetByRole(AriaRole.Link, new() { Name = "Opportunity pipeline", Exact = true }).ClickAsync();
+      var board = page.GetByRole(AriaRole.Region, new() { Name = "Opportunity stages board", Exact = true });
+      await Assertions.Expect(board).ToBeVisibleAsync();
+      await page.SetViewportSizeAsync(1024, 900);
+      await board.PressAsync("ArrowRight");
+      await page.WaitForFunctionAsync("() => document.querySelector('.pipeline-board').scrollLeft > 0");
+      var discovery = board.GetByRole(AriaRole.Region, new() { NameRegex = new Regex("^Discovery") });
+      var cardIds = await discovery.EvaluateAsync<string[]>("e => [...e.querySelectorAll('[data-opportunity-id]')].map(row => row.dataset.opportunityId)");
+      await page.GetByLabel("Pipeline display", new() { Exact = true }).SelectOptionAsync("table");
+      var table = page.GetByRole(AriaRole.Region, new() { Name = "Discovery opportunity table", Exact = true });
+      await page.SetViewportSizeAsync(320, 900);
+      await table.PressAsync("ArrowRight");
+      await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"Discovery opportunity table\"]').scrollLeft > 0");
+      Assert.Equal(cardIds, await table.EvaluateAsync<string[]>("e => [...e.querySelectorAll('[data-opportunity-id]')].map(row => row.dataset.opportunityId)"));
+    }
     Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"));
     Assert.Empty(errors);
   }

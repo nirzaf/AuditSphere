@@ -39,8 +39,9 @@ export class UtcTimePipe implements PipeTransform {
 /** Exact decimal string → grouped display; never converts through floating point. */
 @Pipe({ name: 'money' })
 export class MoneyPipe implements PipeTransform {
-  transform(value: string | null | undefined, places = 2): string {
-    return money(value, places);
+  transform(value: string | null | undefined, places: number | 'exact' = 2): string {
+    const scale = places === 'exact' ? Math.max(2, value?.split('.')[1]?.replace(/0+$/, '').length ?? 0) : places;
+    return money(value, scale);
   }
 }
 
