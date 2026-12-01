@@ -858,8 +858,10 @@ public sealed class PortfolioWorkspaceTests(ITestOutputHelper output)
     Assert.True((await PortfolioQuery.ListAsync(db, actor)).Succeeded);
   }
 
-  [Fact]
-  public async Task ProgressRefusesRevokedProgressAuthorityEvenWhenPortfolioAuthorityRemains()
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public async Task ProgressRefusesRevokedProgressAuthorityEvenWhenPortfolioAuthorityRemains(bool clientFirst)
   {
     await using var pg = await PgTestSchema.CreateAsync();
     var f = await PbcSeed.SeedAsync(pg);
@@ -880,11 +882,21 @@ public sealed class PortfolioWorkspaceTests(ITestOutputHelper output)
     }, "FROM releases");
     await using var db = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
       .AddInterceptors(interceptor).Options);
-    var result = await PortfolioQuery.ProgressAsync(db, actor);
+    if (clientFirst)
+    {
+      var result = await PortfolioQuery.ClientProgressAsync(db, actor, new("", "current", null, null, null));
+      Assert.False(result.Succeeded);
+      Assert.Equal("scope.denied", result.ErrorCode);
+      Assert.Null(result.Value);
+    }
+    else
+    {
+      var result = await PortfolioQuery.ProgressAsync(db, actor);
+      Assert.False(result.Succeeded);
+      Assert.Equal("scope.denied", result.ErrorCode);
+      Assert.Null(result.Value);
+    }
     Assert.True(interceptor.Fired);
-    Assert.False(result.Succeeded);
-    Assert.Equal("scope.denied", result.ErrorCode);
-    Assert.Null(result.Value);
     Assert.True((await PortfolioQuery.ListAsync(db, actor)).Succeeded);
   }
 
@@ -923,6 +935,136 @@ public sealed class PortfolioWorkspaceTests(ITestOutputHelper output)
     Assert.True(staffNext.Succeeded, staffNext.Message);
     Assert.Equal(1, staffNext.Value!.Total); Assert.Empty(staffNext.Value.Items);
     Assert.Equal("request.invalid", (await EngagementProgressQuery.ForClientPageAsync(db, staff, f.ClientId, -1)).ErrorCode);
+  }
+
+  [Fact]
+  public async Task ClientProgressGroupsExactCohortAndPagesFilteredEngagements()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    var now = DateTimeOffset.UtcNow;
+    var clientIds = Enumerable.Range(0, 120).Select(_ => Guid.NewGuid()).ToArray();
+    var nowPeriod = new DateOnly(2026, 3, 1);
+    var engagements = Enumerable.Range(0, 54).Select(index => new Engagement
+    {
+      Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = clientIds[0], ServiceRoute = "Accounting",
+      PeriodStart = "2026-03-01", PeriodEnd = nowPeriod.AddDays(index).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+      Status = "Draft", CreatedAt = now
+    }).ToList();
+    engagements.Add(new Engagement
+    {
+      Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = clientIds[0], ServiceRoute = "Accounting",
+      PeriodStart = "2026-03-01", PeriodEnd = "2026-04-31", Status = "Draft", CreatedAt = now
+    });
+    await using (var setup = new AuditSphereDbContext(pg.Options))
+    {
+      setup.PracticeClients.AddRange(clientIds.Select((id, index) => new PracticeClient
+      {
+        Id = id, FirmId = f.FirmId, LegalName = index < 12 ? $"Synthetic cohort {index:00}" : $"Other client {index}", CreatedAt = now
+      }));
+      setup.Engagements.AddRange(engagements);
+      setup.WorkTasks.AddRange(Enumerable.Range(1, 501).Select(index => new WorkTask
+      {
+        Id = Guid.NewGuid(), FirmId = f.FirmId, ClientId = clientIds[0], EngagementId = engagements[3].Id,
+        Title = $"Synthetic required task {index}", Status = PracticeTimeStates.TaskCompleted, CreatedAt = now
+      }));
+      setup.ClientLifecycleEvents.Add(new ClientLifecycleEvent
+      {
+        Id = Guid.NewGuid(), FirmId = f.FirmId, ClientId = clientIds[12], Revision = 1,
+        EventKind = ClientLifecycleEventKinds.Archived, ActorUserId = f.Admin.Id, OccurredAt = now,
+      });
+      await setup.SaveChangesAsync();
+    }
+
+    var actor = PbcSeed.Actor(f.Admin, "Administrator");
+    var commands = new ProgressCommandCounter();
+    await using var db = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(commands).Options);
+    var full = new ClientProgressFilter("", "current", null, null, null);
+    var archived = await PortfolioQuery.ClientProgressAsync(db, actor, full with { ClientState = "archived" });
+    Assert.True(archived.Succeeded, archived.Message);
+    Assert.Equal((clientIds[12], true), (Assert.Single(archived.Value!.Items).ClientId,
+      Assert.Single(archived.Value.Items).IsArchived));
+    var oldCount = commands.Count;
+    var cohort = full with { Search = "  SYNTHETIC cohort  " };
+    var timer = System.Diagnostics.Stopwatch.StartNew();
+    var legacy = await PortfolioQuery.ProgressAsync(db, actor);
+    Assert.True(legacy.Succeeded, legacy.Message);
+    _output.WriteLine($"120 seeded clients, legacy engagement-list read: {commands.Count - oldCount} SQL reads in {timer.ElapsedMilliseconds} ms.");
+    oldCount = commands.Count;
+    timer.Restart();
+    var page1 = await PortfolioQuery.ClientProgressAsync(db, actor, cohort);
+    _output.WriteLine($"120 seeded clients, bounded client-list read: {commands.Count - oldCount} SQL reads in {timer.ElapsedMilliseconds} ms.");
+    Assert.True(page1.Succeeded, page1.Message);
+    Assert.Equal((12, 55, 11, 10), (page1.Value!.TotalClients, page1.Value.TotalVisibleEngagements,
+      page1.Value.ZeroVisibleEngagementClients, page1.Value.Items.Count));
+    Assert.Equal("SYNTHETIC cohort", page1.Value.Filter.Search);
+    Assert.Equal(0, page1.Value.EvaluatedAtUtc.Offset.Ticks);
+    var first = page1.Value.Items.Select(row => row.ClientId).ToList();
+    var page2 = await PortfolioQuery.ClientProgressAsync(db, actor, cohort, 1);
+    Assert.Equal((12, 2), (page2.Value!.TotalClients, page2.Value.Items.Count));
+    Assert.Equal(clientIds.Take(12), first.Concat(page2.Value.Items.Select(row => row.ClientId)));
+    var row = Assert.Single(page1.Value.Items.Concat(page2.Value.Items), client => client.ClientId == clientIds[0]);
+    Assert.Equal((true, 55, 3, true), (row.CanOpenClient, row.VisibleEngagementCount, row.EngagementPreview.Count, row.HasMoreEngagements));
+    Assert.All(row.EngagementPreview, item =>
+    {
+      Assert.Equal(row.ClientId, item.ClientId);
+      Assert.Empty(item.Steps);
+      Assert.Null(item.CanonicalStage);
+      Assert.Null(item.PercentComplete);
+      Assert.True(item.EvaluationComplete);
+      Assert.Contains(item.Gates, gate => gate.Contains("(D03)", StringComparison.Ordinal));
+    });
+
+    var filtered = cohort with { Service = "Accounting", PeriodFrom = "2026-03-04", PeriodTo = "2026-03-05" };
+    var list = await PortfolioQuery.ClientProgressAsync(db, actor, filtered);
+    Assert.True(list.Succeeded, list.Message);
+    Assert.Equal((1, 51, null), (list.Value!.TotalClients, list.Value.TotalVisibleEngagements,
+      list.Value.ZeroVisibleEngagementClients));
+    Assert.Contains("Accounting", list.Value.ServiceOptions);
+    var loaded = new List<Guid>();
+    EngagementProgressView? incomplete = null;
+    var previousCount = commands.Count;
+    timer.Restart();
+    for (var page = 0; page < 6; page++)
+    {
+      var detail = await PortfolioQuery.ClientProgressEngagementsAsync(db, actor, clientIds[0], filtered, page);
+      Assert.True(detail.Succeeded, detail.Message);
+      Assert.Equal((clientIds[0], 51, page, 10), (detail.Value!.ClientId, detail.Value.TotalVisibleEngagements, detail.Value.Page, detail.Value.PageSize));
+      Assert.Equal(page < 5 ? 10 : 1, detail.Value.Items.Count);
+      incomplete ??= detail.Value.Items.SingleOrDefault(item => item.EngagementId == engagements[3].Id);
+      loaded.AddRange(detail.Value.Items.Select(item => item.EngagementId));
+    }
+    _output.WriteLine($"51 retained engagement rows, six detail pages: {commands.Count - previousCount} SQL reads in {timer.ElapsedMilliseconds} ms.");
+    Assert.Equal(engagements.Take(54).Skip(3).Reverse().Select(e => e.Id), loaded);
+    Assert.NotNull(incomplete);
+    Assert.False(incomplete.EvaluationComplete);
+    Assert.Equal("Task phase unavailable", incomplete.Phase);
+    Assert.True(incomplete.GateOpen);
+    Assert.Contains(incomplete.Gates, gate => gate.StartsWith("More than 500 tasks", StringComparison.Ordinal));
+    Assert.Equal((500, 500, 99), (incomplete.CompletedRequired, incomplete.ApplicableRequired, incomplete.PercentComplete));
+    Assert.Equal("request.invalid", (await PortfolioQuery.ClientProgressAsync(db, actor,
+      filtered with { PeriodTo = "2026-02-30" })).ErrorCode);
+    Assert.Equal("request.invalid", (await PortfolioQuery.ClientProgressAsync(db, actor, full, pageSize: 11)).ErrorCode);
+
+    var staff = PbcSeed.Actor(f.Staff, "Staff");
+    var scoped = await PortfolioQuery.ClientProgressAsync(db, staff, full);
+    Assert.True(scoped.Succeeded, scoped.Message);
+    var scopedRow = Assert.Single(scoped.Value!.Items);
+    Assert.Equal((1, 1, f.ClientId, false), (scoped.Value.TotalClients, scoped.Value.TotalVisibleEngagements,
+      scopedRow.ClientId, scopedRow.CanOpenClient));
+    Assert.Equal("scope.denied", (await PortfolioQuery.ClientProgressEngagementsAsync(db, staff, clientIds[0], full)).ErrorCode);
+  }
+
+  private sealed class ProgressCommandCounter : DbCommandInterceptor
+  {
+    public int Count { get; private set; }
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken ct = default)
+    {
+      Count++;
+      return ValueTask.FromResult(result);
+    }
   }
 
   private sealed class RevokeDuringRead(Func<Task> revoke, string marker = "FROM release_candidates") : DbCommandInterceptor

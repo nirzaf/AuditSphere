@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { Portfolio } from './portfolio';
-import { PortfolioNavigation, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
+import { PortfolioNavigation, decodeClientProgress, decodeClientProgressEngagements, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
 import { SessionService } from '../../core/session';
 import { WorkspaceAvailability } from '../../core/workspace-availability';
 import { Api, CommandOutcome } from '../../core/api';
@@ -172,5 +172,127 @@ describe('Native portfolio reads and export fences', () => {
     expect(f.componentInstance.failed()).toBe(false);
     expect(f.nativeElement.textContent).toContain('Scoped CSV downloaded. The recent-record window is included; this export is not release approval.');
     expect(f.nativeElement.textContent).not.toContain('client export limit was exceeded');
+  });
+});
+
+describe('client progress read contract', () => {
+  const clientId = '11111111-1111-4111-8111-111111111111';
+  const engagementId = '22222222-2222-4222-8222-222222222222';
+  const foreignId = '33333333-3333-4333-8333-333333333333';
+  const utc = '2026-12-01T12:00:00+00:00';
+  const values = { view: 'progress', selected: clientId, periodFrom: '2026-10-01' } as Record<string, string>;
+  const location = portfolioLocation(key => values[key] ?? null);
+  if (location?.view !== 'progress') throw new Error('Expected a tracker location');
+  const filter = { search: '', clientState: 'current', service: null, periodFrom: '2026-10-01', periodTo: null };
+  const preview = {
+    engagementId, clientId, clientName: 'Synthetic', serviceRoute: 'FinancialStatementAudit',
+    periodStart: '2026-01-01', periodEnd: '2026-12-31', lifecycleRoute: true, phase: 'Manager review',
+    stageLabel: 'Managerial review', stageIndex: 7, canonicalStage: 'MANAGERIAL_REVIEW', evaluationComplete: true,
+    percentComplete: 99, applicableRequired: 10, completedRequired: 10, pendingRequired: 0, blockedRequired: 0,
+    notApplicable: 0, optionalApplicable: 4, optionalCompleted: 3, gateOpen: true, gates: ['Review remains open'],
+    nextAction: 'Review engagement', nextActionLink: '/app/engagements/' + engagementId, steps: [], evaluatedAtUtc: utc,
+  };
+  const row = { clientId, clientName: 'Synthetic', isArchived: false, visibleEngagementCount: 1,
+    canOpenClient: false, engagementPreview: [preview], hasMoreEngagements: false };
+  const page = { filter, page: 0, pageSize: 10, totalClients: 1, totalVisibleEngagements: 1,
+    zeroVisibleEngagementClients: null, evaluatedAtUtc: utc, serviceOptions: ['FinancialStatementAudit'], items: [row] };
+
+  it('keeps the stage distinct from task completion and accepts a matching detail page', () => {
+    expect(decodeClientProgress(page, location).items[0].engagementPreview[0]).toMatchObject({
+      stageIndex: 7, percentComplete: 99, gateOpen: true,
+    });
+    expect(decodeClientProgressEngagements({
+      clientId, filter, page: 0, pageSize: 10, totalVisibleEngagements: 1, evaluatedAtUtc: utc, items: [preview],
+    }, location).clientId).toBe(clientId);
+  });
+
+  it('rejects mismatched filters, dates, totals, foreign and duplicate identities, and unsafe links', () => {
+    expect(portfolioLocation(key => ({ ...values, periodFrom: '2026-02-30' } as Record<string, string>)[key] ?? null)).toBeNull();
+    expect(portfolioLocation(key => ({ ...values, pageSize: '25' } as Record<string, string>)[key] ?? null)).toBeNull();
+    for (const bad of [
+      { ...page, filter: { ...filter, periodFrom: '2026-11-01' } },
+      { ...page, totalVisibleEngagements: 0 },
+      { ...page, items: [{ ...row, hasMoreEngagements: true }] },
+      { ...page, totalClients: 2, totalVisibleEngagements: 2, items: [row, row] },
+      { ...page, items: [{ ...row, engagementPreview: [{ ...preview, clientId: foreignId }] }] },
+      { ...page, items: [{ ...row, engagementPreview: [{ ...preview, canonicalStage: 'PARTNER_APPROVAL' }] }] },
+      { ...page, items: [{ ...row, engagementPreview: [{ ...preview, nextActionLink: '/app/../portal' }] }] },
+    ]) {
+      expect(() => decodeClientProgress(bad, location)).toThrow();
+    }
+  });
+
+  it('fences refreshed results and only links to currently available task destinations', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const params = new BehaviorSubject(convertToParamMap({ view: 'progress', search: 'Synthetic' }));
+    TestBed.configureTestingModule({ imports: [Portfolio], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+      { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { queryParamMap: params.value } } }] });
+    try {
+      TestBed.inject(SessionService).current.set({ userId: id, firmId: id, generation: '1', staff: true });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const fixture = TestBed.createComponent(Portfolio);
+      const http = TestBed.inject(HttpTestingController);
+      const availability = { userId: id, firmId: id, generation: '1', staff: true, destinations: ['portfolio'],
+        tasks: 'not_enabled', reviews: 'available', templates: 'available', validForMs: 30000 };
+      const list = () => http.expectOne(request => request.url.startsWith('/api/ui/portfolio/client-progress?'));
+      const text = () => (fixture.nativeElement as HTMLElement).textContent;
+      TestBed.tick();
+      http.expectOne('/api/ui/workspace-availability').flush(availability);
+      TestBed.tick();
+      const result = { ...page, filter: { ...filter, search: 'Synthetic', periodFrom: null }, zeroVisibleEngagementClients: 0,
+        items: [{ ...row, engagementPreview: [{ ...preview, nextAction: 'Review tests',
+          nextActionLink: '/app/work?engagementId=' + engagementId }] }] };
+      list().flush(result);
+      TestBed.tick();
+      expect(text()).toContain('Review tests');
+      expect((fixture.nativeElement as HTMLElement).querySelector('audit-client-progress-tracker a[href^="/app/work"]')).toBeNull();
+      http.expectNone(request => request.url.startsWith('/api/ui/portfolio/workspace') ||
+        request.url.startsWith('/api/ui/portfolio/client-progress/'));
+
+      const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+        .find(element => element.textContent?.trim() === 'View matching engagements')!;
+      button.focus();
+      window.dispatchEvent(new Event('focus'));
+      const refreshing = list();
+      http.expectOne('/api/ui/workspace-availability').flush(availability);
+      TestBed.tick();
+      expect(text()).toContain('Refreshing');
+      expect(document.activeElement).toBe(button);
+
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      TestBed.tick();
+      expect(refreshing.cancelled).toBe(true);
+      window.dispatchEvent(new Event('focus'));
+      http.expectNone(request => request.url.startsWith('/api/ui/portfolio/client-progress'));
+
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      TestBed.tick();
+      const returning = list();
+      http.expectOne('/api/ui/workspace-availability').flush(availability);
+      params.next(convertToParamMap({ view: 'progress', search: 'Changed', selected: clientId }));
+      TestBed.tick();
+      expect(returning.cancelled).toBe(true);
+      expect(text()).not.toContain('Review tests');
+      list().flush({ ...result, filter: { ...result.filter, search: 'Changed' }, totalClients: 0,
+        totalVisibleEngagements: 0, items: [] });
+      TestBed.tick();
+      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({
+        queryParams: { selected: null, engagementPage: null }, replaceUrl: true,
+      }));
+      http.expectNone(request => request.url.startsWith('/api/ui/portfolio/client-progress/'));
+      params.next(convertToParamMap({ view: 'progress', search: 'Denied' }));
+      TestBed.tick();
+      list().flush({}, { status: 403, statusText: 'Forbidden' });
+      TestBed.tick();
+      expect(text()).not.toContain('Matching clients');
+      expect(TestBed.inject(PortfolioNavigation).read()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { view: 'progress' }, replaceUrl: true }));
+      http.verify({ ignoreCancelled: true });
+    } finally {
+      visibility.mockRestore();
+      TestBed.resetTestingModule();
+    }
   });
 });

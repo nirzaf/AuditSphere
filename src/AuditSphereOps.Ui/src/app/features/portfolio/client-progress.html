@@ -1,0 +1,106 @@
+<form class="progress-filters" (ngSubmit)="apply()">
+  <label>Client name or exact ID <input name="search" [(ngModel)]="model.search" maxlength="100" /></label>
+  <label>Client state
+    <select name="clientState" [(ngModel)]="model.clientState">
+      <option value="current">Current clients</option>
+      <option value="archived">Archived clients</option>
+      <option value="all">All visible clients</option>
+    </select>
+  </label>
+  <label>Service
+    <select name="service" [(ngModel)]="model.service">
+      <option value="">All visible services</option>
+      @let options = list.data()?.serviceOptions ?? [];
+      @if (model.service && !options.includes(model.service)) {
+        <option [value]="model.service">{{ model.service | codeLabel }}</option>
+      }
+      @for (service of options; track service) {
+        <option [value]="service">{{ service | codeLabel }}</option>
+      }
+    </select>
+  </label>
+  <label>Period overlaps from <input type="date" name="periodFrom" [(ngModel)]="model.periodFrom" /></label>
+  <label>Period overlaps to <input type="date" name="periodTo" [(ngModel)]="model.periodTo" /></label>
+  <div class="actions">
+    <button matButton="filled" type="submit" [disabled]="invalidDates()">Apply</button>
+    <button matButton type="button" (click)="reset()">Reset</button>
+  </div>
+</form>
+@if (invalidDates()) { <p role="alert">Enter valid dates with the start on or before the end.</p> }
+@if (!location()) { <p role="alert">These tracker filters are invalid. Reset or apply a new filter.</p> }
+<div class="actions">
+  <button matButton type="button" (click)="list.reload()" [disabled]="!location() || list.loading()">Refresh progress</button>
+  @if (canOpenPipeline()) { <a matButton routerLink="/app/practice/pipeline">Prospects and opportunities</a> }
+</div>
+<audit-state [loading]="list.loading()" [error]="list.error()" label="client progress" />
+@if (list.error()) { <p>Results could not be verified. Refresh to check current access and progress.</p> }
+@if (list.data(); as page) {
+  <p role="status">
+    {{ list.loading() ? 'Refreshing. Last evaluated' : 'Evaluated' }} {{ page.evaluatedAtUtc | utcTime }}
+  </p>
+  <dl class="progress-metrics" aria-label="Complete authorized filter totals">
+    <div><dt>Matching clients</dt><dd>{{ page.totalClients }}</dd></div>
+    <div><dt>Matching visible engagements</dt><dd>{{ page.totalVisibleEngagements }}</dd></div>
+    @if (page.zeroVisibleEngagementClients !== null) {
+      <div><dt>Clients without visible engagements</dt><dd>{{ page.zeroVisibleEngagementClients }}</dd></div>
+    }
+  </dl>
+  @if (page.items.length === 0) {
+    <p>{{ page.totalClients === 0 ? 'No clients match these filters in your current scope.' : 'No clients on this page. Return to an earlier page.' }}</p>
+  } @else {
+    <table class="client-progress-rows">
+      <caption>Clients on this page</caption>
+      <thead><tr><th scope="col">Client and record state</th><th scope="col">Matching engagements</th></tr></thead>
+      <tbody>
+        @for (row of page.items; track row.clientId) {
+          <tr>
+            <th scope="row">
+              <strong>{{ row.clientName }}</strong>
+              <audit-status [value]="row.isArchived ? 'ARCHIVED' : 'CURRENT'" />
+              @if (row.canOpenClient) { <a [routerLink]="['/app/clients', row.clientId]">Open client</a> }
+            </th>
+            <td>
+              @if (row.visibleEngagementCount === 0) {
+                <p>No engagement in your current scope.</p>
+              } @else {
+                <p>{{ row.visibleEngagementCount }} matching visible {{ row.visibleEngagementCount === 1 ? 'engagement' : 'engagements' }}</p>
+                <button matButton type="button" (click)="showClient(row.clientId)"
+                  [attr.aria-expanded]="location()?.selected === row.clientId"
+                  [attr.aria-controls]="'client-progress-' + row.clientId">
+                  {{ location()?.selected === row.clientId ? 'Close engagements' : 'View matching engagements' }}
+                </button>
+                <section [id]="'client-progress-' + row.clientId" [attr.aria-label]="'Engagements for ' + row.clientName">
+                  @if (location()?.selected === row.clientId) {
+                    <audit-state [loading]="details.loading()" [error]="details.error()" label="matching engagements" />
+                    @if (details.error()) {
+                      <button matButton type="button" (click)="details.reload()">Retry engagements</button>
+                    }
+                    @if (details.data(); as detail) {
+                      <p role="status">{{ detail.totalVisibleEngagements }} matching visible engagements.
+                        Evaluated {{ detail.evaluatedAtUtc | utcTime }}.</p>
+                      <audit-progress-summary [items]="detail.items" [availability]="workspace()" caption="Matching engagement details" />
+                      <div class="actions" aria-label="Engagement pages">
+                        <button matButton type="button" (click)="pageEngagements(detail.page - 1)" [disabled]="detail.page === 0">Previous engagements</button>
+                        <button matButton type="button" (click)="pageEngagements(detail.page + 1)"
+                          [disabled]="(detail.page + 1) * detail.pageSize >= detail.totalVisibleEngagements || detail.page >= 10000">Next engagements</button>
+                      </div>
+                    }
+                  } @else {
+                    <audit-progress-summary [items]="row.engagementPreview" [availability]="workspace()"
+                      [caption]="row.hasMoreEngagements ? 'Newest matching engagements · preview of ' + row.engagementPreview.length : 'Matching engagement preview'" />
+                  }
+                </section>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+  <nav class="actions" aria-label="Client progress pages">
+    <button matButton type="button" (click)="pageClients(page.page - 1)" [disabled]="page.page === 0">Previous clients</button>
+    <span>Page {{ page.page + 1 }}</span>
+    <button matButton type="button" (click)="pageClients(page.page + 1)"
+      [disabled]="(page.page + 1) * page.pageSize >= page.totalClients || page.page >= 10000">Next clients</button>
+  </nav>
+}

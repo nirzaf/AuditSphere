@@ -190,6 +190,7 @@ public sealed class EngagementLifecycleQueryTests
   [InlineData("detail", "DETAIL")]
   [InlineData("portfolio", "READ")]
   [InlineData("client", "ALTERNATIVE")]
+  [InlineData("client-first", "DETAIL")]
   public async Task ProgressReevaluatesExpiryAfterFinalSnapshotCommit(string view, string change)
   {
     await using var pg = await PgTestSchema.CreateAsync();
@@ -235,6 +236,12 @@ public sealed class EngagementLifecycleQueryTests
       var result = await EngagementProgressQuery.GetAsync(reader, actor, seed.EngagementId);
       succeeded = result.Succeeded; progress = result.Value;
     }
+    else if (view == "client-first")
+    {
+      var result = await PortfolioQuery.ClientProgressAsync(reader, actor, new("", "current", null, null, null));
+      succeeded = result.Succeeded;
+      progress = result.Value is null ? null : Assert.Single(Assert.Single(result.Value.Items).EngagementPreview);
+    }
     else
     {
       var result = view == "client" ? await EngagementProgressQuery.ForClientAsync(reader, actor, seed.ClientId)
@@ -254,6 +261,7 @@ public sealed class EngagementLifecycleQueryTests
       {
         Assert.Equal(["Some engagement readiness details are restricted to firm-wide management."], progress.Gates);
         Assert.Equal("Some engagement readiness details are restricted to firm-wide management.", progress.NextAction);
+        Assert.Equal($"/app/engagements/{seed.EngagementId:D}", progress.NextActionLink);
       }
       else Assert.Contains("A confirmed discovery opportunity for this client, service route, and reporting period is required before professional acceptance or commercial work.", progress.Gates);
     }

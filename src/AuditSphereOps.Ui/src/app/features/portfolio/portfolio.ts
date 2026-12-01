@@ -14,6 +14,7 @@ import { SessionService } from '../../core/session';
 import { WorkspaceAvailability } from '../../core/workspace-availability';
 import { SHARED } from '../../core/ui';
 import { PortfolioProgress } from '../practice/engagement-progress';
+import { ClientProgressTracker } from './client-progress';
 import { WorkspaceNavigationIcon } from '../../core/workspace-navigation-icon';
 import { PortfolioContextPage, PortfolioNavigation, decodeContextPage, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
 export { decodePortfolio } from './portfolio-contracts';
@@ -28,7 +29,7 @@ const NO_PORTFOLIO_SCOPE = 'No portfolio data is shown without an active AuditSp
 
 @Component({
   selector: 'audit-portfolio',
-  imports: [RouterLink, FormField, MatButtonModule, MatFormFieldModule, MatInputModule, PortfolioProgress, WorkspaceNavigationIcon, ...SHARED],
+  imports: [RouterLink, FormField, MatButtonModule, MatFormFieldModule, MatInputModule, PortfolioProgress, ClientProgressTracker, WorkspaceNavigationIcon, ...SHARED],
   templateUrl: './portfolio.html',
   styleUrl: './portfolio.scss',
 })
@@ -43,6 +44,11 @@ export class Portfolio {
   readonly navigation = inject(PortfolioNavigation);
   private readonly params = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   readonly location = computed(() => portfolioLocation((k) => this.params().get(k)));
+  readonly trackerActive = computed(() => this.params().get('view') === 'progress');
+  readonly trackerLocation = computed(() => {
+    const location = this.location();
+    return location?.view === 'progress' ? location : null;
+  });
   readonly model = signal({ search: '' });
   readonly fields = form(this.model, (p) => maxLength(p.search, 100));
   private readonly identityFence = signal(false);
@@ -133,12 +139,14 @@ export class Portfolio {
   private portfolioContext(): string {
     const owner = this.owner(), q = this.location(), available = this.availability.current();
     const revision = this.availability.revision();
-    return owner && q && available && !this.identityFence() ? JSON.stringify([owner, q.search, q.page, q.pageSize, q.selected, revision]) : '';
+    return owner && q && !this.trackerActive() && available && !this.identityFence() ? JSON.stringify([owner, q.search, q.page, q.pageSize, q.selected, revision]) : '';
   }
   workspaceData() {
     return this.workspaceRequest && this.workspaceRequest === this.portfolioContext() ? this.view.data() : null;
   }
   accessCurrent(): boolean { return !!this.portfolioContext(); }
+  trackerAccessCurrent(): boolean { return !!this.owner() && !!this.availability.current() && !this.identityFence(); }
+  retryTrackerAccess(): void { this.availability.refresh(); }
   refreshWorkspace(): void {
     this.closeChoices();
     this.deniedOwner.set('');

@@ -19,8 +19,11 @@ public sealed record PortfolioContextChoicePage(Guid ClientId, string ClientName
 public static partial class WorkspaceQuery
 {
   internal static string[] ContextEngagementRoles => EngagementRoles;
+  internal static AuthorizationRequest ContextClientReadRequest(ActorContext actor, Guid clientId) =>
+    new(actor.FirmId, ClientId: clientId, RequiredRoles: ClientRoles, InternalOnly: true);
+
   internal static Task<CommandResult> AuthorizeContextClientAsync(IAuditSphereDbContext db, ActorContext actor, Guid clientId, CancellationToken ct) =>
-    AuthorizationDecision.AuthorizeAsync(db, actor, new(actor.FirmId, ClientId: clientId, RequiredRoles: ClientRoles, InternalOnly: true), ct);
+    AuthorizationDecision.AuthorizeAsync(db, actor, ContextClientReadRequest(actor, clientId), ct);
 }
 
 public static partial class PortfolioQuery

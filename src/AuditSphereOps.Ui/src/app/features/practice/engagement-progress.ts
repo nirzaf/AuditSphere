@@ -6,7 +6,9 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Api, Resource } from '../../core/api';
 import { arr, bool, date, DecodeError, Decoder, guid, instant, int, nat, nullable, obj, oneOf, str, text } from '../../core/decode';
 import { SessionService } from '../../core/session';
-import { SHARED } from '../../core/ui';
+import { CodeLabelPipe, SHARED } from '../../core/ui';
+import { WorkspaceAvailabilityView } from '../../core/workspace-availability';
+import { NAVIGATION } from '../../navigation';
 
 const REQUIREMENTS = ['MANDATORY', 'CONDITIONAL', 'OPTIONAL'] as const;
 const STATES = ['COMPLETED', 'PENDING', 'BLOCKED', 'NOT_APPLICABLE'] as const;
@@ -15,9 +17,20 @@ const step = obj({
   condition: nullable(str(300)), assigneeUserId: nullable(guid), assigneeName: nullable(str(200)), dueDate: nullable(date),
   applicabilityCondition: nullable(str(500)),
 });
+const AUDIT_STAGES = [
+  'LEAD_INGESTION', 'PROPOSAL_GENERATION', 'DUAL_KEY_PENDING', 'ADVANCE_BILLING',
+  'PORTAL_ACTIVE_PLANNING', 'FIELDWORK_EXECUTION', 'MANAGERIAL_REVIEW', 'PARTNER_APPROVAL',
+  'DELIVERABLE_RELEASE', 'COMPLIANCE_COUNTDOWN', 'ARCHIVED_READ_ONLY',
+] as const;
+const AUDIT_PHASES = [
+  'Client onboarding', 'Audit planning', 'Audit fieldwork', 'Manager review',
+  'Partner sign-off', 'Report and delivery', 'Archive and close',
+] as const;
+const PROGRESS_DESTINATIONS = new Map(NAVIGATION.flatMap(group => group.items.map(item => [item.path, item.id] as const)));
 const progress = obj({
   engagementId: guid, clientId: guid, clientName: str(300), serviceRoute: str(100), periodStart: str(20), periodEnd: str(20),
   lifecycleRoute: bool, phase: str(80), stageLabel: nullable(str(120)), stageIndex: nullable(int),
+  canonicalStage: nullable(oneOf(...AUDIT_STAGES)), evaluationComplete: (value, path) => value === undefined || bool(value, path),
   percentComplete: nullable(int), applicableRequired: nat, completedRequired: nat, pendingRequired: nat, blockedRequired: nat,
   notApplicable: nat, optionalApplicable: nat, optionalCompleted: nat, gateOpen: bool, gates: arr(text, 50),
   disclosure: nullable(text), responsibleName: nullable(str(200)), responsibleRole: nullable(str(80)), nextDueDate: nullable(date),
@@ -33,7 +46,12 @@ export function checkProgress(p: EngagementProgress): EngagementProgress {
   if (p.completedRequired + p.pendingRequired + p.blockedRequired !== p.applicableRequired ||
       p.optionalCompleted > p.optionalApplicable || (percent === null) !== (ceiling === null) ||
       (percent !== null && (percent < 0 || percent > 100 || percent > ceiling! || (percent === 100 && p.gateOpen))) ||
-      p.gateOpen !== p.gates.length > 0 || (p.nextActionLink !== null && !/^\/app\/[A-Za-z0-9/_?&=.-]*$/.test(p.nextActionLink)))
+      (!p.lifecycleRoute && (p.canonicalStage !== null || p.stageIndex !== null || p.stageLabel !== null)) ||
+      (p.stageIndex === null) !== (p.stageLabel === null) ||
+      (p.stageIndex !== null && (p.stageIndex < 1 || p.stageIndex > AUDIT_STAGES.length)) ||
+      (p.canonicalStage !== null && (p.stageIndex === null || p.canonicalStage !== AUDIT_STAGES[p.stageIndex - 1])) ||
+      (!p.evaluationComplete && !p.gateOpen) ||
+      p.gateOpen !== (p.gates.length > 0) || (p.nextActionLink !== null && !appLink(p.nextActionLink)))
     throw new DecodeError('Unsupported engagement progress.');
   return p;
 }
@@ -47,15 +65,17 @@ export function decodeProgressList(value: unknown, path: string) {
 
 /** Splits a server-provided in-app link into a router path and its query parameters. */
 export function appLink(link: string | null): { path: string; query: Record<string, string> } | null {
-  if (!link || !link.startsWith('/app/')) return null;
+  if (!link || !/^\/app\/[A-Za-z0-9/_.-]+(?:\?[A-Za-z0-9_=&.-]+)?$/.test(link)) return null;
   const [path, search = ''] = link.split('?', 2);
+  if (path.split('/').slice(2).some(part => !part || part === '.' || part === '..')) return null;
   return { path, query: Object.fromEntries(new URLSearchParams(search)) };
 }
 
 const REQUIREMENT_LABELS: Record<string, string> = { MANDATORY: 'Mandatory', CONDITIONAL: 'Conditional', OPTIONAL: 'Optional' };
 
 /** Keep mounted trackers current without replacing focused/expanded content during a background read. */
-function progressResource<T>(url: () => string | null, decoder: Decoder<T>, unavailable: string): Resource<T> {
+export function progressResource<T>(url: () => string | null, decoder: Decoder<T>, unavailable: string,
+  options: { poll?: boolean; refreshRelated?: () => void; onForbidden?: () => void } = {}): Resource<T> {
   const document = inject(DOCUMENT);
   const session = inject(SessionService);
   const visible = signal(document.visibilityState !== 'hidden');
@@ -69,7 +89,7 @@ function progressResource<T>(url: () => string | null, decoder: Decoder<T>, unav
     requestedContext = context();
     // A hidden page also cancels any in-flight read through the existing resource lifecycle.
     return visible() && requestedContext ? url() : null;
-  }, decoder, unavailable);
+  }, decoder, unavailable, unavailable, options.onForbidden);
   const data = linkedSignal<{ key: string | null; value: T | null; error: string }, T | null>({
     source: () => ({ key: context(), value: source.data(), error: source.error() }),
     computation: ({ key, value, error }, previous) => {
@@ -81,10 +101,13 @@ function progressResource<T>(url: () => string | null, decoder: Decoder<T>, unav
   });
   const refresh = () => {
     if (visible() && document.visibilityState !== 'hidden' && context() &&
-        context() === requestedContext && !source.loading()) source.reload();
+        context() === requestedContext && !source.loading()) {
+      source.reload();
+      options.refreshRelated?.();
+    }
   };
   effect(onCleanup => {
-    if (!visible() || !context()) return;
+    if (options.poll === false || !visible() || !context()) return;
     const timer = setInterval(refresh, 30_000);
     onCleanup(() => clearInterval(timer));
   });
@@ -92,7 +115,7 @@ function progressResource<T>(url: () => string | null, decoder: Decoder<T>, unav
     const wasVisible = visible();
     visible.set(document.visibilityState !== 'hidden');
     // Hidden -> visible changes the resource URL; focus on an already visible page needs a reload.
-    if (wasVisible && visible()) refresh();
+    if (options.poll !== false && wasVisible && visible()) refresh();
   };
   document.addEventListener('visibilitychange', returned);
   document.defaultView?.addEventListener('focus', returned);
@@ -106,34 +129,41 @@ function progressResource<T>(url: () => string | null, decoder: Decoder<T>, unav
 /** Shared row presentation for client and portfolio progress summaries. */
 @Component({
   selector: 'audit-progress-summary',
-  imports: [RouterLink, MatProgressBarModule],
+  imports: [RouterLink, MatProgressBarModule, CodeLabelPipe],
   styles: [`
     .progress-cell { display: grid; gap: .25rem; min-width: 8rem; }
     .progress-cell strong { font-variant-numeric: tabular-nums; }
   `],
   template: `
-    <div class="table-scroll"><table>
+    <div class="table-scroll" role="region" [attr.aria-label]="caption()" tabindex="0"><table>
       <caption>{{ caption() }}</caption>
       <thead><tr><th scope="col">Engagement</th><th scope="col">Phase</th><th scope="col">Progress</th><th scope="col" class="number">Blocked</th>
         <th scope="col">Next due</th><th scope="col">Next action</th><th scope="col">Responsible</th></tr></thead>
       <tbody>@for (p of items(); track p.engagementId) {
         <tr>
-          <th scope="row"><a [routerLink]="['/app/engagements', p.engagementId]">{{ p.serviceRoute || 'Engagement' }}</a>
+          <th scope="row"><a [routerLink]="['/app/engagements', p.engagementId]">{{ p.serviceRoute ? (p.serviceRoute | codeLabel) : 'Engagement' }}</a>
             <small>{{ p.clientName }}@if (p.periodStart && p.periodEnd) { · {{ p.periodStart }} to {{ p.periodEnd }} }</small></th>
-          <td>{{ p.phase }}@if (p.gateOpen) { <small>{{ p.gates.length }} open gate(s)</small> }</td>
+          <td>{{ p.phase }}
+            @if (p.lifecycleRoute && p.stageIndex !== null) { <small>Stage {{ p.stageIndex }} of 11 · {{ p.stageLabel }}</small> }
+            @if (p.lifecycleRoute && p.stageIndex === null) { <small>Lifecycle unavailable</small> }
+            @if (p.gateOpen) {
+              <details><summary>Open gates</summary><ul>@for (gate of p.gates; track $index) { <li>{{ gate }}</li> }</ul></details>
+            }
+            @if (p.disclosure) { <small>{{ p.disclosure }}</small> }
+          </td>
           <td><div class="progress-cell">
-            <strong>{{ p.percentComplete === null ? 'No task plan' : p.percentComplete + '%' }}</strong>
-            @if (p.percentComplete !== null) {
+            <strong>{{ !p.evaluationComplete ? 'Evaluation incomplete' : p.percentComplete === null ? 'No measurable plan' : p.percentComplete + '%' }}</strong>
+            @if (p.evaluationComplete && p.percentComplete !== null) {
               <mat-progress-bar mode="determinate" [value]="p.percentComplete"
                 [attr.aria-label]="'Progress for ' + (p.serviceRoute || 'engagement') + ' ' + p.periodEnd" />
               <small>{{ p.completedRequired }} of {{ p.applicableRequired }} required steps</small>
             }
           </div></td>
-          <td class="number">{{ p.blockedRequired }}</td>
+          <td class="number">{{ p.evaluationComplete ? p.blockedRequired : '—' }}</td>
           <td class="nowrap">{{ p.nextDueDate ?? '—' }}</td>
           <td>@if (link(p.nextActionLink); as l) { <a [routerLink]="l.path" [queryParams]="l.query">{{ p.nextAction }}</a> }
-            @else { {{ p.nextAction ?? 'Nothing outstanding' }} }</td>
-          <td>{{ p.responsibleName ?? p.responsibleRole ?? 'Unassigned' }}</td>
+            @else { {{ p.nextAction ?? 'No next action recorded' }} }</td>
+          <td>{{ p.responsibleName ?? p.responsibleRole ?? 'Unavailable' }}</td>
         </tr>
       } @empty { <tr><td colspan="7">No engagements in your current scope.</td></tr> }</tbody>
     </table></div>
@@ -142,7 +172,17 @@ function progressResource<T>(url: () => string | null, decoder: Decoder<T>, unav
 export class ProgressSummary {
   readonly items = input.required<EngagementProgress[]>();
   readonly caption = input('Engagement progress');
-  readonly link = appLink;
+  readonly availability = input<WorkspaceAvailabilityView | null>();
+
+  link(value: string | null): ReturnType<typeof appLink> {
+    const target = appLink(value);
+    const availability = this.availability();
+    if (!target || availability === undefined) return target;
+    const destination = PROGRESS_DESTINATIONS.get(target.path);
+    if ((destination && !availability?.destinations.includes(destination)) ||
+        (destination === 'my-work' && availability?.tasks !== 'available')) return null;
+    return target;
+  }
 }
 
 /** The prominent tracker at the top of an engagement workspace. */
@@ -152,6 +192,9 @@ export class ProgressSummary {
   styles: [`
     .tracker-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; }
     .tracker-head h2 { margin: 0; }
+    .tracker-phases { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: .75rem 0; padding: 0;
+      list-style: none; color: var(--as-text-muted); font-size: .875rem; }
+    .tracker-phases [aria-current] { color: var(--as-ink); font-weight: 650; text-decoration: underline; }
     .tracker-figure { display: flex; align-items: baseline; gap: .75rem; margin: .75rem 0 .5rem; }
     .tracker-figure strong { font-size: 2rem; line-height: 1; color: var(--as-ink); font-variant-numeric: tabular-nums; }
     .tracker-counts { display: flex; flex-wrap: wrap; gap: .375rem 1.25rem; margin: .75rem 0; padding: 0; list-style: none; }
@@ -171,9 +214,19 @@ export class ProgressSummary {
       </div>
       <audit-state [loading]="view.loading()" [error]="view.error()" label="engagement progress" />
       @if (view.data(); as p) {
+        @if (p.lifecycleRoute && p.stageIndex !== null) {
+          <ol class="tracker-phases" aria-label="Audit lifecycle phases">
+            @for (phase of auditPhases; track phase) {
+              <li [attr.aria-current]="phase === p.phase ? 'step' : null">{{ phase }}</li>
+            }
+          </ol>
+        }
+        @if (!p.evaluationComplete) {
+          <p role="status"><strong>Evaluation incomplete.</strong> The required-task totals and percentage are unavailable.</p>
+        } @else {
         <div class="tracker-figure">
           <strong>{{ p.percentComplete === null ? '—' : p.percentComplete + '%' }}</strong>
-          <span>{{ p.percentComplete === null ? 'No task plan adopted yet; adopt a template to track progress.'
+          <span>{{ p.percentComplete === null ? 'No applicable required tasks to measure.'
             : p.gateOpen && p.completedRequired === p.applicableRequired
               ? 'All required steps are complete; open gates prevent completion.' : 'of applicable required steps complete' }}</span>
         </div>
@@ -187,16 +240,19 @@ export class ProgressSummary {
           <li><strong>{{ p.notApplicable }}</strong> not applicable</li>
           <li>Optional: <strong>{{ p.optionalCompleted }}</strong> of {{ p.optionalApplicable }}</li>
         </ul>
+        }
         <dl class="facts">
-          <dt>Current phase</dt><dd>{{ p.phase }}@if (p.stageLabel) { · stage {{ p.stageIndex }} of 11, {{ p.stageLabel }} }</dd>
+          <dt>Current phase</dt><dd>{{ p.phase }}
+            @if (p.stageLabel) { · stage {{ p.stageIndex }} of 11, {{ p.stageLabel }}
+            } @else if (p.lifecycleRoute) { · Lifecycle unavailable }</dd>
           <dt>Responsible</dt><dd>{{ p.responsibleName ?? 'Unassigned' }}@if (p.responsibleRole) { · {{ p.responsibleRole }} }</dd>
           <dt>Next due</dt><dd>{{ p.nextDueDate ?? 'No due date recorded' }}</dd>
           <dt>Next action</dt><dd>@if (link(p.nextActionLink); as l) { <a [routerLink]="l.path" [queryParams]="l.query">{{ p.nextAction }}</a> }
-            @else { {{ p.nextAction ?? 'Nothing outstanding' }} }</dd>
+            @else { {{ p.nextAction ?? 'No next action recorded' }} }</dd>
         </dl>
         @if (p.gates.length) {
           <div class="tracker-gates" role="note">
-            <h3>{{ p.applicableRequired > 0 && p.completedRequired === p.applicableRequired
+            <h3>{{ p.evaluationComplete && p.applicableRequired > 0 && p.completedRequired === p.applicableRequired
               ? 'Required steps are done; these gates keep progress below 100%' : 'Open gates' }}</h3>
             <ul>@for (g of p.gates; track $index) { <li>{{ g }}</li> }</ul>
           </div>
@@ -206,7 +262,7 @@ export class ProgressSummary {
           is not approval for release.</p>
         @if (p.steps.length) {
           <details>
-            <summary>Steps ({{ p.steps.length }})</summary>
+            <summary>{{ p.evaluationComplete ? 'Steps' : 'Evaluated subset' }} ({{ p.steps.length }})</summary>
             <div class="table-scroll"><table>
               <caption>Engagement steps in plan order</caption>
               <thead><tr><th scope="col">Step</th><th scope="col">Requirement</th><th scope="col">State</th><th scope="col">Assignee</th>
@@ -226,6 +282,7 @@ export class ProgressSummary {
 })
 export class EngagementProgressTracker {
   readonly engagementId = input.required<string>();
+  readonly auditPhases = AUDIT_PHASES;
   readonly view = progressResource(() => this.engagementId() ? `/api/ui/engagements/${this.engagementId()}/progress` : null,
     decodeEngagementProgress, 'Engagement progress is not available in your current scope.');
   readonly link = appLink;

@@ -1,7 +1,24 @@
-<audit-page-header title="Portfolio" eyebrow="Practice overview · Current explicit scope"
-  description="Clients, engagement activity and recent records under your current AuditSphere assignments.">
-  <button matButton (click)="refreshWorkspace()" [disabled]="view.loading()">Refresh</button>
+<audit-page-header [title]="trackerActive() ? 'Client progress tracker' : 'Portfolio'"
+  [eyebrow]="trackerActive() ? 'Portfolio' : 'Practice overview · Current explicit scope'"
+  [description]="trackerActive() ? 'Engagement lifecycle and required work under your current AuditSphere assignments.' :
+    'Clients, engagement activity and recent records under your current AuditSphere assignments.'">
+  @if (!trackerActive()) {
+    <button matButton (click)="refreshWorkspace()" [disabled]="view.loading()">Refresh</button>
+  }
 </audit-page-header>
+<nav class="portfolio-views" aria-label="Portfolio views">
+  <a matButton routerLink="/app" [attr.aria-current]="!trackerActive() ? 'page' : null">Overview</a>
+  <a matButton routerLink="/app" [queryParams]="{ view: 'progress' }"
+    [attr.aria-current]="trackerActive() ? 'page' : null">Client progress tracker</a>
+</nav>
+@if (trackerActive()) {
+  @if (trackerAccessCurrent()) {
+    <audit-client-progress-tracker [location]="trackerLocation()" />
+  } @else {
+    <p role="status">Tracker access is being checked or is unavailable.</p>
+    <button matButton type="button" (click)="retryTrackerAccess()">Retry tracker access</button>
+  }
+} @else {
 <form (submit)="search($event)">
   <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Search client name or ID</mat-label>
     <input matInput [formField]="fields.search" /></mat-form-field>
@@ -137,4 +154,5 @@
       <button matButton [disabled]="(packages().page + 1) * packages().pageSize >= packages().total" (click)="recentPage('package', packages().page + 1)">Next packages</button>
     </nav> }
   </section>
+}
 }

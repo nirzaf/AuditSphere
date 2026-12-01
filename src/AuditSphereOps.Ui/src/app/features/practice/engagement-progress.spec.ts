@@ -81,6 +81,7 @@ describe('engagement progress tracker', () => {
     expect(element.querySelector('.tracker-figure')?.textContent).toContain('99%');
     expect(element.querySelector('.tracker-figure')?.textContent).toContain('All required steps are complete; open gates prevent completion.');
     expect(element.querySelector('.tracker-gates')?.textContent).toContain('Completion profile is not approved for this service (D03).');
+    expect(element.querySelector('[aria-label="Audit lifecycle phases"]')).toBeNull();
   });
 
   it('does not describe all steps as done when 99% is rounded from a plan with pending work', () => {
@@ -93,6 +94,25 @@ describe('engagement progress tracker', () => {
     const gates = (fixture.nativeElement as HTMLElement).querySelector('.tracker-gates');
     expect(gates?.querySelector('h3')?.textContent).toBe('Open gates');
     expect(gates?.textContent).toContain('Materiality is not approved.');
+  });
+
+  it('keeps the stage visible without presenting a truncated task evaluation as a percentage', () => {
+    const { http, fixture } = setup(EngagementProgressTracker);
+    fixture.componentRef.setInput('engagementId', id);
+    fixture.detectChanges();
+    http.expectOne(`/api/ui/engagements/${id}/progress`).flush(progress({
+      canonicalStage: 'DUAL_KEY_PENDING', evaluationComplete: false,
+      applicableRequired: 500, completedRequired: 500, pendingRequired: 0, percentComplete: 99,
+      gates: ['More than 500 tasks are recorded, so progress cannot be fully evaluated here.'],
+    }));
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('Engagement Acceptance');
+    expect(element.querySelectorAll('[aria-label="Audit lifecycle phases"] li')).toHaveLength(7);
+    expect(element.querySelector('[aria-current="step"]')?.textContent).toBe('Client onboarding');
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Evaluation incomplete');
+    expect(element.querySelector('.tracker-figure')).toBeNull();
+    expect(element.querySelector('[aria-label="Required step counts"]')).toBeNull();
   });
 
   it('refreshes changed evidence in the mounted tracker without collapsing steps or losing focus', () => {

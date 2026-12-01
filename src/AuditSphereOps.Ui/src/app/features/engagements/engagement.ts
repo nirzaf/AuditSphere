@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -59,7 +59,7 @@ export function engagementWorkflowAvailable(requiresAccountingPreparation: boole
 })
 export class EngagementDetail {
   /** In-page tabs; every section stays rendered so deep links and assistive technology still reach it directly. */
-  readonly sections: readonly PageSection[] = [
+  private readonly orderedSections: readonly PageSection[] = [
     { id: 'engagement-progress-section', label: 'Progress' }, { id: 'engagement-summary', label: 'Summary' },
     { id: 'engagement-service', label: 'Service' }, { id: 'engagement-workflow-section', label: 'Workflow' },
     { id: 'engagement-readiness', label: 'Readiness' }, { id: 'engagement-team', label: 'Team & budget' },
@@ -67,6 +67,8 @@ export class EngagementDetail {
     { id: 'engagement-history', label: 'History' }, { id: 'engagement-lifecycle', label: 'Lifecycle' },
     { id: 'engagement-clearance', label: 'Holds & gates' },
   ];
+  readonly sections = computed(() => this.orderedSections.filter(section =>
+    section.id !== 'engagement-lifecycle' || this.data()?.serviceRoute === 'FinancialStatementAudit'));
   readonly workflowLink = engagementWorkflowLink;
   readonly workflowAvailable = engagementWorkflowAvailable;
   readonly workflows: Array<{ path: string; label: string; requiresAccountingPreparation?: boolean }> = [

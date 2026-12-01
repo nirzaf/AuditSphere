@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using AuditSphereOps.Api.Ui;
 using AuditSphereOps.Application.Practice;
+using AuditSphereOps.Domain.Accounting;
 using AuditSphereOps.Domain.Engagements;
 using AuditSphereOps.Domain.Tests;
 using AuditSphereOps.Domain.Practice;
@@ -149,7 +150,12 @@ public sealed class PortfolioWorkspaceApiTests
     await using var pg = await OwnedPostgresDatabase.CreateAsync("PORTFOLIO-WORKSPACE-API");
     var f = await PbcSeed.SeedAsync(pg); var foreign = await PbcSeed.SeedAsync(pg);
     await using (var db = new AuditSphereDbContext(pg.Options))
-    { await PortfolioWorkspaceSeed.PopulateAsync(db, f, 3); await PortfolioWorkspaceSeed.PopulateAsync(db, foreign, 3); }
+    {
+      await db.Engagements.Where(e => e.Id == f.EngagementId).ExecuteUpdateAsync(update => update
+        .SetProperty(e => e.PeriodStart, "2026-01-01").SetProperty(e => e.PeriodEnd, "2026-12-31"));
+      await PortfolioWorkspaceSeed.PopulateAsync(db, f, 3);
+      await PortfolioWorkspaceSeed.PopulateAsync(db, foreign, 3);
+    }
     using var factory = new StandaloneApiApplicationFactory(new Dictionary<string, string?> {
       ["ConnectionStrings:AuditSphere"] = pg.ConnectionString, ["DevelopmentIdentity:Enabled"] = "true",
       ["DevelopmentIdentity:Subject"] = f.Staff.Subject, ["DevelopmentIdentity:TenantId"] = f.Staff.TenantId,
@@ -157,6 +163,8 @@ public sealed class PortfolioWorkspaceApiTests
     using var c = factory.CreateClient(new() { AllowAutoRedirect = false });
     Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/ui/portfolio/workspace")).StatusCode);
     var progressPath = $"/api/ui/clients/{f.ClientId}/progress";
+    const string clientFirst = "/api/ui/portfolio/client-progress";
+    Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(clientFirst)).StatusCode);
     Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(progressPath)).StatusCode);
     await c.GetAsync("/auth/sign-in");
     using var session = await c.GetAsync("/api/ui/session");
@@ -165,6 +173,16 @@ public sealed class PortfolioWorkspaceApiTests
     Assert.Equal(new PortfolioMetrics(1, 1, 1, 1, 2, 1), v!.Metrics);
     Assert.Equal(3, v.Candidates.Count); Assert.False(v.HasActiveMicrosoftConfiguration);
     Assert.All(v.Candidates, r => Assert.Equal("9007199254740993", r.TargetRevision));
+    var grouped = await c.GetFromJsonAsync<PortfolioClientProgressPage>(clientFirst);
+    Assert.Equal((1, 1, f.ClientId), (grouped!.TotalClients, grouped.TotalVisibleEngagements,
+      Assert.Single(grouped.Items).ClientId));
+    var filtered = await c.GetFromJsonAsync<ClientProgressEngagementPage>(
+      clientFirst + $"/{f.ClientId}/engagements?periodFrom=2026-12-31");
+    Assert.Equal(f.EngagementId, Assert.Single(filtered!.Items).EngagementId);
+    var later = await c.GetFromJsonAsync<ClientProgressEngagementPage>(
+      clientFirst + $"/{f.ClientId}/engagements?periodFrom=2027-01-01");
+    Assert.Empty(later!.Items);
+    Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(clientFirst + $"/{foreign.ClientId}/engagements")).StatusCode);
     var firstProgress = await c.GetFromJsonAsync<EngagementProgressList>(progressPath);
     Assert.Equal((1, 0, 50), (firstProgress!.Total, firstProgress.Page, firstProgress.PageSize));
     Assert.Equal(f.EngagementId, Assert.Single(firstProgress.Items).EngagementId);
@@ -187,15 +205,36 @@ public sealed class PortfolioWorkspaceApiTests
     await using (var db = new AuditSphereDbContext(pg.Options))
     {
       var grant = await db.RoleGrants.SingleAsync(g => g.UserId == f.Staff.Id); grant.RevokedAt = DateTimeOffset.UtcNow;
+      var groupId = Guid.NewGuid();
+      db.ClientGroups.Add(new ClientGroup
+      {
+        Id = groupId, FirmId = f.FirmId, Code = "SYN-PROGRESS", Name = "Synthetic reporting group",
+        CreatedByUserId = f.Admin.Id, CreatedAt = DateTimeOffset.UtcNow,
+      });
+      db.ClientGroupMemberships.Add(new ClientGroupMembership
+      {
+        Id = Guid.NewGuid(), FirmId = f.FirmId, GroupId = groupId, ClientId = f.ClientId,
+        EffectiveFrom = new DateOnly(2020, 1, 1), Status = AccountingWorkflowStates.Approved,
+        OwnershipPercent = 100, EconomicInterestPercent = 100, ControlMethod = "CONTROLLED",
+        EvidenceReference = "SYN-PROGRESS-GROUP", CreatedByUserId = f.Admin.Id, CreatedAt = DateTimeOffset.UtcNow,
+      });
+      db.GroupAccessGrants.Add(new GroupAccessGrant
+      {
+        Id = Guid.NewGuid(), FirmId = f.FirmId, GroupId = groupId, UserId = f.Staff.Id, Role = "Manager",
+        GrantedByUserId = f.Admin.Id, GrantedAt = DateTimeOffset.UtcNow,
+      });
       await db.SaveChangesAsync();
     }
     Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/ui/portfolio/workspace")).StatusCode);
     Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(progressPath + "?page=1")).StatusCode);
+    Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(clientFirst)).StatusCode);
+    Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(clientFirst + $"/{f.ClientId}/engagements")).StatusCode);
     Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsJsonAsync("/api/ui/portfolio/export", new { search = "" })).StatusCode);
     await using (var db = new AuditSphereDbContext(pg.Options))
     { var user = await db.Users.SingleAsync(u => u.Id == f.Staff.Id); user.SessionEpoch++; await db.SaveChangesAsync(); }
     Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/ui/portfolio/workspace")).StatusCode);
     Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(progressPath)).StatusCode);
+    Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(clientFirst)).StatusCode);
     Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsJsonAsync("/api/ui/portfolio/export", new { search = "" })).StatusCode);
   }
 }

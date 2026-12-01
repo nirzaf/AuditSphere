@@ -1,4 +1,4 @@
-<nav aria-label="Breadcrumb"><a routerLink="/app" [queryParams]="portfolioNavigation.params()">Portfolio</a><span aria-current="page">Client profile</span></nav>
+<nav aria-label="Breadcrumb"><a routerLink="/app" [queryParams]="portfolioNavigation.params()">{{ portfolioNavigation.label() }}</a><span aria-current="page">Client profile</span></nav>
 <audit-page-header title="Client profile" eyebrow="Practice client" description="Client master records, engagements and contacts within your current local scope." />
 <audit-state [loading]="loading()" label="client profile" />
 @if (error()) {

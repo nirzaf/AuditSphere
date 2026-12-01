@@ -147,12 +147,12 @@ public sealed class AngularProposalWorkflowJourneyTests
         renderState = await page.EvaluateAsync<string>("""
           () => {
             const panel = document.querySelector('details.technical-lifecycle');
-            const placeholder = panel?.querySelector(':scope > p');
-            const box = placeholder?.getBoundingClientRect();
+            const summary = panel?.querySelector(':scope > summary');
+            const box = summary?.getBoundingClientRect();
             return JSON.stringify({ panelPresent: !!panel, open: panel?.open,
               lifecyclePresent: !!panel?.querySelector('audit-engagement-lifecycle'),
-              placeholderPresent: !!placeholder, placeholderTop: box?.top,
-              placeholderBottom: box?.bottom, scrollY, viewportHeight: innerHeight });
+              summaryPresent: !!summary, summaryTop: box?.top,
+              summaryBottom: box?.bottom, scrollY, viewportHeight: innerHeight });
           }
           """);
       }
@@ -178,22 +178,7 @@ public sealed class AngularProposalWorkflowJourneyTests
 
   private static async Task ShowDeferredLifecycleAsync(IPage page)
   {
-    // Panels above can finish loading after the first scroll and move this trigger
-    // below the viewport. Follow its rendered position until Angular instantiates it.
-    await page.WaitForFunctionAsync("""
-      () => {
-        const panel = document.querySelector('details.technical-lifecycle');
-        if (!panel?.open) return false;
-        if (panel.querySelector('audit-engagement-lifecycle')) return true;
-        const trigger = panel.querySelector(':scope > p');
-        if (trigger) {
-          const box = trigger.getBoundingClientRect();
-          if (box.top < 0 || box.bottom > innerHeight)
-            trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
-        }
-        return false;
-      }
-      """);
+    await page.GetByText("Technical lifecycle: 11 canonical stages", new() { Exact = true }).PressAsync("Enter");
   }
 
   [Theory]

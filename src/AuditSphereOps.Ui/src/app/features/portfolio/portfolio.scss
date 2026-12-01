@@ -11,3 +11,6 @@ table { min-width: 30rem; }
   border: 1px solid var(--as-line); border-radius: var(--as-radius-md); background: var(--as-surface-sunken); }
 .shortcut-grid a:hover { border-color: var(--as-line-strong); background: var(--as-row-hover); }
 .panel > .hint:first-of-type { margin-top: -.25rem; }
+
+.portfolio-views { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem 1rem; }
+.portfolio-views [aria-current='page'] { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }

@@ -2,13 +2,23 @@
 
 **Status:** CURRENT
 
-**Purpose:** How AuditSphere measures and shows engagement progress at the top of the Engagement and Client workspaces and in the portfolio summary. Progress is a read-only projection of persisted records. It never changes task, lifecycle, review or release state, and it is not a second workflow state machine.
+The Portfolio tracker, Client and Engagement workspaces derive progress from current persisted records through the existing engagement projection.
 
 Progress detail and paged summaries read their task, evidence, hold, release and scope data within a repeatable-read snapshot. Authorization is checked again after the snapshot closes; a pre-existing caller transaction is refused rather than nested. This is a coherent read point, not a claim that source records cannot change immediately afterward.
 
 ## What is tracked
 
 Progress is calculated per engagement. An engagement is one client, service route and reporting period, so the same client's annual audit, quarterly review or bookkeeping service each have their own figure. Nothing is averaged across engagements; the client and portfolio views list each engagement's own figure.
+
+## Portfolio tracker
+
+Open **Client progress tracker** from Portfolio or visit `/app?view=progress`. `/app` continues to open Overview. Search by legal name or exact client ID, select current, archived or all visible clients, and optionally filter by an exact visible service code and reporting-period overlap. The overlap includes both endpoints, and it uses only valid ISO dates. Current clients are the default. Client record state comes from client lifecycle history.
+
+The counts describe the entire matching authorized cohort at the displayed UTC evaluation time. A client may have zero visible engagements. A service or period filter includes only clients with a matching visible engagement. The list contains up to ten clients per page in legal-name and ID order. Each row previews up to three engagements in newest reporting-period order. Expand a client for separately evaluated, ten-engagement pages using the same filters. Each expanded page has its own evaluation time and exact matching total.
+
+Engagement summaries give the actual phase, canonical audit stage where available, required-task counts, open gates, due date and next action where authorized. The financial statement audit uses the eleven-stage lifecycle. Other services use their own phase and completion profile. The tracker marks an incomplete evaluation and omits definitive task totals and percentages for that engagement. Engagement access can authorize a client label without authorizing its profile. The tracker offers the client link only after the separate profile check.
+
+The list, counts and preview candidates use the same repeatable-read snapshot with the internal progress-read role scope. A separate authorization snapshot rechecks the requests that determine the count population, every returned engagement and any client-profile capability used. Detailed gates use the existing restricted projection where applicable. Session, filter and route changes cancel displaced reads. Visible refresh keeps focus and expansion while checking the same context. Denial clears the protected results and remembered location. The existing Overview CSV and legacy progress endpoints retain their scopes.
 
 ## Step classification
 
@@ -55,6 +65,7 @@ Bound and unbound task sources each use a bounded overflow witness. Their combin
 - `audit-engagement-progress` is the tracker panel near the top of the engagement workspace. It shows the percentage bar, counts, facts, open gates and a collapsible step table.
 - `audit-client-progress` is the per-engagement summary on the client workspace.
 - `audit-portfolio-progress` is the paged portfolio summary.
+- `audit-client-progress-tracker` owns the client-first list and the selected client's filtered continuation under Portfolio.
 
 The decoder refuses figures that do not add up, a percentage above what the counts allow, 100% with an open gate, and a next-action link outside the application. The "Applies when" field is in the template editor (`workflow-templates.ts`). The plan preview (`engagement-task-plan.ts`) and the work queue (`work-queue.ts`) label each template task Required, Conditional or Optional and show its condition, so the person recording a step as not applicable sees why it may not apply.
 
@@ -65,6 +76,7 @@ The conditional work-queue action opens `workflow-task-applicability.ts`. It reu
 - `GET /api/ui/engagements/{id}/progress`
 - `GET /api/ui/clients/{id}/progress?page=` (optional zero-based page; omitted means the first page)
 - `GET /api/ui/portfolio/progress?page=`
+- `GET /api/ui/portfolio/client-progress` and `GET /api/ui/portfolio/client-progress/{id}/engagements` take optional `search` (up to 100 characters), `clientState`, `service`, `periodFrom`, `periodTo`, zero-based `page` (0–10,000), and fixed `pageSize=10`. Both echo the normalized filter. Their engagement summaries have empty `steps` arrays. Open the existing engagement detail for the task-level view.
 - `GET /api/ui/engagements/{engagementId}/workflow/tasks/{taskId}/applicability` (optional exact source request or historical proposal)
 - `GET /api/ui/engagements/{engagementId}/workflow/tasks/{taskId}/applicability/history` (bounded complete keyset cursor)
 - `GET /api/ui/engagements/{engagementId}/workflow/tasks/{taskId}/applicability/receipts/{key}` (current actor's request recovery)

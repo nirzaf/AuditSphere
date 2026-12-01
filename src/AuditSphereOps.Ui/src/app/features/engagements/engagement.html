@@ -1,5 +1,5 @@
 <nav aria-label="Engagement navigation">
-  <a matButton routerLink="/app" [queryParams]="portfolioNavigation.params()">Portfolio</a>
+  <a matButton routerLink="/app" [queryParams]="portfolioNavigation.params()">{{ portfolioNavigation.label() }}</a>
   <button matButton (click)="load()" [disabled]="pagingBlocked()">Refresh engagement</button>
 </nav>
 <audit-page-header
@@ -29,7 +29,7 @@
         </p>
       </div>
     </section>
-    <audit-section-tabs [sections]="sections" label="Engagement sections" />
+    <audit-section-tabs [sections]="sections()" label="Engagement sections" />
     <audit-engagement-progress id="engagement-progress-section" [engagementId]="engagement.id" />
     <section id="engagement-summary" aria-label="Engagement summary" class="engagement-metrics">
       <article>
@@ -132,14 +132,14 @@
         <p>Recorded engagement activity</p>
       }
     </details>
-    <details id="engagement-lifecycle" class="technical-lifecycle" open>
-      <summary>Technical lifecycle: 11 canonical stages</summary>
-      @defer (on viewport) {
-        <audit-engagement-lifecycle [engagementId]="engagement.id" />
-      } @placeholder {
-        <p>Canonical Engagement Lifecycle</p>
-      }
-    </details>
+    @if (engagement.serviceRoute === 'FinancialStatementAudit') {
+      <details id="engagement-lifecycle" class="technical-lifecycle">
+        <summary #lifecycleSummary>Technical lifecycle: 11 canonical stages</summary>
+        @defer (on interaction(lifecycleSummary)) {
+          <audit-engagement-lifecycle [engagementId]="engagement.id" />
+        }
+      </details>
+    }
     <section id="engagement-clearance" aria-label="Holds and clearance gates">
       <h2>Holds and clearance gates</h2>
       <p>

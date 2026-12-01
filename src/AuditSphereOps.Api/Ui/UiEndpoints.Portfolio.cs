@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -113,6 +114,22 @@ public static partial class UiEndpoints
     group.MapGet("/portfolio/progress", (int? page, HttpContext http) =>
       ReadAsync(http, (db, actor, ct) => PortfolioQuery.ProgressAsync(db, actor, page ?? 0, ct)))
       .WithT046Response<EngagementProgressList>();
+    group.MapGet("/portfolio/client-progress", (string? search, string? clientState, string? service,
+      string? periodFrom, string? periodTo, string? page, string? pageSize, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) =>
+        TryProgressPage(page, pageSize, out var index, out var size)
+          ? PortfolioQuery.ClientProgressAsync(db, actor,
+            new(search ?? "", clientState ?? "current", service, periodFrom, periodTo), index, size, ct)
+          : Task.FromResult(InvalidProgressPage<PortfolioClientProgressPage>())))
+      .WithT046Response<PortfolioClientProgressPage>();
+    group.MapGet("/portfolio/client-progress/{id:guid}/engagements", (Guid id, string? search, string? clientState, string? service,
+      string? periodFrom, string? periodTo, string? page, string? pageSize, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) =>
+        TryProgressPage(page, pageSize, out var index, out var size)
+          ? PortfolioQuery.ClientProgressEngagementsAsync(db, actor, id,
+            new(search ?? "", clientState ?? "current", service, periodFrom, periodTo), index, size, ct)
+          : Task.FromResult(InvalidProgressPage<ClientProgressEngagementPage>())))
+      .WithT046Response<ClientProgressEngagementPage>();
     group.MapGet("/clients/{id:guid}/progress", (Guid id, int? page, HttpContext http) =>
       ReadAsync(http, (db, actor, ct) => EngagementProgressQuery.ForClientPageAsync(db, actor, id, page ?? 0, ct)))
       .WithT046Response<EngagementProgressList>();
@@ -135,4 +152,15 @@ public static partial class UiEndpoints
     }).WithMetadata(new ApiRateClassAttribute(ApiRateClass.Export))
       .WithT046Response<Stream>("text/csv");
   }
+
+  private static bool TryProgressPage(string? page, string? pageSize, out int index, out int size)
+  {
+    index = 0;
+    size = PortfolioQuery.ProgressPageSize;
+    return (page is null || int.TryParse(page, NumberStyles.None, CultureInfo.InvariantCulture, out index)) &&
+      (pageSize is null || int.TryParse(pageSize, NumberStyles.None, CultureInfo.InvariantCulture, out size));
+  }
+
+  private static CommandResult<T> InvalidProgressPage<T>() =>
+    CommandResult<T>.Fail("request.invalid", "Choose a valid client progress filter and page.");
 }

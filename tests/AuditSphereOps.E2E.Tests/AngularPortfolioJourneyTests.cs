@@ -59,6 +59,9 @@ public sealed class AngularPortfolioJourneyTests
       "/api/ui/portfolio/workspace?search=&page=0&pageSize=25");
     Assert.Equal(403, denied.Status);
     Assert.DoesNotContain(hiddenClientName, await denied.TextAsync(), StringComparison.Ordinal);
+    await using var trackerDenied = await context.APIRequest.GetAsync(origin + "/api/ui/portfolio/client-progress");
+    Assert.Equal(403, trackerDenied.Status);
+    Assert.DoesNotContain(hiddenClientName, await trackerDenied.TextAsync(), StringComparison.Ordinal);
     Assert.Empty(errors);
   }
 
@@ -109,6 +112,9 @@ public sealed class AngularPortfolioJourneyTests
     var body = await denied.TextAsync();
     Assert.DoesNotContain(hiddenClientName, body, StringComparison.Ordinal);
     Assert.DoesNotContain(f.Client.Email, body, StringComparison.Ordinal);
+    await using var trackerDenied = await context.APIRequest.GetAsync(origin + "/api/ui/portfolio/client-progress");
+    Assert.Equal(403, trackerDenied.Status);
+    Assert.DoesNotContain(hiddenClientName, await trackerDenied.TextAsync(), StringComparison.Ordinal);
     Assert.Empty(errors);
   }
 
@@ -287,7 +293,49 @@ public sealed class AngularPortfolioJourneyTests
       await deniedClient.GotoAsync(origin + $"{prefix}/app/clients/{a.Fixture.ClientId:D}");
       await Assertions.Expect(deniedClient.GetByRole(AriaRole.Heading, new() { Name = "Client unavailable", Exact = true })).ToBeVisibleAsync();
       await deniedClient.CloseAsync();
+      var detailRequests = 0;
+      page.Request += (_, request) =>
+      {
+        if (request.Url.Contains("/api/ui/portfolio/client-progress/", StringComparison.Ordinal))
+          Interlocked.Increment(ref detailRequests);
+      };
+      await page.GetByRole(AriaRole.Link, new() { Name = "Client progress tracker", Exact = true }).ClickAsync();
+      var tracker = page.Locator("audit-client-progress-tracker");
+      await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Client progress tracker", Exact = true })).ToBeVisibleAsync();
+      await Assertions.Expect(tracker.GetByRole(AriaRole.Table, new() { Name = "Clients on this page", Exact = true })).ToBeVisibleAsync();
+      await Assertions.Expect(page.Locator("audit-portfolio-progress")).ToHaveCountAsync(0);
+      await Assertions.Expect(tracker.GetByRole(AriaRole.Link, new() { Name = "Open client", Exact = true })).ToHaveCountAsync(0);
+      Assert.Equal(0, Volatile.Read(ref detailRequests));
+      Assert.DoesNotContain("HIDDEN-PORTFOLIO-B", await tracker.InnerTextAsync());
+
+      await tracker.GetByLabel("Client name or exact ID", new() { Exact = true }).FillAsync("PORTFOLIO-A");
+      await tracker.GetByRole(AriaRole.Button, new() { Name = "Apply", Exact = true }).ClickAsync();
+      var expand = tracker.GetByRole(AriaRole.Button, new() { Name = "View matching engagements", Exact = true });
+      await expand.PressAsync("Enter");
+      var detail = tracker.GetByRole(AriaRole.Table, new() { Name = "Matching engagement details", Exact = true });
+      await Assertions.Expect(detail).ToBeVisibleAsync();
+      Assert.Equal(1, Volatile.Read(ref detailRequests));
+      var trackerEngagement = detail.Locator($"a[href='{prefix}/app/engagements/{a.Fixture.EngagementId:D}']").First;
+      await trackerEngagement.ClickAsync();
+      await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "FinancialStatementAudit — PORTFOLIO-A Holdings", Exact = true })).ToBeVisibleAsync();
+      await page.Locator("audit-engagement").GetByRole(AriaRole.Link, new() { Name = "Client progress tracker", Exact = true }).ClickAsync();
+      await Assertions.Expect(tracker.GetByLabel("Client name or exact ID", new() { Exact = true })).ToHaveValueAsync("PORTFOLIO-A");
+      await Assertions.Expect(detail).ToBeVisibleAsync();
+      foreach (var width in new[] { 1920, 1440, 1024, 768, 760, 390, 320 })
+      {
+        await page.SetViewportSizeAsync(width, 900);
+        Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"),
+          $"Portfolio client progress has page-level overflow at {width}px.");
+        if (canonical && (width is 1440 or 320) && Environment.GetEnvironmentVariable("VERIFICATION_LOG_DIR") is { Length: > 0 })
+        {
+          await page.EvaluateAsync("window.scrollTo(0, 0)");
+          await page.WaitForFunctionAsync("() => scrollY === 0");
+          await page.ScreenshotAsync(new() { Path = Path.Combine(host.EvidenceRoot, $"portfolio-tracker-{width}.png") });
+        }
+      }
       await page.SetViewportSizeAsync(390,844); Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"));
+      if (canonical)
+        await OwnedBrowserFixtureHandoff.WaitAsync(origin, new Uri(page.Url).PathAndQuery, "portfolio-tracker");
       await using (var db = host.CreateDbContext()) { var user = await db.Users.SingleAsync(u => u.Id == a.Fixture.Staff.Id); user.SessionEpoch++; await db.SaveChangesAsync(); }
       await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Access unavailable", Exact = true })).ToBeVisibleAsync(new() { Timeout = 15000 });
       Assert.DoesNotContain("PORTFOLIO-A", await page.Locator("body").InnerTextAsync()); Assert.Empty(errors);

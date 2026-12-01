@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SessionService } from '../../core/session';
-import { arr, bool, decode, guid, instant, nat, nullable, obj, str } from '../../core/decode';
+import { arr, bool, date, decode, guid, instant, nat, nullable, obj, oneOf, str } from '../../core/decode';
+import { decodeEngagementProgress } from '../practice/engagement-progress';
 export { decodeWorkspaceContextChoices as decodeContextPage } from '../../core/workspace-context-contracts';
 export type { WorkspaceContextChoicesPage as PortfolioContextPage } from '../../core/workspace-context-contracts';
 
@@ -39,13 +40,129 @@ export function portfolioWindow<T>(rows: readonly T[], requestedPage: number, pa
   const page = Math.min(requestedPage, Math.max(0, Math.ceil(rows.length / pageSize) - 1));
   return { items: rows.slice(page * pageSize, (page + 1) * pageSize), total: rows.length, page, pageSize };
 }
-export interface PortfolioLocation { search: string; page: number; pageSize: number; selected: string | null; }
+interface PortfolioOverviewLocation { search: string; page: number; pageSize: number; selected: string | null; view?: never; }
+export interface ClientProgressFilter {
+  search: string;
+  clientState: 'current' | 'archived' | 'all';
+  service: string | null;
+  periodFrom: string | null;
+  periodTo: string | null;
+}
+export interface ClientProgressLocation extends ClientProgressFilter {
+  view: 'progress';
+  page: number;
+  pageSize: 10;
+  selected: string | null;
+  engagementPage: number;
+}
+export type PortfolioLocation = PortfolioOverviewLocation | ClientProgressLocation;
+
+const pageNumber = (value: string): number | null =>
+  /^(0|[1-9][0-9]{0,4})$/.test(value) && Number(value) <= 10000 ? Number(value) : null;
+const plain = (value: string) => !/[\x00-\x1f\x7f]/.test(value);
+const serviceCode = (value: string) => value.length >= 2 && value.length <= 50 && value === value.trim() && plain(value);
+
+export function progressDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 export function portfolioLocation(get: (key: string) => string | null): PortfolioLocation | null {
-  const search = get('search') ?? '', raw = get('page') ?? '0', selected = get('selected'), size = get('pageSize') ?? '25';
-  if (search.length > 100 || !/^(0|[1-9][0-9]{0,4})$/.test(raw) || Number(raw) > 10000) return null;
-  if (size !== '10' && size !== '25') return null;
+  const search = get('search') ?? '', page = pageNumber(get('page') ?? '0'), selected = get('selected'), view = get('view');
+  if (search.length > 100 || page === null || (view !== null && view !== 'progress')) return null;
   if (selected && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selected)) return null;
-  return { search: search.trim(), page: Number(raw), pageSize: Number(size), selected };
+  if (view === 'progress') {
+    const clientState = get('clientState') ?? 'current', service = get('service');
+    const periodFrom = get('periodFrom'), periodTo = get('periodTo'), engagementPage = pageNumber(get('engagementPage') ?? '0');
+    if (!plain(search) || (get('pageSize') ?? '10') !== '10' || engagementPage === null ||
+        (clientState !== 'current' && clientState !== 'archived' && clientState !== 'all') ||
+        (service !== null && !serviceCode(service)) ||
+        (periodFrom !== null && !progressDate(periodFrom)) || (periodTo !== null && !progressDate(periodTo)) ||
+        (periodFrom !== null && periodTo !== null && periodFrom > periodTo)) return null;
+    return { view, search: search.trim(), page, pageSize: 10, selected: selected?.toLowerCase() ?? null,
+      clientState, service, periodFrom, periodTo, engagementPage };
+  }
+  const size = get('pageSize') ?? '25';
+  if (size !== '10' && size !== '25') return null;
+  return { search: search.trim(), page, pageSize: Number(size), selected };
+}
+
+const clientProgressFilter = obj({ search: str(100), clientState: oneOf('current', 'archived', 'all'),
+  service: nullable(str(50)), periodFrom: nullable(date), periodTo: nullable(date) });
+const progressRow = obj({ clientId: guid, clientName: str(300), isArchived: bool, visibleEngagementCount: nat,
+  canOpenClient: bool, engagementPreview: arr(decodeEngagementProgress, 3), hasMoreEngagements: bool });
+const progressPage = obj({ filter: clientProgressFilter, page: nat, pageSize: nat, totalClients: nat,
+  totalVisibleEngagements: nat, zeroVisibleEngagementClients: nullable(nat), evaluatedAtUtc: instant,
+  serviceOptions: arr(str(50), 100), items: arr(progressRow, 10) });
+const progressDetail = obj({ clientId: guid, filter: clientProgressFilter, page: nat, pageSize: nat,
+  totalVisibleEngagements: nat, evaluatedAtUtc: instant, items: arr(decodeEngagementProgress, 10) });
+export type ClientProgressPage = ReturnType<typeof progressPage>;
+export type ClientProgressDetail = ReturnType<typeof progressDetail>;
+
+function checkProgressPageBasis(value: { filter: ClientProgressFilter; page: number; pageSize: number; evaluatedAtUtc: string },
+  expected: ClientProgressLocation, page: number): void {
+  const actual = value.filter;
+  if (value.page !== page || page > 10000 || value.pageSize !== 10 ||
+      !/(?:Z|\+00:00)$/.test(value.evaluatedAtUtc) || Number.isNaN(Date.parse(value.evaluatedAtUtc)) ||
+      actual.search !== expected.search || actual.clientState !== expected.clientState ||
+      actual.service !== expected.service || actual.periodFrom !== expected.periodFrom || actual.periodTo !== expected.periodTo)
+    throw new Error('Progress response does not match the requested scope.');
+}
+
+function expectedPageLength(total: number, page: number): number {
+  return Math.min(10, Math.max(0, total - page * 10));
+}
+
+export function decodeClientProgress(value: unknown, expected: ClientProgressLocation): ClientProgressPage {
+  const p = decode(progressPage, value);
+  checkProgressPageBasis(p, expected, expected.page);
+  const filtered = expected.service !== null || expected.periodFrom !== null || expected.periodTo !== null;
+  const engagementIds = new Set<string>();
+  const clientIds = new Set<string>();
+  if (p.items.length !== expectedPageLength(p.totalClients, p.page) || p.serviceOptions.some(s => !serviceCode(s)) ||
+      new Set(p.serviceOptions).size !== p.serviceOptions.length ||
+      (filtered ? p.zeroVisibleEngagementClients !== null : p.zeroVisibleEngagementClients === null) ||
+      (p.zeroVisibleEngagementClients !== null && p.zeroVisibleEngagementClients > p.totalClients) ||
+      (p.totalClients === 0 && p.totalVisibleEngagements !== 0))
+    throw new Error('Invalid client progress totals.');
+  let pageEngagements = 0;
+  for (const row of p.items) {
+    const id = row.clientId.toLowerCase();
+    if (clientIds.has(id) || row.engagementPreview.length !== Math.min(3, row.visibleEngagementCount) ||
+        row.hasMoreEngagements !== (row.visibleEngagementCount > row.engagementPreview.length) ||
+        (filtered && row.visibleEngagementCount < 1) ||
+        (expected.clientState === 'current' && row.isArchived) ||
+        (expected.clientState === 'archived' && !row.isArchived))
+      throw new Error('Invalid client progress row.');
+    clientIds.add(id);
+    pageEngagements += row.visibleEngagementCount;
+    checkProgressRows(row.engagementPreview, id, expected, engagementIds);
+  }
+  if (pageEngagements > p.totalVisibleEngagements) throw new Error('Invalid visible engagement total.');
+  return p;
+}
+
+export function decodeClientProgressEngagements(value: unknown, expected: ClientProgressLocation): ClientProgressDetail {
+  const p = decode(progressDetail, value);
+  checkProgressPageBasis(p, expected, expected.engagementPage);
+  if (p.clientId.toLowerCase() !== expected.selected || p.items.length !== expectedPageLength(p.totalVisibleEngagements, p.page))
+    throw new Error('Invalid client engagement page.');
+  checkProgressRows(p.items, p.clientId.toLowerCase(), expected, new Set());
+  return p;
+}
+
+function checkProgressRows(items: ClientProgressDetail['items'], clientId: string, filter: ClientProgressFilter, seen: Set<string>): void {
+  for (const item of items) {
+    const id = item.engagementId.toLowerCase();
+    if (item.clientId.toLowerCase() !== clientId || seen.has(id) || item.steps.length > 0 ||
+        (filter.service && item.serviceRoute !== filter.service) ||
+        ((filter.periodFrom || filter.periodTo) && (!progressDate(item.periodStart) || !progressDate(item.periodEnd) ||
+          item.periodStart > item.periodEnd || (filter.periodFrom && item.periodEnd < filter.periodFrom) ||
+          (filter.periodTo && item.periodStart > filter.periodTo))))
+      throw new Error('Invalid engagement progress summary.');
+    seen.add(id);
+  }
 }
 
 /** Memory-only return navigation, owned by the exact local session. No protected result is cached. */
@@ -59,9 +176,16 @@ export class PortfolioNavigation {
     return s?.staff ? `${s.firmId}:${s.userId}:${s.generation}:${this.session.invalidation()}` : '';
   }
   read(): PortfolioLocation | null {
-    if (!this.key() || this.owner !== this.key()) { this.saved = null; this.owner = ''; }
+    if (!this.key() || this.owner !== this.key()) this.forget();
     return this.saved;
   }
+  forget(): void { this.saved = null; this.owner = ''; }
   remember(location: PortfolioLocation): void { this.owner = this.key(); this.saved = this.owner ? { ...location } : null; }
-  params(): Record<string, string | number | null> { return { ...(this.read() ?? { search: '', page: 0, pageSize: 25, selected: null }) }; }
+  label(): string { return this.read()?.view === 'progress' ? 'Client progress tracker' : 'Portfolio'; }
+  params(): Record<string, string | number | null> {
+    const location = this.read();
+    if (location?.view === 'progress') return { ...location };
+    return { search: location?.search ?? '', page: location?.page ?? 0, pageSize: location?.pageSize ?? 25,
+      selected: location?.selected ?? null };
+  }
 }

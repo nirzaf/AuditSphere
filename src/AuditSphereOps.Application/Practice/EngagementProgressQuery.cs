@@ -33,7 +33,8 @@ public sealed record EngagementProgressView(
   int NotApplicable, int OptionalApplicable, int OptionalCompleted,
   bool GateOpen, IReadOnlyList<string> Gates, string? Disclosure,
   string? ResponsibleName, string? ResponsibleRole, DateOnly? NextDueDate, string? NextAction, string? NextActionLink,
-  IReadOnlyList<EngagementProgressStepView> Steps, DateTimeOffset EvaluatedAtUtc);
+  IReadOnlyList<EngagementProgressStepView> Steps, DateTimeOffset EvaluatedAtUtc,
+  string? CanonicalStage = null, bool EvaluationComplete = true);
 
 public sealed record EngagementProgressList(IReadOnlyList<EngagementProgressView> Items, int Total, int Page, int PageSize);
 
@@ -293,7 +294,7 @@ public static class EngagementProgressQuery
       var truncated = truncatedEngagements.Contains(engagement.Id);
       var gates = new List<string>();
       if (truncated) gates.Add($"More than {StepLimit} tasks are recorded, so progress cannot be fully evaluated here.");
-      string? stageLabel = null, responsibleRole = null, gateLink = null, disclosure = null;
+      string? stageLabel = null, canonicalStage = null, responsibleRole = null, gateLink = null, disclosure = null;
       int? stageIndex = null;
       var lifecycleBlockerCount = 0;
       var lifecycleIncludesVisibleHolds = false;
@@ -307,7 +308,7 @@ public static class EngagementProgressQuery
           var summary = lifecycle.Value.Summary;
           lifecycleBlockerCount = summary.BlockedReasons.Count;
           lifecycleIncludesVisibleHolds = includesVisibleHolds;
-          stageLabel = summary.StageLabel; stageIndex = summary.StageIndex;
+          stageLabel = summary.StageLabel; stageIndex = summary.StageIndex; canonicalStage = summary.CanonicalStage;
           responsibleRole = summary.ResponsibleRole; gateLink = summary.DeepLink;
           gates.InsertRange(0, summary.BlockedReasons);
           if (summary.StageIndex < 9 && gates.Count == 0) gates.Add($"{summary.StageLabel} must finish before the report is released.");
@@ -449,7 +450,9 @@ public static class EngagementProgressQuery
       var figures = EngagementProgressCalculator.Calculate(facts, gates.Count > 0);
       var next = figures.NextStep;
       var phase = lifecycleRoute && stageIndex is { } index ? DisplayPhase(index)
-        : next is not null ? PhaseLabel(next.Phase) : figures.ApplicableRequired == 0 ? "No task plan adopted" : "Task plan complete";
+        : next is not null ? PhaseLabel(next.Phase)
+        : truncated ? "Task phase unavailable"
+        : figures.ApplicableRequired == 0 ? "No task plan adopted" : "Task plan complete";
       var nextAction = next is not null ? next.OnHold
         ? $"Review the hold with a Manager, Partner or Administrator: {next.Title}" : next.Title : gates.FirstOrDefault();
       string? nextLink = null;
@@ -472,7 +475,7 @@ public static class EngagementProgressQuery
         includeSteps ? figures.Steps.Select(s => new EngagementProgressStepView(s.TaskId, s.Title, s.Phase, s.Ordinal,
           s.Requirement, s.State, s.Condition, s.AssigneeUserId,
           s.AssigneeUserId is { } id ? names.GetValueOrDefault(id) : null, s.DueDate, s.ApplicabilityCondition)).ToList() : [],
-        now);
+        now, canonicalStage, EvaluationComplete: !truncated);
       var restricted = view;
       if (lifecycleBlockerCount > 0)
       {
@@ -482,7 +485,8 @@ public static class EngagementProgressQuery
         restricted = view with
         {
           Gates = restrictedGates,
-          NextAction = next is null ? restrictedGates.FirstOrDefault() : view.NextAction
+          NextAction = next is null ? restrictedGates.FirstOrDefault() : view.NextAction,
+          NextActionLink = next is null ? $"/app/engagements/{engagement.Id:D}" : view.NextActionLink,
         };
       }
       views.Add(new ProgressSnapshot(view, restricted));

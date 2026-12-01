@@ -1,3 +1,4 @@
+import { PortfolioNavigation } from '../portfolio/portfolio-contracts';
 import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, DestroyRef, effect, ElementRef, HostListener, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -193,7 +194,11 @@ const queueViews: { key: QueueView; label: string }[] = [
   imports: [MatButtonModule, RouterLink, NgTemplateOutlet, WorkflowTaskEvidencePanel, WorkflowTaskApplicabilityPanel, WorkflowTaskDependenciesPanel, WorkflowTaskCancellationPanel, ...SHARED],
   template: `
     <audit-page-header title="My work" eyebrow="Engagement tasks"
-      description="Operational tasks across your current client and engagement grants. Task completion never replaces audit review or engagement approval." />
+      description="Operational tasks across your current client and engagement grants. Task completion never replaces audit review or engagement approval.">
+      @if (portfolioNavigation.read()?.view === 'progress') {
+        <a matButton routerLink="/app" [queryParams]="portfolioNavigation.params()">Client progress tracker</a>
+      }
+    </audit-page-header>
     <p id="work-table-scroll-instructions" class="sr-only">When a table region is focused, use the left and right arrow keys to scroll horizontally. Home and End move to the start and end.</p>
     @if (availability.state() === 'loading') { <p role="status">Checking available work.</p> }
     @if (availability.state() === 'unavailable') { <p role="alert">Work availability is temporarily unavailable. <button matButton (click)="availability.refresh()">Retry</button></p> }
@@ -749,6 +754,7 @@ const queueViews: { key: QueueView; label: string }[] = [
   styleUrl: './work-queue.scss',
 })
 export class WorkflowWorkQueue {
+  readonly portfolioNavigation = inject(PortfolioNavigation);
   private readonly api = inject(Api);
   private readonly session = inject(SessionService);
   readonly availability = inject(WorkspaceAvailability);
