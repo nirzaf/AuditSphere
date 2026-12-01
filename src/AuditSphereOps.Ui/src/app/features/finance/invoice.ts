@@ -75,7 +75,7 @@ type PendingBillingCommand = { requestId: string; url: string; body: Record<stri
     <audit-state [loading]="invoice.loading()" [error]="invoice.error()" label="invoice" />
     @if (invoice.data(); as i) {
       @if (i.accessMode === 'READ_ONLY') { <p role="status">Read-only — Administrator oversight. Receipt, credit, terms and invoice operations require their own finance authority.</p> }
-      <p role="status" class="amount-strip">{{ i.currency ?? 'Billing account currency' }} · Invoice total {{ i.total | money }} · credited {{ i.credited | money }} · allocated {{ i.allocated | money }} · balance outstanding {{ i.outstanding | money }}</p>
+      <p role="status" class="amount-strip">{{ i.currency ?? 'Billing account currency' }} · Invoice total {{ i.total | money: 'exact' }} · credited {{ i.credited | money: 'exact' }} · allocated {{ i.allocated | money: 'exact' }} · balance outstanding {{ i.outstanding | money: 'exact' }}</p>
       <nav class="invoice-sections" aria-label="Invoice sections">
         @for (section of sections(i.canAct); track section.id) {
           <button matButton type="button" (click)="jump(section.id)">{{ section.label }}</button>
@@ -86,13 +86,13 @@ type PendingBillingCommand = { requestId: string; url: string; body: Record<stri
         @if (i.status === 'SENT') { <p class="hint" data-testid="invoice-sent-untracked">Marked as sent by staff. AuditSphere did not dispatch this invoice and holds no delivery or read evidence.</p> }
         <h2 id="invoice-heading" class="invoice-number" tabindex="-1">{{ i.invoiceNumber }}</h2>
         <button matButton="outlined" (click)="refresh()" [disabled]="busy()">Refresh invoice</button>
-        <dl class="facts"><dt>Invoice ID</dt><dd><code>{{ i.id }}</code></dd><dt>Currency</dt><dd>{{ i.currency ?? 'Default' }}</dd><dt>Subtotal</dt><dd>{{ i.subtotal | money }}</dd>
-          <dt>Tax</dt><dd>{{ i.tax | money }}</dd><dt>Total amount</dt><dd><strong>{{ i.total | money }}</strong></dd><dt>Balance outstanding</dt><dd><strong>{{ i.outstanding | money }}</strong></dd>
-          <dt>Created</dt><dd>{{ i.createdAt.slice(0, 16).replace('T', ' ') }} UTC</dd>@if (i.postedAt) { <dt>Posted</dt><dd>{{ i.postedAt.slice(0, 16).replace('T', ' ') }} UTC</dd> }</dl>
+        <dl class="facts"><dt>Invoice ID</dt><dd><code>{{ i.id }}</code></dd><dt>Currency</dt><dd>{{ i.currency ?? 'Default' }}</dd><dt>Subtotal</dt><dd>{{ i.subtotal | money: 'exact' }}</dd>
+          <dt>Tax</dt><dd>{{ i.tax | money: 'exact' }}</dd><dt>Total amount</dt><dd><strong>{{ i.total | money: 'exact' }}</strong></dd><dt>Balance outstanding</dt><dd><strong>{{ i.outstanding | money: 'exact' }}</strong></dd>
+          <dt>Created</dt><dd><time [attr.datetime]="i.createdAt" [attr.title]="i.createdAt">{{ i.createdAt | utcTime }}</time></dd>@if (i.postedAt) { <dt>Posted</dt><dd><time [attr.datetime]="i.postedAt" [attr.title]="i.postedAt">{{ i.postedAt | utcTime }}</time></dd> }</dl>
       </section>
       <section class="panel" aria-labelledby="lines-heading">
         <h2 id="lines-heading" tabindex="-1">Invoice line items</h2>
-        <div class="table-scroll"><table><caption class="sr-only">Invoice lines</caption>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable invoice line items"><table><caption class="sr-only">Invoice lines</caption>
           <thead><tr><th scope="col">Description</th><th scope="col" class="number">Quantity</th><th scope="col" class="number">Unit price</th><th scope="col" class="number">Total</th></tr></thead>
           <tbody>@for (l of i.lines; track $index) { <tr><td><span>{{ l.description }}</span>
             @if (l.source; as source) {
@@ -102,32 +102,32 @@ type PendingBillingCommand = { requestId: string; url: string; body: Record<stri
                 @if (source.feeAgreementId) { <a [routerLink]="['/app/finance/fee-agreements', source.feeAgreementId]">Open exact fee settlement</a> }
               </details>
             } @else { <small>Source detail was not supplied by this server.</small> }
-          </td><td class="number">{{ l.quantity | money }}</td><td class="number">{{ l.unitPrice | money }}</td><td class="number">{{ l.lineTotal | money }}</td></tr> }
+          </td><td class="number">{{ l.quantity | money: 'exact' }}</td><td class="number">{{ l.unitPrice | money: 'exact' }}</td><td class="number">{{ l.lineTotal | money: 'exact' }}</td></tr> }
           @empty { <tr><td colspan="4">No line items recorded on this invoice.</td></tr> }</tbody>
-          <tfoot><tr><td colspan="3" class="number">Total</td><td class="number">{{ linesTotal(i.lines) | money }}</td></tr></tfoot></table></div>
+          <tfoot><tr><td colspan="3" class="number">Total</td><td class="number">{{ linesTotal(i.lines) | money: 'exact' }}</td></tr></tfoot></table></div>
       </section>
       <section class="panel" aria-labelledby="receipts-heading">
         <h2 id="receipts-heading" tabindex="-1">Payments and receipt allocations</h2>
-        <div class="table-scroll"><table><caption class="sr-only">Recent receipts for this client billing account</caption><thead><tr>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable recent receipts"><table><caption class="sr-only">Recent receipts for this client billing account</caption><thead><tr>
           <th scope="col">Transaction reference</th><th scope="col">Received</th><th scope="col">Currency</th><th scope="col" class="number">Receipt amount</th><th scope="col" class="number">Allocated</th><th scope="col" class="number">Available</th>
         </tr></thead><tbody>
-          @for (r of receiptHistory(); track r.id) { <tr><td>{{ r.reference }}</td><td>{{ r.receivedAt.slice(0, 16).replace('T', ' ') }} UTC</td><td>{{ r.currency }}</td><td class="number">{{ r.amount | money }}</td><td class="number">{{ r.allocated | money }}</td><td class="number">{{ r.remaining | money }}</td></tr> }
+          @for (r of receiptHistory(); track r.id) { <tr><td>{{ r.reference }}</td><td><time [attr.datetime]="r.receivedAt" [attr.title]="r.receivedAt">{{ r.receivedAt | utcTime }}</time></td><td>{{ r.currency }}</td><td class="number">{{ r.amount | money: 'exact' }}</td><td class="number">{{ r.allocated | money: 'exact' }}</td><td class="number">{{ r.remaining | money: 'exact' }}</td></tr> }
           @empty { <tr><td colspan="6">No receipts are recorded for this client billing account.</td></tr> }
         </tbody></table></div>
         @if (receiptHistoryHaveMore()) { <button matButton="outlined" (click)="loadOlderReceipts()" [disabled]="receiptHistoryBusy() || busy() || uncertain()">{{ receiptHistoryBusy() ? 'Loading older receipts…' : 'Load older receipts' }}</button> }
         @if (receiptHistoryMessage()) { <p role="alert">{{ receiptHistoryMessage() }}</p> }
         <h3>Invoice allocation history</h3>
         <p>An approved reversal unapplies part of a receipt allocation and makes that amount available for reallocation. The report uses the independent review date; pending or rejected requests do not change balances.</p>
-        <div class="table-scroll"><table><caption class="sr-only">Receipt allocations and independently reviewed reversals for this invoice</caption>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable invoice allocations"><table><caption class="sr-only">Receipt allocations and independently reviewed reversals for this invoice</caption>
           <thead><tr><th scope="col">Receipt reference</th><th scope="col">Allocated</th><th scope="col" class="number">Original amount</th><th scope="col" class="number">Applied after reversals</th><th scope="col" class="number">Reversed</th><th scope="col">Reversal history and action</th></tr></thead>
           <tbody>@for (a of allocationPage(i.allocations); track a.id) { <tr>
             <th scope="row">{{ a.receiptReference }}<small>Receipt ID <code>{{ a.receiptId }}</code></small><small>{{ a.createdAt.slice(0, 10) }} · {{ a.currency }}</small></th>
-            <td>{{ a.createdAt.slice(0, 16).replace('T', ' ') }} UTC</td><td class="number">{{ a.amount | money }} {{ a.currency }}</td>
-            <td class="number">{{ a.appliedAfterReversals | money }} {{ a.currency }}</td><td class="number">{{ a.reversed | money }} {{ a.currency }}</td>
+            <td><time [attr.datetime]="a.createdAt" [attr.title]="a.createdAt">{{ a.createdAt | utcTime }}</time></td><td class="number">{{ a.amount | money: 'exact' }} {{ a.currency }}</td>
+            <td class="number">{{ a.appliedAfterReversals | money: 'exact' }} {{ a.currency }}</td><td class="number">{{ a.reversed | money: 'exact' }} {{ a.currency }}</td>
             <td>
               @for (r of a.reversals; track r.id) {
                 <div class="reversal-history"><strong>Revision {{ r.revision }} · <audit-status [value]="r.status" /></strong>
-                  <span>{{ r.amount | money }} {{ a.currency }} · {{ r.reason }} · evidence {{ r.reference }}</span>
+                  <span>{{ r.amount | money: 'exact' }} {{ a.currency }} · {{ r.reason }} · evidence {{ r.reference }}</span>
                   <small>{{ r.reviewReason ?? 'Awaiting independent review' }}@if (r.reviewedAt) { · reviewed {{ r.reviewedAt.slice(0, 10) }} }</small>
                   @if (a.canReviewReversal && r.status === 'PENDING_REVIEW') {
                     <div class="actions"><button matButton="filled" (click)="reviewAllocationReversal(r.id, true)" [disabled]="busy() || uncertain() || reversalReviewForm.invalid">Approve reversal</button>
@@ -136,12 +136,12 @@ type PendingBillingCommand = { requestId: string; url: string; body: Record<stri
                 </div>
               } @empty { <span>No reversals recorded.</span> }
               @if (a.canRequestReversal && +a.remainingToReverse > 0) {
-                <button matButton="outlined" (click)="prepareReversal(a)" [disabled]="busy() || uncertain()">Request reversal (up to {{ a.remainingToReverse | money }} {{ a.currency }})</button>
+                <button matButton="outlined" (click)="prepareReversal(a)" [disabled]="busy() || uncertain()">Request reversal (up to {{ a.remainingToReverse | money: 'exact' }} {{ a.currency }})</button>
               }
             </td>
           </tr> } @empty { <tr><td colspan="6">No receipt allocations have been applied to this invoice.</td></tr> }</tbody>
         </table></div>
-        <p role="status">{{ i.allocations.length }} allocations · original total {{ allocationsTotal(i.allocations) | money }} {{ i.currency ?? '' }}</p>
+        <p role="status">{{ i.allocations.length }} allocations · original total {{ allocationsTotal(i.allocations) | money: 'exact' }} {{ i.currency ?? '' }}</p>
         <nav aria-label="Allocation pages" class="actions">
           <button matButton="outlined" type="button" (click)="previousAllocationPage()" [disabled]="allocationPageIndex() === 0">Previous allocations</button>
           <span>Page {{ allocationPageIndex() + 1 }} of {{ allocationPages(i.allocations.length) }}</span>
@@ -203,7 +203,7 @@ type PendingBillingCommand = { requestId: string; url: string; body: Record<stri
                 <label for="allocation-receipt">Receipt and available balance</label>
                 <select id="allocation-receipt" formControlName="receiptId" (change)="selectReceipt($event)">
                   <option value="">Select a receipt</option>
-                  @for (r of receiptsWithBalance(); track r.id) { <option [value]="r.id">{{ r.reference }} — {{ r.remaining | money }} {{ r.currency }} available</option> }
+                  @for (r of receiptsWithBalance(); track r.id) { <option [value]="r.id">{{ r.reference }} — {{ r.remaining | money: 'exact' }} {{ r.currency }} available</option> }
                 </select>
                 <label for="allocation-amount">Amount to allocate ({{ i.currency ?? 'billing currency' }})</label>
                 <input id="allocation-amount" inputmode="decimal" autocomplete="off" formControlName="amount" />
@@ -220,7 +220,7 @@ type PendingBillingCommand = { requestId: string; url: string; body: Record<stri
       <section class="panel" aria-labelledby="payment-terms-heading">
         <h2 id="payment-terms-heading" tabindex="-1">Contractual payment terms</h2>
         <p>Due dates are recorded from contractual evidence and take effect only after an independent FinanceReviewer approves the revision. Invoices with no approved terms stay visibly undated; a pending or rejected change does not replace an earlier approved date.</p>
-        <div class="table-scroll"><table><caption class="sr-only">Reviewed payment terms revision history</caption>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable payment terms history"><table><caption class="sr-only">Reviewed payment terms revision history</caption>
           <thead><tr><th scope="col">Revision</th><th scope="col">Due date</th><th scope="col">Basis and terms</th><th scope="col">Evidence reference</th><th scope="col">State</th><th scope="col">Review decision</th></tr></thead>
           <tbody>@for (t of i.paymentTerms; track t.id) { <tr><th scope="row">{{ t.revision }}</th><td>{{ t.dueDate }}</td><td>{{ t.basis }} · {{ t.termsDescription }}</td><td>{{ t.evidenceReference }}</td>
             <td><audit-status [value]="t.status" /></td><td>{{ t.reviewReason ?? 'Awaiting independent review' }}@if (t.reviewedAt) { · {{ t.reviewedAt.slice(0, 10) }} }</td></tr> }
@@ -261,8 +261,8 @@ type PendingBillingCommand = { requestId: string; url: string; body: Record<stri
       </section>
       <section class="panel" aria-labelledby="credits-heading">
         <h2 id="credits-heading" tabindex="-1">Credit notes</h2>
-        <div class="table-scroll"><table><caption class="sr-only">Issued credit notes for this invoice</caption><thead><tr><th scope="col">Note number</th><th scope="col">Issued</th><th scope="col">Reason</th><th scope="col" class="number">Amount</th></tr></thead>
-          <tbody>@for (c of creditHistory(); track c.id) { <tr><td>{{ c.noteNumber }}</td><td>{{ c.createdAt.slice(0, 16).replace('T', ' ') }} UTC</td><td>{{ c.reason }}</td><td class="number">{{ c.amount | money }} {{ c.currency }}</td></tr> }
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable issued credit notes"><table><caption class="sr-only">Issued credit notes for this invoice</caption><thead><tr><th scope="col">Note number</th><th scope="col">Issued</th><th scope="col">Reason</th><th scope="col" class="number">Amount</th></tr></thead>
+          <tbody>@for (c of creditHistory(); track c.id) { <tr><td>{{ c.noteNumber }}</td><td><time [attr.datetime]="c.createdAt" [attr.title]="c.createdAt">{{ c.createdAt | utcTime }}</time></td><td>{{ c.reason }}</td><td class="number">{{ c.amount | money: 'exact' }} {{ c.currency }}</td></tr> }
           @empty { <tr><td colspan="4">No credit notes have been issued for this invoice.</td></tr> }</tbody></table></div>
         @if (creditHistoryHaveMore()) { <button matButton="outlined" (click)="loadOlderCreditNotes()" [disabled]="creditHistoryBusy() || busy() || uncertain()">{{ creditHistoryBusy() ? 'Loading older credit notes…' : 'Load older credit notes' }}</button> }
         @if (creditHistoryMessage()) { <p role="alert">{{ creditHistoryMessage() }}</p> }
