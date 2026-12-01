@@ -125,11 +125,12 @@ public sealed class AngularCommercialJourneyTests
     Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"));
     await page.GetByRole(AriaRole.Button, new() { Name = $"Qualify {leadName}", Exact = true }).PressAsync("Enter");
     var confirmation = page.GetByRole(AriaRole.Alert);
-    await Assertions.Expect(confirmation.GetByRole(AriaRole.Heading, new() { Name = $"Qualify {leadName}?", Exact = true })).ToBeVisibleAsync();
+    var confirmationHeading = confirmation.GetByRole(AriaRole.Heading, new() { Name = $"Qualify {leadName}?", Exact = true });
+    await Assertions.Expect(confirmationHeading).ToBeFocusedAsync();
     await Assertions.Expect(confirmation.GetByText($"Record ID: {leadId:D}", new() { Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(confirmation.GetByText("This does not grant professional acceptance or client access.", new() { Exact = true })).ToBeVisibleAsync();
     var qualify = page.GetByRole(AriaRole.Button, new() { Name = $"Qualify {leadName}", Exact = true });
-    await qualify.PressAsync("Tab");
+    await confirmationHeading.PressAsync("Tab");
     var confirmQualification = confirmation.GetByRole(AriaRole.Button, new() { Name = "Confirm qualification", Exact = true });
     await Assertions.Expect(confirmQualification).ToBeFocusedAsync();
     await confirmQualification.PressAsync("Tab");
@@ -142,9 +143,8 @@ public sealed class AngularCommercialJourneyTests
       Assert.Equal(CrmStates.LeadNew, (await db.Leads.SingleAsync(x => x.Id == leadId)).Status);
 
     await page.GetByRole(AriaRole.Button, new() { Name = $"Qualify {leadName}", Exact = true }).PressAsync("Enter");
-    confirmation = page.GetByRole(AriaRole.Alert);
-    await Assertions.Expect(confirmation.GetByRole(AriaRole.Heading, new() { Name = $"Qualify {leadName}?", Exact = true })).ToBeVisibleAsync();
-    await qualify.PressAsync("Tab");
+    await Assertions.Expect(confirmationHeading).ToBeFocusedAsync();
+    await confirmationHeading.PressAsync("Tab");
     await Assertions.Expect(confirmation.GetByRole(AriaRole.Button, new() { Name = "Confirm qualification", Exact = true })).ToBeFocusedAsync();
     await confirmation.GetByRole(AriaRole.Button, new() { Name = "Confirm qualification", Exact = true }).PressAsync("Enter");
     await Assertions.Expect(page.GetByRole(AriaRole.Status).GetByText("Commercial change recorded.", new() { Exact = true })).ToBeVisibleAsync();
