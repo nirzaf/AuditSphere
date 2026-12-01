@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { decodeProposal, ProposalDetail, proposalFeePlaces, proposalSection } from './proposal';
+import { decodeProposal, ProposalDetail, proposalSection } from './proposal';
 import { signal } from '@angular/core';
-import { money } from '../../core/decode';
+import { MoneyPipe } from '../../core/ui';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -244,7 +244,7 @@ describe('proposal workspace presentation', () => {
       ['0', '0.00'],
     ];
     for (const [fee, display] of fees) {
-      expect(money(fee, proposalFeePlaces(fee))).toBe(display);
+      expect(new MoneyPipe().transform(fee, 'exact')).toBe(display);
     }
   });
 });

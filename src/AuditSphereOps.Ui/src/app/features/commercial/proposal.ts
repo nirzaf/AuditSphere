@@ -22,12 +22,6 @@ export function proposalSection(value: string | null): ProposalSection {
   return proposalSections.find(section => section.toLowerCase() === value) ?? 'Overview';
 }
 
-/** Display minor units where possible without rounding away material precision. */
-export function proposalFeePlaces(value: string): number {
-  const fraction = value.split('.')[1]?.replace(/0+$/, '') ?? '';
-  return Math.max(2, fraction.length);
-}
-
 interface History {
   id: string;
   revision: string;
@@ -272,7 +266,7 @@ export function isResponseChannel(value: string): boolean {
         <div class="proposal-overview">
           <article class="proposal-card">
             <h2 tabindex="-1">Proposal summary</h2>
-            <p class="proposal-fee">{{ proposal.currency }} {{ proposal.fee | money:feePlaces(proposal.fee) }}</p>
+            <p class="proposal-fee">{{ proposal.currency }} {{ proposal.fee | money:'exact' }}</p>
             <dl class="proposal-facts">
               <div><dt>Reporting period</dt><dd>{{ proposal.periodStart }} to {{ proposal.periodEnd }}</dd></div>
               <div><dt>Service</dt><dd>{{ proposal.serviceRoute | codeLabel }} · {{ proposal.serviceProfile }}</dd></div>
@@ -853,7 +847,7 @@ export function isResponseChannel(value: string): boolean {
                               [queryParams]="{ section: 'history' }">Revision {{ version.revision }}</a> }
                   </th>
                   <td><audit-status [value]="version.status" /></td>
-                  <td>{{ version.currency }} {{ version.fee | money:feePlaces(version.fee) }}</td>
+                  <td>{{ version.currency }} {{ version.fee | money:'exact' }}</td>
                   <td><time [attr.datetime]="version.createdAt">{{ version.createdAt | utcTime }}</time></td>
                   <td>{{ version.sentAt | utcTime }}</td>
                   <td>{{ version.responseAt | utcTime }}</td>
@@ -877,7 +871,6 @@ export class ProposalDetail {
   private readonly http = inject(HttpClient);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  readonly feePlaces = proposalFeePlaces;
   readonly sections = proposalSections;
   readonly activeSection = signal<ProposalSection>('Overview');
   readonly opened = signal<ReadonlySet<string>>(new Set());
