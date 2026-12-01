@@ -985,6 +985,19 @@ app-root {
     border-bottom: 1px solid var(--as-shell-border, #475569);
     &:focus-visible,
     :focus-visible { outline-color: #fff; }
+    audit-global-search mat-form-field {
+      @include mat.form-field-overrides(
+        (
+          outlined-caret-color: var(--as-shell-text),
+          outlined-input-text-color: var(--as-shell-text),
+          outlined-label-text-color: var(--as-shell-muted),
+          outlined-hover-label-text-color: var(--as-shell-text),
+          outlined-focus-label-text-color: var(--as-shell-text),
+          outlined-hover-outline-color: var(--as-shell-muted),
+          outlined-focus-outline-color: var(--as-shell-text),
+        )
+      );
+    }
     > strong {
       flex: none;
       display: inline-flex;
