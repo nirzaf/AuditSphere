@@ -1,4 +1,4 @@
-import { CodeLabelPipe, MoneyPipe, StatusChip } from '../../core/ui';
+import { CodeLabelPipe, MoneyPipe, StatusChip, UtcTimePipe } from '../../core/ui';
 import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -219,6 +219,7 @@ export function isResponseChannel(value: string): boolean {
     CodeLabelPipe,
     MoneyPipe,
     StatusChip,
+    UtcTimePipe,
     FeeAgreement,
     CommercialDocuments,
     Quotation,
@@ -394,14 +395,29 @@ export function isResponseChannel(value: string): boolean {
         @if (proposal.dispatchState) {
           <dt>Email dispatch</dt>
           <dd>
-            {{
-              proposal.dispatchState +
-                (proposal.dispatchedAt
-                  ? ' · provider receipt ' + proposal.dispatchedAt
-                  : ' · no delivery confirmation recorded') +
-                ' → ' +
-                (proposal.dispatchRecipient ?? 'recipient not recorded')
-            }}
+            @switch (proposal.dispatchState) {
+              @case ('QUEUED') {
+                Email queued for {{ proposal.dispatchRecipient ?? 'the recorded recipient' }}; awaiting the isolated mail worker.
+              }
+              @case ('DISPATCHED') {
+                The send to {{ proposal.dispatchRecipient ?? 'the recorded recipient' }} is in flight with the isolated mail worker.
+              }
+              @case ('PROVIDER_ACCEPTED') {
+                The mail provider accepted the send to {{ proposal.dispatchRecipient ?? 'the recorded recipient' }}
+                @if (proposal.dispatchedAt) { at {{ proposal.dispatchedAt | utcTime }} }. Delivery confirmation is separate evidence.
+              }
+              @case ('DELIVERED') {
+                Delivery is recorded for {{ proposal.dispatchRecipient ?? 'the recorded recipient' }}
+                @if (proposal.dispatchedAt) { at {{ proposal.dispatchedAt | utcTime }} }.
+              }
+              @case ('REJECTED') {
+                The mail provider refused the send to {{ proposal.dispatchRecipient ?? 'the recorded recipient' }}. Reconcile the dispatch before relying on receipt.
+              }
+              @case ('UNKNOWN') {
+                The send outcome is unknown. Reconcile the original mail operation.
+              }
+              @default { Recorded dispatch state: {{ proposal.dispatchState | codeLabel }}. }
+            }
           </dd>
         }
         @if (proposal.sentOfferSha256) {
@@ -510,7 +526,7 @@ export function isResponseChannel(value: string): boolean {
       }
       @if (proposal.status === 'INTERNAL_REVIEW') {
         <button matButton [disabled]="!reviewed || busy() || uncertain() || revisionOpen() || loading() || dispatchBasisPending() || !proposal.dispatchPreview.canQueue" (click)="action('sent')">
-          Mark as sent
+          Queue offer for sending
         </button>
       }
       @if (proposal.dispatchState) {
@@ -796,6 +812,7 @@ export function isResponseChannel(value: string): boolean {
       <section id="proposal-revisions-heading" class="proposal-card" aria-labelledby="proposal-select-History" [hidden]="activeSection() !== 'History'">
       <h2>Recorded revisions</h2>
       @if (!proposal.versions.length) { <p>Recorded proposal revisions will appear here as they are saved.</p> }
+      @if (proposal.versions.length > 1 || (proposal.versions.length === 1 && proposal.versions[0].id !== proposal.id)) {
       <label>Compare recorded revision
         <select aria-label="Compare recorded revision" [value]="comparisonRevisionId()"
           (change)="compareRevision($any($event.target).value)" [disabled]="loading()">
@@ -805,6 +822,9 @@ export function isResponseChannel(value: string): boolean {
           }
         </select>
       </label>
+      } @else {
+        <p>No other recorded revision is available to compare.</p>
+      }
       @if (comparisonLoading()) { <p role="status">Loading the selected authorized revision…</p> }
       @if (comparisonMessage()) { <p role="status">{{ comparisonMessage() }}</p> }
       @if (comparison(); as compared) {
@@ -818,18 +838,31 @@ export function isResponseChannel(value: string): boolean {
           }</tbody>
         </table></div>
       }
-      <ul>
-        @for (version of proposal.versions; track version.id) {
-          <li>
-            <a [routerLink]="['/app/practice/proposals', version.id]"
-              >Revision {{ version.revision }}</a
-            >
-            · {{ version.status }} · {{ version.fee }} {{ version.currency }} · created
-            {{ version.createdAt }} · sent {{ version.sentAt ?? '—' }} · response
-            {{ version.responseAt ?? '—' }}
-          </li>
-        }
-      </ul>
+      @if (proposal.versions.length > 0) {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Recorded proposal revisions">
+          <table>
+            <caption>Proposal revision history</caption>
+            <thead><tr><th scope="col">Revision</th><th scope="col">State</th><th scope="col">Fee</th>
+              <th scope="col">Created</th><th scope="col">Sent</th><th scope="col">Responded</th></tr></thead>
+            <tbody>
+              @for (version of proposal.versions; track version.id) {
+                <tr>
+                  <th scope="row">
+                    @if (version.id === proposal.id) { Revision {{ version.revision }} · Current view }
+                    @else { <a [routerLink]="['/app/practice/proposals', version.id]"
+                              [queryParams]="{ section: 'history' }">Revision {{ version.revision }}</a> }
+                  </th>
+                  <td><audit-status [value]="version.status" /></td>
+                  <td>{{ version.currency }} {{ version.fee | money:feePlaces(version.fee) }}</td>
+                  <td><time [attr.datetime]="version.createdAt">{{ version.createdAt | utcTime }}</time></td>
+                  <td>{{ version.sentAt | utcTime }}</td>
+                  <td>{{ version.responseAt | utcTime }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
       </section>
     }
     @if (uncertain() && !revisionCreatePending()) {

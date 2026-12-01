@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -269,9 +270,17 @@ export function decodeQuotation(value: unknown): Workspace {
 }
 @Component({
   selector: 'audit-quotation',
-  imports: [FormsModule, MatButtonModule, MatProgressBarModule],
+  imports: [FormsModule, MatButtonModule, MatProgressBarModule, NgTemplateOutlet],
   styles: `
-    fieldset { min-inline-size: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+    fieldset { min-inline-size: 0; margin-block: 1rem; }
+    .quote-line, .quote-factors { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: .75rem; }
+    .quote-line + .quote-line { margin-block-start: .75rem; }
+    .quote-factors { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+    .quote-terms, .quote-calculate { margin-block: .75rem; }
+    .quote-total, .quote-version { padding: 1rem; border: 1px solid var(--as-line); border-radius: var(--as-radius-md); margin-block: .75rem; }
+    .quote-total h3, .quote-version h4 { margin-top: 0; }
+    summary { cursor: pointer; overflow-wrap: anywhere; }
+    @media (max-width: 42rem) { .quote-line { grid-template-columns: minmax(0, 1fr); } }
     label { display: grid; gap: .375rem; min-width: 0; }
     select, input, textarea { max-width: 100%; }
     code, p, li { overflow-wrap: anywhere; }
@@ -303,12 +312,13 @@ export function decodeQuotation(value: unknown): Workspace {
       @if (data(); as w) {
         @if (w.editable) {
           @if (!w.rates.length) {
-            <p>No approved rates in {{ w.currency }}. Approve rate cards before quoting.</p>
+            <p>No approved rates in {{ w.currency }}. Ask a rate-card approver to make current rates available, then refresh this quotation.</p>
           } @else {
             <form (ngSubmit)="preview()">
               <fieldset [disabled]="busy()">
                 <legend>Hours at approved rates</legend>
                 @for (line of lines; track $index; let i = $index) {
+                  <div class="quote-line" role="group" [attr.aria-label]="'Quotation line ' + (i + 1)">
                   <label
                     >Role and activity {{ i + 1
                     }}<select
@@ -340,10 +350,15 @@ export function decodeQuotation(value: unknown): Workspace {
                   >
                     Remove line {{ i + 1 }}
                   </button>
+                  </div>
                 }
                 <button matButton type="button" [disabled]="lines.length >= 100" (click)="add()">
                   Add line
                 </button>
+              </fieldset>
+              <fieldset [disabled]="busy()">
+                <legend>Pricing adjustments and terms</legend>
+                <div class="quote-factors">
                 <label
                   >Complexity factor (0.5–3)<input
                     name="complexity"
@@ -365,7 +380,8 @@ export function decodeQuotation(value: unknown): Workspace {
                     inputmode="decimal"
                     (ngModelChange)="invalidatePreview()"
                 /></label>
-                <label
+                </div>
+                <label class="quote-terms"
                   ><input
                     type="checkbox"
                     name="nonStandard"
@@ -383,10 +399,12 @@ export function decodeQuotation(value: unknown): Workspace {
                     ></textarea>
                   </label>
                 }
-                <button matButton type="submit">Calculate preview</button>
               </fieldset>
+              <button class="quote-calculate" matButton type="submit">Calculate preview</button>
             </form>
             @if (previewAmounts(); as a) {
+              <section class="quote-total" aria-label="Server-calculated totals">
+              <h3>Server-calculated totals</h3>
               <p role="status">
                 Server preview: {{ a.fee }} {{ w.currency }}. Base {{ a.baseAmount }} · complexity
                 {{ a.complexityAmount }} · risk {{ a.riskPremiumAmount }} · discount
@@ -399,6 +417,7 @@ export function decodeQuotation(value: unknown): Workspace {
               <button matButton [disabled]="!reviewed || busy() || uncertain()" (click)="save()">
                 Save quotation version
               </button>
+              </section>
             }
           }
         } @else {
@@ -426,15 +445,31 @@ export function decodeQuotation(value: unknown): Workspace {
             I reviewed the persisted outcome
           </button>
         }
-        <h3>Latest 100 quotation versions</h3>
-        @for (v of w.versions; track v.id) {
-          <section>
+        <h3>Quotation versions</h3>
+        @for (v of w.versions; track v.id; let latest = $first) {
+          @if (latest) {
+          <section class="quote-version" aria-label="Current quotation version">
             <h4>
               Revision {{ v.revision }} · {{ v.status }} · {{ v.amounts.fee }} {{ w.currency }}
               @if (v.validUntil) {
                 <span> · valid until {{ v.validUntil.slice(0, 16).replace('T', ' ') }} UTC</span>
               }
             </h4>
+            <ng-container [ngTemplateOutlet]="versionDetail" [ngTemplateOutletContext]="{ $implicit: v }" />
+          </section>
+          } @else {
+            <details class="quote-version">
+              <summary>Revision {{ v.revision }} · {{ v.status }} · {{ v.amounts.fee }} {{ w.currency }}
+                @if (v.expired) { · Expired }
+                @if (v.status === 'APPROVED' && !v.approvalsStand) { · Approval revoked }
+              </summary>
+              <ng-container [ngTemplateOutlet]="versionDetail" [ngTemplateOutletContext]="{ $implicit: v }" />
+            </details>
+          }
+        } @empty {
+          <p>No calculated quotations yet.</p>
+        }
+        <ng-template #versionDetail let-v>
             @if (v.status === 'APPROVED' && !v.approvalsStand) {
               <p role="alert">
                 A required approval was revoked. This revision cannot be dispatched or accepted
@@ -447,7 +482,7 @@ export function decodeQuotation(value: unknown): Workspace {
                 revise the proposal to issue a fresh quotation.
               </p>
             }
-            <div class="table-scroll">
+            <div class="table-scroll" role="region" [attr.aria-label]="'Rate breakdown for quotation revision ' + v.revision" tabindex="0">
               <table>
                 <caption>
                   Revision
@@ -553,10 +588,7 @@ export function decodeQuotation(value: unknown): Workspace {
                 }}
               </button>
             }
-          </section>
-        } @empty {
-          <p>No calculated quotations yet.</p>
-        }
+        </ng-template>
       }
       <p role="status">{{ message() }}</p>
     </section>

@@ -123,9 +123,9 @@ public sealed class AngularProposalWorkflowJourneyTests
     var assent = page.GetByLabel(
       "I reviewed this revision and confirm the selected commercial action.", new() { Exact = true });
     await assent.CheckAsync();
-    await page.GetByRole(AriaRole.Button, new() { Name = "Mark as sent", Exact = true }).ClickAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Queue offer for sending", Exact = true }).ClickAsync();
     await Assertions.Expect(page.Locator(".proposal-state[data-status=SENT]").GetByText("Revision 1", new() { Exact = true })).ToBeVisibleAsync();
-    await Assertions.Expect(page.GetByText(
+    await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "Workflow", Exact = true }).GetByText(
       "Email queued for lifecycle@example.test; awaiting the isolated mail worker.", new() { Exact = true })).ToBeVisibleAsync();
 
     (int stage3Status, string stage3Body) lifecycleReadback;
@@ -296,11 +296,11 @@ public sealed class AngularProposalWorkflowJourneyTests
       new() { Exact = true })).ToBeVisibleAsync();
 
     await assent.CheckAsync();
-    await page.GetByRole(AriaRole.Button, new() { Name = "Mark as sent", Exact = true }).ClickAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Queue offer for sending", Exact = true }).ClickAsync();
     await Assertions.Expect(page.Locator(".proposal-state[data-status=SENT]").GetByText("Revision 1", new() { Exact = true })).ToBeVisibleAsync();
     // The dispatch evidence is visible before any response is recorded: one queued email bound to the offer.
     await Assertions.Expect(page.GetByText("Offer dispatch", new() { Exact = true })).ToBeVisibleAsync();
-    await Assertions.Expect(page.GetByText("Email queued for workflow@example.test; awaiting the isolated mail worker.",
+    await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "Workflow", Exact = true }).GetByText("Email queued for workflow@example.test; awaiting the isolated mail worker.",
       new() { Exact = true })).ToBeVisibleAsync();
 
     const string declineReason = "The client declined the synthetic proposal.";

@@ -1,3 +1,4 @@
+import { CodeLabelPipe, UtcTimePipe } from '../../core/ui';
 import {
   afterNextRender,
   Component,
@@ -102,7 +103,7 @@ export function decodeDocuments(value: unknown): Workspace {
 }
 @Component({
   selector: 'audit-commercial-documents',
-  imports: [FormsModule, MatButtonModule, MatProgressBarModule],
+  imports: [CodeLabelPipe, FormsModule, MatButtonModule, MatProgressBarModule, UtcTimePipe],
   host: {
     '(document:pointerdown)': 'recordFocusInteraction()',
     '(document:keydown)': 'recordFocusInteraction()',
@@ -116,6 +117,7 @@ export function decodeDocuments(value: unknown): Workspace {
     .document-tender label { display: grid; gap: .375rem; margin-block: .75rem; }
     textarea { width: 100%; min-width: 0; }
     code, a, p, li { overflow-wrap: anywhere; }
+    summary { cursor: pointer; }
   `,
   template: `
     <section aria-labelledby="commercial-documents-heading">
@@ -145,24 +147,28 @@ export function decodeDocuments(value: unknown): Workspace {
         Recover document tab draft
       </button>
       @if (data(); as w) {
-        <p>
-          Reviewed quotation: <code>{{ w.quotationId ?? 'Not configured' }}</code
-          >. Firm profile {{ w.profileVersion ?? 'Not configured' }} · {{ w.firmName }}
-        </p>
-        <p>
-          One immutable artifact is retained for each document kind and quotation version. An
-          existing artifact keeps its original profile and template identity; revise and approve a
-          new quotation to reissue. Visual signatures and seals do not constitute electronic
-          signature provider acceptance.
-        </p>
+        <details>
+          <summary>Generation basis and retained artifacts</summary>
+          <p>Reviewed quotation <code>{{ w.quotationId ?? 'Not configured' }}</code>.
+            Firm profile {{ w.profileVersion ?? 'Not configured' }} · {{ w.firmName }}</p>
+          <p>Each artifact keeps its original quotation, firm profile and template identity. Revise and
+            approve a new quotation to reissue. Visual signatures and seals do not establish electronic-signature provider acceptance.</p>
+        </details>
         <label
           ><input type="checkbox" [(ngModel)]="reviewed" [disabled]="busy() || basisNeedsReview()" />I reviewed this
           quotation, firm profile and document action.</label
         >
+        @if (w.commonBlockers.length) {
+          <section aria-label="Prerequisites for all three documents">
+            <h3>Prerequisites for all three documents</h3>
+            <ul>@for (blocker of w.commonBlockers; track blocker) { <li>{{ blocker }}</li> }</ul>
+          </section>
+        }
         <div class="document-grid">
         <article><h3>Brief quotation</h3>
+        <p>{{ basisNeedsReview() ? 'Refresh required' : quotationBlockers(w).length ? 'Blocked' : 'Review generation basis' }}</p>
         <ul>
-          @for (b of quotationBlockers(w); track b) {
+          @for (b of w.quotationBlockers ?? []; track b) {
             <li>{{ b }}</li>
           }
         </ul>
@@ -175,8 +181,9 @@ export function decodeDocuments(value: unknown): Workspace {
         </button>
         </article>
         <article><h3>Engagement letter</h3>
+        <p>{{ basisNeedsReview() ? 'Refresh required' : w.letterBlockers.length ? 'Blocked' : 'Review generation basis' }}</p>
         <ul>
-          @for (b of w.letterBlockers; track b) {
+          @for (b of documentOnlyBlockers(w.letterBlockers, w.commonBlockers); track b) {
             <li>{{ b }}</li>
           }
         </ul>
@@ -189,10 +196,7 @@ export function decodeDocuments(value: unknown): Workspace {
         </button>
         </article>
         <article class="document-tender"><h3>Comprehensive five-chapter proposal</h3>
-        <p>
-          Review the actual firm chapters, assigned team and delivery timeline. No credentials or
-          team CVs are invented.
-        </p>
+        <p>{{ basisNeedsReview() ? 'Refresh required' : w.tenderBlockers.length ? 'Blocked' : 'Review preparation' }}</p>
         <details>
           <summary>Firm profile chapters</summary>
           <h4>History and registrations</h4>
@@ -203,10 +207,12 @@ export function decodeDocuments(value: unknown): Workspace {
           <p>{{ w.methodology }}</p>
         </details>
         <ul>
-          @for (b of w.tenderBlockers; track b) {
+          @for (b of documentOnlyBlockers(w.tenderBlockers, w.commonBlockers); track b) {
             <li>{{ b }}</li>
           }
         </ul>
+        <details [open]="tenderOpen()" (toggle)="tenderOpen.set($any($event.target).open)">
+        <summary>Prepare comprehensive proposal</summary>
         <label
           >Assigned Partner and team CVs<textarea
             [(ngModel)]="teamCvs"
@@ -238,6 +244,7 @@ export function decodeDocuments(value: unknown): Workspace {
         >
           Generate comprehensive proposal
         </button>
+        </details>
         </article>
         </div>
         <h3>Generated documents</h3>
@@ -248,12 +255,12 @@ export function decodeDocuments(value: unknown): Workspace {
                 d.fileName
               }}</a>
               <p>
-                {{ d.kind }} · template {{ d.templateVersion }} · profile {{ d.profileVersion }} ·
-                {{ d.createdAt }}
+                {{ d.kind | codeLabel }} · template {{ d.templateVersion }} · profile {{ d.profileVersion }} ·
+                {{ d.createdAt | utcTime }}
               </p>
               <details><summary>Immutable identity</summary>
                 Document <code>{{ d.id }}</code> · quotation <code>{{ d.quotationId }}</code> ·
-                SHA-256 <code>{{ d.sha256 }}</code>
+                SHA-256 <code>{{ d.sha256 }}</code> · created <time [attr.datetime]="d.createdAt">{{ d.createdAt }}</time>
               </details>
             </li>
           } @empty {
@@ -290,6 +297,7 @@ export class CommercialDocuments {
   readonly busy = signal(false);
   readonly uncertain = signal(false);
   readonly message = signal('');
+  readonly tenderOpen = signal(false);
   readonly tabDraft = new CommercialFormDraft(
     () => ({ teamCvs: this.teamCvs, timeline: this.timeline }),
     (v) => textFields(v, { teamCvs: 16000, timeline: 8000 }),
@@ -310,6 +318,7 @@ export class CommercialDocuments {
     if (fields) {
       this.teamCvs = fields.teamCvs;
       this.timeline = fields.timeline;
+      this.tenderOpen.set(true);
       this.reviewed = false;
       this.message.set('Document fields recovered. Review current blockers and inputs again.');
     } else this.message.set('No compatible document tab draft is available.');
@@ -333,6 +342,7 @@ export class CommercialDocuments {
         this.message.set('');
         this.reviewed = false;
         this.teamCvs = this.timeline = '';
+        this.tenderOpen.set(false);
         if (staff) this.load();
       });
     });
@@ -388,6 +398,9 @@ export class CommercialDocuments {
       },
       { injector: this.renderInjector },
     );
+  }
+  documentOnlyBlockers(blockers: string[], common: string[]): string[] {
+    return blockers.filter(blocker => !common.includes(blocker));
   }
   quotationBlockers(workspace: Workspace): string[] {
     return [...workspace.commonBlockers, ...(workspace.quotationBlockers ?? [])];

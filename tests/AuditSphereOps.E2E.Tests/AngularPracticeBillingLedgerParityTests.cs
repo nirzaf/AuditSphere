@@ -350,7 +350,7 @@ public sealed class AngularPracticeBillingLedgerParityTests
     await Assertions.Expect(page.Locator("#proposal-overview-heading")).ToContainTextAsync("Proposal author");
     await Assertions.Expect(page.Locator("#proposal-overview-heading")).ToContainTextAsync("2026-01-01 to 2026-12-31");
     await page.GetByRole(AriaRole.Button, new() { Name = "History", Exact = true }).ClickAsync();
-    await Assertions.Expect(page.Locator("#proposal-revisions-heading")).ToContainTextAsync("SUPERSEDED");
+    await Assertions.Expect(page.Locator("#proposal-revisions-heading [data-status=SUPERSEDED]")).ToBeVisibleAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Workflow", Exact = true }).ClickAsync();
     await Assertions.Expect(page.Locator("#proposal-workflow-heading")).ToContainTextAsync("Sending queues exactly one durable email");
     await page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true }).ClickAsync();

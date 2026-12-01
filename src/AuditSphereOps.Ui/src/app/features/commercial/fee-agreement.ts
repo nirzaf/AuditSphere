@@ -201,7 +201,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
         <mat-progress-bar mode="indeterminate" aria-label="Loading fee agreement" />
       }
       @if (!financeMode() && !loading() && !error() && !data()?.agreementId) {
-        <p>Billing milestones will appear once an agreed fee is available for this proposal.</p>
+        <p>No fee agreement is recorded. Billing milestones appear after the agreement is persisted.</p>
       }
       @if (error()) {
         <p role="alert">{{ error() }}</p>
@@ -242,10 +242,14 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
         </button>
       }
       @if (data(); as w) {
-        <p>
-          Fee {{ w.fee }} {{ w.currency }} · {{ w.advancePercent }}% advance; remainder on final
-          delivery and sign-off.
-        </p>
+        @if (financeMode()) {
+          <p>Fee {{ w.fee }} {{ w.currency }} · {{ w.advancePercent }}% advance; remainder on final delivery and sign-off.</p>
+        } @else if (w.agreementId) {
+          <dl class="agreement-summary">
+            <div><dt>Agreed fee</dt><dd>{{ w.currency }} {{ w.fee }}</dd></div>
+            <div><dt>Advance policy</dt><dd>{{ w.advancePercent }}% advance, with the balance on final delivery and sign-off.</dd></div>
+          </dl>
+        }
         <p>
           Invoices follow firm finance review and posting. Payments are recorded manually; this does
           not initiate a bank payment.
@@ -273,9 +277,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
           </button>
         } @else {
           <div class="table-scroll"
-            [attr.role]="financeMode() ? 'region' : null"
-            [attr.aria-label]="financeMode() ? 'Fee milestone details' : null"
-            [attr.tabindex]="financeMode() ? 0 : null">
+            role="region" aria-label="Fee milestone details" tabindex="0">
             <table>
               <caption>
                 Persisted fee milestones
@@ -339,6 +341,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
                 </button>
               } @else if (m.state !== 'PAID') {
                 @if (m.invoiceStatus === 'POSTED' || m.invoiceStatus === 'SENT') {
+                  @if (financeMode() || w.canFinance) {
                   <h3>Record manual advance payment</h3>
                   <label
                     >Amount received<input
@@ -371,6 +374,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
                   >
                     Record advance payment
                   </button>
+                  }
                 } @else {
                   <p>
                     The advance invoice must be reviewed and posted in firm finance before recording
@@ -407,6 +411,8 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
             @if (m.kind === 'BALANCE' && m.invoiceId) {
               @if (m.state !== 'PAID') {
                 @if (m.invoiceStatus === 'POSTED' || m.invoiceStatus === 'SENT') {
+                  @if (financeMode() || w.canFinance) {
+                  <h3>Record manual balance payment</h3>
                   <label
                     >Amount received<input
                       [(ngModel)]="amount"
@@ -433,6 +439,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
                   >
                     Record balance payment
                   </button>
+                  }
                 } @else {
                   <p>
                     The balance invoice must be reviewed and posted in firm finance before recording
@@ -504,6 +511,10 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
     </section>
   `,
   styles: `
+    .agreement-summary { display: flex; gap: .75rem 1.5rem; flex-wrap: wrap; }
+    .agreement-summary dt { font-weight: 600; }
+    .agreement-summary dd { margin-inline-start: 0; }
+
     :host { display:block; min-width:0; max-width:100%; }
     section { min-width:0; max-width:100%; }
     section.finance-mode { overflow-wrap:anywhere; }

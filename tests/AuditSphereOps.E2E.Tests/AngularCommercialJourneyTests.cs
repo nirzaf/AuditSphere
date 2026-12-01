@@ -766,6 +766,7 @@ public sealed class AngularCommercialJourneyTests
     await Assertions.Expect(quotation.GetByRole(AriaRole.Heading, new() { Name = "Calculated quotation", Exact = true })).ToBeVisibleAsync();
     var documents = page.Locator("audit-commercial-documents");
     await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
+    await documents.GetByText("Prepare comprehensive proposal", new() { Exact = true }).ClickAsync();
     await documents.GetByRole(AriaRole.Textbox, new() { Name = "Assigned Partner and team CVs", Exact = true })
       .FillAsync("Unsubmitted synthetic team");
     var fees = page.Locator("audit-fee-agreement");
@@ -881,8 +882,8 @@ public sealed class AngularCommercialJourneyTests
     await Assertions.Expect(dispatchPreview).ToContainTextAsync("contact@example.test");
     await Assertions.Expect(dispatchPreview.GetByText("CURRENT", new() { Exact = true })).ToBeVisibleAsync();
     await page.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed this revision and confirm the selected commercial action.", Exact = true }).CheckAsync();
-    await page.GetByRole(AriaRole.Button, new() { Name = "Mark as sent", Exact = true }).ClickAsync();
-    await Assertions.Expect(page.GetByText(new Regex(@"Email queued for contact@example\.test"))).ToBeVisibleAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Queue offer for sending", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "Workflow", Exact = true }).GetByText(new Regex(@"Email queued for contact@example\.test"))).ToBeVisibleAsync();
     await using (var db = host.CreateDbContext())
     {
       var author = PbcSeed.Actor(host.Fixture.Admin, "Administrator");
@@ -1094,8 +1095,21 @@ public sealed class AngularCommercialJourneyTests
     await Assertions.Expect(quotation.GetByRole(AriaRole.Textbox, new() { Name = "Hours 1", Exact = true })).ToHaveValueAsync("12.25");
     await page.GoForwardAsync();
     var documents = page.Locator("audit-commercial-documents");
+    await documents.GetByText("Prepare comprehensive proposal", new() { Exact = true }).ClickAsync();
     await documents.GetByRole(AriaRole.Textbox, new() { Name = "Assigned Partner and team CVs", Exact = true }).FillAsync("Synthetic reviewed team draft");
     await documents.GetByRole(AriaRole.Textbox, new() { Name = "Deliverables timeline", Exact = true }).FillAsync("Synthetic delivery draft");
+    foreach (var panel in new[] { "Documents", "Billing", "Workflow", "History", "Quotation" })
+    {
+      await page.GetByRole(AriaRole.Button, new() { Name = panel, Exact = true }).ClickAsync();
+      foreach (var width in new[] { 1440, 1024, 768, 390, 320 })
+      {
+        await page.SetViewportSizeAsync(width, 900);
+        Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= innerWidth"),
+          $"{panel} has page-level overflow at {width}px.");
+      }
+    }
+    await page.SetViewportSizeAsync(1280, 900);
+    await page.GetByRole(AriaRole.Button, new() { Name = "Documents", Exact = true }).ClickAsync();
     await Assertions.Expect(quotation).ToBeHiddenAsync();
     var quotationSection = page.GetByRole(AriaRole.Button, new() { Name = "Quotation", Exact = true });
     await quotationSection.PressAsync("Enter");
@@ -1201,6 +1215,7 @@ public sealed class AngularCommercialJourneyTests
     var documents = page.Locator("audit-commercial-documents");
     await Assertions.Expect(documents.GetByRole(AriaRole.Heading,
       new() { Name = "Commercial documents", Exact = true })).ToBeVisibleAsync(new() { Timeout = 15000 });
+    await documents.GetByText("Prepare comprehensive proposal", new() { Exact = true }).ClickAsync();
     var cvInput = documents.GetByRole(AriaRole.Textbox, new() { Name = "Assigned Partner and team CVs", Exact = true });
     var timelineInput = documents.GetByRole(AriaRole.Textbox, new() { Name = "Deliverables timeline", Exact = true });
     var assent = documents.GetByRole(AriaRole.Checkbox,
