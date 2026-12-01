@@ -19,3 +19,10 @@ dd { margin-inline-start: 0; margin-block-end: .75rem; }
 summary { cursor: pointer; font-weight: 600; margin-block-end: .5rem; }
 .table-scroll { overflow-x: auto; max-width: 100%; }
 @media (max-width: 48rem) { .proposal-overview { grid-template-columns: minmax(0, 1fr); } }
+
+.revision-editor form h3, .revision-editor label:has(textarea), .revision-editor .revision-review {
+  grid-column: 1 / -1;
+}
+.revision-editor form h3 { margin-block: .5rem 0; }
+.revision-editor textarea { box-sizing: border-box; width: 100%; resize: vertical; }
+.revision-editor .revision-review { display: flex; align-items: baseline; gap: .5rem; }

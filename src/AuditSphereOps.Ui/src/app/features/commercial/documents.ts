@@ -7,6 +7,7 @@ import {
   inject,
   Injector,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -125,6 +126,9 @@ export function decodeDocuments(value: unknown): Workspace {
       @if (error()) {
         <p role="alert">{{ error() }}</p>
       }
+      @if (basisNeedsReview()) {
+        <p role="status">Refresh and review the current quotation prerequisites before generating a document. Resolve any unconfirmed outcome first.</p>
+      }
       <button matButton [disabled]="busy()" (click)="load()">Refresh document state</button>
       <button
         matButton
@@ -152,7 +156,7 @@ export function decodeDocuments(value: unknown): Workspace {
           signature provider acceptance.
         </p>
         <label
-          ><input type="checkbox" [(ngModel)]="reviewed" [disabled]="busy()" />I reviewed this
+          ><input type="checkbox" [(ngModel)]="reviewed" [disabled]="busy() || basisNeedsReview()" />I reviewed this
           quotation, firm profile and document action.</label
         >
         <div class="document-grid">
@@ -164,7 +168,7 @@ export function decodeDocuments(value: unknown): Workspace {
         </ul>
         <button
           matButton
-          [disabled]="busy() || uncertain() || !reviewed || quotationBlockers(w).length > 0"
+          [disabled]="busy() || uncertain() || basisNeedsReview() || !reviewed || quotationBlockers(w).length > 0"
           (click)="generate('quotation', $event.currentTarget)"
         >
           Generate brief quotation
@@ -178,7 +182,7 @@ export function decodeDocuments(value: unknown): Workspace {
         </ul>
         <button
           matButton
-          [disabled]="busy() || uncertain() || !reviewed || w.letterBlockers.length > 0"
+          [disabled]="busy() || uncertain() || basisNeedsReview() || !reviewed || w.letterBlockers.length > 0"
           (click)="generate('letter', $event.currentTarget)"
         >
           Generate engagement letter
@@ -224,6 +228,7 @@ export function decodeDocuments(value: unknown): Workspace {
           [disabled]="
             busy() ||
             uncertain() ||
+            basisNeedsReview() ||
             !reviewed ||
             !teamCvs.trim() ||
             !timeline.trim() ||
@@ -268,6 +273,8 @@ export function decodeDocuments(value: unknown): Workspace {
 })
 export class CommercialDocuments {
   readonly proposalId = input.required<string>();
+  readonly basisNeedsReview = input(false);
+  readonly changed = output<'quotation' | 'letter' | 'tender' | 'reconciled'>();
   private readonly http = inject(HttpClient);
   private readonly session = inject(SessionService);
   private readonly hostElement = inject(ElementRef<HTMLElement>);
@@ -338,6 +345,7 @@ export class CommercialDocuments {
   acknowledge(): void {
     if (this.data() && !this.busy()) {
       this.uncertain.set(false);
+      this.changed.emit('reconciled');
       this.reviewed = false;
       this.message.set(
         'Persisted outcome reviewed. Review the current inputs before another command.',
@@ -391,6 +399,7 @@ export class CommercialDocuments {
       !w.quotationId ||
       !w.profileVersion ||
       !this.reviewed ||
+      this.basisNeedsReview() ||
       (kind === 'quotation' && this.quotationBlockers(w).length > 0) ||
       this.busy() ||
       this.uncertain()
@@ -428,6 +437,7 @@ export class CommercialDocuments {
               : 'Immutable document available. An existing document is reused for the same quotation.',
           );
           if (focusOrigin) this.focusDocumentOutcome(focusOrigin);
+          this.changed.emit(kind);
           this.load();
         },
         error: (failure) => {

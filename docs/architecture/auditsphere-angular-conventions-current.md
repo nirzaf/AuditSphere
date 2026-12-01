@@ -60,6 +60,14 @@ implemented patterns; acceptance claims always belong to `docs/execution/status.
   kept in step with the `SpaRoutes` table in
   `UiEndpoints.Infrastructure.cs`, and deep links must survive reload.
 
+## Task-first workspaces
+
+- Lead with the record or list identity, current status, a few decision-relevant facts and one primary action for the selected task. Keep precise blockers visible near the action. Use existing surface and control tokens, semantic headings and locally labelled, keyboard-scrollable tables.
+- Keep detailed evidence, lineage and earlier revisions available through disclosures. Bind any shared route context to the authorized record. A section link changes the visible workspace only. Initialize panels on demand and retain their owned drafts and pending requests during same-record navigation.
+- Show money with exact-string helpers and enough digits for material precision. Keep original strings for commands and comparison. Present date-only periods without time-zone conversion and label formatted instants as UTC.
+- Show each engagement's derived lifecycle separately from applicable-task progress. Keep open gates and freshness visible. Cohort counts must describe the complete authorized filter result. Multi-engagement clients have no single averaged percentage or inferred lifecycle stage.
+- Test changed views with keyboard navigation, long labels, narrow layouts, browser zoom and reduced motion. Confirm hidden controls leave the focus order and that recovery remains reachable.
+
 ## Static lint
 
 - `npm run lint:ci` runs the Angular ESLint target over production TypeScript

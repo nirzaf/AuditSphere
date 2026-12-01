@@ -206,6 +206,9 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
       @if (error()) {
         <p role="alert">{{ error() }}</p>
       }
+      @if (basisNeedsReview()) {
+        <p role="status">Refresh and review the current fee prerequisites before recording a fee action. Resolve any unconfirmed outcome first.</p>
+      }
       <button matButton [disabled]="busy()" (click)="load()">Refresh fee agreement</button>
       @if (!financeMode()) {
         <button
@@ -248,7 +251,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
           not initiate a bank payment.
         </p>
         <label
-          ><input type="checkbox" [(ngModel)]="reviewed" (ngModelChange)="feeAssentChanged()" [disabled]="busy()" />I reviewed this fee,
+          ><input type="checkbox" [(ngModel)]="reviewed" (ngModelChange)="feeAssentChanged()" [disabled]="busy() || basisNeedsReview()" />I reviewed this fee,
           milestone, payment details and selected action.</label
         >
         @if (!w.agreementId) {
@@ -263,7 +266,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
           </ul>
           <button
             matButton
-            [disabled]="!w.canCreate || !reviewed || busy() || uncertain()"
+            [disabled]="!w.canCreate || !reviewed || busy() || uncertain() || basisNeedsReview()"
             (click)="create()"
           >
             Create fee agreement
@@ -329,7 +332,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
               @if (!m.invoiceId) {
                 <button
                   matButton
-                  [disabled]="!w.canFinance || !reviewed || busy() || uncertain()"
+                  [disabled]="!w.canFinance || !reviewed || busy() || uncertain() || basisNeedsReview()"
                   (click)="invoice('advance')"
                 >
                   {{ financeMode() ? 'Prepare or recover advance invoice' : 'Draft advance invoice' }}
@@ -362,7 +365,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
                   <button
                     matButton
                     [disabled]="
-                      !w.canFinance || !reviewed || !reference.trim() || busy() || uncertain()
+                      !w.canFinance || !reviewed || !reference.trim() || busy() || uncertain() || basisNeedsReview()
                     "
                     (click)="payment()"
                   >
@@ -386,6 +389,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
                   !w.releaseRecorded ||
                   !advancePaid() ||
                   !reviewed ||
+                  basisNeedsReview() ||
                   busy() ||
                   uncertain()
                 "
@@ -423,7 +427,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
                   <button
                     matButton
                     [disabled]="
-                      !w.canFinance || !reviewed || !reference.trim() || busy() || uncertain()
+                      !w.canFinance || !reviewed || !reference.trim() || busy() || uncertain() || basisNeedsReview()
                     "
                     (click)="payment('balance')"
                   >
@@ -463,7 +467,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
               </p>
               <button
                 matButton
-                [disabled]="!engagementId || !reviewed || busy() || uncertain()"
+                [disabled]="!engagementId || !reviewed || busy() || uncertain() || basisNeedsReview()"
                 (click)="link()"
               >
                 Link engagement
@@ -514,6 +518,7 @@ function decodeFinanceFeeAgreement(value: unknown, expectedAgreementId: string):
 })
 export class FeeAgreement implements NavigationProtected {
   readonly proposalId = input('');
+  readonly basisNeedsReview = input(false);
   readonly agreementId = input('');
   readonly financeMode = computed(() => !this.proposalId() && !!this.agreementId());
   private readonly http = inject(HttpClient);
@@ -827,7 +832,7 @@ export class FeeAgreement implements NavigationProtected {
   payment(kind: 'advance' | 'balance' = 'advance'): void {
     const w = this.data();
     if (!w?.agreementId || !w.canFinance) return;
-    if (!this.reviewed || this.busy() || this.uncertain()) return;
+    if (!this.reviewed || this.busy() || this.uncertain() || this.basisNeedsReview()) return;
     if (!exactDecimal(this.amount)) {
       this.message.set('Enter an exact decimal amount.');
       return;
@@ -880,7 +885,7 @@ export class FeeAgreement implements NavigationProtected {
       );
   }
   private command(url: string, body: object, noContent = false, payment: false | 'advance' | 'balance' = false): void {
-    if (!this.data() || !this.reviewed || this.busy() || this.uncertain()) return;
+    if (!this.data() || !this.reviewed || this.busy() || this.uncertain() || this.basisNeedsReview()) return;
     const fence = this.fence;
     this.busy.set(true);
     this.message.set('Saving reviewed fee action…');

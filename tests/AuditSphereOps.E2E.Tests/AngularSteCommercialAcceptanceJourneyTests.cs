@@ -277,10 +277,9 @@ public sealed class AngularSteCommercialAcceptanceJourneyTests
     await Assertions.Expect(documents).ToContainTextAsync(expectedTemplate);
 
     await page.GetByRole(AriaRole.Button, new() { Name = "Billing", Exact = true }).ClickAsync();
-    await fees.GetByRole(AriaRole.Checkbox,
-      new() { Name = "I reviewed this fee, milestone, payment details and selected action.", Exact = true }).CheckAsync();
-    await fees.GetByRole(AriaRole.Button,
-      new() { Name = "Create fee agreement", Exact = true }).ClickAsync();
+    // Issuing this letter creates the agreement atomically. Billing should show the persisted milestones on return.
+    await Assertions.Expect(fees.GetByRole(AriaRole.Button,
+      new() { Name = "Create fee agreement", Exact = true })).ToHaveCountAsync(0);
     await Assertions.Expect(fees.Locator("[data-testid='advance-preparation']"))
       .ToContainTextAsync("automatic drafting is disabled");
     await Assertions.Expect(fees.GetByRole(AriaRole.Table,

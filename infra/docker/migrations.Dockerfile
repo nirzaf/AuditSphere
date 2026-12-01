@@ -12,7 +12,11 @@ ENV DOTNET_PROCESSOR_COUNT=1 DOTNET_gcServer=0 DOTNET_GCConserveMemory=9
 WORKDIR /repo
 COPY global.json Directory.Build.props Directory.Packages.props AuditSphereOps.slnx ./
 COPY docs/task_breakdown/tracking/pack_manifest.json docs/task_breakdown/tracking/pack_manifest.json
-COPY src/ src/
+# Keep the backend-only bundle cache independent of Angular and unrelated host sources.
+COPY src/AuditSphereOps.Domain/ src/AuditSphereOps.Domain/
+COPY src/AuditSphereOps.Application/ src/AuditSphereOps.Application/
+COPY src/AuditSphereOps.Infrastructure/ src/AuditSphereOps.Infrastructure/
+COPY src/AuditSphereOps.Api/ src/AuditSphereOps.Api/
 # The migration bundle only needs executable IL, not analyzer diagnostics or PDBs. The model
 # snapshot and migration designers are large generated files; disabling analyzers/PDBs keeps
 # the compiler within the image-build runner's memory budget without changing runtime IL.

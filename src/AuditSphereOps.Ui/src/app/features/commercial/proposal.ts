@@ -1,5 +1,5 @@
-import { CodeLabelPipe, StatusChip } from '../../core/ui';
-import { Component, DestroyRef, ElementRef, HostListener, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { CodeLabelPipe, MoneyPipe, StatusChip } from '../../core/ui';
+import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -15,6 +15,19 @@ import { Quotation } from './quotation';
 import { CommercialDocuments } from './documents';
 import { FeeAgreement } from './fee-agreement';
 import { exactDecimal, guidPattern } from '../../core/contracts';
+const proposalSections = ['Overview', 'Quotation', 'Documents', 'Billing', 'Workflow', 'History'] as const;
+type ProposalSection = (typeof proposalSections)[number];
+
+export function proposalSection(value: string | null): ProposalSection {
+  return proposalSections.find(section => section.toLowerCase() === value) ?? 'Overview';
+}
+
+/** Display minor units where possible without rounding away material precision. */
+export function proposalFeePlaces(value: string): number {
+  const fraction = value.split('.')[1]?.replace(/0+$/, '') ?? '';
+  return Math.max(2, fraction.length);
+}
+
 interface History {
   id: string;
   revision: string;
@@ -204,6 +217,7 @@ export function isResponseChannel(value: string): boolean {
   styleUrl: './proposal.scss',
   imports: [
     CodeLabelPipe,
+    MoneyPipe,
     StatusChip,
     FeeAgreement,
     CommercialDocuments,
@@ -238,7 +252,7 @@ export function isResponseChannel(value: string): boolean {
         @for (section of sections; track section) {
           <button matButton type="button" [id]="'proposal-select-' + section"
             [attr.aria-pressed]="activeSection() === section"
-            [attr.aria-controls]="panelId(section)" (click)="selectSection(section)">{{ section }}</button>
+            [attr.aria-controls]="panelId(section)" (click)="navigateSection(section)">{{ section }}</button>
         }
       </nav>
       @if (revisionCreatePending() || uncertain() || quotationEditor()?.uncertain() ||
@@ -256,8 +270,8 @@ export function isResponseChannel(value: string): boolean {
       <section id="proposal-overview-heading" aria-labelledby="proposal-select-Overview" [hidden]="activeSection() !== 'Overview'">
         <div class="proposal-overview">
           <article class="proposal-card">
-            <h2>Proposal summary</h2>
-            <p class="proposal-fee">{{ proposal.fee }} {{ proposal.currency }}</p>
+            <h2 tabindex="-1">Proposal summary</h2>
+            <p class="proposal-fee">{{ proposal.currency }} {{ proposal.fee | money:feePlaces(proposal.fee) }}</p>
             <dl class="proposal-facts">
               <div><dt>Reporting period</dt><dd>{{ proposal.periodStart }} to {{ proposal.periodEnd }}</dd></div>
               <div><dt>Service</dt><dd>{{ proposal.serviceRoute | codeLabel }} · {{ proposal.serviceProfile }}</dd></div>
@@ -269,18 +283,56 @@ export function isResponseChannel(value: string): boolean {
             <h2>Current action</h2>
             @switch (proposal.status) {
               @case ('DRAFT') {
-                <p>{{ proposal.canApprove ? 'Review the proposal and its quotation before recording independent approval.' :
-                  'An independent commercial reviewer is needed before this proposal can proceed.' }}</p>
+                @if (proposal.canApprove) {
+                  <p>Review the current proposal before recording independent approval.</p>
+                  <button matButton="filled" (click)="openWorkflow()">Review proposal</button>
+                } @else {
+                  <p>An independent commercial reviewer is needed before this proposal can proceed.</p>
+                  <button matButton="filled" (click)="openSection('Quotation')">Check quotation readiness</button>
+                }
               }
               @case ('INTERNAL_REVIEW') {
-                <p>{{ proposal.dispatchPreview.canQueue ? 'Review the resolved recipient and offer before dispatch.' :
-                  (proposal.dispatchPreview.message || 'Review the dispatch conditions before queuing this offer.') }}</p>
+                @if (loading() || dispatchBasisPending()) {
+                  <p>The dispatch basis is being checked. Review persisted results before queuing the offer.</p>
+                  <button matButton="filled" (click)="openWorkflow()">Inspect dispatch</button>
+                } @else if (proposal.dispatchPreview.canQueue) {
+                  <p>Check the resolved recipient and exact rendered offer before queuing it.</p>
+                  <button matButton="filled" (click)="openWorkflow()">Review offer for dispatch</button>
+                } @else if (proposal.dispatchPreview.resolutionStatus === 'RESOLVED' &&
+                            ['MISSING', 'NOT_APPROVED', 'EXPIRED', 'APPROVAL_REVOKED'].includes(proposal.dispatchPreview.quotationStatus)) {
+                  <p>The quotation needs attention before dispatch.</p>
+                  <button matButton="filled" (click)="openSection('Quotation')">Check quotation readiness</button>
+                } @else if (proposal.dispatchPreview.resolutionStatus === 'RESOLVED' &&
+                            proposal.dispatchPreview.artifactStatus !== 'CURRENT') {
+                  <p>Check the rendered brief quotation before dispatch.</p>
+                  <button matButton="filled" (click)="openSection('Documents')">Check offer document</button>
+                } @else {
+                  <p>Review the recorded dispatch conditions before taking further action.</p>
+                  <button matButton="filled" (click)="openWorkflow()">Inspect dispatch blockers</button>
+                }
               }
-              @case ('SENT') { <p>Record the client’s response against the exact offer once evidence is available.</p> }
-              @case ('ACCEPTED') { <p>Commercial acceptance is recorded. See the available client or conversion action.</p> }
-              @default { <p>Review the recorded outcome and available workflow actions.</p> }
+              @case ('SENT') {
+                @if (proposal.sentOfferSha256) {
+                  <p>Record the client’s response against the exact dispatched offer.</p>
+                  <button matButton="filled" (click)="openWorkflow()">Review client response</button>
+                } @else {
+                  <p>The exact dispatched offer is unavailable. Check the recorded dispatch evidence.</p>
+                  <button matButton="filled" (click)="openWorkflow()">Inspect dispatch evidence</button>
+                }
+              }
+              @case ('ACCEPTED') {
+                <p>Commercial acceptance is recorded.</p>
+                @if (proposal.clientId) {
+                  <a matButton="filled" [routerLink]="['/app/clients', proposal.clientId]">Open client</a>
+                } @else {
+                  <a matButton="filled" [routerLink]="['/app/practice/proposals', id, 'client-conversion']">Review client conversion</a>
+                }
+              }
+              @default {
+                <p>Inspect the recorded terms and revisions.</p>
+                <button matButton="filled" (click)="openSection('History')">Review proposal history</button>
+              }
             }
-            <button matButton="filled" (click)="openWorkflow()">Open workflow</button>
           </aside>
           <article class="proposal-card">
             <h2>Proposal terms</h2>
@@ -392,17 +444,21 @@ export function isResponseChannel(value: string): boolean {
         </details>
       </section>
       <section id="proposal-panel-Quotation" class="proposal-card" aria-labelledby="proposal-select-Quotation" [hidden]="activeSection() !== 'Quotation'">
-        @if (opened().has('Quotation')) { <audit-quotation [proposalId]="proposal.id" (changed)="load()" /> }
+        @if (opened().has('Quotation')) { <audit-quotation [proposalId]="proposal.id" (changed)="quotationChanged()" /> }
       </section>
       <section id="proposal-panel-Documents" class="proposal-card" aria-labelledby="proposal-select-Documents" [hidden]="activeSection() !== 'Documents'">
-        @if (opened().has('Documents')) { <audit-commercial-documents [proposalId]="proposal.id" /> }
+        @if (opened().has('Documents')) { <audit-commercial-documents [proposalId]="proposal.id" [basisNeedsReview]="refreshDocuments() || quotationOutcomePending()"
+            (changed)="documentChanged($event)" /> }
       </section>
       <section id="proposal-fee-agreement" class="proposal-card" aria-labelledby="proposal-select-Billing" [hidden]="activeSection() !== 'Billing'">
-        @if (opened().has('Billing')) { <audit-fee-agreement [proposalId]="proposal.id" /> }
+        @if (opened().has('Billing')) { <audit-fee-agreement [proposalId]="proposal.id" [basisNeedsReview]="refreshBilling() || billingBasisPending()" /> }
       </section>
       <section id="proposal-workflow-heading" class="proposal-card" aria-labelledby="proposal-select-Workflow" [hidden]="activeSection() !== 'Workflow'">
       @if (proposal.status === 'INTERNAL_REVIEW') {
-        <section aria-label="Proposal dispatch preview">
+        @if (loading() || dispatchBasisPending()) {
+          <p role="status">The earlier dispatch preview is not current while the offer basis is being checked.</p>
+        }
+        <section aria-label="Proposal dispatch preview" [hidden]="loading() || dispatchBasisPending()">
           <h2 id="proposal-dispatch-heading" tabindex="-1">Dispatch preview</h2>
           <p>Purpose: {{ proposal.dispatchPreview.purpose }} · Resolved for {{ proposal.dispatchPreview.resolvedAsOf }}</p>
           <dl>
@@ -435,7 +491,7 @@ export function isResponseChannel(value: string): boolean {
         delivery state is tracked by the mail worker below. A commercial acceptance does not activate
         professional work.
       </p>
-      <label
+      <label [hidden]="revisionOpen() || revisionCreatePending()"
         ><input type="checkbox" [(ngModel)]="reviewed" [disabled]="busy()" /> I reviewed this
         revision and confirm the selected commercial action.</label
       >
@@ -443,7 +499,7 @@ export function isResponseChannel(value: string): boolean {
         @if (proposal.canApprove) {
           <button
             matButton
-            [disabled]="!reviewed || busy() || uncertain()"
+            [disabled]="!reviewed || busy() || uncertain() || revisionOpen()"
             (click)="action('review')"
           >
             Submit for independent internal review
@@ -453,7 +509,7 @@ export function isResponseChannel(value: string): boolean {
         }
       }
       @if (proposal.status === 'INTERNAL_REVIEW') {
-        <button matButton [disabled]="!reviewed || busy() || uncertain() || !proposal.dispatchPreview.canQueue" (click)="action('sent')">
+        <button matButton [disabled]="!reviewed || busy() || uncertain() || revisionOpen() || loading() || dispatchBasisPending() || !proposal.dispatchPreview.canQueue" (click)="action('sent')">
           Mark as sent
         </button>
       }
@@ -547,7 +603,7 @@ export function isResponseChannel(value: string): boolean {
         <button
           matButton
           [disabled]="
-            !reviewed || busy() || uncertain() || !respondentName.trim() || !respondentEmail.trim() || !responseChannel || !evidenceReference.trim()
+            !reviewed || busy() || uncertain() || revisionOpen() || !proposal.sentOfferSha256 || !respondentName.trim() || !respondentEmail.trim() || !responseChannel || !evidenceReference.trim()
           "
           (click)="recordResponse('ACCEPTED')"
         >
@@ -555,7 +611,7 @@ export function isResponseChannel(value: string): boolean {
         </button>
         <button
           matButton
-          [disabled]="!reviewed || busy() || uncertain() || !reason.trim() || !respondentName.trim() || !respondentEmail.trim() || !proposal.sentOfferSha256"
+          [disabled]="!reviewed || busy() || uncertain() || revisionOpen() || !reason.trim() || !respondentName.trim() || !respondentEmail.trim() || !proposal.sentOfferSha256"
           (click)="recordResponse('DECLINED')"
         >
           Record client decline
@@ -577,13 +633,14 @@ export function isResponseChannel(value: string): boolean {
         proposal.status !== 'ACCEPTED' &&
         !proposal.clientId
       ) {
-        <details class="revision-editor" [open]="revisionOpen() || revisionCreatePending()" (toggle)="revisionOpen.set($any($event.target).open)">
+        <details class="revision-editor" [open]="revisionOpen() || revisionCreatePending()" (toggle)="revisionDisclosureChanged($any($event.target).open)">
         <summary>Create a revised proposal</summary>
         <p>
           This creates a new draft and supersedes the current revision. Independent review is
           required again.
         </p>
         <form (ngSubmit)="revise()">
+          <h3>Service and reporting period</h3>
           <label
             >Service profile<input
               name="profile"
@@ -593,6 +650,25 @@ export function isResponseChannel(value: string): boolean {
               required
               maxlength="100"
           /></label>
+          <label
+            >Period start<input
+              name="start"
+              type="date"
+              [(ngModel)]="draft.periodStart"
+              (ngModelChange)="reviewed = false"
+              [disabled]="busy() || revisionCreatePending()"
+              required
+          /></label>
+          <label
+            >Period end<input
+              name="end"
+              type="date"
+              [(ngModel)]="draft.periodEnd"
+              (ngModelChange)="reviewed = false"
+              [disabled]="busy() || revisionCreatePending()"
+              required
+          /></label>
+          <h3>Scope and delivery terms</h3>
           <label
             >Scope<textarea
               name="scope"
@@ -641,6 +717,7 @@ export function isResponseChannel(value: string): boolean {
             ></textarea>
             <small>A draft may omit this; generating a new brief quotation requires it. A changed offered timeline is a new revision and needs fresh acceptance.</small>
           </label>
+          <h3>Commercial fee</h3>
           <label
             >Fee<input
               name="fee"
@@ -659,24 +736,10 @@ export function isResponseChannel(value: string): boolean {
               required
               maxlength="3"
           /></label>
-          <label
-            >Period start<input
-              name="start"
-              type="date"
-              [(ngModel)]="draft.periodStart"
-              (ngModelChange)="reviewed = false"
-              [disabled]="busy() || revisionCreatePending()"
-              required
-          /></label>
-          <label
-            >Period end<input
-              name="end"
-              type="date"
-              [(ngModel)]="draft.periodEnd"
-              (ngModelChange)="reviewed = false"
-              [disabled]="busy() || revisionCreatePending()"
-              required
-          /></label>
+          <label class="revision-review">
+            <input type="checkbox" name="revisionReviewed" [(ngModel)]="reviewed" [disabled]="busy()" />
+            I reviewed the revised terms and confirm this new revision.
+          </label>
           <button matButton type="submit" [disabled]="!reviewed || busy() || uncertain()">
             Create reviewed revision
           </button>
@@ -780,28 +843,92 @@ export function isResponseChannel(value: string): boolean {
 export class ProposalDetail {
   private readonly http = inject(HttpClient);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  readonly sections = ['Overview', 'Quotation', 'Documents', 'Billing', 'Workflow', 'History'] as const;
-  readonly activeSection = signal<(typeof this.sections)[number]>('Overview');
+  private readonly injector = inject(Injector);
+  readonly feePlaces = proposalFeePlaces;
+  readonly sections = proposalSections;
+  readonly activeSection = signal<ProposalSection>('Overview');
   readonly opened = signal<ReadonlySet<string>>(new Set());
   readonly revisionOpen = signal(false);
+  protected readonly refreshDocuments = signal(false);
+  protected readonly refreshBilling = signal(false);
 
-  panelId(section: (typeof this.sections)[number]): string {
+  quotationOutcomePending(): boolean {
+    const quotation = this.quotationEditor();
+    return quotation?.uncertain() === true || quotation?.busy() === true;
+  }
+
+  dispatchBasisPending(): boolean {
+    const documents = this.documentEditor();
+    return this.quotationOutcomePending() || documents?.uncertain() === true || documents?.busy() === true;
+  }
+
+  billingBasisPending(): boolean {
+    return this.dispatchBasisPending() || this.busy() || this.uncertain();
+  }
+
+  quotationChanged(): void {
+    const documents = this.documentEditor();
+    if (documents) {
+      documents.reviewed = false;
+      this.refreshDocuments.set(true);
+    }
+    this.invalidateBilling();
+    this.reviewed = false;
+    this.load();
+  }
+
+  documentChanged(kind: 'quotation' | 'letter' | 'tender' | 'reconciled'): void {
+    if (kind === 'quotation' || kind === 'reconciled') this.load();
+    if (kind === 'letter' || kind === 'reconciled') this.invalidateBilling();
+  }
+
+  private invalidateBilling(): void {
+    const fees = this.feeEditor();
+    if (fees) {
+      fees.reviewed = false;
+      this.refreshBilling.set(true);
+    }
+  }
+
+  panelId(section: ProposalSection): string {
     if (section === 'Billing') return 'proposal-fee-agreement';
     if (section === 'History') return 'proposal-revisions-heading';
     if (section === 'Overview' || section === 'Workflow') return 'proposal-' + section.toLowerCase() + '-heading';
     return 'proposal-panel-' + section;
   }
-  selectSection(section: (typeof this.sections)[number]): void {
+  private selectSection(section: ProposalSection): void {
     this.opened.update(opened => opened.has(section) ? opened : new Set([...opened, section]));
     this.activeSection.set(section);
   }
-  openSection(section: (typeof this.sections)[number]): void {
-    this.selectSection(section);
-    this.host.nativeElement.querySelector<HTMLElement>('#proposal-select-' + section)?.focus();
+  navigateSection(section: ProposalSection): Promise<boolean> {
+    if (section === this.activeSection()) return Promise.resolve(true);
+    return this.router.navigate([], { relativeTo: this.route, queryParamsHandling: 'merge',
+      queryParams: { section: section === 'Overview' ? null : section.toLowerCase() } });
+  }
+  async openSection(section: ProposalSection): Promise<void> {
+    const id = this.id;
+    const epoch = this.session.invalidation();
+    if (!await this.navigateSection(section)) return;
+    afterNextRender(() => {
+      if (this.id !== id || this.session.invalidation() !== epoch || this.activeSection() !== section) return;
+      const panel = this.host.nativeElement.querySelector<HTMLElement>('#' + this.panelId(section));
+      const target = panel?.querySelector<HTMLElement>(section === 'Workflow' && this.revisionOpen()
+        ? '.revision-editor summary' : 'h2');
+      if (target) {
+        target.tabIndex = -1;
+        target.focus();
+      }
+    }, { injector: this.injector });
+  }
+  revisionDisclosureChanged(open: boolean): void {
+    if (open !== this.revisionOpen()) {
+      this.reviewed = false;
+      this.revisionOpen.set(open);
+    }
   }
   openWorkflow(revise = false): void {
-    if (revise) this.revisionOpen.set(true);
-    this.openSection('Workflow');
+    if (revise) this.revisionDisclosureChanged(true);
+    void this.openSection('Workflow');
   }
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -950,21 +1077,49 @@ export class ProposalDetail {
     periodEnd: '',
   };
   constructor() {
+    let epoch = this.session.invalidation();
+    let staff = this.session.current()?.staff;
     const route = this.route.paramMap.subscribe((p) => {
       this.reset();
       this.id = p.get('id') ?? '';
+      this.selectSection(proposalSection(this.route.snapshot.queryParamMap.get('section')));
       this.load();
     });
+    const section = this.route.queryParamMap.subscribe((query) =>
+      this.selectSection(proposalSection(query.get('section'))));
     effect(() => {
-      this.session.invalidation();
-      const staff = this.session.current()?.staff;
+      const nextEpoch = this.session.invalidation();
+      const nextStaff = this.session.current()?.staff;
+      if (epoch === nextEpoch && staff === nextStaff) return;
+      epoch = nextEpoch;
+      staff = nextStaff;
       untracked(() => {
         this.reset();
         if (staff) this.load();
       });
     });
+    effect(() => {
+      const section = this.activeSection();
+      const documents = this.documentEditor();
+      const fees = this.feeEditor();
+      if (section === 'Documents' && this.refreshDocuments() && documents &&
+          !documents.busy() && !documents.uncertain() && !this.quotationOutcomePending()) {
+        untracked(() => {
+          this.refreshDocuments.set(false);
+          documents.load();
+        });
+      }
+      if (section === 'Billing' && this.refreshBilling() && fees && !fees.busy() &&
+          !fees.uncertain() && !this.billingBasisPending()) {
+        untracked(() => {
+          this.refreshBilling.set(false);
+          fees.load();
+        });
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       route.unsubscribe();
+      section.unsubscribe();
       this.request?.unsubscribe();
       this.clearComparison();
     });
@@ -973,12 +1128,22 @@ export class ProposalDetail {
     this.activeSection.set('Overview');
     this.opened.set(new Set());
     this.revisionOpen.set(false);
+    this.refreshDocuments.set(false);
+    this.refreshBilling.set(false);
     this.clearComparison();
     this.tabDraft.reset();
     this.request?.unsubscribe();
     this.data.set(null);
     this.reviewed = false;
+    this.busy.set(false);
+    this.loading.set(false);
+    this.draft = { serviceProfile: '', scope: '', exclusions: '', deliverables: '',
+      dependencies: '', timeline: '', fee: '', currency: '', periodStart: '', periodEnd: '' };
     this.reason = '';
+    this.respondentName = '';
+    this.respondentEmail = '';
+    this.evidenceReference = '';
+    this.responseChannel = '';
     this.legalName = '';
     this.commandStatus.set('');
     this.uncertain.set(false);
@@ -1158,8 +1323,8 @@ export class ProposalDetail {
       .pipe(timeout(15000))
       .subscribe({
         next: (value) => {
-          this.busy.set(false);
           if (id !== this.id || generation !== this.session.invalidation()) return;
+          this.busy.set(false);
           const result = value as { id?: unknown };
           if (typeof result?.id !== 'string' ||
               result.id.toLowerCase() !== intent.requestId.toLowerCase()) {
@@ -1175,8 +1340,8 @@ export class ProposalDetail {
           void this.router.navigate(['/app/practice/proposals', result.id]);
         },
         error: (failure) => {
-          this.busy.set(false);
           if (id !== this.id || generation !== this.session.invalidation()) return;
+          this.busy.set(false);
           if (failure.status >= 400 && failure.status < 500) {
             this.clearRevisionIntent();
             this.uncertain.set(false);
@@ -1219,7 +1384,8 @@ export class ProposalDetail {
     });
   }
   action(path: string, body: object = {}): void {
-    if (!this.data() || !this.reviewed || this.busy() || this.uncertain()) return;
+    if (!this.data() || !this.reviewed || this.busy() || this.uncertain() || this.revisionOpen()) return;
+    if (path === 'sent' && (this.loading() || this.dispatchBasisPending() || !this.data()?.dispatchPreview.canQueue)) return;
     const id = this.id;
     const generation = this.session.invalidation();
     this.busy.set(true);
@@ -1229,15 +1395,16 @@ export class ProposalDetail {
       .pipe(timeout(15000))
       .subscribe({
         next: () => {
-          this.busy.set(false);
           if (id !== this.id || generation !== this.session.invalidation()) return;
+          this.busy.set(false);
           this.reviewed = false;
           this.commandStatus.set('Commercial action recorded.');
+          if (path === 'response') this.invalidateBilling();
           this.load();
         },
         error: (failure) => {
-          this.busy.set(false);
           if (id !== this.id || generation !== this.session.invalidation()) return;
+          this.busy.set(false);
           if (failure.status >= 400 && failure.status < 500)
             this.commandStatus.set(
               'Action refused. Check current scope, revision, independent review and quotation approval.',

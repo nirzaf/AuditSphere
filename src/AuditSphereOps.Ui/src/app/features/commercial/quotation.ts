@@ -681,6 +681,7 @@ export class Quotation {
   acknowledgeOutcome(): void {
     if (!this.data() || this.busy()) return;
     this.uncertain.set(false);
+    this.changed.emit();
     this.savePending.set(false);
     this.recoverableSave.set(false);
     this.invalidatePreview();
@@ -947,10 +948,8 @@ export class Quotation {
           }
           this.invalidatePreview();
           this.message.set('Quotation action recorded.');
-          if (changesFee) {
-            this.tabDraft.submitted();
-            this.changed.emit();
-          }
+          if (changesFee) this.tabDraft.submitted();
+          this.changed.emit();
           this.load();
         },
         error: (failure) => {
@@ -1001,6 +1000,7 @@ export class Quotation {
                 this.savedIntent = null;
                 this.requestId = crypto.randomUUID();
                 this.message.set('Persisted result found. The saved quotation revision was recorded.');
+                this.refreshParentAfterUncertainSave = false;
                 this.changed.emit();
               } else {
                 this.savedIntent = pending;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { decodeProposal, ProposalDetail } from './proposal';
+import { decodeProposal, ProposalDetail, proposalFeePlaces, proposalSection } from './proposal';
 import { signal } from '@angular/core';
+import { money } from '../../core/decode';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -223,5 +224,27 @@ describe('proposal refresh draft preservation', () => {
     ProposalDetail.prototype.load.call(w as unknown as ProposalDetail);
     expect(w.data()).toBeNull();
     expect(w.error()).toContain('unavailable');
+  });
+});
+
+
+describe('proposal workspace presentation', () => {
+  it.each(['overview', 'quotation', 'documents', 'billing', 'workflow', 'history'])(
+    'accepts the documented %s section', (section) => {
+      expect(proposalSection(section).toLowerCase()).toBe(section);
+    },
+  );
+
+  it('defaults malformed sections and formats fees without dropping meaningful precision', () => {
+    expect(proposalSection(null)).toBe('Overview');
+    expect(proposalSection('documents/other')).toBe('Overview');
+    const fees = [
+      ['10000.000000', '10,000.00'],
+      ['9007199254740993.0012300', '9,007,199,254,740,993.00123'],
+      ['0', '0.00'],
+    ];
+    for (const [fee, display] of fees) {
+      expect(money(fee, proposalFeePlaces(fee))).toBe(display);
+    }
   });
 });
