@@ -18,11 +18,8 @@
 @if (state.data(); as context) {
   <section aria-label="Proposal context">
     <h2>{{ context.suggestedLegalName }}</h2>
-    <p>Proposal {{ context.proposalStatus }} · Revision {{ context.proposalRevision }}</p>
-    <p>
-      Conversion creates or reuses a canonical client and records pending acceptance. It grants no
-      portal access or professional approval.
-    </p>
+    <p>Commercial proposal <audit-status [value]="context.proposalStatus" /> · Revision {{ context.proposalRevision }}</p>
+    <p>Review the link to the evaluated canonical prospect and its pending portal intent. Professional acceptance is a separate decision.</p>
     <button matButton [disabled]="busy()" (click)="refresh()">Refresh conversion context</button>
   </section>
   @if (context.convertedClientId && !uncertain()) {
@@ -111,27 +108,26 @@
           Existing client metadata remains unchanged. This conversion links the proposal and
           opportunity to that client.
         </p>
+        <p>{{ p.portalEffect }}</p>
+        <p>{{ p.professionalEffect }}</p>
+        <label class="check">
+          <input type="checkbox" [checked]="reviewed" [disabled]="busy() || uncertain()"
+            (change)="reviewed = $any($event.target).checked" />I reviewed this exact legal identity, client match and access effects.
+        </label>
       } @else {
-        <p>A new prospect client will be created with these reviewed details.</p>
+        <p role="alert">No evaluated prospect matches these identity details. Return to the identity fields and review the prospect evaluated for this opportunity.</p>
       }
-      <p>{{ p.portalEffect }}</p>
-      <p>{{ p.professionalEffect }}</p>
-      <label class="check"
-        ><input
-          type="checkbox"
-          [checked]="reviewed"
-          [disabled]="busy() || uncertain()"
-          (change)="reviewed = $any($event.target).checked"
-        />I reviewed this exact legal identity, client match and access effects.</label
-      >
       <div class="actions">
+        @if (p.existingClientId) {
         <button
           matButton="filled"
           [disabled]="busy() || uncertain() || !reviewed"
           (click)="execute()"
         >
-          Confirm client conversion</button
-        ><button matButton [disabled]="busy() || uncertain()" (click)="cancelReview()">
+          Confirm client conversion
+        </button>
+        }
+        <button matButton [disabled]="busy() || uncertain()" (click)="cancelReview()">
           Cancel review
         </button>
       </div>

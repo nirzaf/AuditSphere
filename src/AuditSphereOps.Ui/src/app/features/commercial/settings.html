@@ -30,6 +30,7 @@
   }
 
   @if (data(); as w) {
+    <audit-section-tabs [sections]="sections" label="Commercial settings sections" />
     @if (!w.canEdit) {
       <div class="state-message state-readonly" role="status">
         <strong>Read-only access</strong>
@@ -65,7 +66,7 @@
       </section>
     }
 
-    <section class="section-card" aria-labelledby="letterhead-title">
+    <section id="settings-letterhead" class="section-card" aria-labelledby="letterhead-title">
       <header class="section-heading">
         <div>
           <p class="eyebrow">Document identity</p>
@@ -319,7 +320,7 @@
       </form>
     </section>
 
-    <section class="section-card approval-section" aria-labelledby="approval-title">
+    <section id="settings-approval" class="section-card approval-section" aria-labelledby="approval-title">
       <header class="section-heading approval-heading">
         <div>
           <p class="eyebrow">Quotation governance</p>
@@ -463,7 +464,7 @@
       }
     </section>
 
-    <section class="panel" aria-labelledby="pricing-policy-title">
+    <section id="settings-pricing-policy" class="panel" aria-labelledby="pricing-policy-title">
       <header class="section-header">
         <div>
           <p class="eyebrow">Quotation governance</p>

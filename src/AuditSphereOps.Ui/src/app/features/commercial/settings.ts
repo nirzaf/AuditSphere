@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { PageSection, SectionTabs } from '../../core/section-tabs';
 import { MatDialog } from '@angular/material/dialog';
 import { TabDrafts, DraftScope } from '../../core/tab-drafts';
 import { UnsavedChangesDialog } from '../../core/unsaved-changes';
@@ -192,11 +193,16 @@ const blank = (): Profile => ({
 });
 @Component({
   selector: 'audit-commercial-settings',
-  imports: [RouterLink, FormsModule, MatButtonModule, MatProgressBarModule],
+  imports: [RouterLink, FormsModule, MatButtonModule, MatProgressBarModule, SectionTabs],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
 export class CommercialSettings {
+  readonly sections: readonly PageSection[] = [
+    { id: 'settings-letterhead', label: 'Firm letterhead' },
+    { id: 'settings-approval', label: 'Approval matrix' },
+    { id: 'settings-pricing-policy', label: 'Pricing basis and limits' },
+  ];
   private readonly http = inject(HttpClient);
   private readonly session = inject(SessionService);
   private readonly drafts = inject(TabDrafts);
