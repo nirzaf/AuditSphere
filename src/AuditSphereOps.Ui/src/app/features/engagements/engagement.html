@@ -7,10 +7,10 @@
     <span id="engagement-return-status" role="status">Checking saved planning work before leaving.</span>
   }
 </nav>
+@let currentEngagement = data();
 <audit-page-header
-  title="Engagement details"
+  [title]="currentEngagement && !loading() ? ((currentEngagement.serviceRoute ? (currentEngagement.serviceRoute | codeLabel) : 'Engagement') + ' — ' + currentEngagement.clientName) : 'Engagement details'"
   eyebrow="Engagement workspace"
-  description="Review the service, professional clearance, team and budget for this engagement."
 />
 @if (loading()) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading engagement" />
@@ -27,13 +27,19 @@
     <section class="record-header" aria-label="Engagement record">
       <span class="record-icon" aria-hidden="true"><audit-nav-icon name="briefcase-business" /></span>
       <div class="record-title">
-        <h2>{{ engagement.serviceRoute || 'Engagement' }} — {{ engagement.clientName }}</h2>
         <p class="record-meta">
           <audit-status [value]="engagement.status" />
           <span>{{ engagement.periodStart && engagement.periodEnd ? engagement.periodStart + ' to ' + engagement.periodEnd : 'Period not recorded' }}</span>
         </p>
       </div>
     </section>
+    @if (workBlocked(engagement)) {
+      <section role="status">
+        <h2>Professional work blocked</h2>
+        <p>Review the clearance gates before starting professional work.</p>
+        <a [routerLink]="[]" [queryParams]="location()" fragment="engagement-clearance">Review clearance gates</a>
+      </section>
+    }
     <audit-section-tabs [sections]="sections()" label="Engagement sections" />
     <audit-engagement-progress id="engagement-progress-section" [engagementId]="engagement.id" />
     <section id="engagement-summary" aria-label="Engagement summary" class="engagement-metrics">
@@ -84,15 +90,6 @@
         <a matButton [routerLink]="['/app/engagements', engagement.id, 'financial-package']">Build financial package</a>
       }
     </nav>
-    @if (workBlocked(engagement)) {
-      <section role="status">
-        <h2>Professional work blocked</h2>
-        <p>Review the clearance gates before starting professional work.</p>
-        <a [routerLink]="[]" [queryParams]="location()" fragment="engagement-clearance"
-          >Review clearance gates</a
-        >
-      </section>
-    }
     @if (engagement.canActivate) {
       <section>
         <h2>Partner activation</h2>

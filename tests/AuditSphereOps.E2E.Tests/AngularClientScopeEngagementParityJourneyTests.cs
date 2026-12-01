@@ -156,8 +156,8 @@ public sealed class AngularClientScopeEngagementParityJourneyTests
     var siblingEngagement = $"/app/engagements/{siblingEngagementId:D}";
     var unrelatedEngagement = $"/app/engagements/{unrelatedEngagementId:D}";
     await page.GotoAsync(staffOrigin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(targetEngagement));
-    await Assertions.Expect(page.GetByRole(AriaRole.Heading,
-      new() { Name = "Engagement details", Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(page.GetByRole(AriaRole.Region,
+      new() { Name = "Engagement record", Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByText(f.EngagementId.ToString("D"), new() { Exact = true })).ToBeVisibleAsync();
     await Assertions.Expect(page.GetByText(privateHold, new() { Exact = true })).ToBeVisibleAsync();
     var initialPlanning = page.GetByRole(AriaRole.Region, new() { Name = "Engagement planning", Exact = true });

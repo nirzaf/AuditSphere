@@ -281,7 +281,7 @@ public sealed class AngularPortfolioJourneyTests
       await Assertions.Expect(engagementLink).ToHaveAttributeAsync("href", $"{prefix}/app/engagements/{a.Fixture.EngagementId:D}");
       await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Open client details", Exact = true })).ToHaveCountAsync(0);
       await engagementLink.ClickAsync();
-      await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "FinancialStatementAudit — PORTFOLIO-A Holdings", Exact = true })).ToBeVisibleAsync();
+      await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Financial Statement Audit — PORTFOLIO-A Holdings", Exact = true, Level = 1 })).ToBeVisibleAsync();
       var planning = page.GetByRole(AriaRole.Region, new() { Name = "Engagement planning", Exact = true });
       await Assertions.Expect(planning).ToBeVisibleAsync();
       await Assertions.Expect(planning.GetByRole(AriaRole.Heading, new() { Name = "Engagement team", Exact = true })).ToBeVisibleAsync();
@@ -317,7 +317,7 @@ public sealed class AngularPortfolioJourneyTests
       Assert.Equal(1, Volatile.Read(ref detailRequests));
       var trackerEngagement = detail.Locator($"a[href='{prefix}/app/engagements/{a.Fixture.EngagementId:D}']").First;
       await trackerEngagement.ClickAsync();
-      await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "FinancialStatementAudit — PORTFOLIO-A Holdings", Exact = true })).ToBeVisibleAsync();
+      await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Financial Statement Audit — PORTFOLIO-A Holdings", Exact = true, Level = 1 })).ToBeVisibleAsync();
       await page.Locator("audit-engagement").GetByRole(AriaRole.Link, new() { Name = "Client progress tracker", Exact = true }).ClickAsync();
       await Assertions.Expect(tracker.GetByLabel("Client name or exact ID", new() { Exact = true })).ToHaveValueAsync("PORTFOLIO-A");
       await Assertions.Expect(detail).ToBeVisibleAsync();
