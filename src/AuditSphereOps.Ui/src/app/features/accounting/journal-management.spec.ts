@@ -1,3 +1,4 @@
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -79,7 +80,7 @@ describe('Separate native management response', () => {
       sessionStorage.clear();
     }
   });
-  async function open(client = false) {
+  async function open(client = false, withPendingWork = false) {
     sessionStorage.clear();
     TestBed.configureTestingModule({
       imports: [JournalManagement],
@@ -110,12 +111,17 @@ describe('Separate native management response', () => {
       ? '/api/ui/portal/accounting/journals/' + id
       : '/api/ui/accounting/journals/' + id + '/management';
     http.expectOne(root).flush({ ...view, evidenceMode: client ? 'SIGNED_IN' : 'OFFLINE' });
-    await f.whenStable();
-    TestBed.tick();
-    const c = f.componentInstance;
-    c.model.set({ ...fields });
-    TestBed.tick();
-    return { f, c, http, root };
+    const finishUnrelatedWork = withPendingWork ? TestBed.inject(PendingTasks).add() : undefined;
+    try {
+      await Promise.resolve();
+      TestBed.tick();
+      const c = f.componentInstance;
+      c.model.set({ ...fields });
+      TestBed.tick();
+      return { f, c, http, root };
+    } finally {
+      finishUnrelatedWork?.();
+    }
   }
   async function prepare(
     c: JournalManagement,
@@ -140,7 +146,7 @@ describe('Separate native management response', () => {
     TestBed.tick();
   }
   it('requires preview and fresh assent and sends exactly once without selecting an evidence mode', async () => {
-    const { c, http, root } = await open();
+    const { c, http, root } = await open(false, true);
     await c.execute();
     http.expectNone(root);
     await prepare(c, http, root);
