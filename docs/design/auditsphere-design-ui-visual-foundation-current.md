@@ -30,7 +30,7 @@ Text tokens keep at least 4.5:1 contrast on white and on the canvas; control bor
 | --- | --- | --- |
 | Page header | Every page opens with it as a card: the area icon of its sidebar item (`pageIconFor`), eyebrow, title and description; projected content is page actions, shown right of the title | `<audit-page-header>` |
 | Record header | The identity strip of a record page: icon, record title, status and key facts | `section.record-header` |
-| Section tabs | Sticky tabs for long record pages. Every section stays rendered; a tab jumps to and focuses its section and highlights the one in view. Tab labels must not repeat a heading or test-visible text on the page | `<audit-section-tabs [sections]>` |
+| Section navigation | Use jump links for long evidence pages whose sections stay visible. Use selected panels for distinct tasks. Initialize those panels on demand and retain owned drafts and recovery state while they are hidden. Use one semantic control pattern with clear selection and keyboard focus. | `<audit-section-tabs [sections]>` or a feature's labelled section selector |
 | Panel | A titled section of related content; its opening `h2` reads as a card header with a divider | `.panel` |
 | Key figures | A row of tiles, each a short label above one tabular value, with a rotating accent stripe and an optional corner icon | `section.portfolio-metrics > article > span.tile-icon? + h2 + strong` |
 | Filter strip | Search and filter controls, stacked label over control, actions aligned to the controls | `.filter-bar` (also `.lead-filters`, `.invoice-filters`, `.pipeline-filters`) |
@@ -60,4 +60,28 @@ Most screens use native controls; one global style in `styles.scss` gives every 
 - Keep 44 px minimum targets for navigation and primary actions; density applies to form fields and table cells, not to buttons.
 - New summaries state their scope in a `.hint`; new tables declare a caption.
 - Motion is limited to the one-time page entry and short hover transitions, and is removed under `prefers-reduced-motion`.
-- At 375 px wide no page may scroll horizontally; wide tables scroll inside their card.
+- At 320 CSS px, keep page-level reflow and access to actions. Wide tables use a named, keyboard-scrollable region. Check desktop and tablet layouts as well as narrow layouts and 200% browser zoom.
+
+## Designing and verifying a change
+
+1. Identify the person, task, permissions and exact action under review. Inspect its routed Angular component and an authorized rendered state.
+2. Use the reviewed Impeccable guidance to identify observable friction. Check the approved patterns above and consult UI/UX Pro Max for the relevant design decision. Use Taste only for approved customer-facing visual differentiation.
+3. Implement the smallest change with existing Angular Material/CDK controls, SCSS and shared UI helpers. Use the system type stack and semantic tokens above. Prefer 8, 16 and 24 px group spacing where it fits the existing surface. Use exact display helpers for money, dates and revision identity.
+4. Give each record one contextual primary action. Keep filters close to list results and distinguish total matches from the current page. Keep form labels visible, show errors by the affected control and explain how to recover. Distinguish loading, empty, unavailable, success and disabled states. Keep the current evidence and review assent adjacent to the command. Retain draft and retry state across view changes.
+5. Use the relevant Emil skill when feedback, transitions, mobile behavior, performance or edge data warrant it. Motion should communicate a state change, allow interruption and honor reduced motion. Review long text, large data and extreme values while preserving readable table density.
+6. Exercise the actual path in the existing browser or Playwright harness. Check keyboard order, accessible names, visible and unobscured focus, semantic status, contrast, reflow and recovery. Record observed results and remaining checks. [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) is the design and verification target.
+
+## Choosing a design skill
+
+Apply guidance in this order when it conflicts. Functional, security and accessibility requirements come first, followed by approved architecture and design patterns, then usability and workflow efficiency. Consult the skills in the order UI/UX Pro Max, Impeccable, Emil, then Taste. Use a skill's local `SKILL.md` and the references relevant to the task.
+
+| Collection | Use in AuditSphere | Codex entry point and source |
+| --- | --- | --- |
+| UI/UX Pro Max | Information hierarchy, dashboard and form patterns, typography, semantic colors, spacing and responsiveness | `$ui-ux-pro-max` from `~/.agents/skills/ui-ux-pro-max`. Existing installation with no upstream revision metadata. Its entry file SHA-256 is `409f57edd5cfd6f96aee143220200733fa85f16811cb2aea990fb370c7f01087`. |
+| Impeccable | Audit existing interfaces, simplify repeated guidance and refine inconsistent states | `$impeccable-reviewed` from `~/.codex/skills/impeccable-reviewed`. The existing instruction-only adaptation records upstream revision [d41d9860](https://github.com/pbakaus/impeccable/tree/d41d9860b0094dcb68030657da63461212835aaa). |
+| Emil's Skills | Build or review feedback and motion, address mobile friction, and test extreme data | `$animate`, `$review-animations`, `$animation-performance`, `$mobile-native` or `$break-ui`. Installed under `.agents/skills/` from [cdc447ac](https://github.com/emilkowalski/skills/tree/cdc447ac47ade70daa931b5134a56f9ba0b26e95). |
+| Taste Skill | Visual composition for explicitly scoped onboarding, customer-facing and public experiences | `$design-taste-frontend` under `.agents/skills/`. Version 2.5.1 from [952435f6](https://github.com/Leonxlnx/taste-skill/tree/952435f63acece7d2fcb4b4d3c1786c1c43603e0). |
+
+The project-local copies use the upstream `skills` installer pinned at `1.9.1`, targeting Codex with an explicit skill list. They live in the existing ignored skills directory, and the ignored `skills-lock.json` records their source refs. To reproduce on another workstation, review those pinned sources and use the same Codex target and selection. In an open session, refresh the skill list or start a new session if the entries are absent.
+
+Use AuditSphere's browser and test harness for verification. The reviewed Impeccable installation supplies text guidance. Taste's development scripts and any third-party hooks require separate review before execution. Keep authenticated records, browser profiles and diagnostic artifacts local to the authorized environment.
