@@ -51,6 +51,11 @@ public sealed class EngagementDeadlineReminderTests
       result.Value.Items.Select(x => x.Message));
     Assert.All(result.Value.Items, reminder =>
       Assert.Equal($"/app/work?engagementId={f.EngagementId:D}&taskId={reminder.SourceId:D}", reminder.SourceHref));
+    var calendar = await PortfolioQuery.DeadlinesAsync(queryDb, actor, 7, "all", 0);
+    Assert.True(calendar.Succeeded, calendar.Message);
+    Assert.Equal(result.Value.Items.Select(x => x.SourceId), calendar.Value!.Items.Select(x => x.SourceId));
+    Assert.All(calendar.Value.Items, row => Assert.Equal((f.ClientId, f.EngagementId, "TASK_DUE"),
+      (row.ClientId, row.EngagementId, row.Kind)));
   }
 
   [Fact]
@@ -144,6 +149,15 @@ public sealed class EngagementDeadlineReminderTests
     Assert.Equal("Recorded milestone date has passed; review its current completion status.", result.Value.Items[0].Message);
     Assert.All(result.Value.Items, x => Assert.Equal("OVERDUE", x.Tone));
     Assert.All(result.Value.Items, x => Assert.Equal($"/app/engagements/{f.EngagementId}/audit-plan", x.SourceHref));
+
+    var changed = await StatutoryMilestoneService.SaveMilestonesAsync(queryDb, admin,
+      new(f.EngagementId, cutoff.AddDays(1), fieldwork, draft, final, "Move the synthetic cutoff by one day."));
+    Assert.True(changed.Succeeded, changed.Message);
+    var calendar = await PortfolioQuery.DeadlinesAsync(queryDb, admin, 30, "overdue", 0);
+    Assert.True(calendar.Succeeded, calendar.Message);
+    Assert.Equal(4, calendar.Value!.Items.Count);
+    Assert.All(calendar.Value.Items, row => Assert.Equal(changed.Value!.Id, row.SourceId));
+    Assert.Equal(cutoff.AddDays(1), Assert.Single(calendar.Value.Items, row => row.Kind == "STATUTORY_CUTOFF").Date);
   }
 
   [Fact]
@@ -165,6 +179,18 @@ public sealed class EngagementDeadlineReminderTests
     Assert.Equal(50, result.Value.Items.Select(x => x.SourceId).Distinct().Count());
     Assert.Equal(today.AddDays(-51), result.Value.Items[0].DueDate);
     Assert.Equal(today.AddDays(-2), result.Value.Items[^1].DueDate);
+    var first = await PortfolioQuery.DeadlinesAsync(queryDb, actor, 7, "overdue", 0);
+    var second = await PortfolioQuery.DeadlinesAsync(queryDb, actor, 7, "overdue", 1);
+    var last = await PortfolioQuery.DeadlinesAsync(queryDb, actor, 7, "overdue", 2);
+    Assert.True(first.Succeeded, first.Message);
+    Assert.True(second.Succeeded, second.Message);
+    Assert.True(last.Succeeded, last.Message);
+    Assert.Equal(25, first.Value!.Items.Count);
+    Assert.Equal(25, second.Value!.Items.Count);
+    Assert.Single(last.Value!.Items);
+    Assert.True(first.Value.HasMore && second.Value.HasMore);
+    Assert.False(last.Value.HasMore);
+    Assert.Equal(51, first.Value.Items.Concat(second.Value.Items).Concat(last.Value.Items).Select(x => x.SourceId).Distinct().Count());
   }
 
   [Fact]

@@ -1,0 +1,132 @@
+@if (location(); as q) {
+  <nav aria-label="Deadline and exception views">
+    @for (mode of modes; track mode) {
+      <a matButton routerLink="/app" [queryParams]="{ view: 'deadlines', mode: mode === 'calendar' ? null : mode }"
+        [attr.aria-current]="q.mode === mode ? 'page' : null">{{ labels[mode] }}</a>
+    }
+  </nav>
+
+  @if (q.mode === 'calendar') {
+    <section aria-labelledby="calendar-title">
+      <h2 id="calendar-title">Deadline calendar</h2>
+      <div class="calendar-filters">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Calendar window</mat-label>
+          <select matNativeControl #days [value]="q.days" (change)="go(0, days.value)">
+            <option value="7">Next 7 days</option><option value="30">Next 30 days</option><option value="90">Next 90 days</option>
+          </select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Deadline timing</mat-label>
+          <select matNativeControl #timing [value]="q.timing" (change)="go(0, days.value, $any(timing.value))">
+            <option value="all">Past and upcoming</option>
+            <option value="overdue">Past dates</option>
+            <option value="upcoming">Today and upcoming</option>
+          </select>
+        </mat-form-field>
+        <button matButton type="button" (click)="calendar.reload()" [disabled]="calendar.loading()">Refresh calendar</button>
+      </div>
+      <p>For a past milestone date, open its audit plan to check completion or filing evidence.</p>
+      <audit-state [loading]="calendar.loading()" [error]="calendar.error()" label="deadline calendar" />
+      @if (calendar.error()) { <button matButton type="button" (click)="calendar.reload()">Retry calendar</button> }
+      @if (calendar.data(); as page) {
+        <p role="status">
+          As of <time [attr.datetime]="page.asOfDateUtc">{{ page.asOfDateUtc }}</time> (UTC) ·
+          @if (q.timing !== 'overdue') { Through <time [attr.datetime]="page.throughDateUtc">{{ page.throughDateUtc }}</time> · }
+          {{ page.items.length }} {{ page.items.length === 1 ? 'entry' : 'entries' }} on this page
+        </p>
+        <ul class="deadline-list">
+          @for (item of page.items; track item.kind + item.sourceId) {
+            <li class="deadline-row">
+              <div>
+                <time [attr.datetime]="item.date">{{ item.date }}</time>
+                @if (item.date < page.asOfDateUtc) {
+                  <p class="past">{{ item.kind === 'TASK_DUE' ? 'Overdue task' : 'Milestone date passed' }}</p>
+                } @else if (item.date === page.asOfDateUtc) { <p>Due today</p> }
+              </div>
+              <div>
+                <strong>{{ item.title }}</strong>
+                <p>{{ item.clientName }} · {{ item.serviceRoute | codeLabel }} · {{ item.periodStart }} to {{ item.periodEnd }}</p>
+                @if (item.staffName) { <p>{{ item.kind === 'TASK_DUE' ? 'Task assignee' : 'Scheduled by' }} · {{ item.staffName }}</p> }
+                @else if (item.kind === 'TASK_DUE') { <p>Task assignee unavailable</p> }
+              </div>
+              @if (item.kind === 'TASK_DUE') {
+                <a matButton routerLink="/app/work" [queryParams]="{ engagementId: item.engagementId, taskId: item.sourceId }"
+                  (click)="remember()">Open task</a>
+              } @else {
+                <a matButton [routerLink]="['/app/engagements', item.engagementId, 'audit-plan']"
+                  (click)="remember()">Open audit plan</a>
+              }
+            </li>
+          } @empty {
+            <li>No dates match this view in your current engagement scope.</li>
+          }
+        </ul>
+        <nav aria-label="Deadline calendar pages">
+          <button matButton type="button" [disabled]="page.page === 0 || calendar.loading()" (click)="go(page.page - 1)">Previous</button>
+          <span>Page {{ page.page + 1 }}</span>
+          <button matButton type="button" [disabled]="!page.hasMore || page.page >= 1000 || calendar.loading()" (click)="go(page.page + 1)">Next</button>
+        </nav>
+      }
+    </section>
+  } @else if (workFilter(); as view) {
+    <section aria-labelledby="exceptions-title">
+      <h2 id="exceptions-title">{{ labels[q.mode] }}</h2>
+      <button matButton type="button" (click)="exceptions.reload()" [disabled]="exceptions.loading()">Refresh tasks</button>
+      <audit-state [loading]="exceptions.loading()" [error]="exceptions.error()" label="exceptions" />
+      @if (exceptions.data(); as result) {
+        <ul class="deadline-list">
+          @for (task of result.tasks; track task.taskId) {
+            <li class="deadline-row">
+              <div>@if (task.dueDate) { <time [attr.datetime]="task.dueDate">{{ task.dueDate }}</time> } @else { No due date }</div>
+              <div><strong>{{ task.title }}</strong>
+                <p>{{ task.clientName }} · {{ task.engagementServiceRoute | codeLabel }} · {{ task.engagementPeriod }}</p>
+                <p>Task assignee · {{ task.assigneeDisplayName ?? 'Unassigned' }}</p>
+              </div>
+              <a matButton routerLink="/app/work" [queryParams]="{ queueView: view, engagementId: task.engagementId, taskId: task.taskId }"
+                (click)="remember()">Open task</a>
+            </li>
+          } @empty {
+            <li>No tasks match this exception view in your current assignments.</li>
+          }
+        </ul>
+        @if (result.hasMore) { <p>Showing the first {{ result.tasks.length }} tasks. Continue in My Work.</p> }
+        <a matButton routerLink="/app/work" [queryParams]="{ queueView: view }" (click)="remember()">Open this queue in My Work</a>
+      }
+    </section>
+  } @else {
+    <section aria-labelledby="approvals-title">
+      <h2 id="approvals-title">Pending procedure approvals</h2>
+      <p>Review eligibility and the submitted revision are checked again in fieldwork.</p>
+      <button matButton type="button" (click)="approvals.reload()" [disabled]="approvals.loading()">Refresh approvals</button>
+      <audit-state [loading]="approvals.loading()" [error]="approvals.error()" label="procedure approvals" />
+      @if (approvals.data(); as result) {
+        <ul class="deadline-list">
+          @for (review of result.reviews; track review.resultId) {
+            <li class="deadline-row">
+              <time [attr.datetime]="review.submittedAt">{{ review.submittedAt | utcTime }}</time>
+              <div><strong>{{ review.procedureTitle }}</strong>
+                <p>{{ review.clientName }} · {{ review.serviceRoute | codeLabel }} · {{ review.engagementPeriod }}</p>
+                <p>Prepared by · {{ review.preparedByDisplayName }}</p>
+              </div>
+              <a matButton [routerLink]="['/app/engagements', review.engagementId, 'audit-fieldwork']"
+                (click)="remember()">Open fieldwork</a>
+            </li>
+          } @empty {
+            <li>No current submissions await your review in this inbox.</li>
+          }
+        </ul>
+        @if (result.hasMore) {
+          <p>Showing the first {{ result.reviews.length }} submissions.</p>
+          <a matButton routerLink="/app/work" fragment="review-inbox-heading" (click)="remember()">Continue to the review inbox</a>
+        }
+      }
+      @if (canOpenPackageQueue()) {
+        <a matButton routerLink="/app/accounting/reviews" (click)="remember()">Open audit file review queue</a>
+      }
+    </section>
+  }
+} @else {
+  <p role="alert">Choose a valid deadline view or reset the calendar.</p>
+  <a matButton routerLink="/app" [queryParams]="{ view: 'deadlines' }">Reset calendar</a>
+}

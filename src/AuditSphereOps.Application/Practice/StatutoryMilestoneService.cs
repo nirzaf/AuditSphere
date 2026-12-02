@@ -50,6 +50,13 @@ public static class StatutoryMilestoneService
   private static readonly string[] ReadRoles = ["Partner", "Manager", "SeniorManager", "Senior", "Staff", "Auditor", "EngagementLeader", "Administrator"];
   private static readonly string[] ConfigureRoles = ["Partner", "Manager", "SeniorManager", "Administrator"];
 
+  internal static IQueryable<EngagementMilestonePlan> CurrentPlans(IAuditSphereDbContext db, Guid firmId)
+  {
+    var plans = db.EngagementMilestonePlans.AsNoTracking().Where(p => p.FirmId == firmId);
+    return plans.Where(plan => !plans.Any(later => later.ClientId == plan.ClientId &&
+      later.EngagementId == plan.EngagementId && later.Revision > plan.Revision));
+  }
+
   public static async Task<CommandResult<MilestonePlanView?>> GetMilestonesAsync(
     IAuditSphereDbContext db,
     ActorContext actor,
@@ -66,10 +73,8 @@ public static class StatutoryMilestoneService
     var canConfigure = (await AuthorizationDecision.AuthorizeAsync(db, actor,
       new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagementId, ConfigureRoles, InternalOnly: true), ct)).Succeeded;
 
-    var plan = await db.EngagementMilestonePlans.AsNoTracking()
-      .Where(p => p.FirmId == actor.FirmId && p.EngagementId == engagementId)
-      .OrderByDescending(p => p.Revision)
-      .FirstOrDefaultAsync(ct);
+    var plan = await CurrentPlans(db, actor.FirmId).SingleOrDefaultAsync(p =>
+      p.ClientId == engagement.PracticeClientId && p.EngagementId == engagementId, ct);
 
     if (plan is null)
       return CommandResult<MilestonePlanView?>.Ok(null);

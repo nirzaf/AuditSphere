@@ -60,7 +60,12 @@ type RenewalStatus = typeof renewalStatuses[number];
 export interface AnnualRenewalLocation {
   view: 'renewals'; search: string; status: RenewalStatus | 'all'; page: number; pageSize: 25; selected: null;
 }
-export type PortfolioLocation = PortfolioOverviewLocation | ClientProgressLocation | AnnualRenewalLocation;
+export const deadlineModes = ['calendar', 'holds', 'client', 'rework', 'review', 'approvals'] as const;
+export interface DeadlineCentreLocation {
+  view: 'deadlines'; mode: typeof deadlineModes[number]; days: 7 | 30 | 90; timing: 'all' | 'overdue' | 'upcoming';
+  search: ''; page: number; pageSize: 25; selected: null;
+}
+export type PortfolioLocation = PortfolioOverviewLocation | ClientProgressLocation | AnnualRenewalLocation | DeadlineCentreLocation;
 
 const pageNumber = (value: string): number | null =>
   /^(0|[1-9][0-9]{0,4})$/.test(value) && Number(value) <= 10000 ? Number(value) : null;
@@ -75,7 +80,14 @@ export function progressDate(value: string): boolean {
 
 export function portfolioLocation(get: (key: string) => string | null): PortfolioLocation | null {
   const search = get('search') ?? '', page = pageNumber(get('page') ?? '0'), selected = get('selected'), view = get('view');
-  if (search.length > 100 || page === null || (view !== null && view !== 'progress' && view !== 'renewals')) return null;
+  if (search.length > 100 || page === null || (view !== null && view !== 'progress' && view !== 'renewals' && view !== 'deadlines')) return null;
+  if (view === 'deadlines') {
+    const mode = deadlineModes.find(value => value === (get('mode') ?? 'calendar'));
+    const timing = get('timing') ?? 'all', days = get('days') ?? '30';
+    if (!mode || (days !== '7' && days !== '30' && days !== '90') ||
+        (timing !== 'all' && timing !== 'overdue' && timing !== 'upcoming') || page > 1000) return null;
+    return { view, mode, timing, days: Number(days) as DeadlineCentreLocation['days'], search: '', page, pageSize: 25, selected: null };
+  }
   if (view === 'renewals') {
     const status = get('status') ?? 'all';
     if (!plain(search) || status !== 'all' && !renewalStatuses.some(value => value === status)) return null;
@@ -225,12 +237,15 @@ export class PortfolioNavigation {
   remember(location: PortfolioLocation): void { this.owner = this.key(); this.saved = this.owner ? { ...location } : null; }
   label(): string {
     const view = this.read()?.view;
-    return view === 'progress' ? 'Client progress tracker' : view === 'renewals' ? 'Annual renewals' : 'Portfolio';
+    return view === 'progress' ? 'Client progress tracker' : view === 'renewals' ? 'Annual renewals' :
+      view === 'deadlines' ? 'Deadlines and exceptions' : 'Portfolio';
   }
   params(): Record<string, string | number | null> {
     const location = this.read();
     if (location?.view === 'progress') return { ...location };
     if (location?.view === 'renewals') return { view: location.view, search: location.search, status: location.status, page: location.page };
+    if (location?.view === 'deadlines') return { view: location.view, mode: location.mode, timing: location.timing,
+      days: location.days, page: location.page };
     return { search: location?.search ?? '', page: location?.page ?? 0, pageSize: location?.pageSize ?? 25,
       selected: location?.selected ?? null };
   }

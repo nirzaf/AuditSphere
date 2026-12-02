@@ -115,6 +115,14 @@ public static partial class UiEndpoints
       .WithSummary("Read the annual renewal portfolio")
       .WithDescription("Returns scoped prior engagements, next-period coverage and authorized fee references for annual preparation.")
       .WithT046Response<RenewalPage>();
+    group.MapGet("/portfolio/deadlines", (int? days, string? timing, int? page, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) => http.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("WorkflowExperience:Enabled")
+        ? PortfolioQuery.DeadlinesAsync(db, actor, days ?? 30, timing ?? "all", page ?? 0, ct)
+        : Task.FromResult(CommandResult<PortfolioDeadlinePage>.Fail(ErrorCodes.ScopeDenied,
+          "Workflow task experience is not enabled on this server."))))
+      .WithSummary("Read the scoped engagement deadline calendar")
+      .WithDescription("Returns recorded milestone dates and open, unheld workflow task due dates for authorized engagements.")
+      .WithT046Response<PortfolioDeadlinePage>();
     // Client progress tracker: read-only summaries computed from current task, evidence and gate records.
     group.MapGet("/portfolio/progress", (int? page, HttpContext http) =>
       ReadAsync(http, (db, actor, ct) => PortfolioQuery.ProgressAsync(db, actor, page ?? 0, ct)))

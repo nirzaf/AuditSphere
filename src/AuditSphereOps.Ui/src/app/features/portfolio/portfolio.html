@@ -1,7 +1,8 @@
-<audit-page-header [title]="renewalsActive() ? 'Annual renewals' : trackerActive() ? 'Client progress tracker' : 'Portfolio'"
+<audit-page-header [title]="deadlinesActive() ? 'Deadlines and exceptions' : renewalsActive() ? 'Annual renewals' : trackerActive() ? 'Client progress tracker' : 'Portfolio'"
   [eyebrow]="overviewActive() ? 'Practice overview · Current explicit scope' : 'Portfolio'"
   [description]="trackerActive() ? 'Engagement lifecycle and required work under your current AuditSphere assignments.' :
     renewalsActive() ? 'See which annual engagements need a next period and open reviewed preparation.' :
+    deadlinesActive() ? 'Check scheduled milestones, overdue work and the items awaiting attention in your current assignments.' :
       'Clients, engagement activity and recent records under your current AuditSphere assignments.'">
   @if (overviewActive()) {
     <button matButton (click)="refreshWorkspace()" [disabled]="view.loading()">Refresh</button>
@@ -13,6 +14,8 @@
     [attr.aria-current]="trackerActive() ? 'page' : null">Client progress tracker</a>
   <a matButton routerLink="/app" [queryParams]="{ view: 'renewals' }"
     [attr.aria-current]="renewalsActive() ? 'page' : null">Annual renewals</a>
+  <a matButton routerLink="/app" [queryParams]="{ view: 'deadlines' }"
+    [attr.aria-current]="deadlinesActive() ? 'page' : null">Deadlines and exceptions</a>
 </nav>
 @if (trackerActive()) {
   @if (scopedViewAccessCurrent()) {
@@ -27,6 +30,13 @@
   } @else {
     <p role="status">Renewal access is being checked or is unavailable.</p>
     <button matButton type="button" (click)="retryScopedViewAccess()">Retry renewal access</button>
+  }
+} @else if (deadlinesActive()) {
+  @if (scopedViewAccessCurrent()) {
+    <audit-deadline-centre [location]="deadlinesLocation()" />
+  } @else {
+    <p role="status">Deadline access is being checked or is unavailable.</p>
+    <button matButton type="button" (click)="retryScopedViewAccess()">Retry deadline access</button>
   }
 } @else {
 <form (submit)="search($event)">

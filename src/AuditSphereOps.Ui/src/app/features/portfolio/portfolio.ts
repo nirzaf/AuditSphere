@@ -16,6 +16,7 @@ import { SHARED } from '../../core/ui';
 import { PortfolioProgress } from '../practice/engagement-progress';
 import { ClientProgressTracker } from './client-progress';
 import { AnnualRenewals } from './annual-renewals';
+import { DeadlineCentre } from './deadline-centre';
 import { WorkspaceNavigationIcon } from '../../core/workspace-navigation-icon';
 import { PortfolioContextPage, PortfolioNavigation, decodeContextPage, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
 export { decodePortfolio } from './portfolio-contracts';
@@ -30,7 +31,8 @@ const NO_PORTFOLIO_SCOPE = 'No portfolio data is shown without an active AuditSp
 
 @Component({
   selector: 'audit-portfolio',
-  imports: [RouterLink, FormField, MatButtonModule, MatFormFieldModule, MatInputModule, PortfolioProgress, ClientProgressTracker, AnnualRenewals, WorkspaceNavigationIcon, ...SHARED],
+  imports: [RouterLink, FormField, MatButtonModule, MatFormFieldModule, MatInputModule, PortfolioProgress, ClientProgressTracker,
+    AnnualRenewals, DeadlineCentre, WorkspaceNavigationIcon, ...SHARED],
   templateUrl: './portfolio.html',
   styleUrl: './portfolio.scss',
 })
@@ -47,7 +49,12 @@ export class Portfolio {
   readonly location = computed(() => portfolioLocation((k) => this.params().get(k)));
   readonly trackerActive = computed(() => this.params().get('view') === 'progress');
   readonly renewalsActive = computed(() => this.params().get('view') === 'renewals');
-  readonly overviewActive = computed(() => !this.trackerActive() && !this.renewalsActive());
+  readonly deadlinesActive = computed(() => this.params().get('view') === 'deadlines');
+  readonly overviewActive = computed(() => !this.trackerActive() && !this.renewalsActive() && !this.deadlinesActive());
+  readonly deadlinesLocation = computed(() => {
+    const location = this.location();
+    return location?.view === 'deadlines' ? location : null;
+  });
   readonly renewalLocation = computed(() => {
     const location = this.location();
     return location?.view === 'renewals' ? location : null;

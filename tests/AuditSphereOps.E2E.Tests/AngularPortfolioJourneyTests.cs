@@ -1,4 +1,5 @@
 using AuditSphereOps.Application.Security;
+using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Domain.Completion;
 using AuditSphereOps.Domain.Engagements;
 using AuditSphereOps.Domain.Practice;
@@ -12,6 +13,56 @@ namespace AuditSphereOps.E2E.Tests;
 /// <summary>Requires the Angular production build; see the Angular development guide before running.</summary>
 public sealed class AngularPortfolioJourneyTests
 {
+  [Fact]
+  public async Task DeadlineCentreShowsOverdueWorkAndUsesTheHeldTaskQueue()
+  {
+    await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-PORTFOLIO-DEADLINES");
+    var f = host.Fixture;
+    var actor = PbcSeed.Actor(f.Admin, "Administrator");
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    Guid heldTaskId;
+    await using (var db = host.CreateDbContext())
+    {
+      var overdue = await EngagementWorkflowTaskService.CreateAsync(db, actor, f.EngagementId,
+        new("Synthetic overdue engagement work", WorkflowTaskPhases.AuditPlanning, 1, today.AddDays(-5),
+          AssigneeUserId: f.Staff.Id, IdempotencyKey: Guid.NewGuid()));
+      Assert.True(overdue.Succeeded, overdue.Message);
+      var held = await EngagementWorkflowTaskService.CreateAsync(db, actor, f.EngagementId,
+        new("Synthetic held engagement work", WorkflowTaskPhases.AuditPlanning, 2, today.AddDays(-5),
+          IdempotencyKey: Guid.NewGuid()));
+      Assert.True(held.Succeeded, held.Message);
+      heldTaskId = held.Value;
+      var revision = await db.WorkflowTaskBindings.AsNoTracking().Where(task => task.WorkTaskId == heldTaskId)
+        .Select(task => task.Revision).SingleAsync();
+      var suspended = await EngagementWorkflowTaskService.SuspendAsync(db, actor, heldTaskId, "Synthetic scope hold", revision);
+      Assert.True(suspended.Succeeded, suspended.Message);
+    }
+
+    var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string, string>
+      { ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true", ["WorkflowExperience__Enabled"] = "true" });
+    using var playwright = await Playwright.CreateAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 320, Height = 844 } });
+    var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
+    await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fapp%3Fview%3Dprogress");
+    var centre = page.GetByRole(AriaRole.Link, new() { Name = "Deadlines and exceptions", Exact = true });
+    await centre.PressAsync("Enter");
+    await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Deadline calendar", Exact = true })).ToBeVisibleAsync();
+    await page.GetByLabel("Deadline timing").SelectOptionAsync("overdue");
+    var overdueRow = page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Synthetic overdue engagement work" });
+    await Assertions.Expect(overdueRow).ToContainTextAsync("Overdue task");
+    await Assertions.Expect(overdueRow).ToContainTextAsync(f.Staff.DisplayName);
+    await Assertions.Expect(page.GetByText("Synthetic held engagement work", new() { Exact = true })).ToHaveCountAsync(0);
+    Assert.True(await page.Locator("main").EvaluateAsync<bool>("element => element.scrollWidth <= element.clientWidth + 1"));
+    await page.GetByRole(AriaRole.Link, new() { Name = "Task holds", Exact = true }).ClickAsync();
+    var heldRow = page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Synthetic held engagement work" });
+    await Assertions.Expect(heldRow.GetByRole(AriaRole.Link, new() { Name = "Open task", Exact = true }))
+      .ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex($"engagementId={f.EngagementId}.*taskId={heldTaskId}"));
+    await page.GetByRole(AriaRole.Link, new() { Name = "Pending procedure approvals", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.GetByText("No current submissions await your review in this inbox.", new() { Exact = true })).ToBeVisibleAsync();
+    Assert.Empty(errors);
+  }
+
   [Fact]
   [Trait("CaseId", "AS-PAR-002-ANG-PORT-NO-SCOPE-01")]
   public async Task StaffWithoutActiveScopeGetsGuidanceAndNoPortfolioData()

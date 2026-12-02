@@ -92,3 +92,11 @@ The conditional work-queue action opens `workflow-task-applicability.ts`. It reu
 - `POST /api/ui/engagements/{engagementId}/workflow/tasks/{taskId}/applicability/decisions`
 
 These task routes retain the existing authenticated, feature-filtered boundary and CSRF-protected command transport. `WorkflowTaskApplicabilityQuery` reads independent snapshots, rechecks authority before disclosure and batches source facts with engagement/client keys. PostgreSQL retains proposal/decision lineage, independent actors and append-only evidence; no task or professional approval is backfilled. Release and professional acceptance remain separate from implementation and focused verification.
+
+## Deadlines and exceptions
+
+Open **Deadlines and exceptions** from Portfolio or the Client progress tracker. The calendar lists scheduled audit milestones and due dates for open, unheld workflow tasks across your authorized engagements. Select past dates, today and upcoming, or both. Upcoming windows cover 7, 30 or 90 days from the current UTC date. Entries identify the client and period, the recorded task assignee or scheduler, and the existing workspace that owns the record.
+
+The calendar uses the latest saved milestone revision and the same active task and frozen-file rules as engagement reminders. A past milestone date prompts a check of actual completion or filing evidence. Task holds, work waiting for a client, rework and work under review use the existing My Work views. Pending procedure approvals show the same independently authorized submissions as the procedure review inbox. The audit file review queue remains a separate destination under current grants.
+
+Calendar pages contain up to 25 entries. A queue preview can link onward to all matching tasks or submissions. Each read checks current grants, and navigating to the source rechecks its own permissions. The centre creates no task, approval, communication, or deadline and makes no provider calls.

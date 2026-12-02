@@ -18,7 +18,7 @@ public sealed record EngagementDeadlineReminders(Guid EngagementId, DateOnly AsO
 /// <summary>Read-only, current-source reminder projection for one authorized engagement.</summary>
 public static class EngagementDeadlineReminderQuery
 {
-  private static readonly string[] WorkRoles = ["Senior", "Staff", "Manager", "Partner", "Administrator"];
+  internal static readonly string[] WorkRoles = ["Senior", "Staff", "Manager", "Partner", "Administrator"];
   private static readonly string[] ActiveTaskStates = [PracticeTimeStates.TaskOpen, PracticeTimeStates.TaskInProgress];
   private static readonly string[] ClientWaitingPbcStates =
     [PbcStates.Sent, PbcStates.Acknowledged, PbcStates.PartiallyReceived, PbcStates.ClarificationRequired];
@@ -52,15 +52,9 @@ public static class EngagementDeadlineReminderQuery
       ? DateOnly.MaxValue
       : today.AddDays(7);
 
-    var taskRows = await (from binding in db.WorkflowTaskBindings.AsNoTracking()
-                          join task in db.WorkTasks.AsNoTracking()
-                            on new { binding.FirmId, WorkTaskId = binding.WorkTaskId }
-                            equals new { task.FirmId, WorkTaskId = task.Id }
-                          where binding.FirmId == actor.FirmId && binding.ClientId == engagement.PracticeClientId &&
-                            binding.EngagementId == engagementId && ActiveTaskStates.Contains(task.Status) && binding.HeldAt == null &&
-                            task.DueDate.HasValue && task.DueDate.Value <= sevenDaysFromToday
-                          select new { task.Id, task.Title, task.DueDate })
-      .Distinct()
+    var taskRows = await ScheduledTasks(db, actor.FirmId).Where(task => task.ClientId == engagement.PracticeClientId &&
+        task.EngagementId == engagementId && task.DueDate <= sevenDaysFromToday)
+      .Select(task => new { task.Id, task.Title, task.DueDate }).Distinct()
       // An unresolved deadline does not expire from this view merely because it
       // is older than yesterday. Keep oldest overdue work first within the bound.
       .OrderBy(x => x.DueDate).ThenBy(x => x.Id)
@@ -166,10 +160,20 @@ public static class EngagementDeadlineReminderQuery
     AuthorizationDecision.AuthorizeAsync(db, actor,
       new AuthorizationRequest(actor.FirmId, clientId, engagementId, WorkRoles, InternalOnly: true), ct);
 
+  internal static IQueryable<WorkTask> ScheduledTasks(IAuditSphereDbContext db, Guid firmId) =>
+    from binding in db.WorkflowTaskBindings.AsNoTracking()
+    join task in db.WorkTasks.AsNoTracking() on new { binding.FirmId, Id = binding.WorkTaskId,
+      ClientId = (Guid?)binding.ClientId, EngagementId = (Guid?)binding.EngagementId }
+      equals new { task.FirmId, task.Id, task.ClientId, task.EngagementId }
+    where binding.FirmId == firmId && binding.HeldAt == null && ActiveTaskStates.Contains(task.Status) && task.DueDate.HasValue
+    select task;
+
+  internal static IQueryable<EngagementFileFreeze> FrozenEngagements(IAuditSphereDbContext db, Guid firmId) =>
+    db.EngagementFileFreezes.AsNoTracking().Where(x => x.FirmId == firmId && x.State == FileFreezeStates.Frozen);
+
   private static Task<bool> IsFrozenAsync(
     IAuditSphereDbContext db, Guid firmId, Guid clientId, Guid engagementId, CancellationToken ct) =>
-    db.EngagementFileFreezes.AsNoTracking().AnyAsync(x => x.FirmId == firmId && x.ClientId == clientId &&
-      x.EngagementId == engagementId && x.State == FileFreezeStates.Frozen, ct);
+    FrozenEngagements(db, firmId).AnyAsync(x => x.ClientId == clientId && x.EngagementId == engagementId, ct);
 
   private static (string Tone, string Message) TaskTone(DateOnly dueDate, DateOnly today) =>
     dueDate < today ? ("OVERDUE", "Task due date has passed.") :

@@ -22,6 +22,53 @@ public sealed class PortfolioWorkspaceTests(ITestOutputHelper output)
   private readonly ITestOutputHelper _output = output;
 
   [Fact]
+  public async Task DeadlineCalendarDiscardsThePageWhenItsCoveringGrantIsRevoked()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    var foreign = await PbcSeed.SeedAsync(pg);
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    var firmWide = PbcSeed.Grant(f.FirmId, f.Staff, "Staff");
+    var staff = PbcSeed.Actor(f.Staff, "Staff");
+    Guid visibleTaskId;
+    await using (var setup = new AuditSphereDbContext(pg.Options))
+    {
+      var sibling = new Engagement { Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = f.ClientId,
+        Status = "Active", ProfessionalWorkBlocked = false, CreatedAt = DateTimeOffset.UtcNow };
+      setup.Engagements.Add(sibling);
+      setup.RoleGrants.AddRange(firmWide, PbcSeed.Grant(f.FirmId, f.Client, "Staff"));
+      await setup.SaveChangesAsync();
+      var visible = await EngagementWorkflowTaskService.CreateAsync(setup, staff, f.EngagementId,
+        new("Visible calendar work", WorkflowTaskPhases.AuditPlanning, 1, today, IdempotencyKey: Guid.NewGuid()));
+      Assert.True(visible.Succeeded, visible.Message);
+      visibleTaskId = visible.Value;
+      var sameClient = await EngagementWorkflowTaskService.CreateAsync(setup, staff, sibling.Id,
+        new("Sibling calendar work", WorkflowTaskPhases.AuditPlanning, 1, today, IdempotencyKey: Guid.NewGuid()));
+      Assert.True(sameClient.Succeeded, sameClient.Message);
+      var otherFirm = await EngagementWorkflowTaskService.CreateAsync(setup, PbcSeed.Actor(foreign.Admin, "Administrator"), foreign.EngagementId,
+        new("Other firm work", WorkflowTaskPhases.AuditPlanning, 1, today, IdempotencyKey: Guid.NewGuid()));
+      Assert.True(otherFirm.Succeeded, otherFirm.Message);
+    }
+
+    var revoke = new RevokeDuringRead(async () =>
+    {
+      await using var writer = new AuditSphereDbContext(pg.Options);
+      Assert.Equal(1, await writer.RoleGrants.Where(grant => grant.Id == firmWide.Id)
+        .ExecuteUpdateAsync(set => set.SetProperty(grant => grant.RevokedAt, DateTimeOffset.UtcNow)));
+    }, "UNION ALL");
+    await using var db = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(revoke).Options);
+    var denied = await PortfolioQuery.DeadlinesAsync(db, staff, 30, "all", 0);
+    Assert.True(revoke.Fired);
+    Assert.Equal("scope.denied", denied.ErrorCode);
+    Assert.Null(denied.Value);
+    var scoped = await PortfolioQuery.DeadlinesAsync(db, staff, 30, "upcoming", 0);
+    Assert.True(scoped.Succeeded, scoped.Message);
+    Assert.Equal(visibleTaskId, Assert.Single(scoped.Value!.Items).SourceId);
+    Assert.False(scoped.Value.HasMore);
+    Assert.Equal("scope.denied", (await PortfolioQuery.DeadlinesAsync(db, PbcSeed.Actor(f.Client, "Staff"), 30, "all", 0)).ErrorCode);
+  }
+
+  [Fact]
   public async Task RenewalsUseClientScopeAndDistinguishMissingExistingAndOverlappingPeriods()
   {
     await using var pg = await PgTestSchema.CreateAsync();

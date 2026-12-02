@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { Portfolio } from './portfolio';
+import { decodeDeadlineCalendar } from './deadline-centre';
 import { PortfolioNavigation, decodeAnnualRenewals, decodeClientProgress, decodeClientProgressEngagements, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
 import { SessionService } from '../../core/session';
 import { WorkspaceAvailability } from '../../core/workspace-availability';
@@ -43,6 +44,21 @@ describe('Portfolio workspace and navigation contracts', () => {
     expect(portfolioLocation(k => ({ search: '  Name ', page: '2', selected: id } as Record<string,string>)[k] ?? null)).toEqual({ search: 'Name', page: 2, pageSize: 25, selected: id });
     for (const values of [{ page: '-1' }, { page: '10001' }, { page: '01' }, { selected: 'email@test' }, { search: 'a'.repeat(101) }])
       expect(portfolioLocation(k => (values as Record<string,string | undefined>)[k] ?? null)).toBeNull();
+  });
+  it('binds the deadline calendar to the requested window and refuses duplicates or nonmatching dates', () => {
+    const q = { view: 'deadlines', timing: 'overdue', days: '7' } as Record<string, string>;
+    const location = portfolioLocation(k => q[k] ?? null);
+    if (location?.view !== 'deadlines') throw new Error('Missing deadline location');
+    const item = { sourceId: id, engagementId: id, clientId: id, clientName: 'Synthetic client', serviceRoute: 'AccountingOnly',
+      periodStart: '2025-01-01', periodEnd: '2025-12-31', kind: 'STATUTORY_CUTOFF', title: 'Recorded statutory cutoff',
+      date: '2026-12-01', staffName: 'Synthetic scheduler' };
+    const response = { page: 0, days: 7, asOfDateUtc: '2026-12-02', throughDateUtc: '2026-12-09', timing: 'overdue',
+      hasMore: false, items: [item] };
+    expect(decodeDeadlineCalendar(response, location).items[0].date).toBe(item.date);
+    expect(() => decodeDeadlineCalendar({ ...response, page: 1 }, location)).toThrow();
+    expect(() => decodeDeadlineCalendar({ ...response, items: [item, item] }, location)).toThrow();
+    expect(() => decodeDeadlineCalendar({ ...response, items: [{ ...item, date: '2026-12-02' }] }, location)).toThrow();
+    expect(portfolioLocation(k => ({ ...q, days: '9' } as Record<string, string>)[k] ?? null)).toBeNull();
   });
   it('bounds annual renewal location and refuses an invalid fee or response basis', () => {
     const location = portfolioLocation(k => k === 'view' ? 'renewals' : null);

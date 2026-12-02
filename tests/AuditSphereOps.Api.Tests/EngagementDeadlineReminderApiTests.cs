@@ -39,8 +39,15 @@ public sealed class EngagementDeadlineReminderApiTests
     using var factory = Factory(pg, f.Admin);
     using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
     var path = PathFor(f.EngagementId);
+    const string calendarPath = "/api/ui/portfolio/deadlines?days=7&timing=overdue";
     Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
+    Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(calendarPath)).StatusCode);
     await SignIn(client);
+    using var calendar = await client.GetAsync(calendarPath);
+    Assert.Equal(HttpStatusCode.OK, calendar.StatusCode);
+    Assert.True(calendar.Headers.CacheControl!.NoStore);
+    Assert.Equal(overdueTaskId, Assert.Single((await calendar.Content.ReadFromJsonAsync<PortfolioDeadlinePage>())!.Items).SourceId);
+    Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/ui/portfolio/deadlines?days=1")).StatusCode);
     using var first = await client.GetAsync(path);
     Assert.Equal(HttpStatusCode.OK, first.StatusCode);
     Assert.True(first.Headers.CacheControl!.NoStore);
@@ -65,6 +72,7 @@ public sealed class EngagementDeadlineReminderApiTests
     using var clientUser = clientFactory.CreateClient(new() { AllowAutoRedirect = false });
     await SignIn(clientUser);
     Assert.Equal(HttpStatusCode.Forbidden, (await clientUser.GetAsync(path)).StatusCode);
+    Assert.Equal(HttpStatusCode.Forbidden, (await clientUser.GetAsync(calendarPath)).StatusCode);
     using var foreignFactory = Factory(pg, foreign.Admin);
     using var foreignUser = foreignFactory.CreateClient(new() { AllowAutoRedirect = false });
     await SignIn(foreignUser);
@@ -81,6 +89,7 @@ public sealed class EngagementDeadlineReminderApiTests
         .ExecuteUpdateAsync(s => s.SetProperty(x => x.SessionEpoch, x => x.SessionEpoch + 1));
     }
     Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
+    Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(calendarPath)).StatusCode);
   }
 
   [Fact]
@@ -96,6 +105,7 @@ public sealed class EngagementDeadlineReminderApiTests
     var body = await response.Content.ReadAsStringAsync();
     Assert.Contains("scope.denied", body, StringComparison.Ordinal);
     Assert.Contains("Workflow task experience is not enabled on this server.", body, StringComparison.Ordinal);
+    Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/ui/portfolio/deadlines")).StatusCode);
   }
 
   private static string PathFor(Guid engagementId) => $"/api/ui/engagements/{engagementId}/deadline-reminders";
