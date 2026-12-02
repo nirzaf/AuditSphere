@@ -435,6 +435,8 @@ jobs:
         with:
           artifact-ids: ${{ needs.resolve-source.outputs.manifest_id }}
           path: ${{ runner.temp }}/beta-manifest
+          # Extract the single verified manifest at the rollout script's input path.
+          merge-multiple: true
           run-id: ${{ needs.resolve-source.outputs.image_run_id }}
           github-token: ${{ github.token }}
 
