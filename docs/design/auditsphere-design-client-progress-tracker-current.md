@@ -68,6 +68,8 @@ Bound and unbound task sources each use a bounded overflow witness. Their combin
 
 For an audit engagement, Partner handover requires a current Summary Review Memorandum. When it is absent, the lifecycle evaluates the complete handover blocker list only if Manager review can display it. The Partner-stage view reads the current opinion when it needs to show the next signing action.
 
+Procedure submission requires the stored result revision to match the latest retained revision. Fieldwork reports rework against the stored revision. The lifecycle reads the result status and the latest decision for that exact result. Staff can inspect work-performed narratives, evidence references and reviewer comments in the fieldwork workspace.
+
 ## Presentation
 
 `src/AuditSphereOps.Ui/src/app/features/practice/engagement-progress.ts` holds the decoder and three components:

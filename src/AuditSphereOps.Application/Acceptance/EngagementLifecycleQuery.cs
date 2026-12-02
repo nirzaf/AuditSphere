@@ -236,24 +236,32 @@ public static class EngagementLifecycleQuery
 
     // Manager handover (STE lifecycle 7 -> 8): Partner Approval begins once current manager-reviewed evidence,
     // a current SRM and the completion prerequisites are clear. Partner clearance remains a separate outstanding action.
-    var procedures = await db.AuditProcedures.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.ClientId == client.Id &&
-      x.EngagementId == engagementId).ToListAsync(ct);
-    var applicability = procedures.Count == 0 ? new Dictionary<Guid, string>() :
-      await AuditProgramService.EffectiveApplicabilityStatusesAsync(db, actor.FirmId, client.Id, engagementId, procedures, ct);
-    var procedureResults = await db.AuditProcedureResults.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.ClientId == client.Id &&
-      x.EngagementId == engagementId).ToListAsync(ct);
-    var procedureReviews = await db.AuditProcedureReviews.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.ClientId == client.Id &&
-      x.EngagementId == engagementId).ToListAsync(ct);
-    var procedureProgress = procedures.Select(procedure =>
-    {
-      var latest = procedureResults.Where(x => x.AuditProcedureId == procedure.Id).OrderByDescending(x => x.Revision)
-        .ThenByDescending(x => x.Id).FirstOrDefault();
-      var current = latest is not null && latest.Revision == procedure.CurrentResultRevision ? latest : null;
-      var review = current is null ? null : procedureReviews.Where(x => x.AuditProcedureResultId == current.Id && x.ResultRevision == current.Revision)
-        .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).FirstOrDefault();
-      return (Procedure: procedure, IsSubmitted: IsCurrentProcedureSubmittedForReview(procedure, current, review,
-        applicability.GetValueOrDefault(procedure.Id) == AuditApplicabilityStatuses.NotApplicableApproved));
-    }).ToArray();
+    var results = db.AuditProcedureResults.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
+      x.ClientId == client.Id && x.EngagementId == engagementId);
+    var reviews = db.AuditProcedureReviews.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
+      x.ClientId == client.Id && x.EngagementId == engagementId);
+    // Rework follows the stored pointer. Submission also requires that pointer to be the latest revision.
+    var rows = await (from procedure in db.AuditProcedures.AsNoTracking()
+      where procedure.FirmId == actor.FirmId && procedure.ClientId == client.Id && procedure.EngagementId == engagementId
+      from result in results.Where(r => r.AuditProcedureId == procedure.Id && r.Revision == procedure.CurrentResultRevision)
+        .DefaultIfEmpty()
+      select new
+      {
+        Procedure = procedure,
+        PointedStatus = result == null ? null : result.Status,
+        LatestRevision = results.Where(r => r.AuditProcedureId == procedure.Id)
+          .OrderByDescending(r => r.Revision).Select(r => (long?)r.Revision).FirstOrDefault(),
+        ReviewDecision = reviews.Where(r => result != null && r.AuditProcedureResultId == result.Id &&
+            r.ResultRevision == procedure.CurrentResultRevision)
+          .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Select(r => r.Decision).FirstOrDefault()
+      }).ToListAsync(ct);
+    var procedures = rows.Select(row => row.Procedure).ToList();
+    var applicability = await AuditProgramService.EffectiveApplicabilityStatusesAsync(db, actor.FirmId, client.Id,
+      engagementId, procedures, ct);
+    var procedureProgress = rows.Select(row => (row.Procedure, row.PointedStatus,
+      IsSubmitted: IsCurrentProcedureSubmittedForReview(row.Procedure, row.LatestRevision, row.PointedStatus,
+        row.ReviewDecision, applicability.GetValueOrDefault(row.Procedure.Id) == AuditApplicabilityStatuses.NotApplicableApproved)))
+      .ToArray();
     var allSubmittedForReview = procedures.Count > 0 && procedureProgress.All(x => x.IsSubmitted);
 
     var managerReview = allSubmittedForReview || partnerClearance is not null;
@@ -355,8 +363,7 @@ public static class EngagementLifecycleQuery
       var returnedCount = procedureProgress.Count(x =>
         applicability.GetValueOrDefault(x.Procedure.Id, x.Procedure.ApplicabilityStatus) == AuditApplicabilityStatuses.Applicable &&
         (x.Procedure.Status == AuditProcedureStatuses.ChangesRequired ||
-         procedureResults.Any(result => result.AuditProcedureId == x.Procedure.Id && result.Revision == x.Procedure.CurrentResultRevision &&
-           result.Status == AuditProcedureResultStatuses.ChangesRequired)));
+         x.PointedStatus == AuditProcedureResultStatuses.ChangesRequired));
       if (returnedCount > 0) fwBlocked.Add($"{returnedCount} audit procedure(s) returned for preparer rework");
       return await ProjectAsync(new EngagementLifecycleSummary(
         CanonicalEngagementStages.FieldworkExecution, "Fieldwork Execution", 6, fwBlocked,
@@ -527,20 +534,20 @@ public static class EngagementLifecycleQuery
   }
 
   internal static bool IsCurrentProcedureSubmittedForReview(
-    AuditProcedure procedure, AuditProcedureResult? currentResult, AuditProcedureReview? currentReview,
+    AuditProcedure procedure, long? latestRevision, string? pointedStatus, string? reviewDecision,
     bool currentNotApplicableApprovalVerified = false)
   {
     if (procedure.ApplicabilityStatus == AuditApplicabilityStatuses.NotApplicableApproved)
       return currentNotApplicableApprovalVerified;
-    if (procedure.ApplicabilityStatus != AuditApplicabilityStatuses.Applicable || currentResult is null ||
-        currentResult.Revision != procedure.CurrentResultRevision || procedure.CurrentResultRevision <= 0)
+    if (procedure.ApplicabilityStatus != AuditApplicabilityStatuses.Applicable || pointedStatus is null ||
+        latestRevision != procedure.CurrentResultRevision || procedure.CurrentResultRevision <= 0)
       return false;
     if (procedure.Status == AuditProcedureStatuses.ChangesRequired ||
-        currentResult.Status == AuditProcedureResultStatuses.ChangesRequired ||
-        currentReview?.Decision == AuditProcedureReviewDecisions.ChangesRequired)
+        pointedStatus == AuditProcedureResultStatuses.ChangesRequired ||
+        reviewDecision == AuditProcedureReviewDecisions.ChangesRequired)
       return false;
     return (procedure.Status is AuditProcedureStatuses.Submitted or AuditProcedureStatuses.InReview or AuditProcedureStatuses.Reviewed) &&
-      (currentResult.Status is AuditProcedureResultStatuses.Submitted or AuditProcedureResultStatuses.Reviewed);
+      (pointedStatus is AuditProcedureResultStatuses.Submitted or AuditProcedureResultStatuses.Reviewed);
   }
 
   internal static string PostSignatureStage(bool freezeScheduled, bool exactBundleAvailable) =>

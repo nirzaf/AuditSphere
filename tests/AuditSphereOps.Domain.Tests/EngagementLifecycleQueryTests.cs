@@ -475,18 +475,32 @@ public sealed class EngagementLifecycleQueryTests
     }
   }
 
+  private sealed class ProcedureHistoryColumns : DbCommandInterceptor
+  {
+    public HashSet<string> Columns { get; } = [];
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
+      DbDataReader result, CancellationToken ct = default)
+    {
+      if (command.CommandText.Contains("audit_procedure_results", StringComparison.Ordinal) ||
+          command.CommandText.Contains("audit_procedure_reviews", StringComparison.Ordinal))
+      {
+        for (var index = 0; index < result.FieldCount; index++) Columns.Add(result.GetName(index));
+      }
+      return ValueTask.FromResult(result);
+    }
+  }
+
   [Fact]
   public void CurrentProcedureProjectionRequiresVerifiedCurrentNotApplicableEvidence()
   {
-    var now = DateTimeOffset.UtcNow;
     var notApplicable = new AuditProcedure
     {
       ApplicabilityStatus = AuditApplicabilityStatuses.NotApplicableApproved,
       Status = AuditProcedureStatuses.Planned,
       CurrentResultRevision = 0
     };
-    Assert.False(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(notApplicable, null, null));
-    Assert.True(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(notApplicable, null, null,
+    Assert.False(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(notApplicable, null, null, null));
+    Assert.True(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(notApplicable, null, null, null,
       currentNotApplicableApprovalVerified: true));
 
     var applicable = new AuditProcedure
@@ -495,15 +509,14 @@ public sealed class EngagementLifecycleQueryTests
       Status = AuditProcedureStatuses.Submitted,
       CurrentResultRevision = 2
     };
-    var submitted = new AuditProcedureResult { Revision = 2, Status = AuditProcedureResultStatuses.Submitted };
-    Assert.True(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(applicable, submitted, null));
-    Assert.False(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(applicable,
-      new AuditProcedureResult { Revision = 1, Status = AuditProcedureResultStatuses.Submitted }, null));
-
-    var returned = new AuditProcedureResult { Revision = 2, Status = AuditProcedureResultStatuses.ChangesRequired };
-    var returnReview = new AuditProcedureReview { ResultRevision = 2, Decision = AuditProcedureReviewDecisions.ChangesRequired, CreatedAt = now };
-    Assert.False(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(applicable, returned, returnReview));
-    Assert.False(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(applicable, submitted, returnReview));
+    Assert.True(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(applicable, 2,
+      AuditProcedureResultStatuses.Submitted, null));
+    Assert.False(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(applicable, 1,
+      AuditProcedureResultStatuses.Submitted, null));
+    Assert.False(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(applicable, 2,
+      AuditProcedureResultStatuses.ChangesRequired, AuditProcedureReviewDecisions.ChangesRequired));
+    Assert.False(EngagementLifecycleQuery.IsCurrentProcedureSubmittedForReview(applicable, 2,
+      AuditProcedureResultStatuses.Submitted, AuditProcedureReviewDecisions.ChangesRequired));
   }
 
   [Fact]
@@ -986,7 +999,6 @@ public sealed class EngagementLifecycleQueryTests
       Assert.Contains(report.Value.Summary.BlockedReasons, x => x.Contains("returned for preparer rework", StringComparison.Ordinal));
 
       // A new submitted revision returns to Managerial Review; the historical returned revision does not control the projection.
-      proc.CurrentResultRevision = 3;
       proc.Status = AuditProcedureStatuses.Submitted;
       var resubmitted = new AuditProcedureResult
       {
@@ -996,6 +1008,26 @@ public sealed class EngagementLifecycleQueryTests
         Status = AuditProcedureResultStatuses.Submitted, PreparedByUserId = seed.Staff.Id, SubmittedAt = now.AddSeconds(3)
       };
       db.AuditProcedureResults.Add(resubmitted);
+      await db.SaveChangesAsync();
+      // A stale pointer to the returned revision retains its rework blocker. Pointing at the
+      // older submitted revision cannot advance to Manager review while a newer result exists.
+      var projection = new ProcedureHistoryColumns();
+      await using (var summaryDb = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+        .AddInterceptors(projection).Options))
+      {
+        report = await EngagementLifecycleQuery.GetAsync(summaryDb, partner, engagementId);
+      }
+      Assert.NotEmpty(projection.Columns);
+      Assert.DoesNotContain(projection.Columns, column => column is "work_performed" or "structured_result_json" or
+        "evidence_references_json" or "conclusion" or "review_comment" or "comment");
+      Assert.Equal(CanonicalEngagementStages.FieldworkExecution, report.Value!.Summary.CanonicalStage);
+      Assert.Contains(report.Value.Summary.BlockedReasons, x => x.Contains("returned for preparer rework", StringComparison.Ordinal));
+      proc.CurrentResultRevision = 1;
+      await db.SaveChangesAsync();
+      report = await EngagementLifecycleQuery.GetAsync(db, partner, engagementId);
+      Assert.Equal(CanonicalEngagementStages.FieldworkExecution, report.Value!.Summary.CanonicalStage);
+      Assert.DoesNotContain(report.Value.Summary.BlockedReasons, x => x.Contains("returned for preparer rework", StringComparison.Ordinal));
+      proc.CurrentResultRevision = 3;
       await db.SaveChangesAsync();
       var openNote = await AuditSphereOps.Application.Audit.ReviewNotesService.AddNoteAsync(db, partner,
         new AuditSphereOps.Application.Audit.AddReviewNoteRequest(resubmitted.Id, ReviewNoteFields.WorkPerformed,

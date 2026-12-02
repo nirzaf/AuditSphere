@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Procedure history in the tracker.** The lifecycle summary reads the result status and review decision it needs to show Manager review or preparer rework. Opening the tracker no longer loads the full procedure result history for this calculation.
+
+## Early-stage audit progress
+
+Beta verified `920ff6e7` on 2 December 2026 at 13:27 UTC. Internal and public readiness passed with the expected images. The rollout retained the beta database. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46890932973)
+
 - **Client progress tracker.** Early-stage audit engagements skip completion and opinion reads that cannot affect the displayed lifecycle. Manager review still shows all applicable handover blockers, including missing evidence.
 
 ## Worker image preparation
@@ -71,6 +77,7 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | `920ff6e7` | Deployed `920ff6e7` | [Early-stage audit progress](#early-stage-audit-progress) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46890932973) |
 | 2026-12-02 | `ee9e4d8b` | Deployed `ee9e4d8b` | [Worker image preparation](#worker-image-preparation) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46881002291) |
 | 2026-12-02 | `5e93caab` | Deployed `5e93caab` | [Task assignment and time review](#task-assignment-and-time-review) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46861303321) |
 | 2026-12-02 | `22353840` | Deployed `22353840` | [Practice management and fieldwork](#practice-management-and-fieldwork) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46846467205) |
