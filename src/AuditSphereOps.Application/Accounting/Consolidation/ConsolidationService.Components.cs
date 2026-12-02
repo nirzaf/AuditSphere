@@ -1,3 +1,4 @@
+using System.Data;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Domain.Accounting;
@@ -96,25 +97,46 @@ public static partial class ConsolidationService
     IClientAccountingDbContext db, ActorContext actor, Guid componentId,
     CancellationToken ct = default)
   {
-    var component = await db.ConsolidationComponents.SingleOrDefaultAsync(x => x.Id == componentId && x.FirmId == actor.FirmId, ct);
+    var scopeId = await db.ConsolidationComponents.AsNoTracking()
+      .Where(x => x.Id == componentId && x.FirmId == actor.FirmId)
+      .Select(x => (Guid?)x.ScopeVersionId).SingleOrDefaultAsync(ct);
+    if (scopeId is null)
+      return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+
+    await using var tx = db.Database.CurrentTransaction is null
+      ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct) : null;
+    var scopeLock = await LockAuthorizedGroupScopeAsync(db, actor, scopeId.Value, ReviewerRoles, ct);
+    if (!scopeLock.Succeeded)
+      return CommandResult.Fail(scopeLock.ErrorCode!, scopeLock.Message!);
+    var scope = scopeLock.Value!.Scope;
+    var component = await db.ConsolidationComponents.FromSqlInterpolated($"""
+      SELECT * FROM consolidation_components
+      WHERE id = {componentId} AND firm_id = {actor.FirmId} AND group_id = {scope.GroupId}
+        AND scope_version_id = {scope.Id} FOR UPDATE
+      """).AsNoTracking().SingleOrDefaultAsync(ct);
     if (component is null)
       return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
-    var auth = await GroupAuthAsync(db, actor, component.GroupId, ReviewerRoles, ct);
-    if (!auth.Succeeded)
-      return auth;
-    var componentScope = await db.ConsolidationScopeVersions.AsNoTracking().SingleOrDefaultAsync(x =>
-      x.FirmId == actor.FirmId && x.Id == component.ScopeVersionId && x.GroupId == component.GroupId, ct);
-    if (componentScope is null)
-      return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
-    var approvalReadiness = await GetComponentApprovalReadinessAsync(db, actor, componentScope, [component], ct);
+    var approvalReadiness = await GetComponentApprovalReadinessAsync(db, actor, scope, [component], ct);
     var readiness = approvalReadiness[component.Id];
     if (!readiness.Succeeded)
       return readiness;
 
-    component.Status = AccountingWorkflowStates.Approved;
-    component.ApprovedByUserId = actor.UserId;
-    component.ApprovedAt = DateTimeOffset.UtcNow;
+    var retained = db.ConsolidationComponents.Local.SingleOrDefault(x => x.Id == component.Id);
+    if (retained is null)
+      retained = db.ConsolidationComponents.Attach(component).Entity;
+    else
+    {
+      var entry = db.ConsolidationComponents.Entry(retained);
+      if (entry.State != EntityState.Unchanged)
+        return CommandResult.Fail(ErrorCodes.StaleRevision, "The component has pending changes. Reload it before approval.");
+      entry.CurrentValues.SetValues(component);
+      entry.OriginalValues.SetValues(component);
+    }
+    retained.Status = AccountingWorkflowStates.Approved;
+    retained.ApprovedByUserId = actor.UserId;
+    retained.ApprovedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(ct);
+    if (tx is not null) await tx.CommitAsync(ct);
     return CommandResult.Ok();
   }
 
@@ -139,7 +161,8 @@ public static partial class ConsolidationService
     var candidates = new List<ConsolidationComponent>(rows.Length);
     foreach (var component in rows)
     {
-      if (component.Status != AccountingWorkflowStates.Submitted)
+      if (component.Status != AccountingWorkflowStates.Submitted ||
+          component.ApprovedByUserId is not null || component.ApprovedAt is not null)
         results[component.Id] = CommandResult.Fail(ErrorCodes.ProtectedState,
           "Only a submitted component can be approved.");
       else if (component.SubmittedByUserId == actor.UserId)

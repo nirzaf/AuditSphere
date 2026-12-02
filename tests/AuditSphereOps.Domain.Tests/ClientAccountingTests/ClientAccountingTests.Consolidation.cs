@@ -347,6 +347,11 @@ public sealed partial class ClientAccountingTests
         UserId = scope.Partner.Id, StaffingLevel = StaffingLevels.EngagementPartner,
         RoleGrantId = clientBPartnerGrant.Id, AssignedByUserId = scope.Reviewer.Id, AssignedAt = DateTimeOffset.UtcNow
       });
+      db.GroupAccessGrants.Add(new GroupAccessGrant
+      {
+        Id = Guid.NewGuid(), FirmId = scope.FirmId, GroupId = groupId, UserId = scope.Partner.Id,
+        Role = "Partner", GrantedAt = DateTimeOffset.UtcNow, GrantedByUserId = scope.Reviewer.Id
+      });
       db.Users.Add(groupViewer);
       db.GroupAccessGrants.Add(new GroupAccessGrant
       {
@@ -402,7 +407,8 @@ public sealed partial class ClientAccountingTests
       Assert.NotEqual(compositionA, compositionB);
       // Rendering appends the approved artifact set; consolidation must preserve that exact set.
       sourcePackagesBefore = await CurrencyPackageSourceManifestAsync(db, [packageA, packageB]);
-      foreach (var componentId in components)
+      await ApproveComponentAndVerifyFirstReviewerAsync(pg, db, components[0], reviewer, partner);
+      foreach (var componentId in components.Skip(1))
         Assert.True((await ConsolidationService.ApproveComponentAsync(db, reviewer, componentId)).Succeeded);
       // Approved component rows cannot substitute for reporting-period membership.
       // Roll back the future dates so the existing legacy workflow keeps its original basis.
@@ -1166,6 +1172,39 @@ public sealed partial class ClientAccountingTests
     Assert.Equal(AccountingWorkflowStates.Draft, retained.Status);
     Assert.Null(retained.ApprovedByUserId);
     Assert.Null(retained.ApprovedAt);
+  }
+
+  private static async Task ApproveComponentAndVerifyFirstReviewerAsync(
+    PgTestSchema pg, AuditSphereDbContext db, Guid componentId, ActorContext firstReviewer, ActorContext secondReviewer)
+  {
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    var ct = timeout.Token;
+    // Pause the baseline after reading the submitted row, or the fenced command before locking.
+    var boundary = new PauseGroupAuthorityBoundary("financial_packages");
+    await using var writer = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(boundary).Options);
+    var overlapping = ConsolidationService.ApproveComponentAsync(writer, secondReviewer, componentId, ct);
+    await boundary.Reached.Task.WaitAsync(ct);
+
+    CommandResult first;
+    ConsolidationComponent approved;
+    try
+    {
+      first = await ConsolidationService.ApproveComponentAsync(db, firstReviewer, componentId, ct);
+      approved = await db.ConsolidationComponents.AsNoTracking().SingleAsync(c => c.Id == componentId, ct);
+    }
+    finally { boundary.Resume.TrySetResult(); }
+
+    Assert.True(first.Succeeded, first.Message);
+    Assert.Equal(AccountingWorkflowStates.Approved, approved.Status);
+    Assert.Equal(firstReviewer.UserId, approved.ApprovedByUserId);
+    Assert.NotNull(approved.ApprovedAt);
+    var duplicate = await overlapping.WaitAsync(ct);
+    Assert.Equal(ErrorCodes.ProtectedState, duplicate.ErrorCode);
+    var retained = await db.ConsolidationComponents.AsNoTracking().SingleAsync(c => c.Id == componentId, ct);
+    Assert.Equal(approved.ApprovedByUserId, retained.ApprovedByUserId);
+    Assert.Equal(approved.ApprovedAt, retained.ApprovedAt);
+    Assert.Equal(approved.PackageHash, retained.PackageHash);
   }
 
   private static async Task ApproveRunAndVerifyFirstReviewerAsync(
