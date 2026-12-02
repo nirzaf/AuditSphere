@@ -224,17 +224,11 @@ public static class EngagementWorkflowTaskService
     if (!auth.Succeeded)
       return CommandResult<IReadOnlyList<WorkflowTaskAssigneeOption>>.Fail(auth.ErrorCode!, auth.Message!);
 
-    var now = DateTimeOffset.UtcNow;
-    var options = await (from user in db.Users.AsNoTracking()
-      join grant in db.RoleGrants.AsNoTracking() on new { user.FirmId, UserId = user.Id }
-        equals new { grant.FirmId, grant.UserId }
-      where user.FirmId == actor.FirmId && user.UserKind == "Staff" && !user.Disabled &&
-        grant.RevokedAt == null && (grant.ExpiresAt == null || grant.ExpiresAt > now) &&
-        (grant.EngagementId == engagement.Id ||
-          (grant.EngagementId == null && (grant.ClientId == null || grant.ClientId == engagement.PracticeClientId)))
-      select new { UserId = user.Id, user.DisplayName })
-      .Distinct().OrderBy(x => x.DisplayName).ThenBy(x => x.UserId).Take(200)
-      .Select(x => new WorkflowTaskAssigneeOption(x.UserId, x.DisplayName)).ToListAsync(ct);
+    var grants = PracticeTimeService.CoveringAssigneeGrants(db, actor.FirmId, engagement.PracticeClientId, engagement.Id);
+    var options = await db.Users.AsNoTracking().Where(user => user.FirmId == actor.FirmId &&
+        user.UserKind == "Staff" && !user.Disabled && grants.Any(g => g.UserId == user.Id))
+      .OrderBy(user => user.DisplayName).ThenBy(user => user.Id).Take(200)
+      .Select(user => new WorkflowTaskAssigneeOption(user.Id, user.DisplayName)).ToListAsync(ct);
     auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
       new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagement.Id,
         PracticeTimeService.ApprovalRoles, InternalOnly: true), ct);

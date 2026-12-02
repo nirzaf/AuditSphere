@@ -5,6 +5,7 @@ using AuditSphereOps.Domain.Accounting;
 using AuditSphereOps.Domain.Completion;
 using AuditSphereOps.Domain.Documents;
 using AuditSphereOps.Domain.Practice;
+using AuditSphereOps.Domain.Security;
 using AuditSphereOps.Domain.Shared;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
@@ -915,10 +916,10 @@ public static partial class PracticeTimeService
       return CommandResult.Fail(ErrorCodes.ProtectedState, "A closed task cannot be assigned.");
     if (!reassign && task.AssigneeUserId.HasValue)
       return CommandResult.Fail(ErrorCodes.ProtectedState, "The task is already assigned; use reassign.");
-    if (reassign && task.AssigneeUserId == assigneeUserId) return CommandResult.Ok();
     var assignee = await ValidateAssigneeAsync(db, actor.FirmId, assigneeUserId,
       task.ClientId, task.EngagementId, ct);
     if (assignee is not null) return assignee;
+    if (reassign && task.AssigneeUserId == assigneeUserId) return CommandResult.Ok();
     task.AssigneeUserId = assigneeUserId;
     if (task.Status == PracticeTimeStates.TaskOpen)
       task.Status = PracticeTimeStates.TaskInProgress;
@@ -938,14 +939,11 @@ public static partial class PracticeTimeService
     return CommandResult.Ok();
   }
 
-  private static async Task<CommandResult> AuthorizeTaskAsync(
-    IAuditSphereDbContext db, ActorContext actor, WorkTask task, string[] roles, CancellationToken ct)
-  {
-    var auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new AuthorizationRequest(actor.FirmId, task.ClientId, task.EngagementId, roles, InternalOnly: true), ct);
-    if (!auth.Succeeded) return auth;
-    return CommandResult.Ok();
-  }
+  private static Task<CommandResult> AuthorizeTaskAsync(
+    IAuditSphereDbContext db, ActorContext actor, WorkTask task, string[] roles, CancellationToken ct) =>
+    AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, task.ClientId, task.EngagementId, roles, InternalOnly: true,
+        RequireFirmWide: task.ClientId is null && task.EngagementId is null), ct);
 
   internal static void AddWorkflowTaskActivity(
     IAuditSphereDbContext db, ActorContext actor, WorkTask task, WorkflowTaskBinding binding,
@@ -1017,22 +1015,31 @@ public static partial class PracticeTimeService
       x.StartMinute < end && x.StartMinute + x.DurationMinutes > request.StartMinute, ct);
   }
 
+  internal static IQueryable<RoleGrant> CoveringAssigneeGrants(
+    IAuditSphereDbContext db, Guid firmId, Guid? clientId, Guid? engagementId)
+  {
+    var now = DateTimeOffset.UtcNow;
+    return db.RoleGrants.AsNoTracking().Where(g => g.FirmId == firmId && g.RevokedAt == null &&
+      (g.ExpiresAt == null || g.ExpiresAt > now) &&
+      ((g.ClientId == null && g.EngagementId == null) ||
+       (clientId.HasValue && g.ClientId == clientId && (g.EngagementId == null || g.EngagementId == engagementId))));
+  }
+
   private static async Task<CommandResult?> ValidateAssigneeAsync(
     IAuditSphereDbContext db, Guid firmId, Guid? userId, Guid? clientId, Guid? engagementId,
     CancellationToken ct)
   {
     if (!userId.HasValue) return null;
-    var now = DateTimeOffset.UtcNow;
-    var active = await db.Users.AsNoTracking().AnyAsync(x => x.Id == userId && x.FirmId == firmId &&
-      !x.Disabled && x.UserKind == "Staff", ct);
-    if (!active) return CommandResult.Fail(ErrorCodes.ScopeDenied, "The assignee is not an active staff user in this firm.");
-    var assigned = await db.RoleGrants.AsNoTracking().AnyAsync(x => x.FirmId == firmId &&
-      x.UserId == userId && x.RevokedAt == null && (x.ExpiresAt == null || x.ExpiresAt > now) &&
-      ((engagementId.HasValue && (x.EngagementId == engagementId ||
-        (x.EngagementId == null && (x.ClientId == null || x.ClientId == clientId)))) ||
-       (!engagementId.HasValue && clientId.HasValue && (x.ClientId == null || x.ClientId == clientId)) ||
-       (!engagementId.HasValue && !clientId.HasValue && x.ClientId == null && x.EngagementId == null)), ct);
-    return assigned ? null : CommandResult.Fail(ErrorCodes.ScopeDenied, "The assignee has no active grant for this scope.");
+    var grants = CoveringAssigneeGrants(db, firmId, clientId, engagementId);
+    var covered = await db.Users.AsNoTracking().Where(u => u.Id == userId && u.FirmId == firmId &&
+        !u.Disabled && u.UserKind == "Staff")
+      .Select(u => (bool?)grants.Any(g => g.UserId == u.Id)).SingleOrDefaultAsync(ct);
+    return covered switch
+    {
+      true => null,
+      false => CommandResult.Fail(ErrorCodes.ScopeDenied, "The assignee has no active grant for this scope."),
+      null => CommandResult.Fail(ErrorCodes.ScopeDenied, "The assignee is not an active staff user in this firm.")
+    };
   }
 
   private static async Task<bool> IsElevatedAsync(

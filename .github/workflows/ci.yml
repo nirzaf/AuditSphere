@@ -142,9 +142,15 @@ jobs:
             exit 1
           fi
           swap_file="$(mktemp "$RUNNER_TEMP/auditsphere-dotnet-build-swap.XXXXXXXX")"
-          dd if=/dev/zero of="$swap_file" bs=1M count=8192 status=none
-          sudo mkswap "$swap_file"
-          sudo swapon "$swap_file"
+          # Some filesystems reject preallocated extents for swap. Keep the fully written fallback.
+          if fallocate -l 8G "$swap_file" && sudo mkswap "$swap_file" && sudo swapon "$swap_file"; then
+            echo "Activated preallocated compiler swap."
+          else
+            dd if=/dev/zero of="$swap_file" bs=1M count=8192 status=none
+            sudo mkswap "$swap_file"
+            sudo swapon "$swap_file"
+            echo "Activated fully written compiler swap."
+          fi
           swapon --show=NAME --noheadings --raw | grep -Fx -- "$swap_file" >/dev/null
           free -h
 
@@ -358,7 +364,7 @@ jobs:
           if [[ "$INTEGRITY_CHECKS" != false ]]; then
             dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj --no-build --no-restore \
               --configuration Release --maxcpucount:1 \
-              --filter 'FullyQualifiedName~AuthorizationDecisionTests.CrossFirm_DatasetRead_IsDenied|FullyQualifiedName~RoleAssignmentTests.ExpiredGrantsNeverAuthorize_AndAreRevokedWithEvidence|FullyQualifiedName~FinanceCommandAuthorityTests.CommandWaitingForFirmFence_UsesCommittedAuthority' \
+              --filter 'FullyQualifiedName~AuthorizationDecisionTests.CrossFirm_DatasetRead_IsDenied|FullyQualifiedName~RoleAssignmentTests.ExpiredGrantsNeverAuthorize_AndAreRevokedWithEvidence|FullyQualifiedName~FinanceCommandAuthorityTests.CommandWaitingForFirmFence_UsesCommittedAuthority|FullyQualifiedName~PracticeTimeTests.ClientTaskAssignmentRequiresAnAssigneeWhoseGrantCoversTheWholeClient|FullyQualifiedName~PracticeTimeTests.FirmTaskTimeReviewRequiresAFirmWideApprovalRole' \
               --logger 'trx;LogFileName=beta-integrity.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
             python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-integrity.trx"
           fi

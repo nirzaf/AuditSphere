@@ -847,6 +847,65 @@ public sealed class PracticeTimeTests
   }
 
   [Fact]
+  public async Task ClientTaskAssignmentRequiresAnAssigneeWhoseGrantCoversTheWholeClient()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await SeedAsync(pg);
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var request = new CreateTaskRequest("Client-wide coordination", ClientId: f.ClientId);
+    var refused = await PracticeTimeService.CreateTaskAsync(db, f.PartnerActor,
+      request with { AssigneeUserId = f.Preparer.Id });
+    Assert.Equal(ErrorCodes.ScopeDenied, refused.ErrorCode);
+    Assert.Empty(db.WorkTasks);
+
+    var created = await PracticeTimeService.CreateTaskAsync(db, f.PartnerActor, request);
+    Assert.True(created.Succeeded, created.Message);
+    var denied = await PracticeTimeService.AssignTaskAsync(db, f.PartnerActor, created.Value, f.Preparer.Id);
+    Assert.Equal(ErrorCodes.ScopeDenied, denied.ErrorCode);
+    var grant = Grant(f.FirmId, f.Preparer, "Staff", f.ClientId);
+    db.RoleGrants.Add(grant);
+    await db.SaveChangesAsync();
+    var assigned = await PracticeTimeService.AssignTaskAsync(db, f.PartnerActor, created.Value, f.Preparer.Id);
+    Assert.True(assigned.Succeeded, assigned.Message);
+
+    grant.RevokedAt = DateTimeOffset.UtcNow;
+    await db.SaveChangesAsync();
+    var stale = await PracticeTimeService.ReassignTaskAsync(db, f.PartnerActor, created.Value, f.Preparer.Id);
+    Assert.Equal(ErrorCodes.ScopeDenied, stale.ErrorCode);
+    Assert.Equal(f.Preparer.Id, (await db.WorkTasks.AsNoTracking().SingleAsync()).AssigneeUserId);
+    var rerouted = await PracticeTimeService.ReassignTaskAsync(db, f.PartnerActor, created.Value, f.Partner.Id);
+    Assert.True(rerouted.Succeeded, rerouted.Message);
+    Assert.Equal(f.Partner.Id, (await db.WorkTasks.AsNoTracking().SingleAsync()).AssigneeUserId);
+  }
+
+  [Fact]
+  public async Task FirmTaskTimeReviewRequiresAFirmWideApprovalRole()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await SeedAsync(pg);
+    await using var db = new AuditSphereDbContext(pg.Options);
+    // A firm-wide work grant and a narrower manager grant do not combine into firm-wide review authority.
+    db.RoleGrants.Add(Grant(f.FirmId, f.Manager, "Staff"));
+    await db.SaveChangesAsync();
+    var task = await PracticeTimeService.CreateTaskAsync(db, f.PartnerActor,
+      new CreateTaskRequest("Firm administration", AssigneeUserId: f.Partner.Id));
+    Assert.True(task.Succeeded, task.Message);
+    var entry = await PracticeTimeService.SaveTimeDraftAsync(db, f.PartnerActor,
+      new(task.Value, new DateOnly(2026, 1, 12), 540, 30, "Partner", "Administration",
+        PracticeTimeStates.NonBillable, "Internal coordination"));
+    Assert.True(entry.Succeeded, entry.Message);
+    Assert.True((await PracticeTimeService.SubmitTimeAsync(db, f.PartnerActor, entry.Value)).Succeeded);
+
+    var denied = await PracticeTimeService.ApproveTimeAsync(db, f.ManagerActor, entry.Value);
+    Assert.Equal(ErrorCodes.ScopeDenied, denied.ErrorCode);
+    Assert.Equal(PracticeTimeStates.TimeSubmitted, (await db.TimeEntries.AsNoTracking().SingleAsync()).Status);
+    Assert.Single(db.TimeEntryReviewEvents);
+    var approved = await PracticeTimeService.ApproveTimeAsync(db, f.RateCardManagerActor, entry.Value);
+    Assert.True(approved.Succeeded, approved.Message);
+    Assert.Equal(PracticeTimeStates.TimeApproved, (await db.TimeEntries.AsNoTracking().SingleAsync()).Status);
+  }
+
+  [Fact]
   public async Task DatabaseRejectsInvalidTimeShape()
   {
     await using var pg = await PgTestSchema.CreateAsync();

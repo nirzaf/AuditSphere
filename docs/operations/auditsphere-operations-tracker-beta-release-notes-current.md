@@ -4,12 +4,24 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
-- **Workflow access on beta.** The enrolled beta API enables My Work and reviewed task plans under existing roles. This makes PBC pack preparation and task evidence follow-up available in the same workspace. Scheduled workflow reminders retain their off setting.
+- **Task assignment and time review.** Client-wide tasks can be routed to staff with a current grant covering the whole client. Reviewing time recorded against a firm-level task requires a firm-wide approval role.
+- **Beta build setup.** Fast CI preallocates compiler swap where the runner supports it. The build verifies active swap and can fall back to writing the file in full.
+
+## Practice management and fieldwork
+
+Beta verified `22353840c65102c70f3f4b7dee3be5fa70510309` at 09:03 UTC on 2 December 2026. The receipt confirms the expected images, internal health and public readiness. The migration retained the beta database. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46846467205) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46839920426)
+
 - **Fieldwork investigation suggestions.** Open the new Fieldwork panel to inspect journal indicators, current financial comparisons, outstanding task evidence and unresolved findings. Suggestions link to the retained record so the responsible staff member can verify the source and decide on follow-up.
 - **Find audit evidence from global search.** Search can locate authorized workpapers, financial packages, accepted PBC filenames and recorded specialist evidence references. Results open the corresponding workspace and show only relevant metadata.
 - **Communication register.** Engagement leaders can record meetings, calls and correspondence references. A commitment includes a due date and a responsible staff member. The register retains the original note and recovers the exact receipt when a response is lost. Notes remain internal to the engagement.
 - **Profitability forecasts.** Firm-wide analytics users can review remaining effort, projected staff costs and contribution, budget overrun and staffing needs for active engagements. Missing inputs remain visible alongside estimates.
+
+## Portfolio deadlines and exceptions
+
+Beta verified `fcd2df03134c23593d1540f2c0a10fb29bae3307` at 08:16 UTC on 2 December 2026. The receipt confirms expected images and both readiness checks. The beta database was retained. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46839053211) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46833338154)
+
 - **Deadlines and exceptions.** Portfolio now groups authorized milestone dates, overdue work, task holds, requests awaiting clients, rework and pending procedure reviews. Each entry opens its existing task, audit plan or review workspace.
+- **Workflow access on beta.** Staff can open My Work and reviewed task plans under their existing roles, including PBC pack preparation and task evidence follow-up. Scheduled workflow reminders remain off.
 
 ## Reusable PBC request packs
 
@@ -47,6 +59,8 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | `22353840` | Deployed `22353840` | [Practice management and fieldwork](#practice-management-and-fieldwork) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46846467205) |
+| 2026-12-02 | `fcd2df03` | Deployed `fcd2df03` | [Portfolio deadlines and exceptions](#portfolio-deadlines-and-exceptions) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46839053211) |
 | 2026-12-02 | `b04aa2e1` | Deployed `b04aa2e1` | [Reusable PBC request packs](#reusable-pbc-request-packs) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46832523727) |
 | 2026-12-02 | `3f7bfe34` | Deployed `3f7bfe34` | [Annual engagement renewals](#annual-engagement-renewals) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46825941707) |
 | 2026-12-02 | `dc379174` | Deployed `dc379174` | [Consolidation concurrency and verified release notes](#consolidation-concurrency-and-release-notes) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46819700131) |

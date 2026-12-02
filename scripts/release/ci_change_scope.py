@@ -57,9 +57,14 @@ def requires_integrity_checks(paths: list[str]) -> bool:
         "src/AuditSphereOps.Api/Authentication/", "src/AuditSphereOps.Api/HttpBoundary/",
         "src/AuditSphereOps.Application/Accounting/", "src/AuditSphereOps.Domain/Accounting/",
         "src/AuditSphereOps.Application/Practice/Ledger", "src/AuditSphereOps.Domain/Practice/FirmLedger",
+        "src/AuditSphereOps.Application/Practice/PracticeTimeService",
         "src/AuditSphereOps.Infrastructure/Persistence/Migrations/",
     )
-    owners = FAST_GATE_PATHS | {"src/AuditSphereOps.Api/Ui/UiEndpoints.Administration.cs"}
+    owners = FAST_GATE_PATHS | {
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.Administration.cs",
+        "src/AuditSphereOps.Application/Practice/EngagementWorkflowTaskService.cs",
+        "tests/AuditSphereOps.Domain.Tests/PracticeTimeTests.cs",
+    }
     markers = ("Authorization", "TrustedActorResolver", "DbContext.Security", "UiEndpoints.Finance")
     return not paths or any(
         path in owners or path.startswith(prefixes) or any(marker in path for marker in markers)
