@@ -272,6 +272,35 @@ class ResolverTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fast CI failed"):
                 source.resolve()
 
+    def test_index_delay_reuses_only_the_trusted_completed_run_and_its_artifact(self):
+        ci = {
+            "id": 10, "run_attempt": 1, "head_sha": SHA, "head_branch": "master",
+            "path": ".github/workflows/ci.yml", "event": "push", "status": "completed",
+            "conclusion": "success", "repository": {"full_name": source.REPO},
+            "head_repository": {"full_name": source.REPO},
+        }
+
+        def listing(path):
+            if path == "actions/workflows/ci.yml/runs?per_page=30":
+                return {"workflow_runs": [
+                    {**ci, "id": 11, "head_repository": {"full_name": "other/fork"}},
+                    {**ci, "id": 15, "head_repository": None},
+                    {**ci, "id": 12, "head_sha": "c" * 40},
+                    {**ci, "id": 13, "event": "pull_request"}, ci,
+                ]}
+            return {"workflow_runs": []}
+
+        name = "auditsphere-release-build-10-1"
+        artifacts = {"artifacts": [{"name": name, "id": 14, "size_in_bytes": 128, "expired": False}]}
+        with patch.object(source, "api", side_effect=listing), patch(
+            "ci_build_artifact._github_json", return_value=artifacts
+        ) as lookup, patch.object(subprocess, "run", side_effect=AssertionError("duplicate CI dispatch")):
+            source.resolve()
+        lookup.assert_called_once_with("https://api.github.com", "test",
+                                      f"/repos/{source.REPO}/actions/runs/10/artifacts?per_page=100")
+        self.emit.assert_any_call(ci_run_id=10)
+        self.emit.assert_called_with(mode="build", run_id=10, run_attempt=1, artifact_name=name)
+
     def test_docs_with_verified_equivalence_go_to_live_probe(self):
         ci = {"id": 10, "status": "completed", "conclusion": "success", "event": "push", "run_attempt": 1}
         checks = {"jobs": [{"name": "Build · .NET Release outputs", "conclusion": "skipped"}]}

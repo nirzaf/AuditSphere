@@ -4,6 +4,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Beta release recovery.** When GitHub's commit search lags, deployment can find a completed master build in the workflow's recent history and reuse its verified output.
 - **Record section links.** You can copy a section link or open it in a new tab with its record and page context intact. For example, the Messages link on an engagement opens its communications section after the engagement loads.
 
 ## Audit progress page reads

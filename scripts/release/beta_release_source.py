@@ -28,14 +28,19 @@ def master():
 
 
 def runs(workflow, sha):
-    query = f"actions/workflows/{workflow}/runs?branch=master&head_sha={sha}&per_page=30"
-    return [
-        run for run in api(query)["workflow_runs"]
-        if run["head_sha"] == sha and run["head_branch"] == "master"
-        and run["head_repository"]["full_name"] == REPO
-        and run["repository"]["full_name"] == REPO
-        and run["event"] in {"push", "workflow_dispatch", "workflow_run"}
-    ]
+    endpoint = f"actions/workflows/{workflow}/runs"
+    # During Actions indexing delays a completed run can appear only on the recent-runs page.
+    for query in (f"branch=master&head_sha={sha}&per_page=30", "per_page=30"):
+        matches = [
+            run for run in api(f"{endpoint}?{query}")["workflow_runs"]
+            if run["head_sha"] == sha and run["head_branch"] == "master"
+            and (run.get("head_repository") or {}).get("full_name") == REPO
+            and (run.get("repository") or {}).get("full_name") == REPO
+            and run["event"] in {"push", "workflow_dispatch", "workflow_run"}
+        ]
+        if matches:
+            return matches
+    return []
 
 
 def artifact(run, name):
@@ -127,7 +132,7 @@ def resolve():
                     return
             build = find_fast_build_artifact(
                 api_url="https://api.github.com", token=os.environ["GH_TOKEN"],
-                repository=REPO, branch="master", source_sha=sha,
+                repository=REPO, branch="master", source_sha=sha, candidate_runs=ci_runs,
             )
             if build["available"]:
                 emit(mode="build", run_id=build["runId"], run_attempt=build["runAttempt"],

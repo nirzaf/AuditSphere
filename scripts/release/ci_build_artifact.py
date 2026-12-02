@@ -449,8 +449,9 @@ def find_fast_build_artifact(
     branch: str,
     source_sha: str,
     workflow_id: str = "ci.yml",
+    candidate_runs: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Find a successful default-branch CI artifact for the exact resolved source SHA."""
+    """Find an exact-source CI artifact, reusing workflow run metadata when supplied."""
 
     _validate_sha(source_sha)
     if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None:
@@ -459,6 +460,11 @@ def find_fast_build_artifact(
         return {"available": False, "reason": "actions-read token unavailable"}
     workflow = urllib.parse.quote(workflow_id, safe="")
     repo = urllib.parse.quote(repository, safe="/")
+    if candidate_runs:
+        retained = _select_fast_build_artifact(candidate_runs, api_url, token, repo, branch, source_sha)
+        if retained["available"]:
+            return retained
+
     runs: list[dict[str, Any]] = []
     for event in ("push", "workflow_dispatch"):
         query = urllib.parse.urlencode(
@@ -481,6 +487,12 @@ def find_fast_build_artifact(
             return {"available": False, "reason": "GitHub Actions run metadata is malformed"}
         runs.extend(run for run in event_runs if isinstance(run, dict))
 
+    return _select_fast_build_artifact(runs, api_url, token, repo, branch, source_sha)
+
+
+def _select_fast_build_artifact(
+    runs: list[dict[str, Any]], api_url: str, token: str, repo: str, branch: str, source_sha: str,
+) -> dict[str, Any]:
     matches = [
         run
         for run in runs
