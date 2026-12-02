@@ -2,7 +2,7 @@ import { Component, DestroyRef, ElementRef, computed, effect, inject, input, sig
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { Api } from '../../core/api';
-import { arr, bool, date, decode, guid, instant, int, nullable, obj, oneOf, str } from '../../core/decode';
+import { arr, bool, date, decode, guid, instant, int, nullable, obj, oneOf, sha256, str } from '../../core/decode';
 import { SessionService } from '../../core/session';
 import { SHARED } from '../../core/ui';
 import { WorkflowEvidenceSourcePicker } from '../practice/workflow-evidence-source-picker';
@@ -19,8 +19,9 @@ const templateItem = obj({
 const templateCatalog = arr(templateItem, 100);
 const ownerCandidate = obj({ userId: guid, displayName: str(200), staffingLevel: str(80) });
 const pbcCandidate = obj({ userId: guid, displayName: str(200) });
-const pbcDefinition = obj({ objective: str(500), entityScope: str(500), area: str(120), requestedFormat: str(120),
-  controlTotals: nullable(str(1000)), confidentiality: str(80), acceptanceCriteria: str(2000) });
+const pbcDefinitionFields = { entityScope: str(500), area: str(120), requestedFormat: str(120),
+  controlTotals: nullable(str(1000)), confidentiality: str(80), acceptanceCriteria: str(2000) };
+const pbcDefinition = obj({ objective: str(500), ...pbcDefinitionFields });
 const pbcPreview = obj({ state: str(40), reference: nullable(str(200)), definition: nullable(pbcDefinition),
   periodStart: date, periodEnd: date, dueDate: nullable(date), clientOwnerUserId: nullable(guid), firmOwnerUserId: nullable(guid),
   reviewerUserId: nullable(guid), pbcRequestId: nullable(guid), pbcRequestState: nullable(str(40)) });
@@ -78,6 +79,11 @@ const planReceipt = obj({
   createdAt: instant, taskIds: arr(guid, 100),
   pbcDrafts: arr(obj({ stepKey: str(80), templateStepId: guid, taskId: guid, pbcRequestId: guid }), 100),
 });
+const packReview = obj({ engagementId: guid, templateRevisionId: guid, templateVersion: int,
+  reviewDigest: sha256, queueForDelivery: bool,
+  items: arr(obj({ stepKey: str(80), templateStepId: guid, title: str(200),
+    definition: obj({ objective: str(2000), ...pbcDefinitionFields }), periodStart: date, periodEnd: date,
+    dueDate: date, clientOwnerUserId: guid, firmOwnerUserId: guid, reviewerUserId: guid, recipientEmail: nullable(str(320)) }), 100) });
 
 type TemplateItem = ReturnType<typeof templateItem>;
 type PlanPreview = ReturnType<typeof planPreview>;
@@ -86,6 +92,9 @@ type UnresolvedInput = { stepId: string; targetId: string; label: string };
 type PbcOwners = { clientOwnerUserId: string; firmOwnerUserId: string; reviewerUserId: string };
 type PbcRefusal = { context: PlanContext; revisionId: string; submitted: Array<PbcOwners & { stepKey: string }> };
 type PlanReceipt = ReturnType<typeof planReceipt>;
+type PackEdit = { objective: string; dueDate: string };
+type PackSelection = { items: Array<PackEdit & { stepKey: string }>; queueForDelivery: boolean };
+type ReviewedPack = { basis: string; selection: PackSelection; view: ReturnType<typeof packReview> };
 type PendingPlan = { templateRevisionId: string; previewDigest: string; idempotencyKey: string };
 type SelectableTemplate = { templateId: string; revision: NonNullable<TemplateItem['currentPublishedRevision']> };
 type PlanContext = { engagementId: string; session: NonNullable<ReturnType<SessionService['current']>>; invalidation: number; version: number; accessEpoch: number; catalogError: string };
@@ -143,6 +152,10 @@ function isPendingPlan(value: unknown): value is PendingPlan {
           }
         </fieldset>
         <div class="actions">
+          @if (selectedRevisionId() && !plan()?.alreadyInstantiated) {
+            <label><input type="checkbox" [checked]="deferPbcDrafts()" [disabled]="!canPreview()"
+              (change)="setDeferPbcDrafts($any($event.target).checked)" /> Prepare a reviewed PBC pack after creating the tasks</label>
+          }
           <button #previewTaskPlan matButton="filled" (click)="previewPlan()" [disabled]="!canPreview()">Preview task plan</button>
         </div>
       }
@@ -328,6 +341,17 @@ function isPendingPlan(value: unknown): value is PendingPlan {
                             (change)="confirmReviewer(step.stepKey, $any($event.target).checked)" />
                             Confirm {{ pbcPreviewName(pbc.reviewerUserId, preview.pbcReviewers) }} as reviewer for this preview.</label>
                         }
+                        @if (preview.canCreatePbcDrafts && preview.alreadyInstantiated && pbc.state === 'READY_DRAFT') {
+                          <label><input type="checkbox" [checked]="packEdits().has(step.stepKey)" [disabled]="packLocked()"
+                            (change)="togglePackItem(step, $any($event.target).checked)" /> Include {{ step.title }} in the PBC pack</label>
+                          @if (packEdits().get(step.stepKey); as edit) {
+                            <label class="pack-item-edit">Request description for {{ step.title }}<textarea rows="2" maxlength="2000"
+                              [value]="edit.objective" [disabled]="packLocked()"
+                              (input)="editPackItem(step.stepKey, 'objective', $any($event.target).value)"></textarea></label>
+                            <label class="pack-item-edit">Due date for {{ step.title }}<input type="date" [value]="edit.dueDate" [disabled]="packLocked()"
+                              (input)="editPackItem(step.stepKey, 'dueDate', $any($event.target).value)" /></label>
+                          }
+                        }
                       }
                       @if (pbc.pbcRequestId) { <p>Linked request <code>{{ pbc.pbcRequestId }}</code> · {{ pbc.pbcRequestState }}</p> }
                       @if (pbc.state === 'BLOCKED_ACTIVATION') { <p role="status">PBC draft creation is deferred until the engagement is active.</p> }
@@ -342,12 +366,41 @@ function isPendingPlan(value: unknown): value is PendingPlan {
             <p role="status">Plan creation is blocked. Review any missing evidence source bindings above and the account’s current permissions. Only an authorized Partner, Manager, or Administrator may execute a complete plan.</p>
           }
           @if (preview.canExecute && !preview.alreadyInstantiated) {
+            @if (deferPbcDrafts()) { <p>Typed PBC tasks stay blocked until a linked request is accepted or closed.</p> }
             <label class="review-check"><input type="checkbox" [checked]="reviewed()" (change)="reviewed.set($any($event.target).checked)" /> I reviewed this exact plan, staffing, dates, and template revision.</label>
             <button matButton="filled" (click)="executePlan()" [disabled]="!canExecute()">Create operational tasks</button>
           }
           @if (preview.canCreatePbcDrafts && preview.alreadyInstantiated) {
-            <label class="review-check"><input type="checkbox" [checked]="reviewed()" (change)="reviewed.set($any($event.target).checked)" /> I reviewed these exact PBC definitions, owners, period, and due dates.</label>
-            <button matButton="filled" (click)="createPbcDrafts()" [disabled]="!canCreatePbcDrafts()">Create unsent PBC drafts</button>
+            <section class="pbc-plan" aria-labelledby="pbc-pack-heading">
+              <h4 id="pbc-pack-heading">PBC request pack</h4>
+              <p>Select requests in the plan above, confirm the independent reviewer for each and set a due date.</p>
+              <label><input type="checkbox" [checked]="queuePack()" [disabled]="packLocked()"
+                (change)="setQueuePack($any($event.target).checked)" /> Queue the selected requests for client delivery after review</label>
+              <button matButton type="button" (click)="previewPbcPack()" [disabled]="packLocked() || !packBasis()">Preview selected PBC requests</button>
+              @if (currentPackReview(); as pack) {
+                <section aria-label="Reviewed PBC request pack" class="pack-review">
+                  <h5>Review {{ pack.view.items.length }} request(s) from template v{{ pack.view.templateVersion }}</h5>
+                  <ul>@for (item of pack.view.items; track item.templateStepId) {
+                    <li><strong>{{ item.title }}</strong>
+                      <p>{{ item.definition.objective }}</p>
+                      <p>{{ item.definition.area }} · {{ item.definition.entityScope }} · {{ item.definition.requestedFormat }}
+                        · {{ item.periodStart }} to {{ item.periodEnd }} · due {{ item.dueDate }}</p>
+                      <p>{{ item.definition.confidentiality }} · {{ item.definition.acceptanceCriteria }}
+                        @if (item.definition.controlTotals) { · {{ item.definition.controlTotals }} }</p>
+                      <p>Client owner {{ pbcPreviewName(item.clientOwnerUserId, preview.pbcClientOwners) }}
+                        @if (item.recipientEmail) { ({{ item.recipientEmail }}) }
+                        · firm owner {{ pbcPreviewName(item.firmOwnerUserId, preview.pbcFirmOwners) }}
+                        · reviewer {{ pbcPreviewName(item.reviewerUserId, preview.pbcReviewers) }}</p>
+                    </li>
+                  }</ul>
+                  <label class="review-check"><input type="checkbox" [checked]="packAssent()" [disabled]="packLocked()"
+                    (change)="packAssent.set($any($event.target).checked)" /> I reviewed these exact requests, recipients, reviewers and due dates.</label>
+                  <button matButton="filled" type="button" [disabled]="!packAssent() || packLocked()" (click)="submitPbcPack()">
+                    {{ pack.view.queueForDelivery ? 'Queue reviewed PBC requests' : 'Create unsent PBC drafts' }}
+                  </button>
+                </section>
+              }
+            </section>
           }
         </section>
       }
@@ -358,7 +411,7 @@ function isPendingPlan(value: unknown): value is PendingPlan {
           <p>{{ completed.taskCount }} operational task(s) created from template v{{ completed.templateVersion }} · {{ completed.createdAt }}</p>
           <p>Receipt <code>{{ completed.receiptId }}</code>@if (completed.replayed) { · recovered from the original request }</p>
           <ul>@for (taskId of completed.taskIds; track taskId) { <li><code>{{ taskId }}</code></li> }</ul>
-          @if (completed.pbcDrafts.length) { <h4>Unsent PBC drafts</h4><ul>@for (draft of completed.pbcDrafts; track draft.pbcRequestId) { <li>{{ draft.stepKey }} · task <code>{{ draft.taskId }}</code> · request <code>{{ draft.pbcRequestId }}</code></li> }</ul> }
+          @if (completed.pbcDrafts.length) { <h4>Linked PBC requests</h4><ul>@for (draft of completed.pbcDrafts; track draft.pbcRequestId) { <li>{{ draft.stepKey }} · task <code>{{ draft.taskId }}</code> · request <code>{{ draft.pbcRequestId }}</code></li> }</ul> }
           <p>These tasks do not change professional approval, engagement lifecycle, or report-release decisions.</p>
         </section>
       }
@@ -404,7 +457,10 @@ export class EngagementTaskPlan {
     return `${this.planEvidenceTargetId(stepId, requirementKey)}-status`;
   }
   stepNeedsAttention(step: PlanStep): boolean {
-    return this.unresolvedInputs().some(item => item.stepId === step.templateStepId);
+    const plan = this.plan();
+    return this.unresolvedInputs().some(item => item.stepId === step.templateStepId) ||
+      !!(plan?.alreadyInstantiated && step.pbc?.state === 'READY_DRAFT' &&
+        (this.packEdits().has(step.stepKey) || this.reviewerConfirmed(plan, step)));
   }
   focusPlanInput(id: string): void {
     if (!this.plan() || this.busy() || this.pending() || this.corruptPending() || this.priorRecovery() || this.accessBlocked()) return;
@@ -477,6 +533,7 @@ export class EngagementTaskPlan {
     return items;
   });
   readonly reviewed = signal(false);
+  readonly deferPbcDrafts = signal(false);
   readonly busy = signal(false);
   readonly uncertain = signal(false);
   readonly failed = signal(false);
@@ -485,7 +542,7 @@ export class EngagementTaskPlan {
     this.pending() === null && !this.corruptPending() && !this.priorRecovery() && !this.accessBlocked());
   readonly canExecute = computed(() => {
     const preview = this.plan();
-    return !!preview?.canExecute && !preview.alreadyInstantiated && this.reviewed() && this.previewReady(preview) &&
+    return !!preview?.canExecute && !preview.alreadyInstantiated && this.reviewed() && this.previewReady(preview, this.deferPbcDrafts()) &&
       !this.busy() && this.pending() === null && !this.corruptPending() && !this.priorRecovery() && !this.accessBlocked();
   });
   readonly canCreatePbcDrafts = computed(() => {
@@ -493,12 +550,44 @@ export class EngagementTaskPlan {
     return !!preview?.canCreatePbcDrafts && preview.alreadyInstantiated && this.reviewed() && this.previewReady(preview) &&
       !this.busy() && this.pending() === null && !this.corruptPending() && !this.priorRecovery() && !this.accessBlocked();
   });
+  readonly packEdits = signal<ReadonlyMap<string, PackEdit>>(new Map());
+  readonly queuePack = signal(false);
+  readonly packAssent = signal(false);
+  private readonly reviewedPack = signal<ReviewedPack | null>(null);
+  readonly packLocked = computed(() => this.busy() || !!this.pending() || this.corruptPending() ||
+    this.priorRecovery() || this.accessBlocked());
+  private readonly packSelection = computed<PackSelection>(() => ({
+    items: Array.from(this.packEdits(), ([stepKey, edit]) => ({ stepKey, objective: edit.objective.trim(), dueDate: edit.dueDate })),
+    queueForDelivery: this.queuePack(),
+  }));
+  readonly packBasis = computed(() => {
+    const plan = this.plan(), selection = this.packSelection();
+    if (!plan?.alreadyInstantiated || !plan.canCreatePbcDrafts || !this.previewContext || !this.isCurrent(this.previewContext) ||
+        !selection.items.length || selection.items.some(item => {
+          const step = plan.steps.find(step => step.stepKey === item.stepKey), pbc = step?.pbc;
+          return !step || pbc?.state !== 'READY_DRAFT' || this.pbcSelectionDiffers(step.stepKey, pbc) ||
+            !this.reviewerConfirmed(plan, step) || !item.objective || item.objective.length > 2000 || !/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate);
+        })) return null;
+    return JSON.stringify([plan.previewDigest, selection]);
+  });
+  readonly currentPackReview = computed(() => {
+    const current = this.reviewedPack();
+    return current?.basis === this.packBasis() ? current : null;
+  });
 
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       this.contextVersion++;
       this.cleanup = null;
+    });
+    effect(() => {
+      if (this.plan()) return;
+      untracked(() => {
+        this.packEdits.set(new Map());
+        this.queuePack.set(false);
+        this.clearPackReview();
+      });
     });
     effect(() => {
       const engagementId = this.engagementId();
@@ -518,6 +607,7 @@ export class EngagementTaskPlan {
         this.plan.set(null);
         this.receipt.set(null);
         this.ownerSelections.set({});
+        this.deferPbcDrafts.set(false);
         this.evidenceSelections.set([]);
         this.pbcOwnerSelections.set({});
         this.pbcExplicitSelections.set({});
@@ -716,15 +806,25 @@ export class EngagementTaskPlan {
     else delete confirmations[step.templateStepId];
     this.confirmedReviewers.set(confirmations);
     this.reviewed.set(false);
+    this.clearPackReview();
   }
 
-  private previewReady(preview: PlanPreview): boolean {
+  setDeferPbcDrafts(value: boolean): void {
+    if (!this.canPreview() || this.plan()?.alreadyInstantiated) return;
+    this.deferPbcDrafts.set(value);
+    this.plan.set(null);
+    this.previewContext = null;
+    this.reviewed.set(false);
+    this.confirmedReviewers.set({});
+  }
+
+  private previewReady(preview: PlanPreview, deferPbcDrafts = false): boolean {
     if (!this.previewContext || !this.isCurrent(this.previewContext)) return false;
     for (const [stepKey] of Object.entries(this.pbcOwnerSelections())) {
       const pbc = preview.steps.find(step => step.stepKey === stepKey)?.pbc;
       if (!pbc || this.pbcSelectionDiffers(stepKey, pbc)) return false;
     }
-    return preview.steps.every(step => step.pbc?.state !== 'READY_DRAFT' || this.reviewerConfirmed(preview, step));
+    return deferPbcDrafts || preview.steps.every(step => step.pbc?.state !== 'READY_DRAFT' || this.reviewerConfirmed(preview, step));
   }
 
   async previewPlan(): Promise<void> {
@@ -743,6 +843,7 @@ export class EngagementTaskPlan {
     try {
       const result = await this.api.command<unknown>(this.planUrl('preview'), {
         templateRevisionId: revisionId, owners: this.ownerPayload(), pbcOwners: submittedPbcOwners, evidenceSelections: this.evidenceSelections(),
+        ...(this.deferPbcDrafts() ? { deferPbcDrafts: true } : {}),
       });
       if (!this.isCurrent(context)) return;
       if (!result.ok) {
@@ -807,6 +908,7 @@ export class EngagementTaskPlan {
         expectedPreviewDigest: pendingPlan.previewDigest,
         idempotencyKey: pendingPlan.idempotencyKey,
         owners: this.ownerPayload(), pbcOwners: this.pbcOwnerPayload(), evidenceSelections: this.evidenceSelections(),
+        ...(this.deferPbcDrafts() ? { deferPbcDrafts: true } : {}),
       });
       if (!this.isCurrent(context)) return;
       if (!result.ok && (result.status === 401 || result.status === 403)) { this.denyAccess(); return; }
@@ -900,31 +1002,101 @@ export class EngagementTaskPlan {
       .map(([stepKey, owners]) => ({ stepKey, ...owners }));
   }
 
-  async createPbcDrafts(): Promise<void> {
+  togglePackItem(step: PlanStep, selected: boolean): void {
+    if (this.packLocked() || step.pbc?.state !== 'READY_DRAFT' || !step.pbc.definition) return;
+    const edits = new Map(this.packEdits());
+    if (selected) edits.set(step.stepKey, { objective: step.pbc.definition.objective, dueDate: step.pbc.dueDate ?? '' });
+    else edits.delete(step.stepKey);
+    this.packEdits.set(edits);
+    this.clearPackReview();
+  }
+
+  editPackItem(stepKey: string, field: keyof PackEdit, value: string): void {
+    const existing = this.packEdits().get(stepKey);
+    if (!existing || this.packLocked()) return;
+    this.packEdits.set(new Map(this.packEdits()).set(stepKey, { ...existing, [field]: value }));
+    this.clearPackReview();
+  }
+
+  setQueuePack(queue: boolean): void {
+    if (this.packLocked()) return;
+    this.queuePack.set(queue);
+    this.clearPackReview();
+  }
+
+  private clearPackReview(): void {
+    this.reviewedPack.set(null);
+    this.packAssent.set(false);
+  }
+
+  async previewPbcPack(): Promise<void> {
+    const plan = this.plan(), basis = this.packBasis(), context = this.captureContext();
+    if (!plan || !basis || !context || this.packLocked()) return;
+    const selection = this.packSelection();
+    this.clearPackReview(); this.busy.set(true); this.failed.set(false); this.message.set('');
+    try {
+      const result = await this.api.command<unknown>(this.planUrl('pbc-pack/preview'), {
+        templateRevisionId: plan.templateRevisionId, pbcOwners: this.pbcOwnerPayload(), pack: selection,
+      });
+      if (!this.isCurrent(context) || basis !== this.packBasis()) return;
+      if (!result.ok) {
+        if (result.status === 401 || result.status === 403) { this.denyAccess(); return; }
+        this.failed.set(true); this.message.set(result.unknown ? 'The pack preview is unavailable. Retry the preview.' : result.message); return;
+      }
+      const view = decode(packReview, result.value);
+      if (view.engagementId !== plan.engagementId || view.templateRevisionId !== plan.templateRevisionId ||
+          view.templateVersion !== plan.templateVersion || view.queueForDelivery !== selection.queueForDelivery ||
+          view.items.length !== selection.items.length || new Set(view.items.map(item => item.stepKey)).size !== view.items.length ||
+          view.items.some(item => {
+            const requested = selection.items.find(edit => edit.stepKey === item.stepKey);
+            const step = plan.steps.find(step => step.stepKey === item.stepKey), pbc = step?.pbc;
+            return !requested || !step || !pbc?.definition || item.templateStepId !== step.templateStepId || item.title !== step.title ||
+              item.dueDate !== requested.dueDate || item.periodStart !== pbc.periodStart || item.periodEnd !== pbc.periodEnd ||
+              item.reviewerUserId !== pbc.reviewerUserId || item.clientOwnerUserId !== pbc.clientOwnerUserId ||
+              item.firmOwnerUserId !== pbc.firmOwnerUserId || !!item.recipientEmail !== view.queueForDelivery ||
+              JSON.stringify(item.definition) !== JSON.stringify({ ...pbc.definition, objective: requested.objective });
+          })) throw new Error('Mismatched PBC pack review.');
+      this.reviewedPack.set({ view, selection, basis });
+    } catch {
+      if (this.isCurrent(context)) { this.failed.set(true); this.message.set('The PBC pack review could not be verified. Preview the current selection again.'); }
+    } finally { if (this.isCurrent(context)) this.busy.set(false); }
+  }
+
+  async submitPbcPack(): Promise<void> {
+    const current = this.currentPackReview();
+    if (current && this.packAssent() && !this.packLocked()) await this.createPbcDrafts(current);
+  }
+
+  async createPbcDrafts(pack: ReviewedPack | null = null): Promise<void> {
     const preview = this.plan();
-    if (!preview || !this.canCreatePbcDrafts()) return;
+    if (!preview || (pack ? pack !== this.currentPackReview() || !this.packAssent() || this.packLocked() : !this.canCreatePbcDrafts())) return;
     const context = this.captureContext();
     if (!context) return;
     this.busy.set(true); this.failed.set(false); this.message.set('');
     try {
       const result = await this.api.command<unknown>(this.planUrl('pbc-drafts'), {
-        templateRevisionId: preview.templateRevisionId, expectedPreviewDigest: preview.previewDigest,
-        pbcOwners: this.pbcOwnerPayload(),
+        templateRevisionId: preview.templateRevisionId, expectedPreviewDigest: pack?.view.reviewDigest ?? preview.previewDigest,
+        pbcOwners: this.pbcOwnerPayload(), ...(pack ? { pack: pack.selection } : {}),
       });
       if (!this.isCurrent(context)) return;
       if (!result.ok) {
         if (result.status === 401 || result.status === 403) { this.denyAccess(); return; }
-        this.failed.set(true); this.message.set(result.unknown ? 'The draft outcome was not confirmed. Refresh and recover the retained plan receipt before retrying.' : result.message); return;
+        if (pack && result.unknown) this.plan.set(null);
+        this.failed.set(true); this.message.set(result.unknown ? 'The request outcome was not confirmed. Refresh and check the linked PBC requests before retrying.' : result.message); return;
       }
       const receipt = decode(planReceipt, result.value);
       if (receipt.engagementId !== this.engagementId() || receipt.templateRevisionId !== preview.templateRevisionId ||
           receipt.pbcDrafts.length === 0 || receipt.pbcDrafts.some(link => !preview.steps.some(step =>
-            step.templateStepId === link.templateStepId && step.stepKey === link.stepKey))) {
+            step.templateStepId === link.templateStepId && step.stepKey === link.stepKey)) ||
+          pack?.view.items.some(item => !receipt.pbcDrafts.some(link => link.templateStepId === item.templateStepId))) {
+        if (pack) this.plan.set(null);
         this.failed.set(true); this.message.set('The PBC draft response could not be matched to the reviewed plan. Refresh and recover the retained receipt.'); return;
       }
       this.receipt.set(receipt); this.plan.set(null);
-      this.message.set(`${receipt.pbcDrafts.length} unsent PBC draft(s) are linked to the retained task plan.`);
-    } catch { if (this.isCurrent(context)) { this.failed.set(true); this.message.set('The PBC draft outcome could not be verified. Refresh the engagement and recover its retained plan receipt.'); } }
+      const count = pack?.view.items.length ?? receipt.pbcDrafts.length;
+      this.message.set(pack?.view.queueForDelivery ? `${count} PBC request(s) queued for delivery.` :
+        `${count} unsent PBC draft(s) are linked to the retained task plan.`);
+    } catch { if (this.isCurrent(context)) { if (pack) this.plan.set(null); this.failed.set(true); this.message.set('The PBC request outcome could not be verified. Refresh the engagement and check the linked requests.'); } }
     finally { if (this.isCurrent(context)) this.busy.set(false); }
   }
 

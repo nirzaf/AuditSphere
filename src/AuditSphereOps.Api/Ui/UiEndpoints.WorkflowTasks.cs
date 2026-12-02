@@ -48,12 +48,14 @@ public static partial class UiEndpoints
     Guid ReviewerUserId);
   public sealed record WorkflowPlanPreviewInput(Guid TemplateRevisionId, IReadOnlyList<WorkflowPlanOwnerInput>? Owners,
     IReadOnlyList<WorkflowPlanPbcOwnerInput>? PbcOwners = null,
-    IReadOnlyList<WorkflowPlanEvidenceInput>? EvidenceSelections = null);
+    IReadOnlyList<WorkflowPlanEvidenceInput>? EvidenceSelections = null, bool DeferPbcDrafts = false);
   public sealed record WorkflowPlanExecuteInput(Guid TemplateRevisionId, string ExpectedPreviewDigest,
     Guid IdempotencyKey, IReadOnlyList<WorkflowPlanOwnerInput>? Owners,
     IReadOnlyList<WorkflowPlanPbcOwnerInput>? PbcOwners = null,
-    IReadOnlyList<WorkflowPlanEvidenceInput>? EvidenceSelections = null);
+    IReadOnlyList<WorkflowPlanEvidenceInput>? EvidenceSelections = null, bool DeferPbcDrafts = false);
   public sealed record WorkflowPlanPbcDraftsInput(Guid TemplateRevisionId, string ExpectedPreviewDigest,
+    IReadOnlyList<WorkflowPlanPbcOwnerInput>? PbcOwners = null, WorkflowPbcPackSelection? Pack = null);
+  public sealed record WorkflowPlanPbcPackPreviewInput(Guid TemplateRevisionId, WorkflowPbcPackSelection Pack,
     IReadOnlyList<WorkflowPlanPbcOwnerInput>? PbcOwners = null);
 
   private static void MapWorkflowTaskEndpoints(RouteGroupBuilder group)
@@ -286,7 +288,7 @@ public static partial class UiEndpoints
             x.FirmOwnerUserId, x.ReviewerUserId)).ToArray(),
           (input.EvidenceSelections ?? []).Select(x => x is null
             ? new WorkflowPlanEvidenceSelection(string.Empty, string.Empty, Guid.Empty)
-            : new WorkflowPlanEvidenceSelection(x.StepKey, x.RequirementKey, x.SourceId)).ToArray()), ct)))
+            : new WorkflowPlanEvidenceSelection(x.StepKey, x.RequirementKey, x.SourceId)).ToArray(), input.DeferPbcDrafts), ct)))
       .WithT046Response<UiValueResponse<EngagementWorkflowPlanPreview>>(includeNotFound: true);
     plans.MapPost("/execute", (Guid engagementId, WorkflowPlanExecuteInput input, HttpContext http) =>
       CommandAsync(http, (db, actor, ct) => EngagementWorkflowPlanService.ExecuteAsync(db, actor, engagementId,
@@ -297,13 +299,22 @@ public static partial class UiEndpoints
             x.FirmOwnerUserId, x.ReviewerUserId)).ToArray(),
           (input.EvidenceSelections ?? []).Select(x => x is null
             ? new WorkflowPlanEvidenceSelection(string.Empty, string.Empty, Guid.Empty)
-            : new WorkflowPlanEvidenceSelection(x.StepKey, x.RequirementKey, x.SourceId)).ToArray()), ct)))
+            : new WorkflowPlanEvidenceSelection(x.StepKey, x.RequirementKey, x.SourceId)).ToArray(), input.DeferPbcDrafts), ct)))
       .WithT046Response<UiValueResponse<EngagementWorkflowPlanReceipt>>(includeConflict: true, includeNotFound: true);
+    plans.MapPost("/pbc-pack/preview", (Guid engagementId, WorkflowPlanPbcPackPreviewInput input, HttpContext http) =>
+      CommandAsync(http, (db, actor, ct) => EngagementWorkflowPlanService.PreviewPbcPackAsync(db, actor,
+        engagementId, input.TemplateRevisionId, (input.PbcOwners ?? []).Select(x => x is null
+          ? new WorkflowPlanPbcOwnerSelection(string.Empty, Guid.Empty, Guid.Empty, Guid.Empty)
+          : new WorkflowPlanPbcOwnerSelection(x.StepKey, x.ClientOwnerUserId, x.FirmOwnerUserId, x.ReviewerUserId)).ToArray(),
+        input.Pack, ct)))
+      .WithSummary("Preview selected requests from the retained versioned PBC pack")
+      .WithT046Response<UiValueResponse<WorkflowPbcPackReview>>(includeConflict: true, includeNotFound: true);
     plans.MapPost("/pbc-drafts", (Guid engagementId, WorkflowPlanPbcDraftsInput input, HttpContext http) =>
       CommandAsync(http, (db, actor, ct) => EngagementWorkflowPlanService.CreatePbcDraftsAsync(db, actor,
         engagementId, new CreateWorkflowPlanPbcDraftsRequest(input.TemplateRevisionId, input.ExpectedPreviewDigest,
           (input.PbcOwners ?? []).Select(x => new WorkflowPlanPbcOwnerSelection(x.StepKey, x.ClientOwnerUserId,
-            x.FirmOwnerUserId, x.ReviewerUserId)).ToArray()), ct)))
+            x.FirmOwnerUserId, x.ReviewerUserId)).ToArray(), input.Pack), ct,
+        publicDeliveryBaseUrl: input.Pack?.QueueForDelivery == true ? PublicBaseUrl(http) : null)))
       .WithT046Response<UiValueResponse<EngagementWorkflowPlanReceipt>>(includeConflict: true, includeNotFound: true);
     plans.MapGet("/receipts/{idempotencyKey:guid}",
       (Guid engagementId, Guid idempotencyKey, HttpContext http) =>

@@ -16,6 +16,66 @@ namespace AuditSphereOps.Domain.Tests;
 [Trait("Profile", "Database")]
 public sealed class PbcTests
 {
+  [Theory]
+  [InlineData("draft")]
+  [InlineData("queue")]
+  [InlineData("delivery")]
+  public async Task PbcRecipientMustHaveCurrentExactClientAccess(string phase)
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    var staff = PbcSeed.Actor(f.Staff, "Staff");
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var recipient = f.Client;
+    if (phase == "draft")
+    {
+      recipient = PbcSeed.User(f.FirmId, "Client");
+      db.Users.Add(recipient);
+      // A firm-wide client role cannot substitute for a grant on this client or engagement.
+      db.RoleGrants.Add(PbcSeed.Grant(f.FirmId, recipient, "ClientUser"));
+      await db.SaveChangesAsync();
+    }
+    var draft = await PbcService.CreateRequestAsync(db, staff, new(f.EngagementId,
+      "Synthetic request for scoped evidence", "Test entity", "2026-01-01", "2026-12-31", "Cash", "PDF", "",
+      recipient.Id, f.Staff.Id, f.Reviewer.Id, "2027-01-31", "Confidential", "Readable."));
+    if (phase == "draft")
+    {
+      Assert.Equal(ErrorCodes.ScopeDenied, draft.ErrorCode);
+      Assert.Empty(await db.PbcRequests.AsNoTracking().ToListAsync());
+      return;
+    }
+    Assert.True(draft.Succeeded, draft.Message);
+    if (phase == "delivery")
+    {
+      var queued = await PbcService.SendRequestAsync(db, staff, draft.Value, 1, "https://audit.example.test/");
+      Assert.True(queued.Succeeded, queued.Message);
+    }
+    Assert.Equal(1, await db.RoleGrants.Where(g => g.FirmId == f.FirmId && g.UserId == f.Client.Id &&
+        g.ClientId == f.ClientId && g.EngagementId == f.EngagementId && g.Role == "ClientUser" && g.RevokedAt == null)
+      .ExecuteUpdateAsync(update => update.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow)));
+    if (phase == "queue")
+    {
+      var blocked = await PbcService.SendRequestAsync(db, staff, draft.Value, 1, "https://audit.example.test/");
+      Assert.Equal(ErrorCodes.ScopeDenied, blocked.ErrorCode);
+      Assert.Equal(PbcStates.Draft, (await db.PbcRequests.AsNoTracking().SingleAsync(x => x.Id == draft.Value)).State);
+      Assert.False(await db.PbcCommunications.AnyAsync(x => x.Kind == PbcCommunicationKinds.Email));
+      return;
+    }
+
+    var factory = new OperationContextFactory(new PbcSeed.OptionsDbContextFactory(pg.Options));
+    var store = new PostgresOperationStore(factory);
+    var sender = new RecordingMailSender();
+    var handler = new PbcMailDeliveryHandler(factory, sender);
+    var options = new WorkerOptions(f.FirmId, "Acceptance", ExternalEffectsEnabled: true, Group: "mail");
+    var worker = new AuditSphereOps.Worker.Worker(
+      new OperationDispatcher(store, new DurableOperationRegistry([handler], options), options),
+      [new PbcMailDiscovery(factory, store, handler, options)], NullLogger<AuditSphereOps.Worker.Worker>.Instance);
+    Assert.True(await worker.ProcessNextAsync());
+    Assert.Empty(sender.Plans);
+    var operation = await db.DurableOperations.AsNoTracking().SingleAsync(x => x.OperationKind == PbcMailDeliveryHandler.Kind);
+    Assert.Equal(OperationState.AUTHORIZATION_BLOCKED, operation.Status);
+  }
+
   [Fact]
   public async Task MailWorker_DeliversQueuedNotification_ExactlyOnce()
   {

@@ -294,6 +294,39 @@ describe('Engagement task plan preview and receipt recovery', () => {
     await command;
   });
 
+  it('requires a fresh PBC pack preview and assent when the reviewed due date changes', async () => {
+    const fixture = open(), component = fixture.componentInstance, http = TestBed.inject(HttpTestingController);
+    component.selectTemplate(revisionId);
+    const definition = { objective: 'Evidence', entityScope: 'Entity', area: 'Cash', requestedFormat: 'PDF',
+      controlTotals: null, confidentiality: 'Normal', acceptanceCriteria: 'Readable' };
+    const parties = { clientOwnerUserId: templateId, firmOwnerUserId: firmId, reviewerUserId: alternateEvidenceId };
+    const pbc = { state: 'READY_DRAFT', reference: null, definition, periodStart: '2026-01-01', periodEnd: '2026-12-31',
+      dueDate: '2027-01-31', ...parties, pbcRequestId: null, pbcRequestState: 'DRAFT' };
+    const active = { ...preview, alreadyInstantiated: true, canExecute: false, canCreatePbcDrafts: true, engagementStatus: 'Active',
+      pbcReviewers: [{ userId: alternateEvidenceId, displayName: 'Independent reviewer' }], steps: [{ ...preview.steps[0], pbc }] };
+    const loaded = component.previewPlan();
+    http.expectOne(`/api/ui/engagements/${engagementId}/task-plan/preview`).flush({ value: active });
+    await loaded;
+    component.togglePackItem(component.plan()!.steps[0], true);
+    expect(component.packBasis()).toBeNull();
+    component.confirmReviewer('planning', true);
+    const review = component.previewPbcPack();
+    const request = http.expectOne(`/api/ui/engagements/${engagementId}/task-plan/pbc-pack/preview`);
+    expect(request.request.body.pack.queueForDelivery).toBe(false);
+    request.flush({ value: { engagementId, templateRevisionId: revisionId, templateVersion: active.templateVersion,
+      reviewDigest: 'd'.repeat(64), queueForDelivery: false,
+      items: [{ stepKey: 'planning', templateStepId: active.steps[0].templateStepId, title: active.steps[0].title,
+        definition, periodStart: pbc.periodStart, periodEnd: pbc.periodEnd, dueDate: pbc.dueDate, ...parties, recipientEmail: null }] } });
+    await review;
+    expect(component.currentPackReview()).not.toBeNull();
+    component.packAssent.set(true);
+    component.editPackItem('planning', 'dueDate', '2027-02-15');
+    await component.submitPbcPack();
+    expect(component.packAssent()).toBe(false);
+    expect(component.currentPackReview()).toBeNull();
+    http.expectNone(req => req.url.endsWith('/pbc-drafts'));
+  });
+
   it('clears retained choices and permits a fresh inactive plan preview without creating PBC drafts', async () => {
     const fixture = open(), component = fixture.componentInstance, http = TestBed.inject(HttpTestingController);
     component.selectTemplate(revisionId);

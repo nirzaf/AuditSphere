@@ -3,6 +3,7 @@ using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Application.Documents;
 using AuditSphereOps.Domain.Practice;
 using AuditSphereOps.Domain.Audit;
+using AuditSphereOps.Domain.Documents;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Domain.Tests;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,141 @@ namespace AuditSphereOps.E2E.Tests;
 
 public sealed class AngularWorkflowEvidenceJourneyTests
 {
+  [Fact]
+  public async Task VersionedPbcPackPreviewsSelectedEditsAndQueuesExactlyOnce()
+  {
+    await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-PBC-PACK");
+    var f = host.Fixture;
+    var preparer = PbcSeed.Actor(f.Admin, "Administrator");
+    var reviewer = PbcSeed.Actor(f.Reviewer, "Partner");
+    Guid revisionId;
+    const string templateName = "Synthetic audited evidence pack";
+    await using (var db = host.CreateDbContext())
+    {
+      var engagement = await db.Engagements.SingleAsync(e => e.Id == f.EngagementId);
+      // Work against an active synthetic fixture with no provider worker or professional command.
+      engagement.Status = "Active";
+      engagement.ProfessionalWorkBlocked = false;
+      engagement.ServiceRoute = "FinancialStatementAudit";
+      engagement.ServiceProfileId = "Synthetic annual audit";
+      engagement.PeriodStart = "2026-01-01";
+      engagement.PeriodEnd = "2026-12-31";
+      db.RoleGrants.Add(PbcSeed.Grant(f.FirmId, f.Reviewer, "Partner"));
+      await db.SaveChangesAsync();
+      var assigned = await StaffingService.AssignAsync(db, preparer, new(f.EngagementId, f.Staff.Id, StaffingLevels.StaffAssociate));
+      Assert.True(assigned.Succeeded, assigned.Message);
+      var schedule = await StatutoryMilestoneService.SaveMilestonesAsync(db, preparer, new(f.EngagementId, new DateOnly(2027, 4, 30)));
+      Assert.True(schedule.Succeeded, schedule.Message);
+      var draft = await WorkflowTemplateService.CreateDraftAsync(db, preparer, new(null, templateName, "FinancialStatementAudit", null,
+        Enumerable.Range(1, 3).Select(i => new WorkflowTemplateStepDraft($"PACK_{i}", WorkflowTaskPhases.AuditFieldwork,
+          $"Evidence request {i}", "Collect the scoped evidence.", null, 30, -10, null, true, i,
+          PbcDefinition: new($"Original request {i}", "Synthetic entity", $"Evidence {i}", "PDF", null,
+            "Confidential", "Signed and readable."))).ToArray()));
+      Assert.True(draft.Succeeded, draft.Message);
+      revisionId = draft.Value;
+      var revision = await db.WorkflowTemplateRevisions.SingleAsync(r => r.Id == revisionId);
+      var reviewed = await WorkflowTemplateService.ReviewAsync(db, reviewer, revision.TemplateId, revisionId,
+        revision.Revision, "Reviewed the synthetic evidence request definitions.");
+      Assert.True(reviewed.Succeeded, reviewed.Message);
+      var published = await WorkflowTemplateService.PublishAsync(db, reviewer, revision.TemplateId, revisionId,
+        revision.Revision, "Published the independently reviewed synthetic revision.");
+      Assert.True(published.Succeeded, published.Message);
+    }
+
+    var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string, string>
+      { ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true", ["WorkflowExperience__Enabled"] = "true" });
+    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
+    var path = $"/app/engagements/{f.EngagementId}?templateRevisionId={revisionId}#engagement-task-plan";
+    await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(path));
+    await Assertions.Expect(page.GetByRole(AriaRole.Radio, new() { Name = $"{templateName} v1 · FinancialStatementAudit", Exact = true })).ToBeCheckedAsync();
+    var previewPlan = page.GetByRole(AriaRole.Button, new() { Name = "Preview task plan", Exact = true });
+    await page.GetByLabel("Prepare a reviewed PBC pack after creating the tasks", new() { Exact = true }).CheckAsync();
+    await previewPlan.ClickAsync();
+    await page.GetByLabel("I reviewed this exact plan, staffing, dates, and template revision.", new() { Exact = true }).CheckAsync();
+    var createPlan = page.GetByRole(AriaRole.Button, new() { Name = "Create operational tasks", Exact = true });
+    var planned = await page.RunAndWaitForResponseAsync(() => createPlan.ClickAsync(), response =>
+      response.Request.Method == "POST" && new Uri(response.Url).AbsolutePath.EndsWith("/task-plan/execute", StringComparison.Ordinal));
+    Assert.Equal(200, planned.Status);
+    await using (var db = host.CreateDbContext())
+    {
+      Assert.Equal(host.RequestId, await db.PbcRequests.Select(request => request.Id).SingleAsync());
+      var binding = await db.WorkflowTaskBindings.AsNoTracking().SingleAsync(task =>
+        task.EngagementId == f.EngagementId && task.SourceKey.EndsWith(":PACK_1"));
+      Assert.Null(binding.PbcRequestId);
+      var task = await EngagementWorkflowTaskService.GetAsync(db, preparer, f.EngagementId, binding.WorkTaskId);
+      Assert.True(task.Succeeded, task.Message);
+      Assert.False(Assert.Single(task.Value!.Tasks).CanComplete);
+      var blocked = await EngagementWorkflowTaskService.CompleteAsync(db, preparer, binding.WorkTaskId, binding.Revision);
+      Assert.Equal(ErrorCodes.GateBlocked, blocked.ErrorCode);
+      Assert.Contains("PBC request", blocked.Message);
+    }
+    await previewPlan.ClickAsync();
+    var pack = page.GetByRole(AriaRole.Region, new() { Name = "PBC request pack", Exact = true });
+    var previewPack = pack.GetByRole(AriaRole.Button, new() { Name = "Preview selected PBC requests", Exact = true });
+    await Assertions.Expect(previewPack).ToBeDisabledAsync();
+    foreach (var i in new[] { 1, 2 })
+    {
+      var step = page.Locator("ol.plan-steps > li").Filter(new() { HasText = $"Evidence request {i}" });
+      var details = step.Locator("details").First;
+      if (await details.GetAttributeAsync("open") is null) await details.Locator("summary").First.ClickAsync();
+      await step.GetByRole(AriaRole.Checkbox, new() { NameRegex = new("^Confirm .+ as reviewer for this preview\\.$") }).CheckAsync();
+      await step.GetByLabel($"Include Evidence request {i} in the PBC pack", new() { Exact = true }).CheckAsync();
+    }
+    await page.GetByLabel("Request description for Evidence request 1", new() { Exact = true }).FillAsync("Revised first request");
+    await page.GetByLabel("Due date for Evidence request 1", new() { Exact = true }).FillAsync("2027-04-11");
+    await pack.GetByLabel("Queue the selected requests for client delivery after review", new() { Exact = true }).CheckAsync();
+    var reviewedResponse = await page.RunAndWaitForResponseAsync(() => previewPack.ClickAsync(),
+      response => response.Request.Method == "POST" && new Uri(response.Url).AbsolutePath.EndsWith("/task-plan/pbc-pack/preview", StringComparison.Ordinal));
+    Assert.Equal(200, reviewedResponse.Status);
+    using var exact = JsonDocument.Parse(await reviewedResponse.TextAsync());
+    var digest = exact.RootElement.GetProperty("value").GetProperty("reviewDigest").GetString()!;
+    var reviewedPack = pack.GetByRole(AriaRole.Region, new() { Name = "Reviewed PBC request pack", Exact = true });
+    await Assertions.Expect(reviewedPack).ToContainTextAsync("Revised first request");
+    await Assertions.Expect(reviewedPack).ToContainTextAsync("2027-04-11");
+    await Assertions.Expect(reviewedPack).Not.ToContainTextAsync("Evidence request 3");
+    await page.SetViewportSizeAsync(320, 844);
+    Assert.True(await pack.EvaluateAsync<bool>("element => element.scrollWidth <= element.clientWidth + 1"));
+    await page.SetViewportSizeAsync(1280, 900);
+    var queue = reviewedPack.GetByRole(AriaRole.Button, new() { Name = "Queue reviewed PBC requests", Exact = true });
+    await Assertions.Expect(queue).ToBeDisabledAsync();
+    var selection = new WorkflowPbcPackSelection([new("PACK_1", "Revised first request", new DateOnly(2027, 4, 11)),
+      new("PACK_2", "Original request 2", new DateOnly(2027, 4, 20))], true);
+    var command = new CreateWorkflowPlanPbcDraftsRequest(revisionId, digest, Pack: selection);
+    await using (var db = host.CreateDbContext())
+    {
+      var changed = command with { Pack = selection with { Items = [selection.Items[0] with { Objective = "Changed after review" }, selection.Items[1]] } };
+      var rejected = await EngagementWorkflowPlanService.CreatePbcDraftsAsync(db, preparer, f.EngagementId, changed,
+        publicDeliveryBaseUrl: origin);
+      Assert.Equal(ErrorCodes.StaleRevision, rejected.ErrorCode);
+      Assert.Equal(host.RequestId, await db.PbcRequests.Select(request => request.Id).SingleAsync());
+      Assert.False(await db.PbcCommunications.AnyAsync(item => item.Kind == PbcCommunicationKinds.Email));
+    }
+    await reviewedPack.GetByLabel("I reviewed these exact requests, recipients, reviewers and due dates.", new() { Exact = true }).CheckAsync();
+    var queuedResponse = await page.RunAndWaitForResponseAsync(() => queue.ClickAsync(),
+      response => response.Request.Method == "POST" && new Uri(response.Url).AbsolutePath.EndsWith("/task-plan/pbc-drafts", StringComparison.Ordinal));
+    Assert.Equal(200, queuedResponse.Status);
+    await Assertions.Expect(page.GetByText("2 PBC request(s) queued for delivery.", new() { Exact = true })).ToBeVisibleAsync();
+    await using (var db = host.CreateDbContext())
+    {
+      var duplicate = await EngagementWorkflowPlanService.CreatePbcDraftsAsync(db, preparer, f.EngagementId, command,
+        publicDeliveryBaseUrl: origin);
+      Assert.Equal(ErrorCodes.StaleRevision, duplicate.ErrorCode);
+      var requests = await db.PbcRequests.AsNoTracking().Where(r => r.EngagementId == f.EngagementId).ToListAsync();
+      Assert.Equal(3, requests.Count);
+      Assert.Equal(PbcStates.Acknowledged, Assert.Single(requests, request => request.Id == host.RequestId).State);
+      Assert.All(requests.Where(request => request.Id != host.RequestId), request => Assert.Equal(PbcStates.Sent, request.State));
+      var first = Assert.Single(requests, request => request.Area == "Evidence 1");
+      Assert.Equal(("Revised first request", "2027-04-11", f.Reviewer.Id), (first.Objective, first.DueDate, first.ReviewerUserId));
+      var mail = await db.PbcCommunications.AsNoTracking().Where(c => c.EngagementId == f.EngagementId && c.Kind == PbcCommunicationKinds.Email).ToListAsync();
+      Assert.Equal(2, mail.Count);
+      Assert.All(mail, item => Assert.Equal(PbcDeliveryStates.Queued, item.DeliveryState));
+      Assert.Equal(3, await db.WorkTasks.CountAsync(task => task.EngagementId == f.EngagementId));
+      Assert.False(await db.DurableOperations.AnyAsync(op => op.EngagementId == f.EngagementId));
+    }
+    Assert.Empty(errors);
+  }
+
   [Fact]
   public async Task PublishedTemplatePinsRequiredAndOptionalTasksAcrossQueueLayouts()
   {

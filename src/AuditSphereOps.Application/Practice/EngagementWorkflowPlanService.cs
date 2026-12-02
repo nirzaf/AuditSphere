@@ -20,14 +20,14 @@ public sealed record WorkflowPlanPbcOwnerSelection(string StepKey, Guid ClientOw
 public sealed record PreviewEngagementWorkflowPlanRequest(Guid TemplateRevisionId,
   IReadOnlyList<WorkflowPlanOwnerSelection>? Owners = null,
   IReadOnlyList<WorkflowPlanPbcOwnerSelection>? PbcOwners = null,
-  IReadOnlyList<WorkflowPlanEvidenceSelection>? EvidenceSelections = null);
+  IReadOnlyList<WorkflowPlanEvidenceSelection>? EvidenceSelections = null, bool DeferPbcDrafts = false);
 public sealed record ExecuteEngagementWorkflowPlanRequest(Guid TemplateRevisionId, string ExpectedPreviewDigest,
   Guid IdempotencyKey, IReadOnlyList<WorkflowPlanOwnerSelection>? Owners = null,
   IReadOnlyList<WorkflowPlanPbcOwnerSelection>? PbcOwners = null,
-  IReadOnlyList<WorkflowPlanEvidenceSelection>? EvidenceSelections = null);
+  IReadOnlyList<WorkflowPlanEvidenceSelection>? EvidenceSelections = null, bool DeferPbcDrafts = false);
 /// <summary>Creates the still-pending PBC drafts of an executed plan (for example after activation) for the same steps.</summary>
 public sealed record CreateWorkflowPlanPbcDraftsRequest(Guid TemplateRevisionId, string ExpectedPreviewDigest,
-  IReadOnlyList<WorkflowPlanPbcOwnerSelection>? PbcOwners = null);
+  IReadOnlyList<WorkflowPlanPbcOwnerSelection>? PbcOwners = null, WorkflowPbcPackSelection? Pack = null);
 public sealed record WorkflowPlanOwnerCandidate(Guid UserId, string DisplayName, string StaffingLevel);
 public sealed record WorkflowPlanPbcCandidate(Guid UserId, string DisplayName);
 public sealed record WorkflowPlanEvidenceRequirementPreview(string RequirementKey, string Kind, Guid? SourceId,
@@ -65,7 +65,7 @@ public sealed record EngagementWorkflowPlanReceipt(Guid ReceiptId, Guid Engageme
 /// A typed template PBC step becomes one fresh unsent DRAFT request through <see cref="PbcService.CreateRequestAsync"/>,
 /// bound to that step's task in the same transaction. Sending remains a separate command.
 /// </summary>
-public static class EngagementWorkflowPlanService
+public static partial class EngagementWorkflowPlanService
 {
   private sealed record ResolvedEvidencePreview(Guid TemplateRequirementId, string StepKey,
     WorkflowPlanEvidenceRequirementPreview View, string? SourceFingerprint);
@@ -123,13 +123,14 @@ public static class EngagementWorkflowPlanService
     if (!loaded.Succeeded)
       return CommandResult<EngagementWorkflowPlanPreview>.Fail(loaded.ErrorCode!, loaded.Message!);
     var preview = loaded.Value!;
-    var pbcReady = !engagement.Status.Equals("Active", StringComparison.OrdinalIgnoreCase) ||
+    var pbcReady = request.DeferPbcDrafts || !engagement.Status.Equals("Active", StringComparison.OrdinalIgnoreCase) ||
       preview.Steps.All(step => step.Pbc is null ||
         step.Pbc.State is WorkflowPlanPbcStates.Linked or WorkflowPlanPbcStates.UnresolvedReference or WorkflowPlanPbcStates.ReadyDraft);
     var evidenceBindingsReady = preview.Steps.SelectMany(step => step.EvidenceRequirements ?? [])
       .All(requirement => !requirement.BindingRequired || requirement.SourceId.HasValue);
     return CommandResult<EngagementWorkflowPlanPreview>.Ok(preview with
     {
+      PreviewDigest = PlanExecutionDigest(preview.PreviewDigest, request.DeferPbcDrafts && !preview.AlreadyInstantiated),
       CanExecute = configure.Succeeded && !preview.AlreadyInstantiated && pbcReady && evidenceBindingsReady,
       CanCreatePbcDrafts = configure.Succeeded && preview.CanCreatePbcDrafts
     });
@@ -198,7 +199,7 @@ public static class EngagementWorkflowPlanService
     if (!preview.Succeeded)
       return CommandResult<EngagementWorkflowPlanReceipt>.Fail(preview.ErrorCode!, preview.Message!);
     var planPreview = preview.Value!;
-    if (engagement.Status.Equals("Active", StringComparison.OrdinalIgnoreCase) &&
+    if (!request.DeferPbcDrafts && engagement.Status.Equals("Active", StringComparison.OrdinalIgnoreCase) &&
         planPreview.Steps.Any(x => x.Pbc is { Definition: not null } &&
           x.Pbc.State is not (WorkflowPlanPbcStates.ReadyDraft or WorkflowPlanPbcStates.Linked)))
       return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.GateBlocked,
@@ -207,9 +208,11 @@ public static class EngagementWorkflowPlanService
         .Any(requirement => requirement.BindingRequired && !requirement.SourceId.HasValue))
       return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.GateBlocked,
         "Select an exact authorized source for every declared evidence prerequisite before executing this plan.");
-    if (!string.Equals(planPreview.PreviewDigest, request.ExpectedPreviewDigest, StringComparison.Ordinal))
+    var executionDigest = PlanExecutionDigest(planPreview.PreviewDigest, request.DeferPbcDrafts);
+    if (!string.Equals(executionDigest, request.ExpectedPreviewDigest, StringComparison.Ordinal))
       return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.StaleRevision,
         "Engagement, staffing, schedule or template inputs changed after preview. Review a fresh task plan.");
+    planPreview = planPreview with { PreviewDigest = executionDigest };
 
     var priorForRevision = await db.WorkflowTaskPlanReceipts.AsNoTracking().SingleOrDefaultAsync(x =>
       x.FirmId == actor.FirmId && x.EngagementId == engagementId && x.TemplateRevisionId == revision.Id, ct);
@@ -264,9 +267,10 @@ public static class EngagementWorkflowPlanService
       bindingsByTemplateStep.Add(step.TemplateStepId, binding);
     }
 
-    if (engagement.Status.Equals("Active", StringComparison.OrdinalIgnoreCase))
+    if (!request.DeferPbcDrafts && engagement.Status.Equals("Active", StringComparison.OrdinalIgnoreCase))
     {
-      foreach (var step in planPreview.Steps.Where(x => x.Pbc?.State == WorkflowPlanPbcStates.ReadyDraft))
+      var readyPbcSteps = planPreview.Steps.Where(x => x.Pbc?.State == WorkflowPlanPbcStates.ReadyDraft).ToArray();
+      foreach (var step in readyPbcSteps)
       {
         var plan = step.Pbc!;
         var definition = plan.Definition!;
@@ -278,8 +282,12 @@ public static class EngagementWorkflowPlanService
           definition.Confidentiality, definition.AcceptanceCriteria), ct);
         if (!createdPbc.Succeeded)
           return CommandResult<EngagementWorkflowPlanReceipt>.Fail(createdPbc.ErrorCode!, createdPbc.Message!);
-        bindingsByTemplateStep[step.TemplateStepId].PbcRequestId = createdPbc.Value;
+        var binding = bindingsByTemplateStep[step.TemplateStepId];
+        binding.PbcRequestId = createdPbc.Value;
+        binding.Revision++;
       }
+      // The stored binding advances once for its PBC link and may advance separately for evidence declarations.
+      if (readyPbcSteps.Length > 0) await db.SaveChangesAsync(ct);
     }
 
     var templateEvidenceRequirements = await db.WorkflowTemplateEvidenceRequirements.AsNoTracking().Where(x =>
@@ -396,10 +404,14 @@ public static class EngagementWorkflowPlanService
   /// <summary>Materializes deferred, still-unsent PBC drafts after activation for an already retained task plan.</summary>
   public static async Task<CommandResult<EngagementWorkflowPlanReceipt>> CreatePbcDraftsAsync(
     IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CreateWorkflowPlanPbcDraftsRequest request,
-    CancellationToken ct = default)
+    CancellationToken ct = default, string? publicDeliveryBaseUrl = null)
   {
     if (!IsDigest(request.ExpectedPreviewDigest))
       return CommandResult<EngagementWorkflowPlanReceipt>.Fail("workflow.plan-invalid", "A valid current preview digest is required.");
+    if (request.Pack is not null && AuthorizationDecision.HasCallerTransaction(db))
+      return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.GateBlocked, "A PBC pack needs its own transaction.");
+    if (request.Pack?.QueueForDelivery == true && string.IsNullOrWhiteSpace(publicDeliveryBaseUrl))
+      return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.GateBlocked, "PBC delivery is unavailable.");
     var snapshot = await db.Engagements.AsNoTracking().SingleOrDefaultAsync(x =>
       x.FirmId == actor.FirmId && x.Id == engagementId, ct);
     if (snapshot is null)
@@ -444,51 +456,84 @@ public static class EngagementWorkflowPlanService
     if (!preview.Succeeded)
       return CommandResult<EngagementWorkflowPlanReceipt>.Fail(preview.ErrorCode!, preview.Message!);
     var pbcPreview = preview.Value!;
-    if (!string.Equals(pbcPreview.PreviewDigest, request.ExpectedPreviewDigest, StringComparison.Ordinal))
+    WorkflowPbcPackReview? pack = null;
+    if (request.Pack is not null)
+    {
+      var reviewedPack = await ReviewPbcPackAsync(db, actor, engagement, pbcPreview, request.Pack, ct);
+      if (!reviewedPack.Succeeded)
+        return CommandResult<EngagementWorkflowPlanReceipt>.Fail(reviewedPack.ErrorCode!, reviewedPack.Message!);
+      pack = reviewedPack.Value!;
+    }
+    if (!string.Equals(pack?.ReviewDigest ?? pbcPreview.PreviewDigest, request.ExpectedPreviewDigest, StringComparison.Ordinal))
       return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.StaleRevision,
         "Engagement, owner eligibility or template inputs changed after preview. Review the PBC drafts again.");
-    var boundRequests = await db.WorkflowTaskBindings.AsNoTracking().Where(x =>
-        x.FirmId == actor.FirmId && x.EngagementId == engagement.Id && x.TemplateRevisionId == revision.Id &&
-        x.TemplateStepId.HasValue && x.PbcRequestId.HasValue)
-      .Select(x => x.TemplateStepId!.Value).ToListAsync(ct);
-    var typedStepIds = await db.WorkflowTemplateSteps.AsNoTracking().Where(x =>
-        x.FirmId == actor.FirmId && x.TemplateRevisionId == revision.Id && x.PbcObjective != null)
-      .Select(x => x.Id).ToListAsync(ct);
-    if (typedStepIds.Count > 0 && typedStepIds.All(boundRequests.Contains))
+    if (pack is null)
     {
-      if (tx is not null) await tx.CommitAsync(ct);
-      return CommandResult<EngagementWorkflowPlanReceipt>.Ok(await ReceiptViewAsync(db, receipt, replayed: true, ct));
+      var boundRequests = await db.WorkflowTaskBindings.AsNoTracking().Where(x =>
+          x.FirmId == actor.FirmId && x.EngagementId == engagement.Id && x.TemplateRevisionId == revision.Id &&
+          x.TemplateStepId.HasValue && x.PbcRequestId.HasValue)
+        .Select(x => x.TemplateStepId!.Value).ToListAsync(ct);
+      var typedStepIds = await db.WorkflowTemplateSteps.AsNoTracking().Where(x =>
+          x.FirmId == actor.FirmId && x.TemplateRevisionId == revision.Id && x.PbcObjective != null)
+        .Select(x => x.Id).ToListAsync(ct);
+      if (typedStepIds.Count > 0 && typedStepIds.All(boundRequests.Contains))
+      {
+        if (tx is not null) await tx.CommitAsync(ct);
+        return CommandResult<EngagementWorkflowPlanReceipt>.Ok(await ReceiptViewAsync(db, receipt, replayed: true, ct));
+      }
+      if (!pbcPreview.CanCreatePbcDrafts)
+        return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.GateBlocked, "No eligible pending PBC draft is ready to create.");
     }
-    if (!pbcPreview.CanCreatePbcDrafts)
-      return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.GateBlocked,
-        "No eligible pending PBC draft is ready to create.");
 
     var bindings = await db.WorkflowTaskBindings.Where(x => x.FirmId == actor.FirmId &&
       x.EngagementId == engagement.Id && x.TemplateRevisionId == revision.Id).ToListAsync(ct);
     var bindingByStep = bindings.Where(x => x.TemplateStepId.HasValue)
       .ToDictionary(x => x.TemplateStepId!.Value);
+    var selected = pack?.Items.ToDictionary(item => item.TemplateStepId);
     foreach (var step in pbcPreview.Steps.Where(x => x.Pbc?.State == WorkflowPlanPbcStates.ReadyDraft))
     {
+      var item = selected?.GetValueOrDefault(step.TemplateStepId);
+      if (pack is not null && item is null) continue;
+      var due = item?.DueDate ?? step.Pbc!.DueDate;
       if (!bindingByStep.TryGetValue(step.TemplateStepId, out var binding) || binding.PbcRequestId.HasValue ||
-          !step.Pbc!.DueDate.HasValue || !step.Pbc.ClientOwnerUserId.HasValue ||
+          !due.HasValue || !step.Pbc!.ClientOwnerUserId.HasValue ||
           !step.Pbc.FirmOwnerUserId.HasValue || !step.Pbc.ReviewerUserId.HasValue)
         return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.StaleRevision,
           "A task/PBC link or current PBC owner changed. Review a fresh plan before retrying.");
-      var definition = step.Pbc.Definition!;
+      if (binding.Revision == long.MaxValue)
+        return CommandResult<EngagementWorkflowPlanReceipt>.Fail(ErrorCodes.ProtectedState,
+          "The task revision cannot advance to link the PBC request.");
+      var definition = item?.Definition ?? step.Pbc.Definition!;
       var createdPbc = await PbcService.CreateRequestAsync(db, actor, new CreatePbcRequestRequest(
         engagement.Id, definition.Objective, definition.EntityScope, engagement.PeriodStart, engagement.PeriodEnd,
         definition.Area, definition.RequestedFormat, definition.ControlTotals ?? string.Empty,
         step.Pbc.ClientOwnerUserId.Value, step.Pbc.FirmOwnerUserId.Value, step.Pbc.ReviewerUserId.Value,
-        step.Pbc.DueDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        due.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         definition.Confidentiality, definition.AcceptanceCriteria), ct);
       if (!createdPbc.Succeeded)
         return CommandResult<EngagementWorkflowPlanReceipt>.Fail(createdPbc.ErrorCode!, createdPbc.Message!);
       binding.PbcRequestId = createdPbc.Value;
+      binding.Revision++;
+      if (pack?.QueueForDelivery == true)
+      {
+        var queued = await PbcService.QueueReviewedPackRequestAsync(db, actor, createdPbc.Value,
+          publicDeliveryBaseUrl!, item!.RecipientEmail!, ct);
+        if (!queued.Succeeded)
+          return CommandResult<EngagementWorkflowPlanReceipt>.Fail(queued.ErrorCode!, queued.Message!);
+      }
+    }
+    if (pack is not null)
+    {
+      auth = await AuthorizeAsync(db, actor, engagement, ConfigureRoles, ct);
+      if (!auth.Succeeded) return CommandResult<EngagementWorkflowPlanReceipt>.Fail(auth.ErrorCode!, auth.Message!);
     }
     await db.SaveChangesAsync(ct);
     if (tx is not null) await tx.CommitAsync(ct);
     return CommandResult<EngagementWorkflowPlanReceipt>.Ok(await ReceiptViewAsync(db, receipt, replayed: true, ct));
   }
+
+  private static string PlanExecutionDigest(string previewDigest, bool deferPbcDrafts) => deferPbcDrafts
+    ? Digest(new { PreviewDigest = previewDigest, DeferPbcDrafts = true }) : previewDigest;
 
   private static async Task<CommandResult<EngagementWorkflowPlanPreview>> LoadPreviewAsync(
     IAuditSphereDbContext db, ActorContext actor, Engagement engagement, Guid revisionId,
@@ -599,13 +644,7 @@ public static class EngagementWorkflowPlanService
       select new WorkflowPlanOwnerCandidate(user.Id, user.DisplayName, assignment.StaffingLevel))
       .ToListAsync(ct);
     var now = DateTimeOffset.UtcNow;
-    var clientOwnerCandidates = await db.Users.AsNoTracking().Where(user => user.FirmId == actor.FirmId &&
-      user.UserKind == "Client" && !user.Disabled &&
-      db.RoleGrants.Any(grant => grant.FirmId == actor.FirmId && grant.UserId == user.Id && grant.Role == "ClientUser" &&
-        grant.ClientId == engagement.PracticeClientId && (grant.EngagementId == null || grant.EngagementId == engagement.Id) &&
-        grant.RevokedAt == null && (grant.ExpiresAt == null || grant.ExpiresAt > now)) &&
-      !db.RoleGrants.Any(grant => grant.FirmId == actor.FirmId && grant.UserId == user.Id && grant.Role != "ClientUser" &&
-        grant.RevokedAt == null && (grant.ExpiresAt == null || grant.ExpiresAt > now)))
+    var clientOwnerCandidates = await ClientPortalService.ScopedClientUsers(db, actor.FirmId, engagement.PracticeClientId, engagement.Id, now)
       .OrderBy(user => user.DisplayName).ThenBy(user => user.Id)
       .Select(user => new WorkflowPlanPbcCandidate(user.Id, user.DisplayName == string.Empty ? user.Email : user.DisplayName))
       .Take(100).ToListAsync(ct);

@@ -127,6 +127,9 @@ public static partial class PbcService
     if (input.ReviewerUserId == actor.UserId || input.ReviewerUserId == input.FirmOwnerUserId)
       return CommandResult<Guid>.Fail("pbc.reviewer-separation", "The request owner and request creator cannot also be its reviewer.");
     var now = DateTimeOffset.UtcNow;
+    if (!await ClientPortalService.ScopedClientUsers(db, actor.FirmId, engagement.PracticeClientId, engagement.Id, now)
+        .AnyAsync(u => u.Id == input.ClientOwnerUserId, ct))
+      return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "Choose a client user with current access to this engagement.");
     var hasScopedReviewerGrant = await db.RoleGrants.AsNoTracking().AnyAsync(g =>
       g.FirmId == actor.FirmId && g.UserId == input.ReviewerUserId && g.RevokedAt == null &&
       (g.ExpiresAt == null || g.ExpiresAt > now) && ReviewerRoles.Contains(g.Role) &&
@@ -177,12 +180,23 @@ public static partial class PbcService
     return CommandResult<Guid>.Ok(request.Id);
   }
 
-  public static async Task<CommandResult> SendRequestAsync(
+  public static Task<CommandResult> SendRequestAsync(
     IAuditSphereDbContext db, ActorContext actor, Guid requestId, long expectedRevision,
-    string publicBaseUrl, CancellationToken ct = default, bool createWorkflowTask = false)
+    string publicBaseUrl, CancellationToken ct = default, bool createWorkflowTask = false) =>
+    QueueRequestAsync(db, actor, requestId, expectedRevision, publicBaseUrl, createWorkflowTask, reviewedRecipient: null, ct);
+
+  internal static Task<CommandResult> QueueReviewedPackRequestAsync(IAuditSphereDbContext db, ActorContext actor,
+    Guid requestId, string publicBaseUrl, string reviewedRecipient, CancellationToken ct) =>
+    QueueRequestAsync(db, actor, requestId, 1, publicBaseUrl, createWorkflowTask: false, reviewedRecipient, ct);
+
+  private static async Task<CommandResult> QueueRequestAsync(IAuditSphereDbContext db, ActorContext actor,
+    Guid requestId, long expectedRevision, string publicBaseUrl, bool createWorkflowTask, string? reviewedRecipient,
+    CancellationToken ct)
   {
     if (requestId == Guid.Empty || expectedRevision < 1 || !TryPortalUrl(publicBaseUrl, requestId, out var portalUrl))
       return CommandResult.Fail("pbc.invalid", "A request, current revision and valid public application URL are required.");
+    if (reviewedRecipient is not null && db.Database.CurrentTransaction is null)
+      return CommandResult.Fail(ErrorCodes.GateBlocked, "PBC pack delivery requires the reviewed plan transaction.");
 
     var current = await db.PbcRequests.AsNoTracking().SingleOrDefaultAsync(x =>
       x.Id == requestId && x.FirmId == actor.FirmId, ct);
@@ -191,7 +205,7 @@ public static partial class PbcService
     var auth = await AuthorizeStaffAsync(db, actor, current.ClientId, current.EngagementId, ct);
     if (!auth.Succeeded) return auth;
 
-    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await using var tx = reviewedRecipient is null ? await db.Database.BeginTransactionAsync(ct) : null;
     if (createWorkflowTask)
     {
       var firm = await db.FirmSafetyStates.FromSqlInterpolated(
@@ -223,10 +237,14 @@ public static partial class PbcService
       return CommandResult.Fail(ErrorCodes.StaleRevision, "The PBC request changed; reload before sending it.");
     if (request.State != PbcStates.Draft)
       return CommandResult.Fail("pbc.transition", "Only a draft request can be sent.");
-    var client = await db.Users.AsNoTracking().SingleAsync(x =>
-      x.FirmId == actor.FirmId && x.Id == request.ClientOwnerUserId, ct);
+    var client = await ClientPortalService.ScopedClientUsers(db, request.FirmId, request.ClientId, request.EngagementId, DateTimeOffset.UtcNow)
+      .SingleOrDefaultAsync(u => u.Id == request.ClientOwnerUserId, ct);
+    if (client is null)
+      return CommandResult.Fail(ErrorCodes.ScopeDenied, "The assigned client user needs current access to this engagement.");
     if (string.IsNullOrWhiteSpace(client.Email))
       return CommandResult.Fail("pbc.client-email", "The assigned client user does not have a valid email destination.");
+    if (reviewedRecipient is not null && !string.Equals(reviewedRecipient, client.Email, StringComparison.Ordinal))
+      return CommandResult.Fail(ErrorCodes.GenerationStale, "The assigned client email changed. Review the request pack again.");
 
     if (createWorkflowTask)
     {
@@ -285,7 +303,7 @@ public static partial class PbcService
     request.UpdatedAt = now;
     db.PbcCommunications.Add(Email(request, actor.UserId, client.Email, request.Objective, portalUrl!, now));
     await db.SaveChangesAsync(ct);
-    await tx.CommitAsync(ct);
+    if (tx is not null) await tx.CommitAsync(ct);
     return CommandResult.Ok();
   }
 
@@ -309,8 +327,10 @@ public static partial class PbcService
       """).SingleAsync(ct);
     if (request.State is PbcStates.Draft or PbcStates.Accepted or PbcStates.Closed)
       return CommandResult.Fail("pbc.message-state", "This request is not open for additional files.");
-    var client = await db.Users.AsNoTracking().SingleAsync(x =>
-      x.FirmId == actor.FirmId && x.Id == request.ClientOwnerUserId, ct);
+    var client = await ClientPortalService.ScopedClientUsers(db, request.FirmId, request.ClientId, request.EngagementId, DateTimeOffset.UtcNow)
+      .SingleOrDefaultAsync(u => u.Id == request.ClientOwnerUserId, ct);
+    if (client is null)
+      return CommandResult.Fail(ErrorCodes.ScopeDenied, "The assigned client user needs current access to this engagement.");
     if (string.IsNullOrWhiteSpace(client.Email))
       return CommandResult.Fail("pbc.client-email", "The assigned client user does not have a valid email destination.");
 

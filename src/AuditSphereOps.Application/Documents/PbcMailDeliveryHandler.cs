@@ -73,6 +73,7 @@ public sealed class PbcMailDeliveryHandler(
         throw new OperationBlockedException("pbc-reminder-no-longer-eligible", authorization: true);
       if (checkPolicy) EnsureReminderPolicyAllowsDelivery();
     }
+    else await VerifyRecipientAsync(db, mail, ct);
   }
 
   public async Task<OperationResult> ExecuteEffectAsync(DurableOperation op, CancellationToken ct)
@@ -99,8 +100,21 @@ public sealed class PbcMailDeliveryHandler(
     if (reminder is not null)
       EnsureReminderPolicyAllowsDelivery();
     await sender.PreflightAsync(op.FirmId, ct);
+    if (reminder is null) await VerifyRecipientAsync(db, mail, ct);
     await sender.SendAsync(new(mail.RecipientEmail!, mail.Subject!, mail.Body, op.CorrelationId, FirmId: op.FirmId), ct);
     return Expected(op);
+  }
+
+  private async Task VerifyRecipientAsync(IAuditSphereDbContext db, PbcCommunication mail, CancellationToken ct)
+  {
+    var email = await (from request in db.PbcRequests.AsNoTracking()
+      join owner in ClientPortalService.ScopedClientUsers(db, mail.FirmId, mail.ClientId, mail.EngagementId, _clock.GetUtcNow())
+        on request.ClientOwnerUserId equals owner.Id
+      where request.Id == mail.PbcRequestId && request.FirmId == mail.FirmId && request.ClientId == mail.ClientId &&
+        request.EngagementId == mail.EngagementId
+      select owner.Email).SingleOrDefaultAsync(ct);
+    if (string.IsNullOrWhiteSpace(email) || !string.Equals(mail.RecipientEmail, email, StringComparison.OrdinalIgnoreCase))
+      throw new OperationBlockedException("pbc-recipient-no-longer-authorized", authorization: true);
   }
 
   public Task<OperationResult> ReconcileAsync(DurableOperation op, CancellationToken ct) =>

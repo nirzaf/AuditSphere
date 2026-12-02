@@ -149,6 +149,7 @@ public static class EngagementProgressQuery
       {
         Binding = binding, task.Title, task.Status, task.AssigneeUserId, task.DueDate,
         RequiredTask = step == null ? binding.RequiredTask : step.RequiredTask, Condition = step == null ? null : step.ApplicabilityCondition,
+        RequiresPbc = binding.PbcRequestId.HasValue || step != null && step.PbcObjective != null,
         PbcState = pbc == null ? null : pbc.State
       };
     // Bound each plan independently so an oversized plan cannot consume another engagement's read window.
@@ -194,7 +195,7 @@ public static class EngagementProgressQuery
     var currentCompleted = WorkflowTaskCurrentnessQuery.ResolveCurrentCompletedBindings(
       rows.Select(row => new WorkflowTaskCompletionFact(row.Binding.Id, row.Status,
         // Follow-up task completion requires the linked PBC to be accepted or closed; recheck its current state.
-        !row.Binding.PbcRequestId.HasValue || row.PbcState is PbcStates.Accepted or PbcStates.Closed)), evidence, dependencies);
+        !row.RequiresPbc || row.PbcState is PbcStates.Accepted or PbcStates.Closed)), evidence, dependencies);
     var unmetByBinding = dependencies.Where(edge => !currentCompleted.Contains(edge.PredecessorBindingId))
       .GroupBy(edge => edge.SuccessorBindingId).ToDictionary(group => group.Key, group => group.Count());
     var assigneeIds = rows.Select(x => x.AssigneeUserId).Concat(unboundTasks.Select(x => x.AssigneeUserId))
@@ -279,7 +280,7 @@ public static class EngagementProgressQuery
         x.RequiredTask is { } required ? WorkflowStepRequirements.Classify(required, x.Condition) : WorkflowStepRequirements.Mandatory,
         x.Status, taskApplicability.GetValueOrDefault(x.Binding.Id), unmetByBinding.GetValueOrDefault(x.Binding.Id),
         (evidence.GetValueOrDefault(x.Binding.Id)?.Count(r => r.State == WorkflowEvidenceRuleStates.Required && !r.Satisfied) ?? 0) +
-          (x.Binding.PbcRequestId.HasValue && x.PbcState is not (PbcStates.Accepted or PbcStates.Closed) ? 1 : 0),
+          (x.RequiresPbc && x.PbcState is not (PbcStates.Accepted or PbcStates.Closed) ? 1 : 0),
         x.Binding.PbcRequestId.HasValue && x.PbcState is not (PbcStates.Accepted or PbcStates.Closed),
         x.Binding.ReviewProcedureResultId.HasValue, x.AssigneeUserId, x.DueDate, x.Condition,
         conditionalProcedureRules.GetValueOrDefault(x.Binding.Id)?.Count(rule =>

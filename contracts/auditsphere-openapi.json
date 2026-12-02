@@ -104663,6 +104663,152 @@
         ]
       }
     },
+    "/api/ui/engagements/{engagementId}/task-plan/pbc-pack/preview": {
+      "post": {
+        "tags": [
+          "AuditSphereOps.Api"
+        ],
+        "summary": "Preview selected requests from the retained versioned PBC pack",
+        "parameters": [
+          {
+            "name": "engagementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowPlanPbcPackPreviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiValueResponseOfWorkflowPbcPackReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No current AuditSphere session. Cookie challenges may have an empty body; handler refusals return the UI error JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "required": [
+                        "code"
+                      ],
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The boundary rate limit rejected the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON command body exceeded the accepted size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": [ ]
+          }
+        ]
+      }
+    },
     "/api/ui/engagements/{engagementId}/task-plan/pbc-drafts": {
       "post": {
         "tags": [
@@ -177718,6 +177864,24 @@
           }
         }
       },
+      "UiValueResponseOfWorkflowPbcPackReview": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkflowPbcPackReview"
+              }
+            ]
+          }
+        }
+      },
       "UiValueResponseOfWorkflowReminderRuleRevisionView": {
         "required": [
           "value"
@@ -179843,6 +180007,150 @@
           }
         }
       },
+      "WorkflowPbcPackItemSelection": {
+        "required": [
+          "stepKey",
+          "objective",
+          "dueDate"
+        ],
+        "type": "object",
+        "properties": {
+          "stepKey": {
+            "type": "string"
+          },
+          "objective": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "WorkflowPbcPackReview": {
+        "required": [
+          "engagementId",
+          "templateRevisionId",
+          "templateVersion",
+          "reviewDigest",
+          "queueForDelivery",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "engagementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "templateRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "templateVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "reviewDigest": {
+            "type": "string"
+          },
+          "queueForDelivery": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowPbcPackReviewItem"
+            }
+          }
+        }
+      },
+      "WorkflowPbcPackReviewItem": {
+        "required": [
+          "stepKey",
+          "templateStepId",
+          "title",
+          "definition",
+          "periodStart",
+          "periodEnd",
+          "dueDate",
+          "clientOwnerUserId",
+          "firmOwnerUserId",
+          "reviewerUserId",
+          "recipientEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "stepKey": {
+            "type": "string"
+          },
+          "templateStepId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/WorkflowTemplatePbcDefinition"
+          },
+          "periodStart": {
+            "type": "string"
+          },
+          "periodEnd": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "clientOwnerUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firmOwnerUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewerUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipientEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "WorkflowPbcPackSelection": {
+        "required": [
+          "items",
+          "queueForDelivery"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowPbcPackItemSelection"
+            }
+          },
+          "queueForDelivery": {
+            "type": "boolean"
+          }
+        }
+      },
       "WorkflowPlanEvidenceInput": {
         "required": [
           "stepKey",
@@ -179968,6 +180276,10 @@
             "items": {
               "$ref": "#/components/schemas/WorkflowPlanEvidenceInput"
             }
+          },
+          "deferPbcDrafts": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -180071,6 +180383,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkflowPlanPbcOwnerInput"
             }
+          },
+          "pack": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkflowPbcPackSelection"
+              }
+            ]
           }
         }
       },
@@ -180097,6 +180419,31 @@
           "reviewerUserId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "WorkflowPlanPbcPackPreviewInput": {
+        "required": [
+          "templateRevisionId",
+          "pack"
+        ],
+        "type": "object",
+        "properties": {
+          "templateRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pack": {
+            "$ref": "#/components/schemas/WorkflowPbcPackSelection"
+          },
+          "pbcOwners": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WorkflowPlanPbcOwnerInput"
+            }
           }
         }
       },
@@ -180221,6 +180568,10 @@
             "items": {
               "$ref": "#/components/schemas/WorkflowPlanEvidenceInput"
             }
+          },
+          "deferPbcDrafts": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

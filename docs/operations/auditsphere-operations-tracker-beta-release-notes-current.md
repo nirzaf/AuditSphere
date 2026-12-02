@@ -4,6 +4,13 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Reusable PBC packs.** Staff can reserve typed evidence requests when creating a task plan. They can select requests from the retained service template, review their assignments and dates, and save drafts or queue the selected batch for delivery. Typed tasks require their linked evidence before completion.
+- **PBC recipient checks.** Request creation, queueing and worker delivery check the client's current scope. A revoked recipient leaves the message blocked before delivery.
+
+## Annual engagement renewals
+
+Beta verified `3f7bfe3453aab0dc06762b05035615aeeedc0418` at 06:40 UTC on 2 December 2026. The receipt confirms expected images, internal health and HTTPS readiness. The rollout retained the beta database. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46825941707) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46821703209)
+
 - **Annual renewals.** Portfolio shows which client and service periods are overdue or approaching, which already have successors and which overlap. Authorized preparers can open review for a missing period. Prior agreed fees appear under existing commercial read permissions.
 
 ## Consolidation concurrency and release notes
@@ -29,6 +36,7 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | `3f7bfe34` | Deployed `3f7bfe34` | [Annual engagement renewals](#annual-engagement-renewals) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46825941707) |
 | 2026-12-02 | `dc379174` | Deployed `dc379174` | [Consolidation concurrency and verified release notes](#consolidation-concurrency-and-release-notes) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46819700131) |
 | 2026-12-02 | `d3f1db7b` | Deployed `d3f1db7b` | [Ownership, perimeter and calculated run approvals](#consolidation-authority-and-approval) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46814481569) |
 | 2026-12-02 | `ed30017c` | Deployed `ed30017c` | Membership writes recheck current group authority. After an uncertain response, the editor reconciles against the group that originally received the request. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46808991433) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46803310899) |

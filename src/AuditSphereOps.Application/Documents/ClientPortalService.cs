@@ -321,16 +321,22 @@ public static class ClientPortalService
     IAuditSphereDbContext db, ActorContext actor, PbcRequest request, CancellationToken ct = default)
   {
     if (!(await AuthorizeDelegatorAsync(db, actor, request, ct)).Succeeded) return [];
-    var now = DateTimeOffset.UtcNow;
-    var active = db.RoleGrants.AsNoTracking().Where(g => g.FirmId == actor.FirmId && g.RevokedAt == null && (g.ExpiresAt == null || g.ExpiresAt > now));
-    return await db.Users.AsNoTracking()
-      .Where(u => u.FirmId == actor.FirmId && u.Id != actor.UserId && u.UserKind == "Client" && !u.Disabled &&
-        active.Any(g => g.UserId == u.Id && g.Role == "ClientUser" && g.ClientId == request.ClientId &&
-          (g.EngagementId == null || g.EngagementId == request.EngagementId)) &&
-        !active.Any(g => g.UserId == u.Id && g.Role != "ClientUser"))
+    return await ScopedClientUsers(db, actor.FirmId, request.ClientId, request.EngagementId, DateTimeOffset.UtcNow)
+      .Where(u => u.Id != actor.UserId)
       .OrderBy(u => u.DisplayName)
       .Select(u => new PbcDelegateCandidate(u.Id, u.DisplayName == "" ? u.Email : u.DisplayName))
       .ToListAsync(ct);
+  }
+
+  internal static IQueryable<AppUser> ScopedClientUsers(IAuditSphereDbContext db, Guid firmId, Guid clientId,
+    Guid engagementId, DateTimeOffset now)
+  {
+    var grants = db.RoleGrants.AsNoTracking().Where(g => g.FirmId == firmId && g.RevokedAt == null &&
+      (g.ExpiresAt == null || g.ExpiresAt > now));
+    return db.Users.AsNoTracking().Where(u => u.FirmId == firmId && u.UserKind == "Client" && !u.Disabled &&
+      grants.Any(g => g.UserId == u.Id && g.Role == "ClientUser" && g.ClientId == clientId &&
+        (g.EngagementId == null || g.EngagementId == engagementId)) &&
+      !grants.Any(g => g.UserId == u.Id && g.Role != "ClientUser"));
   }
 
   public static async Task<ClientPortalIntentView?> GetIntentAsync(IAuditSphereDbContext db, Guid firmId, Guid clientId, CancellationToken ct = default)

@@ -235,6 +235,7 @@ public static class WorkflowTaskQueueQuery
         EngagementPeriod = engagement.PeriodStart + " – " + engagement.PeriodEnd,
         task.Title, task.Status, task.CompletedAt, task.AssigneeUserId, task.DueDate, task.MappingVersionId, task.FsliCode,
         Held = binding.HeldAt != null, binding.HoldReason,
+        PendingPbcLink = binding.PbcRequestId == null && templateStep != null && templateStep.PbcObjective != null,
         PbcRequestId = binding.PbcRequestId, PbcState = pbcRequest == null ? null : pbcRequest.State,
         ReviewState = representsCurrentCorrection ? ChangesRequired : representsExactResubmission ? UnderReview : null,
         ReviewComment = representsCurrentCorrection ? currentResult.ReviewComment :
@@ -362,6 +363,7 @@ public static class WorkflowTaskQueueQuery
       var unmetCount = unmetByBinding.GetValueOrDefault(x.BindingId);
       var unmetEvidence = evidence.GetValueOrDefault(x.BindingId)?.Count(r =>
         r.State == WorkflowEvidenceRuleStates.Required && !r.Satisfied) ?? 0;
+      if (x.PendingPbcLink) unmetEvidence++;
       var pbcComplete = !x.PbcRequestId.HasValue || x.PbcState is PbcStates.Accepted or PbcStates.Closed;
       var canComplete = ActiveTaskStates.Contains(x.Status) && !x.Held && unmetCount == 0 &&
         pbcComplete && unmetEvidence == 0 && (x.AssigneeUserId == actor.UserId || CanElevatedManage(x.ClientId, x.EngagementId));

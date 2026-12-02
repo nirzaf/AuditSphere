@@ -160,6 +160,7 @@ public static class EngagementWorkflowTaskService
         var evidence = currentness.EvidenceBySeed;
         unmetEvidence = evidence.GetValueOrDefault(targetBinding.Id)?.Count(r =>
           r.State == WorkflowEvidenceRuleStates.Required && !r.Satisfied) ?? 0;
+        if (await WorkflowTaskCurrentnessQuery.HasPendingPbcLinkAsync(db, targetBinding, ct)) unmetEvidence++;
 
         hasUnresolvedPbc = targetBinding.PbcRequestId is { } pbcId && await db.PbcRequests.AsNoTracking().AnyAsync(
           p => p.FirmId == actor.FirmId && p.Id == pbcId && p.State != PbcStates.Accepted && p.State != PbcStates.Closed, ct);

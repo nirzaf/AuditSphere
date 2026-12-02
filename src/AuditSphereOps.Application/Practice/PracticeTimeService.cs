@@ -468,6 +468,8 @@ public static partial class PracticeTimeService
       return CommandResult.Fail(ErrorCodes.ProtectedState, "A cancelled task cannot be completed.");
     if (workflowBinding?.HeldAt is not null)
       return CommandResult.Fail(ErrorCodes.GateBlocked, "Resume the task before completing it.");
+    if (await WorkflowTaskCurrentnessQuery.HasPendingPbcLinkAsync(db, workflowBinding, ct))
+      return CommandResult.Fail(ErrorCodes.GateBlocked, "Link an accepted or closed PBC request before completing this task.");
     if (workflowBinding?.PbcRequestId is { } pbcRequestId)
     {
       var pbc = await db.PbcRequests.FromSqlInterpolated($"""

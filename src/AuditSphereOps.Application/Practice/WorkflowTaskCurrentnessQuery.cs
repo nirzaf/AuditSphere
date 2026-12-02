@@ -17,6 +17,12 @@ internal sealed record WorkflowTaskCurrentnessProjection(
 /// <summary>One read-only definition of effective task completion for required dependency chains.</summary>
 internal static class WorkflowTaskCurrentnessQuery
 {
+  internal static Task<bool> HasPendingPbcLinkAsync(IAuditSphereDbContext db, WorkflowTaskBinding? binding, CancellationToken ct) =>
+    binding is { PbcRequestId: null, TemplateStepId: { } stepId, TemplateRevisionId: { } revisionId }
+      ? db.WorkflowTemplateSteps.AsNoTracking().AnyAsync(step => step.FirmId == binding.FirmId &&
+        step.Id == stepId && step.TemplateRevisionId == revisionId && step.PbcObjective != null, ct)
+      : Task.FromResult(false);
+
   internal static HashSet<Guid> ResolveCurrentCompletedBindings(
     IEnumerable<WorkflowTaskCompletionFact> taskFacts,
     IReadOnlyDictionary<Guid, IReadOnlyList<WorkflowEvidenceRuleView>> evidence,
@@ -126,10 +132,15 @@ internal static class WorkflowTaskCurrentnessQuery
       foreach (var pbc in pbcStates)
         pbcByScope.Add((pbc.ClientId, pbc.EngagementId, pbc.Id), pbc.State);
     }
-    var facts = bindings.Select(binding => new WorkflowTaskCompletionFact(binding.Id,
-      taskStatuses[binding.WorkTaskId], !binding.PbcRequestId.HasValue ||
-        (pbcByScope.TryGetValue((binding.ClientId, binding.EngagementId, binding.PbcRequestId.Value), out var state) &&
-         state is PbcStates.Accepted or PbcStates.Closed))).ToArray();
+    var unlinkedTemplateSteps = bindings.Where(binding => !binding.PbcRequestId.HasValue && binding.TemplateStepId.HasValue)
+      .Select(binding => binding.TemplateStepId!.Value).Distinct().ToArray();
+    var typedPbcSteps = unlinkedTemplateSteps.Length == 0 ? new HashSet<Guid>() :
+      (await db.WorkflowTemplateSteps.AsNoTracking().Where(step => step.FirmId == firmId &&
+        unlinkedTemplateSteps.Contains(step.Id) && step.PbcObjective != null).Select(step => step.Id).ToListAsync(ct)).ToHashSet();
+    var facts = bindings.Select(binding => new WorkflowTaskCompletionFact(binding.Id, taskStatuses[binding.WorkTaskId],
+      binding.PbcRequestId is { } pbcId
+        ? pbcByScope.GetValueOrDefault((binding.ClientId, binding.EngagementId, pbcId)) is PbcStates.Accepted or PbcStates.Closed
+        : binding.TemplateStepId is not { } stepId || !typedPbcSteps.Contains(stepId))).ToArray();
 
     var evidence = new Dictionary<Guid, IReadOnlyList<WorkflowEvidenceRuleView>>();
     foreach (var page in bindings.Chunk(WorkflowTaskEvidenceQuery.MaximumBindings))
