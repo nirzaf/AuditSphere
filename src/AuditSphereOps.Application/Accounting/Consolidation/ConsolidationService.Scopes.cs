@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
@@ -173,8 +174,11 @@ public static partial class ConsolidationService
     var auth = await GroupAuthAsync(db, actor, scope.GroupId, ReviewerRoles, ct);
     if (!auth.Succeeded)
       return auth;
-    await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
-    // Ownership additions and perimeter changes take the same group then scope locks.
+    await using var tx = db.Database.CurrentTransaction is null
+      ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct) : null;
+    if (!await LockGroupAuthorityFenceAsync(db, actor.FirmId, ct))
+      return CommandResult.Fail(ErrorCodes.ScopeDenied, "The firm safety state is unavailable.");
+    // Ownership additions and perimeter approval lock the firm, group and scope in that order.
     var group = await db.ClientGroups.FromSqlInterpolated(
       $"SELECT * FROM client_groups WHERE id = {scope.GroupId} AND firm_id = {actor.FirmId} FOR UPDATE")
       .AsNoTracking().SingleOrDefaultAsync(ct);

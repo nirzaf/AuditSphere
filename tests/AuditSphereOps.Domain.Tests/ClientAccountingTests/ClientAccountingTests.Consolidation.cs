@@ -225,7 +225,7 @@ public sealed partial class ClientAccountingTests
     Assert.Equal(1, await revocation.Users.Where(u => u.Id == partner.UserId)
       .ExecuteUpdateAsync(update => update.SetProperty(u => u.SessionEpoch, u => u.SessionEpoch + 1), ct));
 
-    var boundary = new PauseOwnershipAuthorityBoundary();
+    var boundary = new PauseGroupAuthorityBoundary();
     await using var writer = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
       .AddInterceptors(boundary).Options);
     var adding = ConsolidationService.AddOwnershipInterestAsync(writer, partner, request, ct);
@@ -239,7 +239,7 @@ public sealed partial class ClientAccountingTests
     Assert.False(await proof.OwnershipInterestVersions.AnyAsync(x => x.ScopeVersionId == draft.Value, ct));
   }
 
-  private sealed class PauseOwnershipAuthorityBoundary : DbCommandInterceptor
+  private sealed class PauseGroupAuthorityBoundary : DbCommandInterceptor
   {
     public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -441,6 +441,7 @@ public sealed partial class ClientAccountingTests
       Assert.Equal(ErrorCodes.Accounting.MappingInvalid, selfApproval.ErrorCode);
       Assert.True((await ClientAccountingService.RecordCapabilityAcceptanceAsync(db, Actor(scope.Preparer, "Partner"), capabilityId,
         AccountingCapabilityAcceptanceStages.MethodOwnerApproval, "method-owner-approval-fixture")).Succeeded);
+      await AssertRevokedReviewerCannotApproveReadyScopeAsync(pg, scope, groupId, consolidationScopeId);
       Assert.True((await ConsolidationService.ApproveScopeAsync(db, reviewer, consolidationScopeId)).Succeeded);
 
       var missingDifferenceReason = await ConsolidationService.AddIntercompanyMatchAsync(db, preparer,
@@ -1122,6 +1123,49 @@ public sealed partial class ClientAccountingTests
       Assert.Equal(deliverableSha256, retained.DeliverableSha256);
       Assert.Equal(GroupDeliverableStates.Archived, retained.Status);
     }
+  }
+
+  private static async Task AssertRevokedReviewerCannotApproveReadyScopeAsync(
+    PgTestSchema pg, Scope scope, Guid groupId, Guid scopeVersionId)
+  {
+    var reviewer = User(scope.FirmId, "revoked-perimeter-reviewer");
+    var actor = Actor(reviewer, "AccountingReviewer");
+    var grantId = Guid.NewGuid();
+    await using var revocation = new AuditSphereDbContext(pg.Options);
+    revocation.Users.Add(reviewer);
+    revocation.GroupAccessGrants.Add(new GroupAccessGrant
+    {
+      Id = grantId, FirmId = scope.FirmId, GroupId = groupId, UserId = reviewer.Id,
+      Role = "AccountingReviewer", GrantedAt = DateTimeOffset.UtcNow, GrantedByUserId = scope.Reviewer.Id
+    });
+    await revocation.SaveChangesAsync();
+
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    var ct = timeout.Token;
+    await using var transaction = await revocation.Database.BeginTransactionAsync(ct);
+    await revocation.FirmSafetyStates.FromSqlInterpolated(
+      $"SELECT * FROM firm_safety_states WHERE id = {scope.FirmId} FOR UPDATE").SingleAsync(ct);
+    var now = DateTimeOffset.UtcNow;
+    Assert.Equal(1, await revocation.GroupAccessGrants.Where(g => g.Id == grantId)
+      .ExecuteUpdateAsync(update => update.SetProperty(g => g.RevokedAt, now), ct));
+    Assert.Equal(1, await revocation.Users.Where(u => u.Id == reviewer.Id)
+      .ExecuteUpdateAsync(update => update.SetProperty(u => u.SessionEpoch, u => u.SessionEpoch + 1), ct));
+
+    var boundary = new PauseGroupAuthorityBoundary();
+    await using var writer = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(boundary).Options);
+    var approval = ConsolidationService.ApproveScopeAsync(writer, actor, scopeVersionId, ct);
+    await boundary.Reached.Task.WaitAsync(ct);
+    await transaction.CommitAsync(ct);
+    boundary.Resume.TrySetResult();
+
+    var result = await approval.WaitAsync(ct);
+    Assert.Equal(ErrorCodes.ScopeDenied, result.ErrorCode);
+    await using var proof = new AuditSphereDbContext(pg.Options);
+    var retained = await proof.ConsolidationScopeVersions.AsNoTracking().SingleAsync(s => s.Id == scopeVersionId, ct);
+    Assert.Equal(AccountingWorkflowStates.Draft, retained.Status);
+    Assert.Null(retained.ApprovedByUserId);
+    Assert.Null(retained.ApprovedAt);
   }
 
   private static async Task WaitForClientGroupLockBlockingPidAsync(AuditSphereDbContext observer, int waitingPid)
