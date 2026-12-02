@@ -1,7 +1,8 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, CommandState } from '../../core/api';
-import { arr, bool, date, dec, guid, int, nat, nullable, obj, oneOf, text, decimalInput } from '../../core/decode';
+import { arr, bool, date, dec, DecodeRefusal, guid, int, nat, nullable, obj, oneOf, text, decimalInput } from '../../core/decode';
+import { SessionService } from '../../core/session';
 import { SHARED } from '../../core/ui';
 
 export const decodeConsolidationGroupMembership = obj({
@@ -20,6 +21,11 @@ type MembershipIntent = {
   clientId: string; effectiveFrom: string; effectiveTo: string | null; controlMethod: string;
   ownershipPercent: string; economicInterestPercent: string; evidenceReference: string;
 };
+type PendingMembership = { groupId: string; intent: MembershipIntent };
+
+function membershipUrl(groupId: string): string {
+  return `/api/ui/consolidation/groups/${groupId}/members`;
+}
 
 /** Validates percentage points without converting through binary floating point. */
 export function percentagePoints(value: string): string | null {
@@ -58,8 +64,10 @@ function sameIntent(row: MembershipRow, intent: MembershipIntent): boolean {
   template: `
     <section class="panel" id="group-membership-panel" aria-labelledby="membership-heading">
       <h2 id="membership-heading">Legal-entity perimeter</h2>
-      <audit-state [loading]="workspace.loading()" [error]="workspace.error()" label="the authorized group membership history" />
-      @if (workspace.data(); as w) {
+      <audit-state [loading]="history.loading()" [error]="history.error()" label="the authorized group membership history" />
+      @let request = submission();
+      @let cmd = request.command;
+      @if (workspace(); as w) {
         @if (w.accessMode === 'READ_ONLY') { <p role="status" class="hint">Read-only — Administrator oversight. Membership changes require explicit group authority.</p> }
         <p><strong>{{ w.groupName }} <code>{{ w.groupCode }}</code></strong></p>
         <p role="status">Group revision {{ w.groupRevision }} · {{ w.total }} membership records. Effective dates and approvals remain visible as history.</p>
@@ -79,6 +87,7 @@ function sameIntent(row: MembershipRow, intent: MembershipIntent): boolean {
           <button type="button" (click)="changePage(page() + 1)" [disabled]="page() + 1 >= pageCount(w)">Next memberships</button>
         </nav>
         @if (w.canAddMember) {
+          @let fields = draft();
           <form class="membership-form" (ngSubmit)="addMember()" aria-labelledby="add-membership-heading">
             <h3 id="add-membership-heading">Add effective-dated member</h3>
             <p><small>Only same-firm legal entities are available. Percentages use percentage points (for example, 75.5 means 75.5%), preserve up to six decimal places, and must be between 0 and 100. An overlapping period is refused by the server.</small></p>
@@ -86,17 +95,17 @@ function sameIntent(row: MembershipRow, intent: MembershipIntent): boolean {
               <input name="clientSearch" [ngModel]="clientSearch()" (ngModelChange)="clientSearch.set($event)" autocomplete="off" />
             </label>
             <label>Legal entity *
-              <select name="clientId" [(ngModel)]="clientId" required>
+              <select name="clientId" [(ngModel)]="fields.clientId" required>
                 <option value="">Choose a same-firm legal entity</option>
                 @for (client of filteredClients(); track client.id) { <option [value]="client.id">{{ client.legalName }}</option> }
               </select>
             </label>
-            <label>Effective from * <input name="effectiveFrom" type="date" [(ngModel)]="effectiveFrom" required /></label>
-            <label>Effective to <input name="effectiveTo" type="date" [(ngModel)]="effectiveTo" /></label>
-            <label>Control method * <input name="controlMethod" [(ngModel)]="controlMethod" maxlength="100" required /></label>
-            <label>Ownership percentage points * <input name="ownershipPercent" inputmode="decimal" [(ngModel)]="ownershipPercent" required /></label>
-            <label>Economic-interest percentage points * <input name="economicInterestPercent" inputmode="decimal" [(ngModel)]="economicInterestPercent" required /></label>
-            <label>Evidence reference * <input name="evidenceReference" [(ngModel)]="evidenceReference" maxlength="2000" required /></label>
+            <label>Effective from * <input name="effectiveFrom" type="date" [(ngModel)]="fields.effectiveFrom" required /></label>
+            <label>Effective to <input name="effectiveTo" type="date" [(ngModel)]="fields.effectiveTo" /></label>
+            <label>Control method * <input name="controlMethod" [(ngModel)]="fields.controlMethod" maxlength="100" required /></label>
+            <label>Ownership percentage points * <input name="ownershipPercent" inputmode="decimal" [(ngModel)]="fields.ownershipPercent" required /></label>
+            <label>Economic-interest percentage points * <input name="economicInterestPercent" inputmode="decimal" [(ngModel)]="fields.economicInterestPercent" required /></label>
+            <label>Evidence reference * <input name="evidenceReference" [(ngModel)]="fields.evidenceReference" maxlength="2000" required /></label>
             @if (validationMessage()) { <p role="alert">{{ validationMessage() }}</p> }
             <button type="submit" [disabled]="cmd.busy() || cmd.uncertain()">{{ cmd.busy() ? 'Adding membership…' : 'Add membership' }}</button>
           </form>
@@ -108,11 +117,14 @@ function sameIntent(row: MembershipRow, intent: MembershipIntent): boolean {
         <section class="recovery" aria-labelledby="membership-recovery-heading">
           <h3 id="membership-recovery-heading">Membership outcome needs review</h3>
           <p role="alert">{{ cmd.message() }} AuditSphere will not resend this membership automatically.</p>
-          <button type="button" (click)="recoverMembership()" [disabled]="checkingRecovery()">{{ checkingRecovery() ? 'Checking saved membership…' : 'Check exact saved membership' }}</button>
-          @if (recoveryError()) { <p role="alert">{{ recoveryError() }}</p> }
+          @if (request.pending()?.groupId !== groupId()) { <p>Recovery checks the group where the membership was submitted.</p> }
+          <button type="button" (click)="recoverMembership()" [disabled]="request.checking()">{{ request.checking() ? 'Checking saved membership…' : 'Check exact saved membership' }}</button>
+          @if (request.error()) { <p role="alert">{{ request.error() }}</p> }
         </section>
       }
-      @if (!cmd.uncertain()) { <audit-command-message [message]="cmd.message()" [failed]="cmd.failed()" /> }
+      @if (!cmd.uncertain() && (!request.messageGroupId() || request.messageGroupId() === groupId())) {
+        <audit-command-message [message]="cmd.message()" [failed]="cmd.failed()" />
+      }
     </section>
   `,
   styles: [`
@@ -124,35 +136,55 @@ function sameIntent(row: MembershipRow, intent: MembershipIntent): boolean {
 })
 export class ConsolidationGroupMembership {
   private readonly api = inject(Api);
+  private readonly session = inject(SessionService);
+  private readonly destroy = inject(DestroyRef);
   readonly groupId = input.required<string>();
-  readonly page = signal(0);
-  readonly clientSearch = signal('');
-  readonly checkingRecovery = signal(false);
-  readonly recoveryError = signal('');
-  readonly validationMessage = signal('');
-  readonly pendingMembership = signal<MembershipIntent | null>(null);
-  readonly cmd = new CommandState(this.api);
-  readonly workspace = this.api.resource(() => {
+  private readonly owner = computed(() => {
+    const actor = this.session.current();
+    return actor?.staff ? `${actor.firmId}:${actor.userId}:${actor.generation}:${this.session.invalidation()}` : null;
+  });
+  private readonly perimeter = computed(() => ({ groupId: this.groupId(), owner: this.owner() }));
+  readonly page = linkedSignal({ source: this.perimeter, computation: () => 0 });
+  readonly clientSearch = linkedSignal({ source: this.perimeter, computation: () => '' });
+  readonly validationMessage = linkedSignal({ source: this.perimeter, computation: () => '' });
+  readonly draft = linkedSignal({
+    source: this.perimeter,
+    computation: () => ({
+      clientId: '', effectiveFrom: new Date().toISOString().slice(0, 10), effectiveTo: '',
+      controlMethod: 'CONTROLLED', ownershipPercent: '100', economicInterestPercent: '100', evidenceReference: '',
+    }),
+  });
+  readonly submission = linkedSignal({
+    source: this.owner,
+    computation: () => ({
+      command: new CommandState(this.api),
+      messageGroupId: signal(''),
+      pending: signal<PendingMembership | null>(null),
+      checking: signal(false),
+      error: signal(''),
+    }),
+  });
+  readonly history = this.api.resource(() => {
     const groupId = this.groupId();
-    return groupId ? `/api/ui/consolidation/groups/${groupId}/members?page=${this.page()}&pageSize=25` : null;
-  }, decodeConsolidationGroupMembership, 'This group membership workspace is not available in the current firm and group grant.');
+    return groupId && this.owner() ? `${membershipUrl(groupId)}?page=${this.page()}&pageSize=25` : null;
+  }, (value, path) => {
+    const workspace = decodeConsolidationGroupMembership(value, path);
+    if (workspace.groupId !== this.groupId()) throw new DecodeRefusal('The membership history returned a different group.');
+    return { workspace, perimeter: this.perimeter() };
+  }, 'This group membership workspace is not available in the current firm and group grant.');
+  readonly workspace = computed(() => {
+    const projected = this.history.data();
+    return projected?.perimeter === this.perimeter() ? projected.workspace : null;
+  });
   readonly filteredClients = computed(() => {
-    const clients = this.workspace.data()?.eligibleClients ?? [];
+    const clients = this.workspace()?.eligibleClients ?? [];
     const search = this.clientSearch().trim().toLocaleLowerCase();
     return search ? clients.filter(x => x.legalName.toLocaleLowerCase().includes(search)) : clients;
   });
 
-  clientId = '';
-  effectiveFrom = new Date().toISOString().slice(0, 10);
-  effectiveTo = '';
-  controlMethod = 'CONTROLLED';
-  ownershipPercent = '100';
-  economicInterestPercent = '100';
-  evidenceReference = '';
-
   pageCount(w: MembershipWorkspace): number { return Math.max(1, Math.ceil(w.total / w.pageSize)); }
   changePage(page: number): void {
-    const w = this.workspace.data();
+    const w = this.workspace();
     if (w && page >= 0 && page < this.pageCount(w)) this.page.set(page);
   }
   periodState(row: MembershipRow): string {
@@ -164,57 +196,70 @@ export class ConsolidationGroupMembership {
 
   async addMember(): Promise<void> {
     this.validationMessage.set('');
-    const from = this.effectiveFrom.trim();
-    const to = this.effectiveTo.trim() || null;
-    const ownership = percentagePoints(this.ownershipPercent);
-    const economic = percentagePoints(this.economicInterestPercent);
-    if (!this.workspace.data()?.canAddMember || this.cmd.busy() || this.cmd.uncertain()) return;
-    if (!this.clientId || !isDate(from) || to !== null && !isDate(to) ||
-        to !== null && to < from || !this.controlMethod.trim() || this.controlMethod.trim().length > 100 ||
-        ownership === null || economic === null || !this.evidenceReference.trim() || this.evidenceReference.trim().length > 2000) {
+    const submission = this.submission();
+    const { command } = submission;
+    const w = this.workspace();
+    if (!w?.canAddMember || command.busy() || command.uncertain()) return;
+    const draft = this.draft();
+    const from = draft.effectiveFrom.trim();
+    const to = draft.effectiveTo.trim() || null;
+    const ownership = percentagePoints(draft.ownershipPercent);
+    const economic = percentagePoints(draft.economicInterestPercent);
+    if (!draft.clientId || !isDate(from) || to !== null && !isDate(to) ||
+        to !== null && to < from || !draft.controlMethod.trim() || draft.controlMethod.trim().length > 100 ||
+        ownership === null || economic === null || !draft.evidenceReference.trim() || draft.evidenceReference.trim().length > 2000) {
       this.validationMessage.set('Choose a same-firm legal entity, valid non-overlapping dates, percentages from 0 to 100 with at most six decimal places, a control method and evidence reference.');
       return;
     }
     const intent: MembershipIntent = {
-      clientId: this.clientId, effectiveFrom: from, effectiveTo: to,
-      controlMethod: this.controlMethod.trim(), ownershipPercent: ownership,
-      economicInterestPercent: economic, evidenceReference: this.evidenceReference.trim(),
+      clientId: draft.clientId, effectiveFrom: from, effectiveTo: to,
+      controlMethod: draft.controlMethod.trim(), ownershipPercent: ownership,
+      economicInterestPercent: economic, evidenceReference: draft.evidenceReference.trim(),
     };
-    this.pendingMembership.set(intent);
-    const accepted = await this.cmd.run(this.membersUrl(), intent, 'Membership approved and saved.', () => {
-      this.pendingMembership.set(null);
-      this.resetPageAndReload();
+    const groupId = w.groupId;
+    submission.messageGroupId.set(groupId);
+    submission.pending.set({ groupId, intent });
+    const accepted = await command.run(membershipUrl(groupId), intent, 'Membership approved and saved.', () => {
+      submission.pending.set(null);
+      if (!this.destroy.destroyed && this.submission() === submission && this.groupId() === groupId)
+        this.resetPageAndReload();
     });
-    if (!accepted && !this.cmd.uncertain()) this.pendingMembership.set(null);
+    if (!accepted && !command.uncertain()) submission.pending.set(null);
   }
 
   async recoverMembership(): Promise<void> {
-    const intent = this.pendingMembership();
-    if (!intent || !this.cmd.uncertain() || this.checkingRecovery()) return;
-    this.checkingRecovery.set(true);
-    this.recoveryError.set('');
+    const submission = this.submission();
+    const { command, pending, checking, error } = submission;
+    const original = pending();
+    if (!this.owner() || !original || !command.uncertain() || checking()) return;
+    const { groupId, intent } = original;
+    checking.set(true);
+    error.set('');
     const filter = `?page=0&pageSize=25&clientId=${encodeURIComponent(intent.clientId)}&effectiveFrom=${encodeURIComponent(intent.effectiveFrom)}`;
     try {
-      const saved = await this.api.get(this.membersUrl() + filter, decodeConsolidationGroupMembership);
-      if (saved.members.some(row => sameIntent(row, intent))) {
-        this.cmd.uncertain.set(false);
-        this.cmd.failed.set(false);
-        this.cmd.message.set('The exact submitted membership is present in the saved group history. It was not resent.');
-        this.pendingMembership.set(null);
-        this.resetPageAndReload();
+      const saved = await this.api.get(membershipUrl(groupId) + filter, decodeConsolidationGroupMembership);
+      if (this.destroy.destroyed || this.submission() !== submission) return;
+      if (saved.groupId !== groupId) {
+        error.set('The response did not match the original group. The outcome remains unknown.');
+      } else if (saved.members.some(row => sameIntent(row, intent))) {
+        command.uncertain.set(false);
+        command.failed.set(false);
+        command.message.set('The exact submitted membership was found in the original group history.');
+        submission.messageGroupId.set('');
+        pending.set(null);
+        if (this.groupId() === groupId) this.resetPageAndReload();
       } else {
-        this.recoveryError.set('No exact matching membership is visible yet. The command outcome remains unknown; do not submit it again. Refresh and review the group history before any further action.');
+        error.set('No exact matching membership is visible yet. The command outcome remains unknown; do not submit it again. Refresh and review the group history before any further action.');
       }
-    } catch (error) {
-      this.recoveryError.set(error instanceof Error ? error.message : 'The saved membership could not be checked. The command remains fenced.');
+    } catch (problem) {
+      error.set(problem instanceof Error ? problem.message : 'The saved membership could not be checked. The command remains fenced.');
     } finally {
-      this.checkingRecovery.set(false);
+      checking.set(false);
     }
   }
 
-  private membersUrl(): string { return `/api/ui/consolidation/groups/${this.groupId()}/members`; }
   private resetPageAndReload(): void {
-    if (this.page() === 0) this.workspace.reload();
+    if (this.page() === 0) this.history.reload();
     else this.page.set(0);
   }
 }

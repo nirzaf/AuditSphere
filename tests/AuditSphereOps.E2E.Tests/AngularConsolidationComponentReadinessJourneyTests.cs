@@ -17,6 +17,100 @@ public sealed class AngularConsolidationComponentReadinessJourneyTests
   private const string CorrectionLineageCaseId = "AS-PAR-002-ANG-CONSOL-CORRECTION-LINEAGE-01";
 
   [Fact]
+  [Trait("CaseId", "AS-PAR-002-ANG-CONSOL-MEMBERSHIP-RECOVERY-01")]
+  public async Task MembershipRecoveryRetainsTheSubmittedGroupAfterSwitchingPerimeters()
+  {
+    const string evidence = "Synthetic group membership recovery";
+    await using var host = await OwnedHost.StartAsync(startWorker: false,
+      caseId: "AS-PAR-002-ANG-CONSOL-MEMBERSHIP-RECOVERY-01");
+    var f = host.Fixture;
+    var originalId = Guid.NewGuid();
+    var otherId = Guid.NewGuid();
+    var from = new DateOnly(2026, 1, 1);
+    var now = DateTimeOffset.UtcNow;
+
+    await using (var db = host.CreateDbContext())
+    {
+      foreach (var (id, code, name) in new[]
+        { (originalId, "SYN-MEMBER-A", "Synthetic group A"), (otherId, "SYN-MEMBER-B", "Synthetic group B") })
+      {
+        db.ClientGroups.Add(new ClientGroup
+        {
+          Id = id, FirmId = f.FirmId, Code = code, Name = name, Revision = 1,
+          CreatedByUserId = f.Admin.Id, CreatedAt = now
+        });
+        db.GroupAccessGrants.Add(new GroupAccessGrant
+        {
+          Id = Guid.NewGuid(), FirmId = f.FirmId, GroupId = id, UserId = f.Staff.Id,
+          Role = "Manager", GrantedAt = now, GrantedByUserId = f.Admin.Id
+        });
+      }
+      db.ClientGroupMemberships.Add(new ClientGroupMembership
+      {
+        Id = Guid.NewGuid(), FirmId = f.FirmId, GroupId = otherId, ClientId = f.ClientId, EffectiveFrom = from,
+        Status = AccountingWorkflowStates.Approved, OwnershipPercent = 75.123456m, EconomicInterestPercent = 70.654321m,
+        ControlMethod = "CONTROLLED", EvidenceReference = evidence, CreatedByUserId = f.Admin.Id, CreatedAt = now
+      });
+      await db.SaveChangesAsync();
+    }
+
+    var origin = await host.StartApiForIdentityAsync(f.Staff, new Dictionary<string, string>
+    {
+      ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true"
+    });
+    using var playwright = await Playwright.CreateAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var context = await browser.NewContextAsync();
+    var page = await context.NewPageAsync();
+    var attemptedPosts = 0;
+    var postStatus = 0;
+    var originalPath = $"/api/ui/consolidation/groups/{originalId:D}/members";
+    await page.RouteAsync("**/api/ui/consolidation/groups/*/members", async route =>
+    {
+      if (route.Request.Method != "POST") { await route.ContinueAsync(); return; }
+      Interlocked.Increment(ref attemptedPosts);
+      Assert.Equal(originalPath, new Uri(route.Request.Url).AbsolutePath);
+      await using var committed = await route.FetchAsync();
+      postStatus = committed.Status;
+      await route.AbortAsync("failed");
+    });
+
+    await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fapp%2Fconsolidation");
+    var openPerimeter = page.GetByRole(AriaRole.Button, new() { Name = "Manage legal-entity perimeter", Exact = true });
+    await Assertions.Expect(openPerimeter).ToHaveCountAsync(2);
+    await openPerimeter.First.ClickAsync();
+    var editor = page.Locator("#group-membership-panel");
+    await Assertions.Expect(editor).ToContainTextAsync("Synthetic group A");
+    await editor.Locator("select[name=clientId]").SelectOptionAsync(f.ClientId.ToString("D"));
+    await editor.Locator("input[name=effectiveFrom]").FillAsync("2026-01-01");
+    await editor.Locator("input[name=ownershipPercent]").FillAsync("75.123456");
+    await editor.Locator("input[name=economicInterestPercent]").FillAsync("70.654321");
+    await editor.Locator("input[name=evidenceReference]").FillAsync(evidence);
+    await editor.GetByRole(AriaRole.Button, new() { Name = "Add membership", Exact = true }).ClickAsync();
+    await Assertions.Expect(editor.GetByRole(AriaRole.Heading, new() { Name = "Membership outcome needs review" })).ToBeVisibleAsync();
+    Assert.Equal(200, postStatus);
+
+    await openPerimeter.ClickAsync();
+    await Assertions.Expect(editor).ToContainTextAsync("Synthetic group B");
+    await Assertions.Expect(editor.Locator("input[name=evidenceReference]")).ToHaveValueAsync("");
+    var recoveryRead = page.WaitForRequestAsync(request => request.Method == "GET" &&
+      request.Url.Contains("effectiveFrom=2026-01-01", StringComparison.Ordinal));
+    await editor.GetByRole(AriaRole.Button, new() { Name = "Check exact saved membership", Exact = true }).ClickAsync();
+    Assert.Equal(originalPath, new Uri((await recoveryRead).Url).AbsolutePath);
+    await Assertions.Expect(editor).ToContainTextAsync("The exact submitted membership was found in the original group history.");
+    await Assertions.Expect(editor).ToContainTextAsync("Synthetic group B");
+    Assert.Equal(1, attemptedPosts);
+
+    await using var proof = host.CreateDbContext();
+    var saved = await proof.ClientGroupMemberships.AsNoTracking().SingleAsync(m => m.GroupId == originalId);
+    Assert.Equal(f.ClientId, saved.ClientId);
+    Assert.Equal(75.123456m, saved.OwnershipPercent);
+    Assert.Equal(70.654321m, saved.EconomicInterestPercent);
+    Assert.Equal(evidence, saved.EvidenceReference);
+    Assert.Equal(1, await proof.ClientGroupMemberships.CountAsync(m => m.GroupId == otherId));
+  }
+
+  [Fact]
   [Trait("CaseId", "AS-PAR-002-ANG-CONSOL-DELIVERABLE-RECOVERY-01")]
   [Trait("CompletionUnit", "OQ-04")]
   public async Task GroupDeliverableIssueAndArchiveRecoverTheExactRequestAfterLostResponses()

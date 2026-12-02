@@ -6,6 +6,7 @@ import { SessionService } from '../../core/session';
 import { ConsolidationGroupMembership, percentagePoints } from './group-membership';
 
 const groupId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const otherGroupId = '11111111-1111-4111-8111-111111111111';
 const clientId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const actorId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const firmId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -22,6 +23,13 @@ function member(overrides: Record<string, unknown> = {}) {
     effectiveFrom: '2026-01-01', effectiveTo: null, controlMethod: 'CONTROLLED', ownershipPercent: '91.123456',
     economicInterestPercent: '78.654321', evidenceReference: 'PERIMETER-APPROVAL-01', status: 'APPROVED', revision: 1,
     ...overrides };
+}
+
+function fillMembership(component: ConsolidationGroupMembership) {
+  Object.assign(component.draft(), {
+    clientId, effectiveFrom: '2026-01-01', effectiveTo: '', controlMethod: 'CONTROLLED',
+    ownershipPercent: '91.123456', economicInterestPercent: '78.654321', evidenceReference: 'PERIMETER-APPROVAL-01',
+  });
 }
 
 describe('consolidation group membership', () => {
@@ -78,13 +86,9 @@ describe('consolidation group membership', () => {
 
   it('posts the exact decimal strings once and reloads the retained perimeter after success', async () => {
     const { fixture, component } = await open();
-    component.clientId = clientId;
-    component.effectiveFrom = '2026-01-01';
-    component.effectiveTo = '';
-    component.controlMethod = ' controlled ';
-    component.ownershipPercent = '91.123456';
-    component.economicInterestPercent = '78.654321';
-    component.evidenceReference = ' PERIMETER-APPROVAL-01 ';
+    fillMembership(component);
+    component.draft().controlMethod = ' controlled ';
+    component.draft().evidenceReference = ' PERIMETER-APPROVAL-01 ';
 
     const adding = component.addMember();
     const request = http.expectOne({ method: 'POST', url: baseUrl });
@@ -104,26 +108,76 @@ describe('consolidation group membership', () => {
 
   it('reconciles an uncertain submission from the exact scoped membership and never resends it', async () => {
     const { component } = await open();
-    component.clientId = clientId;
-    component.effectiveFrom = '2026-01-01';
-    component.effectiveTo = '';
-    component.controlMethod = 'CONTROLLED';
-    component.ownershipPercent = '91.123456';
-    component.economicInterestPercent = '78.654321';
-    component.evidenceReference = 'PERIMETER-APPROVAL-01';
+    fillMembership(component);
 
     const adding = component.addMember();
     http.expectOne({ method: 'POST', url: baseUrl }).flush({}, { status: 503, statusText: 'Unavailable' });
     await adding;
-    expect(component.cmd.uncertain()).toBe(true);
+    expect(component.submission().command.uncertain()).toBe(true);
 
     const recovering = component.recoverMembership();
     const lookupUrl = `${baseUrl}?page=0&pageSize=25&clientId=${clientId}&effectiveFrom=2026-01-01`;
     http.expectOne({ method: 'GET', url: lookupUrl }).flush(workspace([member()]));
     await recovering;
     http.expectOne(`${baseUrl}?page=0&pageSize=25`).flush(workspace([member()], 4));
-    expect(component.cmd.uncertain()).toBe(false);
-    expect(component.pendingMembership()).toBeNull();
+    expect(component.submission().command.uncertain()).toBe(false);
+    expect(component.submission().pending()).toBeNull();
     http.expectNone({ method: 'POST', url: baseUrl });
+  });
+
+  it('checks the original group after a switch and refuses a matching row from another group', async () => {
+    const { fixture, component } = await open();
+    fillMembership(component);
+    const adding = component.addMember();
+    http.expectOne({ method: 'POST', url: baseUrl }).flush({}, { status: 503, statusText: 'Unavailable' });
+    await adding;
+
+    fixture.componentRef.setInput('groupId', otherGroupId);
+    expect(component.workspace()).toBeNull();
+    fixture.detectChanges();
+    const otherUrl = `/api/ui/consolidation/groups/${otherGroupId}/members`;
+    const otherHistory = { ...workspace([member()]), groupId: otherGroupId };
+    http.expectOne(`${otherUrl}?page=0&pageSize=25`).flush(otherHistory);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.draft().clientId).toBe('');
+    expect(fixture.nativeElement.textContent).toContain('Recovery checks the group where the membership was submitted.');
+
+    const exactLookup = `${baseUrl}?page=0&pageSize=25&clientId=${clientId}&effectiveFrom=2026-01-01`;
+    const wrongGroup = component.recoverMembership();
+    http.expectOne({ method: 'GET', url: exactLookup }).flush(otherHistory);
+    await wrongGroup;
+    expect(component.submission().command.uncertain()).toBe(true);
+
+    const exactGroup = component.recoverMembership();
+    http.expectOne({ method: 'GET', url: exactLookup }).flush(workspace([member()]));
+    await exactGroup;
+    fixture.detectChanges();
+    expect(component.submission().command.uncertain()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('The exact submitted membership was found in the original group history.');
+    http.expectNone({ method: 'GET', url: `${otherUrl}?page=0&pageSize=25` });
+    http.expectNone(request => request.method === 'POST');
+  });
+
+  it('discards the former session’s pending membership and ignores a late response', async () => {
+    const { fixture, component } = await open();
+    fillMembership(component);
+    const adding = component.addMember();
+    const original = http.expectOne({ method: 'POST', url: baseUrl });
+    const session = TestBed.inject(SessionService);
+    session.clear();
+    session.current.set({ userId: actorId, firmId, generation: '2', staff: true });
+    expect(component.workspace()).toBeNull();
+    fixture.detectChanges();
+    http.expectOne(`${baseUrl}?page=0&pageSize=25`).flush(workspace());
+    original.flush({}, { status: 503, statusText: 'Unavailable' });
+    await adding;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.submission().pending()).toBeNull();
+    expect(component.draft().evidenceReference).toBe('');
+    expect(fixture.nativeElement.textContent).not.toContain('Membership outcome needs review');
+    await component.recoverMembership();
+    http.expectNone(request => request.urlWithParams.includes('clientId='));
   });
 });
