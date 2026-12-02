@@ -1,5 +1,5 @@
 <nav aria-label="Breadcrumb">
-  <a routerLink="/app" [queryParams]="portfolioNavigation.params()">Portfolio</a
+  <a routerLink="/app" [queryParams]="portfolioNavigation.params()">{{ portfolioNavigation.label() }}</a
   ><a [routerLink]="['/app/clients', id()]" [queryParams]="returnParams">Client profile</a
   ><span aria-current="page">Create engagement</span>
 </nav>

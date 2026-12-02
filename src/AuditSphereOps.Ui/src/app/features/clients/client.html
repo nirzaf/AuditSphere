@@ -9,6 +9,9 @@
     <audit-status [value]="client.status" />
     <span class="client-archive-state" [attr.aria-label]="client.isArchived ? 'Client record archived' : 'Client record current'">{{ client.isArchived ? 'Archived client' : 'Current client' }}</span>
     <a [routerLink]="['/app/clients', client.id, 'assessment']">Acceptance checklist</a>
+    @if (client.canCreateEngagement && !client.isArchived) {
+      <a routerLink="/app" [queryParams]="{ view: 'renewals' }">Annual renewals</a>
+    }
     <button matButton data-client-refresh (click)="load()">Refresh client</button>
     @if (client.canManageArchive) {
       <button matButton="outlined" data-client-archive aria-describedby="client-archive-boundary" [disabled]="archiveBusy()" (click)="setArchived(!client.isArchived)">

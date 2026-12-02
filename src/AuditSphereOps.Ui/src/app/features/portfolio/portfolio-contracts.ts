@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { SessionService } from '../../core/session';
-import { arr, bool, date, decode, guid, instant, nat, nullable, obj, oneOf, str } from '../../core/decode';
+import { arr, bool, date, dec, decode, guid, instant, nat, nullable, obj, oneOf, str } from '../../core/decode';
 import { decodeEngagementProgress } from '../practice/engagement-progress';
 export { decodeWorkspaceContextChoices as decodeContextPage } from '../../core/workspace-context-contracts';
 export type { WorkspaceContextChoicesPage as PortfolioContextPage } from '../../core/workspace-context-contracts';
@@ -55,7 +55,12 @@ export interface ClientProgressLocation extends ClientProgressFilter {
   selected: string | null;
   engagementPage: number;
 }
-export type PortfolioLocation = PortfolioOverviewLocation | ClientProgressLocation;
+const renewalStatuses = ['OVERDUE', 'DUE_TODAY', 'UPCOMING', 'EXISTS', 'OVERLAP'] as const;
+type RenewalStatus = typeof renewalStatuses[number];
+export interface AnnualRenewalLocation {
+  view: 'renewals'; search: string; status: RenewalStatus | 'all'; page: number; pageSize: 25; selected: null;
+}
+export type PortfolioLocation = PortfolioOverviewLocation | ClientProgressLocation | AnnualRenewalLocation;
 
 const pageNumber = (value: string): number | null =>
   /^(0|[1-9][0-9]{0,4})$/.test(value) && Number(value) <= 10000 ? Number(value) : null;
@@ -70,7 +75,12 @@ export function progressDate(value: string): boolean {
 
 export function portfolioLocation(get: (key: string) => string | null): PortfolioLocation | null {
   const search = get('search') ?? '', page = pageNumber(get('page') ?? '0'), selected = get('selected'), view = get('view');
-  if (search.length > 100 || page === null || (view !== null && view !== 'progress')) return null;
+  if (search.length > 100 || page === null || (view !== null && view !== 'progress' && view !== 'renewals')) return null;
+  if (view === 'renewals') {
+    const status = get('status') ?? 'all';
+    if (!plain(search) || status !== 'all' && !renewalStatuses.some(value => value === status)) return null;
+    return { view, search: search.trim(), status: status as AnnualRenewalLocation['status'], page, pageSize: 25, selected: null };
+  }
   if (selected && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selected)) return null;
   if (view === 'progress') {
     const clientState = get('clientState') ?? 'current', service = get('service');
@@ -86,6 +96,38 @@ export function portfolioLocation(get: (key: string) => string | null): Portfoli
   const size = get('pageSize') ?? '25';
   if (size !== '10' && size !== '25') return null;
   return { search: search.trim(), page, pageSize: Number(size), selected };
+}
+
+const renewalRow = obj({ clientId: guid, clientName: str(300), sourceEngagementId: guid, serviceRoute: str(50),
+  sourcePeriodStart: date, sourcePeriodEnd: date, nextPeriodStart: date, nextPeriodEnd: date,
+  status: oneOf(...renewalStatuses), priorFee: nullable(obj({ amount: dec, currency: str(3) })) });
+const renewalPage = obj({ search: str(100), status: oneOf('all', ...renewalStatuses), page: nat, pageSize: nat, total: nat,
+  asOfDate: date, throughDate: date, canReadPriorFees: bool,
+  counts: obj({ overdue: nat, dueToday: nat, upcoming: nat, exists: nat, overlap: nat }), items: arr(renewalRow, 25) });
+export function decodeAnnualRenewals(value: unknown, expected: AnnualRenewalLocation) {
+  const data = decode(renewalPage, value);
+  const counts = { OVERDUE: data.counts.overdue, DUE_TODAY: data.counts.dueToday, UPCOMING: data.counts.upcoming,
+    EXISTS: data.counts.exists, OVERLAP: data.counts.overlap };
+  const count = data.status === 'all' ? Object.values(counts).reduce((sum, value) => sum + value, 0) : counts[data.status];
+  if (data.page !== expected.page || data.pageSize !== 25 || data.search !== expected.search || data.status !== expected.status ||
+      data.total !== count || data.items.length !== Math.min(25, Math.max(0, data.total - data.page * 25)) ||
+      !progressDate(data.asOfDate) || !progressDate(data.throughDate) || data.throughDate < data.asOfDate)
+    throw new Error('Annual renewal response does not match the requested view.');
+  const seen = new Set<string>();
+  for (const row of data.items) {
+    const key = `${row.clientId.toLowerCase()}:${row.serviceRoute}`;
+    const dates = [row.sourcePeriodStart, row.sourcePeriodEnd, row.nextPeriodStart, row.nextPeriodEnd];
+    if (seen.has(key) || !serviceCode(row.serviceRoute) || !dates.every(progressDate) ||
+        dates[0] > dates[1] || dates[1] >= dates[2] || dates[2] > dates[3] || dates[2] > data.throughDate ||
+        data.status !== 'all' && row.status !== data.status || counts[row.status] === 0 ||
+        row.status === 'OVERDUE' && row.nextPeriodStart >= data.asOfDate ||
+        row.status === 'DUE_TODAY' && row.nextPeriodStart !== data.asOfDate ||
+        row.status === 'UPCOMING' && row.nextPeriodStart <= data.asOfDate ||
+        row.priorFee && (!data.canReadPriorFees || !/^[A-Z]{3}$/.test(row.priorFee.currency)))
+      throw new Error('Invalid annual renewal row.');
+    seen.add(key);
+  }
+  return data;
 }
 
 const clientProgressFilter = obj({ search: str(100), clientState: oneOf('current', 'archived', 'all'),
@@ -181,10 +223,14 @@ export class PortfolioNavigation {
   }
   forget(): void { this.saved = null; this.owner = ''; }
   remember(location: PortfolioLocation): void { this.owner = this.key(); this.saved = this.owner ? { ...location } : null; }
-  label(): string { return this.read()?.view === 'progress' ? 'Client progress tracker' : 'Portfolio'; }
+  label(): string {
+    const view = this.read()?.view;
+    return view === 'progress' ? 'Client progress tracker' : view === 'renewals' ? 'Annual renewals' : 'Portfolio';
+  }
   params(): Record<string, string | number | null> {
     const location = this.read();
     if (location?.view === 'progress') return { ...location };
+    if (location?.view === 'renewals') return { view: location.view, search: location.search, status: location.status, page: location.page };
     return { search: location?.search ?? '', page: location?.page ?? 0, pageSize: location?.pageSize ?? 25,
       selected: location?.selected ?? null };
   }

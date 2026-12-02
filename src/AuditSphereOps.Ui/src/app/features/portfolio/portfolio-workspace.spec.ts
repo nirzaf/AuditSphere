@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { Portfolio } from './portfolio';
-import { PortfolioNavigation, decodeClientProgress, decodeClientProgressEngagements, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
+import { PortfolioNavigation, decodeAnnualRenewals, decodeClientProgress, decodeClientProgressEngagements, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
 import { SessionService } from '../../core/session';
 import { WorkspaceAvailability } from '../../core/workspace-availability';
 import { Api, CommandOutcome } from '../../core/api';
@@ -14,6 +14,13 @@ const payload = {
   metrics: { clients: 1, engagements: 1, openHolds: 1, pendingOperations: 1, readyCandidates: 1, issuedReleases: 0 },
   hasActiveMicrosoftConfiguration: false, recentLimit: 25, candidateTotal: 1, packageTotal: 0,
   candidates: [{ id, clientId: id, engagementId: id, clientName: 'Scoped client', targetKind: 'WORKPAPER', targetRevision: '9007199254740993', status: 'READY', createdAt: '2026-10-01T12:00:00Z' }], packages: [],
+};
+const renewal = {
+  search: '', status: 'all', page: 0, pageSize: 25, total: 1, asOfDate: '2026-12-02', throughDate: '2027-03-02',
+  canReadPriorFees: true, counts: { overdue: 1, dueToday: 0, upcoming: 0, exists: 0, overlap: 0 },
+  items: [{ clientId: id, clientName: 'Synthetic renewal client', sourceEngagementId: id, serviceRoute: 'AccountingOnly',
+    sourcePeriodStart: '2025-12-01', sourcePeriodEnd: '2026-11-30', nextPeriodStart: '2026-12-01', nextPeriodEnd: '2027-11-30',
+    status: 'OVERDUE', priorFee: { amount: '10000.1250', currency: 'QAR' } }],
 };
 
 describe('Portfolio workspace and navigation contracts', () => {
@@ -36,6 +43,14 @@ describe('Portfolio workspace and navigation contracts', () => {
     expect(portfolioLocation(k => ({ search: '  Name ', page: '2', selected: id } as Record<string,string>)[k] ?? null)).toEqual({ search: 'Name', page: 2, pageSize: 25, selected: id });
     for (const values of [{ page: '-1' }, { page: '10001' }, { page: '01' }, { selected: 'email@test' }, { search: 'a'.repeat(101) }])
       expect(portfolioLocation(k => (values as Record<string,string | undefined>)[k] ?? null)).toBeNull();
+  });
+  it('bounds annual renewal location and refuses an invalid fee or response basis', () => {
+    const location = portfolioLocation(k => k === 'view' ? 'renewals' : null);
+    if (location?.view !== 'renewals') throw new Error('Missing renewal location');
+    expect(decodeAnnualRenewals(renewal, location).items[0].priorFee?.amount).toBe('10000.1250');
+    expect(() => decodeAnnualRenewals({ ...renewal, canReadPriorFees: false }, location)).toThrow();
+    expect(() => decodeAnnualRenewals({ ...renewal, page: 1 }, location)).toThrow();
+    expect(portfolioLocation(k => ({ view: 'renewals', status: 'ready' })[k as 'view' | 'status'] ?? null)).toBeNull();
   });
 });
 
@@ -64,6 +79,21 @@ describe('Native portfolio reads and export fences', () => {
     return f;
   }
   function read() { return TestBed.inject(HttpTestingController).expectOne(r => r.url.startsWith('/api/ui/portfolio/workspace?')); }
+  it('loads only renewals, preserves the reviewed source link and clears rows when scope is denied', () => {
+    params.next(convertToParamMap({ view: 'renewals' }));
+    const f = open(), http = TestBed.inject(HttpTestingController);
+    http.expectNone(r => r.url.startsWith('/api/ui/portfolio/workspace') || r.url.startsWith('/api/ui/portfolio/progress'));
+    http.expectOne('/api/ui/portfolio/renewals?search=&status=all&page=0').flush(renewal); TestBed.tick();
+    const prepare = f.nativeElement.querySelector('tbody a');
+    expect(prepare.getAttribute('href')).toBe(`/app/clients/${id}/engagements/new?annualSourceEngagementId=${id}`);
+    expect(f.nativeElement.textContent).toContain('QAR 10,000.125');
+    params.next(convertToParamMap({ view: 'renewals', status: 'EXISTS' })); TestBed.tick();
+    http.expectOne('/api/ui/portfolio/renewals?search=&status=EXISTS&page=0').flush({}, { status: 403, statusText: 'Forbidden' });
+    TestBed.tick();
+    expect(f.nativeElement.textContent).not.toContain('Synthetic renewal client');
+    expect(f.nativeElement.querySelector('tbody a')).toBeNull();
+    expect(f.nativeElement.textContent).toContain('engagement preparation access');
+  });
   it('renders scoped summary and panels without fabricating external verification', () => {
     const f = open(); read().flush(payload); TestBed.tick();
     const text = f.nativeElement.textContent;

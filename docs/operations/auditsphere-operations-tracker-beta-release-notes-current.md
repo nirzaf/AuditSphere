@@ -4,12 +4,16 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Annual renewals.** Portfolio shows which client and service periods are overdue or approaching, which already have successors and which overlap. Authorized preparers can open review for a missing period. Prior agreed fees appear under existing commercial read permissions.
+
+## Consolidation concurrency and release notes
+
+Beta verified `dc379174ec5b7dafa4303697175058a87cc60f9e` at 05:52 UTC on 2 December 2026. The receipt confirms the expected images, internal health and HTTPS readiness without a beta database reset. [Beta run and release summary](https://github.com/nirzaf/AuditSphere/actions/runs/46819700131#summary-143251277556) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46815270878)
+
 - **Component approval.** The first approved decision retains its reviewer, timestamp and source package when two authorized reviews overlap. [Implementation](https://github.com/nirzaf/AuditSphere/commit/fdc1f7182564bf579a74ee99b0c35bc85058b2fa)
 - **Component submission.** Overlapping submissions for one legal entity retain the first package and return a conflict to the later request. Submission checks current authority and perimeter before recording the pin. [Implementation](https://github.com/nirzaf/AuditSphere/commit/4edddc165a3e7f09e58f9cf82c4fed5accc9ce85)
 - **Consolidation calculation retries.** Overlapping standard calculations with identical inputs return the same saved run for review. [Implementation](https://github.com/nirzaf/AuditSphere/commit/1d20c97278d83830d177dea6dd249d1b1b10032a)
 - **Release notes.** Each verified beta run links its source-specific improvement notes and records the observed version, health, migration, data reset and full-regression status in the run summary.
-
-The beta run summary supplies the exact release source and verified outcome for this set.
 
 ## Consolidation authority and approval
 
@@ -25,6 +29,7 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | `dc379174` | Deployed `dc379174` | [Consolidation concurrency and verified release notes](#consolidation-concurrency-and-release-notes) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46819700131) |
 | 2026-12-02 | `d3f1db7b` | Deployed `d3f1db7b` | [Ownership, perimeter and calculated run approvals](#consolidation-authority-and-approval) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46814481569) |
 | 2026-12-02 | `ed30017c` | Deployed `ed30017c` | Membership writes recheck current group authority. After an uncertain response, the editor reconciles against the group that originally received the request. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46808991433) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46803310899) |
 | 2026-12-02 | `5710e6f3` | Verified no-op at `5710e6f3` | Repair verified the active source, images and readiness through the existing transport. | [Repair run](https://github.com/nirzaf/AuditSphere/actions/runs/46803007060) |

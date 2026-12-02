@@ -110,6 +110,11 @@ public static partial class UiEndpoints
     group.MapGet("/portfolio/workspace", (string? search, int? page, int? pageSize, HttpContext http) =>
       ReadAsync(http, (db, actor, ct) => PortfolioQuery.WorkspaceAsync(db, actor, search, page ?? 0, pageSize ?? 25, ct)))
       .WithT046Response<PortfolioWorkspace>();
+    group.MapGet("/portfolio/renewals", (string? search, string? status, int? page, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) => PortfolioQuery.RenewalsAsync(db, actor, search ?? "", status ?? "all", page ?? 0, ct)))
+      .WithSummary("Read the annual renewal portfolio")
+      .WithDescription("Returns scoped prior engagements, next-period coverage and authorized fee references for annual preparation.")
+      .WithT046Response<RenewalPage>();
     // Client progress tracker: read-only summaries computed from current task, evidence and gate records.
     group.MapGet("/portfolio/progress", (int? page, HttpContext http) =>
       ReadAsync(http, (db, actor, ct) => PortfolioQuery.ProgressAsync(db, actor, page ?? 0, ct)))

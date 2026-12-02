@@ -1,0 +1,78 @@
+<form (submit)="apply($event)" aria-label="Annual renewal filters">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Search client name or ID</mat-label>
+    <input matInput [formField]="fields.search" />
+    <mat-error>Enter up to 100 characters.</mat-error>
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Renewal status</mat-label>
+    <select matNativeControl [formField]="fields.status">
+      <option value="all">All renewal states</option>
+      <option value="OVERDUE">Overdue</option>
+      <option value="DUE_TODAY">Due today</option>
+      <option value="UPCOMING">Upcoming</option>
+      <option value="EXISTS">Next period exists</option>
+      <option value="OVERLAP">Period overlap</option>
+    </select>
+  </mat-form-field>
+  <button matButton="filled" type="submit" [disabled]="fields().invalid()">Apply filters</button>
+  @if (!location() || location()?.search || location()?.status !== 'all') {
+    <button matButton type="button" (click)="go(0, '', 'all')">Reset filters</button>
+  }
+</form>
+@if (!location()) { <p role="alert">Invalid annual renewal filters.</p> }
+<audit-state [loading]="view.loading()" [error]="view.error()" label="annual renewals" />
+@if (view.error()) { <button matButton type="button" (click)="view.reload()">Retry renewals</button> }
+@if (view.data(); as page) {
+  <dl class="renewal-counts" aria-label="Renewal counts for this client search">
+    <div><dt>Overdue</dt><dd>{{ page.counts.overdue }}</dd></div>
+    <div><dt>Due today</dt><dd>{{ page.counts.dueToday }}</dd></div>
+    <div><dt>Upcoming</dt><dd>{{ page.counts.upcoming }}</dd></div>
+    <div><dt>Next period exists</dt><dd>{{ page.counts.exists }}</dd></div>
+    <div><dt>Period overlap</dt><dd>{{ page.counts.overlap }}</dd></div>
+  </dl>
+  <p>Current clients in your scope. The most recent eligible annual period per client and service is shown through
+    <time [attr.datetime]="page.throughDate">{{ page.throughDate }}</time>, based on the next period start.
+    Planning dates are evaluated on <time [attr.datetime]="page.asOfDate">{{ page.asOfDate }}</time> UTC.</p>
+  <p>Each new engagement requires fresh commercial consent and professional acceptance.</p>
+  <nav aria-label="Renewal pages">
+    <span role="status">{{ page.total }} matching renewal{{ page.total === 1 ? '' : 's' }}</span>
+    @if (page.page > 0) { <button matButton type="button" (click)="go(page.page - 1)">Previous</button> }
+    @if ((page.page + 1) * page.pageSize < page.total && page.page < 10000) {
+      <button matButton type="button" (click)="go(page.page + 1)">Next</button>
+    }
+    <button matButton type="button" [disabled]="view.loading()" (click)="view.reload()">Refresh renewals</button>
+  </nav>
+  @if (!page.items.length) { <p>No annual renewals match this page and filter.</p> }
+  @else {
+    <div class="table-scroll" role="region" aria-label="Annual renewal schedule" tabindex="0">
+      <table>
+        <caption>Annual renewal schedule</caption>
+        <thead><tr><th scope="col">Client and service</th><th scope="col">Prior period</th><th scope="col">Next period</th>
+          @if (page.canReadPriorFees) { <th scope="col">Prior agreed fee</th> }
+          <th scope="col">Renewal status</th><th scope="col">Next action</th></tr></thead>
+        <tbody>
+          @for (row of page.items; track row.sourceEngagementId) {
+            <tr>
+              <th scope="row" class="record-name">{{ row.clientName }}<br />{{ row.serviceRoute | codeLabel }}</th>
+              <td>{{ row.sourcePeriodStart }} to {{ row.sourcePeriodEnd }}</td>
+              <td>{{ row.nextPeriodStart }} to {{ row.nextPeriodEnd }}</td>
+              @if (page.canReadPriorFees) {
+                <td>@if (row.priorFee; as fee) { {{ fee.currency }} {{ fee.amount | money: 'exact' }} } @else { Unavailable }</td>
+              }
+              <td><span class="renewal-status" [attr.data-status]="row.status">{{ labels[row.status] }}</span></td>
+              <td>
+                @if (row.status === 'EXISTS' || row.status === 'OVERLAP') {
+                  <a [routerLink]="['/app/clients', row.clientId]">Review client engagements</a>
+                } @else {
+                  <a [routerLink]="['/app/clients', row.clientId, 'engagements', 'new']"
+                    [queryParams]="{ annualSourceEngagementId: row.sourceEngagementId }">Prepare next period</a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

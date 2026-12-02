@@ -1,22 +1,32 @@
-<audit-page-header [title]="trackerActive() ? 'Client progress tracker' : 'Portfolio'"
-  [eyebrow]="trackerActive() ? 'Portfolio' : 'Practice overview · Current explicit scope'"
+<audit-page-header [title]="renewalsActive() ? 'Annual renewals' : trackerActive() ? 'Client progress tracker' : 'Portfolio'"
+  [eyebrow]="overviewActive() ? 'Practice overview · Current explicit scope' : 'Portfolio'"
   [description]="trackerActive() ? 'Engagement lifecycle and required work under your current AuditSphere assignments.' :
-    'Clients, engagement activity and recent records under your current AuditSphere assignments.'">
-  @if (!trackerActive()) {
+    renewalsActive() ? 'See which annual engagements need a next period and open reviewed preparation.' :
+      'Clients, engagement activity and recent records under your current AuditSphere assignments.'">
+  @if (overviewActive()) {
     <button matButton (click)="refreshWorkspace()" [disabled]="view.loading()">Refresh</button>
   }
 </audit-page-header>
 <nav class="portfolio-views" aria-label="Portfolio views">
-  <a matButton routerLink="/app" [attr.aria-current]="!trackerActive() ? 'page' : null">Overview</a>
+  <a matButton routerLink="/app" [attr.aria-current]="overviewActive() ? 'page' : null">Overview</a>
   <a matButton routerLink="/app" [queryParams]="{ view: 'progress' }"
     [attr.aria-current]="trackerActive() ? 'page' : null">Client progress tracker</a>
+  <a matButton routerLink="/app" [queryParams]="{ view: 'renewals' }"
+    [attr.aria-current]="renewalsActive() ? 'page' : null">Annual renewals</a>
 </nav>
 @if (trackerActive()) {
-  @if (trackerAccessCurrent()) {
+  @if (scopedViewAccessCurrent()) {
     <audit-client-progress-tracker [location]="trackerLocation()" />
   } @else {
     <p role="status">Tracker access is being checked or is unavailable.</p>
-    <button matButton type="button" (click)="retryTrackerAccess()">Retry tracker access</button>
+    <button matButton type="button" (click)="retryScopedViewAccess()">Retry tracker access</button>
+  }
+} @else if (renewalsActive()) {
+  @if (scopedViewAccessCurrent()) {
+    <audit-annual-renewals [location]="renewalLocation()" />
+  } @else {
+    <p role="status">Renewal access is being checked or is unavailable.</p>
+    <button matButton type="button" (click)="retryScopedViewAccess()">Retry renewal access</button>
   }
 } @else {
 <form (submit)="search($event)">

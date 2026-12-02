@@ -67,8 +67,23 @@ public sealed class AngularAnnualEngagementJourneyTests
     }
     finally { PbcSeed.DeleteDirectory(sibling.StagingRoot); }
     await page.GotoAsync(origin + "/app/clients/" + f.ClientId);
-    await page.GetByRole(AriaRole.Row).Filter(new() { HasText = sourceId.ToString() })
-      .GetByRole(AriaRole.Link, new() { Name = "Prepare next annual period", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.GetByRole(AriaRole.Row).Filter(new() { HasText = sourceId.ToString() })
+      .GetByRole(AriaRole.Link, new() { Name = "Prepare next annual period", Exact = true })).ToHaveAttributeAsync("href", path);
+    await page.GetByRole(AriaRole.Link, new() { Name = "Annual renewals", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Annual renewals", Exact = true })).ToBeVisibleAsync();
+    var schedule = page.GetByRole(AriaRole.Table, new() { Name = "Annual renewal schedule", Exact = true });
+    await Assertions.Expect(schedule.GetByRole(AriaRole.Columnheader, new() { Name = "Prior agreed fee", Exact = true })).ToHaveCountAsync(0);
+    var prepare = schedule.GetByRole(AriaRole.Link, new() { Name = "Prepare next period", Exact = true });
+    await Assertions.Expect(prepare).ToHaveAttributeAsync("href", path);
+    foreach (var width in new[] { 1440, 1024, 768, 390, 320 })
+    {
+      await page.SetViewportSizeAsync(width, 900);
+      Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"), $"Renewal dashboard overflows at {width}px.");
+    }
+    await page.SetViewportSizeAsync(1280, 900);
+    if (role == "Manager")
+      await OwnedBrowserFixtureHandoff.WaitAsync(origin, "/app?view=renewals", "annual-renewal-dashboard");
+    await prepare.PressAsync("Enter");
     var annual = page.GetByRole(AriaRole.Region, new() { Name = "Annual engagement preparation", Exact = true });
     await Assertions.Expect(annual).ToContainTextAsync("Partner continuance");
     await Assertions.Expect(annual).ToContainTextAsync("2027-01-01 to 2027-12-31");
@@ -232,6 +247,10 @@ public sealed class AngularAnnualEngagementJourneyTests
     var table = page.GetByRole(AriaRole.Table, new() { Name = "Authorized client engagements", Exact = true });
     await Assertions.Expect(table).ToBeVisibleAsync();
     await Assertions.Expect(table.GetByRole(AriaRole.Cell, new() { Name = "2027-01-01 to 2027-12-31", Exact = true })).ToBeVisibleAsync();
+    await page.GetByRole(AriaRole.Navigation, new() { Name = "Client navigation", Exact = true })
+      .GetByRole(AriaRole.Link, new() { Name = "Annual renewals", Exact = true }).ClickAsync();
+    await Assertions.Expect(schedule.GetByText("Next period exists", new() { Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(schedule.GetByRole(AriaRole.Link, new() { Name = "Prepare next period", Exact = true })).ToHaveCountAsync(0);
     Assert.Empty(errors);
   }
 }

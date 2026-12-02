@@ -21,6 +21,121 @@ public sealed class PortfolioWorkspaceTests(ITestOutputHelper output)
 {
   private readonly ITestOutputHelper _output = output;
 
+  [Fact]
+  public async Task RenewalsUseClientScopeAndDistinguishMissingExistingAndOverlappingPeriods()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    var foreign = await PbcSeed.SeedAsync(pg);
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var overdue = AnnualSource(f.FirmId, f.ClientId, "FinancialStatementAudit", today.AddDays(-7));
+    var exists = AnnualSource(f.FirmId, f.ClientId, "AccountingOnly", today);
+    var overlap = AnnualSource(f.FirmId, f.ClientId, "TaxCompliance", today.AddDays(14));
+    var upcoming = AnnualSource(f.FirmId, f.ClientId, "Advisory", today.AddDays(30));
+    var dueToday = AnnualSource(f.FirmId, f.ClientId, "Bookkeeping", today);
+    var scopeGrant = PbcSeed.Grant(f.FirmId, f.Staff, "RelationshipManager", f.ClientId);
+    db.RoleGrants.AddRange(scopeGrant, PbcSeed.Grant(f.FirmId, f.Reviewer, "Manager", f.ClientId, overdue.Id),
+      PbcSeed.Grant(f.FirmId, f.Client, "Manager"));
+    db.Engagements.AddRange(overdue, exists, overlap, upcoming, dueToday,
+      AnnualSource(f.FirmId, f.ClientId, overdue.ServiceRoute, today.AddYears(-1).AddDays(-7)),
+      AnnualSource(f.FirmId, f.ClientId, exists.ServiceRoute, today.AddYears(1)),
+      new Engagement { Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = f.ClientId, ServiceRoute = overlap.ServiceRoute,
+        ServiceProfileId = overlap.ServiceProfileId, PeriodStart = DateText(today.AddDays(15)), PeriodEnd = DateText(today.AddDays(16)) },
+      new Engagement { Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = f.ClientId, ServiceRoute = upcoming.ServiceRoute,
+        ServiceProfileId = upcoming.ServiceProfileId, PeriodStart = "2040-02-31", PeriodEnd = "2041-02-30" },
+      AnnualSource(f.FirmId, f.ClientId, "Assurance", today.AddDays(91)),
+      AnnualSource(foreign.FirmId, foreign.ClientId, overdue.ServiceRoute, today.AddDays(-7)));
+    EngagementActivationReviewSeed.LinkFeeAgreement(db, f.FirmId, f.ClientId, overdue.Id, f.Admin.Id, FeeMilestoneStates.Planned);
+    var extraClients = Enumerable.Range(0, 27).Select(index => new PracticeClient
+    {
+      Id = Guid.NewGuid(), FirmId = f.FirmId, LegalName = $"Synthetic renewal {index:D2}"
+    }).ToArray();
+    db.PracticeClients.AddRange(extraClients);
+    db.ClientSafetyStates.AddRange(extraClients.Select(c => new ClientSafetyState { Id = c.Id, FirmId = f.FirmId }));
+    db.Engagements.AddRange(extraClients.Select(c => AnnualSource(f.FirmId, c.Id, exists.ServiceRoute, today.AddDays(3))));
+    db.ClientLifecycleEvents.Add(new ClientLifecycleEvent
+    {
+      Id = Guid.NewGuid(), FirmId = f.FirmId, ClientId = extraClients[^1].Id, Revision = 1,
+      EventKind = ClientLifecycleEventKinds.Archived, ActorUserId = f.Admin.Id, OccurredAt = DateTimeOffset.UtcNow
+    });
+    await db.SaveChangesAsync();
+
+    var scoped = PbcSeed.Actor(f.Staff, "RelationshipManager");
+    var result = await PortfolioQuery.RenewalsAsync(db, scoped, "", "all", 0);
+    Assert.True(result.Succeeded, result.Message);
+    Assert.Equal(new RenewalCounts(1, 1, 1, 1, 1), result.Value!.Counts);
+    Assert.Equal(5, result.Value.Total);
+    Assert.False(result.Value.CanReadPriorFees);
+    Assert.All(result.Value.Items, row => { Assert.Equal(f.ClientId, row.ClientId); Assert.Null(row.PriorFee); });
+    Assert.Equal(new[] { "OVERDUE", "UPCOMING", "EXISTS", "OVERLAP", "DUE_TODAY" },
+      new[] { overdue.Id, upcoming.Id, exists.Id, overlap.Id, dueToday.Id }
+        .Select(id => Assert.Single(result.Value.Items, row => row.SourceEngagementId == id).Status));
+    var filtered = await PortfolioQuery.RenewalsAsync(db, scoped, $" {f.ClientId} ", "OVERDUE", 0);
+    Assert.True(filtered.Succeeded, filtered.Message);
+    Assert.Equal(f.ClientId.ToString(), filtered.Value!.Search);
+    Assert.Equal(1, filtered.Value.Total);
+    Assert.Equal(DateText(today.AddDays(-7)), Assert.Single(filtered.Value.Items).NextPeriodStart);
+    Assert.Equal("request.invalid", (await PortfolioQuery.RenewalsAsync(db, scoped, "", "unknown", 0)).ErrorCode);
+    Assert.Equal("scope.denied", (await PortfolioQuery.RenewalsAsync(db, PbcSeed.Actor(f.Reviewer, "Manager"), "", "all", 0)).ErrorCode);
+    Assert.Equal("scope.denied", (await PortfolioQuery.RenewalsAsync(db, PbcSeed.Actor(f.Client, "Manager"), "", "all", 0)).ErrorCode);
+
+    var manager = PbcSeed.Actor(f.Staff, "Manager");
+    db.RoleGrants.Add(PbcSeed.Grant(f.FirmId, f.Staff, "Manager"));
+    await db.SaveChangesAsync();
+    var first = await PortfolioQuery.RenewalsAsync(db, manager, "", "all", 0);
+    var last = await PortfolioQuery.RenewalsAsync(db, manager, "", "all", 1);
+    Assert.True(first.Succeeded, first.Message);
+    Assert.True(last.Succeeded, last.Message);
+    Assert.True(first.Value!.CanReadPriorFees);
+    Assert.Equal((31, 25, 6), (first.Value.Total, first.Value.Items.Count, last.Value!.Items.Count));
+    Assert.Equal(first.Value.Total, last.Value.Total);
+    Assert.Empty(first.Value.Items.Select(r => r.SourceEngagementId).Intersect(last.Value.Items.Select(r => r.SourceEngagementId)));
+    Assert.DoesNotContain(first.Value.Items.Concat(last.Value.Items), row => row.ClientId == foreign.ClientId || row.ClientId == extraClients[^1].Id);
+    var fee = Assert.Single(first.Value.Items, row => row.SourceEngagementId == overdue.Id).PriorFee;
+    Assert.Equal("QAR", fee?.Currency);
+    Assert.Equal(20000m, decimal.Parse(fee!.Amount, CultureInfo.InvariantCulture));
+  }
+
+  [Fact]
+  public async Task RenewalsRefuseResultsWhenCommercialScopeIsRevokedDuringTheRead()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    var firm = PbcSeed.Grant(f.FirmId, f.Staff, "Manager");
+    await using (var setup = new AuditSphereDbContext(pg.Options))
+    {
+      setup.RoleGrants.AddRange(firm, PbcSeed.Grant(f.FirmId, f.Staff, "Manager", f.ClientId));
+      setup.Engagements.Add(AnnualSource(f.FirmId, f.ClientId, "AccountingOnly", DateOnly.FromDateTime(DateTime.UtcNow)));
+      await setup.SaveChangesAsync();
+    }
+    var revoke = new RevokeDuringRead(async () =>
+    {
+      await using var writer = new AuditSphereDbContext(pg.Options);
+      Assert.Equal(1, await writer.RoleGrants.Where(r => r.Id == firm.Id).ExecuteUpdateAsync(
+        update => update.SetProperty(r => r.RevokedAt, DateTimeOffset.UtcNow)));
+    }, "SELECT DISTINCT ON (practice_client_id, service_route)");
+    await using var db = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(revoke).Options);
+    var actor = PbcSeed.Actor(f.Staff, "Manager");
+    var denied = await PortfolioQuery.RenewalsAsync(db, actor, "", "all", 0);
+    Assert.True(revoke.Fired);
+    Assert.Equal("scope.denied", denied.ErrorCode);
+    Assert.Null(denied.Value);
+    var current = await PortfolioQuery.RenewalsAsync(db, actor, "", "all", 0);
+    Assert.True(current.Succeeded, current.Message);
+    Assert.False(current.Value!.CanReadPriorFees);
+    Assert.Single(current.Value.Items);
+  }
+
+  private static Engagement AnnualSource(Guid firmId, Guid clientId, string route, DateOnly nextStart) => new()
+  {
+    Id = Guid.NewGuid(), FirmId = firmId, PracticeClientId = clientId, ServiceRoute = route,
+    ServiceProfileId = "Synthetic annual service", PeriodStart = DateText(nextStart.AddYears(-1)),
+    PeriodEnd = DateText(nextStart.AddDays(-1)), CreatedAt = DateTimeOffset.UtcNow
+  };
+
+  private static string DateText(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
   [Theory]
   [InlineData("detail")]
   [InlineData("client")]

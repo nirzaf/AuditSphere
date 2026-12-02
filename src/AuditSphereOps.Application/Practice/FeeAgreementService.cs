@@ -35,6 +35,9 @@ public static partial class FeeAgreementService
   public const decimal DefaultAdvancePercent = 50m;
   private static readonly string[] CommercialRoles = ["Administrator", "Partner", "Manager", "RelationshipManager"];
 
+  internal static AuthorizationRequest CommercialReadRequest(ActorContext actor) =>
+    new(actor.FirmId, RequiredRoles: CommercialRoles, InternalOnly: true, RequireFirmWide: true);
+
   public static async Task<CommandResult<Guid>> CreateAgreementAsync(
     IAuditSphereDbContext db, ActorContext actor, Guid proposalId, CancellationToken ct = default)
   {
@@ -472,8 +475,7 @@ public static partial class FeeAgreementService
   public static async Task<CommandResult<FeeAgreementView?>> GetForProposalAsync(
     IAuditSphereDbContext db, ActorContext actor, Guid proposalId, CancellationToken ct = default)
   {
-    var auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new AuthorizationRequest(actor.FirmId, RequiredRoles: CommercialRoles, InternalOnly: true, RequireFirmWide: true), ct);
+    var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, CommercialReadRequest(actor), ct);
     if (!auth.Succeeded) return CommandResult<FeeAgreementView?>.Fail(auth.ErrorCode!, auth.Message!);
     var agreement = await db.EngagementFeeAgreements.AsNoTracking().SingleOrDefaultAsync(x => x.FirmId == actor.FirmId && x.ProposalId == proposalId, ct);
     if (agreement is null) return CommandResult<FeeAgreementView?>.Ok(null);
