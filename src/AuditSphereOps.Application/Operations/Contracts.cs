@@ -181,6 +181,7 @@ public interface IAuditSphereDbContext : IAsyncDisposable
   DbSet<ClientRelationship> ClientRelationships { get; }
   DbSet<ClientContactRouting> ClientContactRoutings { get; }
   DbSet<CorrespondenceDispatchRecord> CorrespondenceDispatchRecords { get; }
+  DbSet<EngagementCommunicationNote> EngagementCommunicationNotes { get; }
   DbSet<WorkTask> WorkTasks { get; }
   DbSet<WorkflowTaskBinding> WorkflowTaskBindings { get; }
   DbSet<WorkflowTaskActivity> WorkflowTaskActivities { get; }

@@ -58,10 +58,19 @@ public sealed class EngagementActivityApiTests
     }
 
     var path = $"/api/ui/engagements/{seed.EngagementId:D}/activity";
+    var registerPath = $"/api/ui/engagements/{seed.EngagementId:D}/communication-register";
     using var managerFactory = Factory(pg, manager);
     using var managerClient = managerFactory.CreateClient(new() { AllowAutoRedirect = false });
     Assert.Equal(HttpStatusCode.Unauthorized, (await managerClient.GetAsync(path)).StatusCode);
+    Assert.Equal(HttpStatusCode.Unauthorized, (await managerClient.GetAsync(registerPath)).StatusCode);
     await SignIn(managerClient);
+    using var register = await managerClient.GetAsync(registerPath);
+    Assert.Equal(HttpStatusCode.OK, register.StatusCode);
+    Assert.True(register.Headers.CacheControl?.NoStore == true);
+    Assert.Empty((await register.Content.ReadFromJsonAsync<EngagementCommunicationRegisterPage>())!.Entries);
+    Assert.Equal(HttpStatusCode.NotFound, (await managerClient.GetAsync(registerPath + $"/receipts/{Guid.NewGuid():D}")).StatusCode);
+    Assert.Equal(HttpStatusCode.Forbidden, (await managerClient.PostAsJsonAsync(registerPath,
+      new RecordEngagementCommunication(Guid.NewGuid(), "MEETING", DateOnly.FromDateTime(now.UtcDateTime), "Synthetic", "No antiforgery token"))).StatusCode);
 
     var before = await ReadStateAsync(pg, seed.EngagementId);
     using (var defaultResponse = await managerClient.GetAsync(path))
@@ -124,6 +133,7 @@ public sealed class EngagementActivityApiTests
     {
       await SignIn(client);
       Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
+      Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(registerPath)).StatusCode);
     }
 
     using (var post = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(new { value = "unsupported" }) })

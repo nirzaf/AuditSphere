@@ -749,6 +749,7 @@ public sealed class AuthorizationDecisionTests
     public DbSet<ClientRelationship> ClientRelationships => db.ClientRelationships;
     public DbSet<ClientContactRouting> ClientContactRoutings => db.ClientContactRoutings;
     public DbSet<CorrespondenceDispatchRecord> CorrespondenceDispatchRecords => db.CorrespondenceDispatchRecords;
+    public DbSet<EngagementCommunicationNote> EngagementCommunicationNotes => db.EngagementCommunicationNotes;
     public DbSet<AssessmentCommandReceipt> AssessmentCommandReceipts => db.AssessmentCommandReceipts;
     public DbSet<AuditSphereOps.Domain.Practice.ResourcePlanningReceipt> ResourcePlanningReceipts => db.ResourcePlanningReceipts;
     public DbSet<WorkTask> WorkTasks => db.WorkTasks;

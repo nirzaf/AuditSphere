@@ -7,6 +7,7 @@ import { SessionService } from '../../core/session';
 import { guidPattern } from '../../core/contracts';
 import { arr, decode, guid, instant, nat, nullable, obj, oneOf, str } from '../../core/decode';
 import { clientUtcTime } from '../clients/client-contracts';
+import { CommunicationRegister } from './communication-register';
 
 const entryDecoder = obj({
   id: guid,
@@ -55,10 +56,14 @@ export const COMMUNICATION_STATUS_LABELS: Record<string, string> = {
  */
 @Component({
   selector: 'audit-engagement-communications',
-  imports: [RouterLink, MatButtonModule],
+  imports: [RouterLink, MatButtonModule, CommunicationRegister],
   template: `
     <section aria-label="Engagement communications">
       <h2>Communications</h2>
+      <details (toggle)="registerOpened.set(true)">
+        <summary>Communication register</summary>
+        @if (registerOpened()) { <audit-communication-register [engagementId]="engagementId()" /> }
+      </details>
       <p>Outbound mail recorded for this engagement. A status shows what was recorded, not whether the recipient read the message.</p>
       @if (loading()) { <p role="status">Loading communications…</p> }
       @if (error()) { <p role="alert">{{ error() }} <button matButton type="button" (click)="load()">Retry</button></p> }
@@ -108,6 +113,7 @@ export const COMMUNICATION_STATUS_LABELS: Record<string, string> = {
 })
 export class EngagementCommunicationsPanel {
   readonly engagementId = input.required<string>();
+  readonly registerOpened = signal(false);
   readonly data = signal<EngagementCommunications | null>(null);
   readonly loading = signal(false);
   readonly error = signal('');

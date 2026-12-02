@@ -6,9 +6,11 @@ using AuditSphereOps.Domain.Completion;
 using AuditSphereOps.Domain.Documents;
 using AuditSphereOps.Domain.Engagements;
 using AuditSphereOps.Domain.Practice;
+using AuditSphereOps.Domain.Records;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -19,6 +21,73 @@ public sealed class EngagementActivityTimelineTests
   private const string PrivateCapability = "private activity capability hash 09";
   private const string PrivatePath = "/private/activity/staging/path";
   private const string PrivateReviewText = "private activity review text 09";
+
+  [Fact]
+  public async Task CommunicationRegisterRetainsAnExactScopedReceiptAndProtectsFrozenHistory()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    var otherFirm = await PbcSeed.SeedAsync(pg);
+    var manager = PbcSeed.User(f.FirmId, "Staff");
+    var sibling = Guid.NewGuid();
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    var actor = PbcSeed.Actor(manager, "Manager");
+    await using var db = new AuditSphereDbContext(pg.Options);
+    db.Users.Add(manager);
+    db.RoleGrants.Add(PbcSeed.Grant(f.FirmId, manager, "Manager", f.ClientId, f.EngagementId));
+    db.Engagements.Add(new Engagement { Id = sibling, FirmId = f.FirmId, PracticeClientId = f.ClientId, Status = "Active" });
+    await db.SaveChangesAsync();
+
+    var request = new RecordEngagementCommunication(Guid.NewGuid(), "PHONE_CALL", today.AddDays(-1), "Synthetic call",
+      "Discussed the reporting timetable.", "Call log Q4-5", "Check the supplied schedule.", today.AddDays(2), f.Staff.Id);
+    var wrongStaff = await EngagementCommunicationRegister.RecordAsync(db, actor, f.EngagementId,
+      request with { ResponsibleUserId = otherFirm.Staff.Id });
+    Assert.Equal("communication.staff-unavailable", wrongStaff.ErrorCode);
+    Assert.Equal(ErrorCodes.ScopeDenied, (await EngagementCommunicationRegister.RecordAsync(db, actor, sibling, request)).ErrorCode);
+    var saved = await EngagementCommunicationRegister.RecordAsync(db, actor, f.EngagementId, request);
+    Assert.True(saved.Succeeded, saved.Message);
+    var replay = await EngagementCommunicationRegister.RecordAsync(db, actor, f.EngagementId, request);
+    Assert.Equal(saved.Value, replay.Value);
+    var conflict = await EngagementCommunicationRegister.RecordAsync(db, actor, f.EngagementId, request with { Notes = "Different body" });
+    Assert.Equal(ErrorCodes.IdempotencyConflict, conflict.ErrorCode);
+    Assert.Equal(saved.Value, (await EngagementCommunicationRegister.ReceiptAsync(db, actor, f.EngagementId, request.RequestId)).Value);
+    Assert.Equal("communication.receipt-not-found", (await EngagementCommunicationRegister.ReceiptAsync(db,
+      PbcSeed.Actor(f.Admin, "Administrator"), f.EngagementId, request.RequestId)).ErrorCode);
+    var read = await EngagementCommunicationRegister.ReadAsync(db, actor, f.EngagementId, 0);
+    Assert.True(read.Succeeded, read.Message);
+    var item = Assert.Single(read.Value!.Entries);
+    Assert.Equal((request.Subject, request.Notes, request.CorrespondenceReference, request.Commitment, request.FollowUpOn, f.Staff.DisplayName),
+      (item.Subject, item.Notes, item.CorrespondenceReference, item.Commitment, item.FollowUpOn, item.ResponsibleName));
+    Assert.Equal(ErrorCodes.ScopeDenied, (await EngagementCommunicationRegister.ReadAsync(db,
+      PbcSeed.Actor(f.Client, "ClientUser"), f.EngagementId, 0)).ErrorCode);
+    await Assert.ThrowsAsync<PostgresException>(() => db.EngagementCommunicationNotes.Where(n => n.Id == item.Id)
+      .ExecuteUpdateAsync(set => set.SetProperty(n => n.Notes, "Attempted rewrite")));
+
+    var signedAt = DateTimeOffset.UtcNow.AddDays(-61);
+    var reportId = Guid.NewGuid();
+    db.AuditDeliverables.Add(new AuditDeliverable
+    {
+      Id = reportId, FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+      Kind = DeliverableKinds.SummaryReviewMemorandum, Version = 1, TemplateVersion = "synthetic",
+      InputDigest = new string('a', 64), FileName = "fixture.pdf", ContentType = "application/pdf",
+      InputSummaryJson = "{}", Content = [1], ContentSha256 = new string('b', 64), CreatedByUserId = f.Admin.Id, CreatedAt = signedAt
+    });
+    db.EngagementFileFreezes.Add(new EngagementFileFreeze
+    {
+      Id = Guid.NewGuid(), FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+      ReportDeliverableId = reportId, ReportSignedAt = signedAt, DueAt = signedAt.AddDays(60),
+      State = FileFreezeStates.Frozen, FrozenAt = signedAt.AddDays(60), UpdatedAt = signedAt.AddDays(60)
+    });
+    await db.SaveChangesAsync();
+    var frozen = await EngagementCommunicationRegister.ReadAsync(db, actor, f.EngagementId, 0);
+    Assert.False(frozen.Value!.CanRecord);
+    Assert.Equal(item.Id, Assert.Single(frozen.Value.Entries).Id);
+    Assert.Equal(ErrorCodes.ProtectedState, (await EngagementCommunicationRegister.RecordAsync(db, actor, f.EngagementId,
+      request with { RequestId = Guid.NewGuid() })).ErrorCode);
+    Assert.Equal(item.Id, await db.EngagementCommunicationNotes.Select(n => n.Id).SingleAsync());
+    Assert.Empty(db.PbcCommunications);
+    Assert.Empty(db.DurableOperations);
+  }
 
   [Fact]
   public async Task SevenSourcesUseStableRankAndIdPagingSnapshotAndReadOnlyProjection()

@@ -8,6 +8,68 @@ namespace AuditSphereOps.E2E.Tests;
 public sealed class AngularEngagementProfileJourneyTests
 {
   [Fact]
+  public async Task CommunicationRegisterRecoversTheSavedNoteAfterLosingTheResponse()
+  {
+    await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-COMMUNICATION-REGISTER");
+    var f = host.Fixture;
+    Guid[] existingCommunications;
+    Guid[] existingOperations;
+    await using (var baseline = host.CreateDbContext())
+    {
+      existingCommunications = await baseline.PbcCommunications.OrderBy(item => item.Id).Select(item => item.Id).ToArrayAsync();
+      existingOperations = await baseline.DurableOperations.OrderBy(item => item.Id).Select(item => item.Id).ToArrayAsync();
+    }
+    var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string, string>
+      { ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true" });
+    using var playwright = await Playwright.CreateAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 320, Height = 844 } });
+    var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
+    var workspace = $"/app/engagements/{f.EngagementId:D}";
+    var registerPath = $"/api/ui/engagements/{f.EngagementId:D}/communication-register";
+    await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(workspace));
+    await page.GetByText("Communications", new() { Exact = true }).ScrollIntoViewIfNeededAsync();
+    await page.GetByText("Communication register", new() { Exact = true }).PressAsync("Enter");
+    var register = page.GetByRole(AriaRole.Region, new() { Name = "Internal communication register", Exact = true });
+    await register.GetByLabel("Communication type").SelectOptionAsync("PHONE_CALL");
+    await register.GetByLabel("Subject").FillAsync("Synthetic follow-up call");
+    await register.GetByLabel("Notes", new() { Exact = true }).FillAsync("Discussed the new schedule.");
+    await register.GetByLabel("Correspondence reference").FillAsync("Synthetic call log 012");
+    await register.GetByLabel("Commitment").FillAsync("Check the supplied schedule.");
+    await register.GetByLabel("Follow-up due date").FillAsync(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3).ToString("yyyy-MM-dd"));
+    await register.GetByLabel("Responsible staff member").SelectOptionAsync(f.Staff.Id.ToString("D"));
+
+    var sent = 0;
+    var status = 0;
+    await page.RouteAsync("**/communication-register", async route =>
+    {
+      if (route.Request.Method != "POST") { await route.ContinueAsync(); return; }
+      sent++;
+      var posted = await route.FetchAsync();
+      status = posted.Status;
+      await route.AbortAsync();
+    });
+    await register.GetByRole(AriaRole.Button, new() { Name = "Record communication", Exact = true }).ClickAsync();
+    await Assertions.Expect(register).ToContainTextAsync("The note outcome is unconfirmed.");
+    Assert.Equal(200, status);
+    var recovered = await page.RunAndWaitForResponseAsync(() => register.GetByRole(AriaRole.Button,
+      new() { Name = "Check saved receipt", Exact = true }).ClickAsync(), response =>
+      response.Request.Method == "GET" && new Uri(response.Url).AbsolutePath.StartsWith(registerPath + "/receipts/", StringComparison.Ordinal));
+    Assert.Equal(200, recovered.Status);
+    await Assertions.Expect(register.GetByRole(AriaRole.Heading, new() { Name = "Synthetic follow-up call", Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(register).ToContainTextAsync("Check the supplied schedule.");
+    await Assertions.Expect(register).ToContainTextAsync(f.Staff.DisplayName);
+    Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"));
+    Assert.Equal(1, sent);
+    await using var db = host.CreateDbContext();
+    var note = await db.EngagementCommunicationNotes.SingleAsync();
+    Assert.Equal((f.EngagementId, f.Staff.Id, "PHONE_CALL"), (note.EngagementId, note.ResponsibleUserId!.Value, note.Kind));
+    Assert.Equal(existingCommunications, await db.PbcCommunications.OrderBy(item => item.Id).Select(item => item.Id).ToArrayAsync());
+    Assert.Equal(existingOperations, await db.DurableOperations.OrderBy(item => item.Id).Select(item => item.Id).ToArrayAsync());
+    Assert.Empty(errors);
+  }
+
+  [Fact]
   [Trait("CaseId","ANGULAR-ENGAGEMENT-PREPARATION-AUTHORITY")]
   public async Task PreparationLinksFollowTheExactRoleScopeAndDirectRoutesStayProtected()
   {

@@ -213,6 +213,29 @@ public sealed partial class AuditSphereDbContext
     });
     b.Entity<CorrespondenceDispatchRecord>().HasIndex(x => new { x.FirmId, x.PracticeClientId, x.DispatchedAt });
     b.Entity<CorrespondenceDispatchRecord>().HasIndex(x => new { x.FirmId, x.EngagementId });
+
+    var communication = b.Entity<EngagementCommunicationNote>();
+    communication.ToTable("engagement_communication_notes", table => table.HasCheckConstraint("ck_eng_communication_note_fields",
+      "kind IN ('MEETING','PHONE_CALL','CORRESPONDENCE') AND length(btrim(subject)) > 0 AND length(btrim(notes)) > 0 AND " +
+      "request_digest ~ '^[a-f0-9]{64}$' AND (kind <> 'CORRESPONDENCE' OR length(btrim(coalesce(correspondence_reference,''))) > 0) AND " +
+      "((follow_up_on IS NULL AND responsible_user_id IS NULL) OR " +
+      " (follow_up_on IS NOT NULL AND follow_up_on >= occurred_on AND responsible_user_id IS NOT NULL AND length(btrim(coalesce(commitment,''))) > 0))"));
+    communication.Property(n => n.Kind).HasMaxLength(30);
+    communication.Property(n => n.RequestDigest).HasMaxLength(64);
+    communication.Property(n => n.Subject).HasMaxLength(200);
+    communication.Property(n => n.Notes).HasMaxLength(6000);
+    communication.Property(n => n.CorrespondenceReference).HasMaxLength(250);
+    communication.Property(n => n.Commitment).HasMaxLength(2000);
+    ScopeToEngagement(communication, nameof(EngagementCommunicationNote.FirmId), nameof(EngagementCommunicationNote.ClientId),
+      nameof(EngagementCommunicationNote.EngagementId));
+    communication.HasOne<AppUser>().WithMany().HasForeignKey(n => new { n.FirmId, UserId = n.AuthorUserId })
+      .HasPrincipalKey(u => new { u.FirmId, u.Id }).OnDelete(DeleteBehavior.Restrict);
+    communication.HasOne<AppUser>().WithMany().HasForeignKey(n => new { n.FirmId, UserId = n.ResponsibleUserId })
+      .HasPrincipalKey(u => new { u.FirmId, u.Id }).OnDelete(DeleteBehavior.Restrict);
+    communication.HasIndex(n => new { n.FirmId, n.EngagementId, n.AuthorUserId, n.RequestId }).IsUnique()
+      .HasDatabaseName("ux_eng_communication_note_request");
+    communication.HasIndex(n => new { n.FirmId, n.EngagementId, n.OccurredOn, n.RecordedAtUtc, n.Id })
+      .HasDatabaseName("ix_eng_communication_note_timeline");
     b.Entity<WorkTask>().Property(x => x.FsliCode).HasMaxLength(100);
     b.Entity<WorkTask>().ToTable("work_tasks", t =>
     {

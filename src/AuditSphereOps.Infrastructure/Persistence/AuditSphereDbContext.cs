@@ -152,6 +152,7 @@ public sealed partial class AuditSphereDbContext(DbContextOptions<AuditSphereDbC
   public DbSet<ClientRelationship> ClientRelationships => Set<ClientRelationship>();
   public DbSet<ClientContactRouting> ClientContactRoutings => Set<ClientContactRouting>();
   public DbSet<CorrespondenceDispatchRecord> CorrespondenceDispatchRecords => Set<CorrespondenceDispatchRecord>();
+  public DbSet<EngagementCommunicationNote> EngagementCommunicationNotes => Set<EngagementCommunicationNote>();
 
   public DbSet<WorkTask> WorkTasks => Set<WorkTask>();
   public DbSet<WorkflowTaskBinding> WorkflowTaskBindings => Set<WorkflowTaskBinding>();

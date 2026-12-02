@@ -25,6 +25,7 @@ export const PENDING_OUTCOME_ROUTES: Record<string, PendingRoute> = {
   'engagement-budget-request': { label: 'Engagement budget preparation', template: '/app/engagements/{0}' },
   'engagement-budget-approval-request': { label: 'Engagement budget approval', template: '/app/engagements/{0}' },
   'engagement-staffing-request': { label: 'Engagement staffing change', template: '/app/engagements/{0}' },
+  'engagement-communication-request': { label: 'Engagement communication note', template: '/app/engagements/{0}' },
   'journal-create-request': { label: 'Adjustment journal preparation', template: '/app/accounting/sources/{0}/journal-draft' },
   'journal-request': { label: 'Adjustment journal submission', template: '/app/accounting/journals/{0}' },
   'evidence-request': { label: 'Accounting evidence action', template: '/app/accounting/evidence/{0}/{1}/actions' },

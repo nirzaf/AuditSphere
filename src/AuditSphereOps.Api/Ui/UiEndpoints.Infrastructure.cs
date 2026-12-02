@@ -148,6 +148,7 @@ public static partial class UiEndpoints
     "engagement.period-overlap" or "scope.changed" => 409,
     ErrorCodes.GenerationStale or ErrorCodes.Accounting.GroupPerimeterStale or ErrorCodes.StaleRevision or ErrorCodes.IdempotencyConflict or ErrorCodes.TechnicalLibrary.DuplicateCode => 409,
     "session.unavailable" => 401,
+    "communication.receipt-not-found" => 404,
     _ => 400
   };
 

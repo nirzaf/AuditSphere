@@ -162,7 +162,7 @@ public static partial class EngagementCommunicationTimelineQuery
     _ => EngagementCommunicationStatuses.Unknown,
   };
 
-  private static Task<CommandResult> AuthorizeAsync(
+  internal static Task<CommandResult> AuthorizeAsync(
     IAuditSphereDbContext db, ActorContext actor, Guid clientId, Guid engagementId, CancellationToken ct) =>
     AuthorizationDecision.AuthorizeAsync(db, actor,
       new AuthorizationRequest(actor.FirmId, ClientId: clientId, EngagementId: engagementId, RequiredRoles: Roles, InternalOnly: true), ct);

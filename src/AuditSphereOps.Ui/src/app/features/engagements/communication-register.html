@@ -1,0 +1,77 @@
+<section aria-labelledby="register-heading">
+  <h3 id="register-heading">Internal communication register</h3>
+  <p>Record a meeting, telephone conversation or correspondence reference and any agreed follow-up.</p>
+  <audit-state [loading]="view.loading()" [error]="view.error()" label="communication register" />
+  @if (view.error()) { <button matButton type="button" (click)="view.reload()">Retry register</button> }
+  @if (view.data(); as register) {
+    <audit-command-message [message]="message()" [failed]="failed()" />
+    @if (recoveryBlocked()) {
+      <p role="alert">The previous request reference could not be read. Check the register and contact a firm administrator if a request remains unresolved.</p>
+    }
+    @if (pending()) {
+      <div aria-label="Communication recovery">
+        <p role="status">This tab has an unconfirmed request. Check its receipt or retry with the original fields.</p>
+        <button matButton type="button" [disabled]="busy()" (click)="recover()">Check saved receipt</button>
+      </div>
+    }
+    @if (register.canRecord && !recoveryBlocked()) {
+      <form (ngSubmit)="save()" #noteForm="ngForm" aria-label="Record communication">
+        <fieldset class="register-fields" [disabled]="busy()">
+          <legend>Communication details</legend>
+          <label>Communication type
+            <select name="kind" [(ngModel)]="draft.kind">
+              <option value="MEETING">Meeting</option><option value="PHONE_CALL">Telephone conversation</option>
+              <option value="CORRESPONDENCE">Correspondence</option>
+            </select>
+          </label>
+          <label>Date of communication <input type="date" name="occurredOn" [(ngModel)]="draft.occurredOn" required /></label>
+          <label class="wide">Subject <input name="subject" [(ngModel)]="draft.subject" maxlength="200" required /></label>
+          <label class="wide">Notes <textarea name="notes" [(ngModel)]="draft.notes" rows="4" maxlength="6000" required></textarea></label>
+          <label class="wide">Correspondence reference
+            <input name="reference" [(ngModel)]="draft.correspondenceReference" maxlength="250" [required]="draft.kind === 'CORRESPONDENCE'" />
+          </label>
+          <label class="wide">Commitment
+            <textarea name="commitment" [(ngModel)]="draft.commitment" rows="2" maxlength="2000" [required]="!!draft.followUpOn"></textarea>
+          </label>
+          <label>Follow-up due date <input type="date" name="followUpOn" [(ngModel)]="draft.followUpOn" [required]="!!draft.responsibleUserId" /></label>
+          <label>Responsible staff member
+            <select name="responsibleUserId" [(ngModel)]="draft.responsibleUserId" [required]="!!draft.followUpOn">
+              <option value="">Choose staff</option>
+              @for (staff of register.eligibleStaff; track staff.userId) { <option [value]="staff.userId">{{ staff.name }}</option> }
+            </select>
+          </label>
+          <p class="wide">A follow-up needs a commitment, a date and a responsible staff member.</p>
+          <div class="wide">
+            <button matButton="filled" type="submit" [disabled]="busy() || noteForm.invalid">
+              {{ pending() ? 'Retry the same note' : 'Record communication' }}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    } @else if (!register.canRecord) {
+      <p>The frozen engagement register remains available for reference.</p>
+    }
+    @for (entry of register.entries; track entry.id) {
+      <article>
+        <h4>{{ entry.subject }}</h4>
+        <p>{{ labels[entry.kind] }} · <time [attr.datetime]="entry.occurredOn">{{ entry.occurredOn }}</time></p>
+        <p class="register-notes">{{ entry.notes }}</p>
+        @if (entry.correspondenceReference) { <p>Correspondence reference · {{ entry.correspondenceReference }}</p> }
+        @if (entry.commitment) { <p class="register-notes">Commitment · {{ entry.commitment }}</p> }
+        @if (entry.followUpOn) {
+          <p>Follow-up due <time [attr.datetime]="entry.followUpOn">{{ entry.followUpOn }}</time> · {{ entry.responsibleName ?? 'Recorded staff unavailable' }}</p>
+        }
+        <small>Recorded <time [attr.datetime]="entry.recordedAtUtc">{{ entry.recordedAtUtc | utcTime }}</time>
+          @if (entry.recordedByName) { by {{ entry.recordedByName }} }
+        </small>
+      </article>
+    } @empty {
+      <p>No communication notes on this page.</p>
+    }
+    <nav aria-label="Communication register pages">
+      <button matButton type="button" [disabled]="page() === 0 || view.loading()" (click)="page.set(page() - 1)">Previous notes</button>
+      <span>Page {{ page() + 1 }}</span>
+      <button matButton type="button" [disabled]="!register.hasMore || page() >= 1000 || view.loading()" (click)="page.set(page() + 1)">Next notes</button>
+    </nav>
+  }
+</section>

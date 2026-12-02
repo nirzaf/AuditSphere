@@ -374,6 +374,17 @@ public static partial class UiEndpoints
         return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
       return Results.Ok(result.Value);
     }).Produces<EngagementCommunicationTimeline>(StatusCodes.Status200OK, "application/json");
+    var communicationRegister = group.MapGroup("/engagements/{id:guid}/communication-register");
+    communicationRegister.MapGet("", (Guid id, int? page, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) => EngagementCommunicationRegister.ReadAsync(db, actor, id, page ?? 0, ct)))
+      .WithT046Response<EngagementCommunicationRegisterPage>();
+    communicationRegister.MapPost("", (Guid id, RecordEngagementCommunication input, HttpContext http) =>
+      CommandAsync(http, (db, actor, ct) => EngagementCommunicationRegister.RecordAsync(db, actor, id, input, ct)))
+      .WithDescription("Appends an internal communication note and any follow-up details without contacting external recipients.")
+      .WithT046Response<UiValueResponse<EngagementCommunicationNoteReceipt>>(includeConflict: true);
+    communicationRegister.MapGet("/receipts/{requestId:guid}", (Guid id, Guid requestId, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) => EngagementCommunicationRegister.ReceiptAsync(db, actor, id, requestId, ct)))
+      .WithT046Response<EngagementCommunicationNoteReceipt>(includeNotFound: true);
     group.MapGet("/engagements/{id:guid}/activity",
       (Guid id, DateOnly? from, DateOnly? to, DateTimeOffset? snapshotAtUtc, DateTimeOffset? afterAtUtc,
         int? afterSource, Guid? afterId, int? pageSize, HttpContext http) =>

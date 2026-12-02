@@ -100,4 +100,28 @@ describe('engagement communications panel', () => {
 
     fixture.destroy();
   });
+
+  it('opens the register on demand and clears the entries when the staff session changes', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(EngagementCommunicationsPanel);
+    fixture.componentRef.setInput('engagementId', engagementId);
+    fixture.detectChanges(); TestBed.tick();
+    http.expectOne(`/api/ui/engagements/${engagementId}/communications`).flush({ engagementId, totalCount: 0, entries: [] });
+    const url = `/api/ui/engagements/${engagementId}/communication-register?page=0`;
+    http.expectNone(url);
+    fixture.componentInstance.registerOpened.set(true);
+    fixture.detectChanges(); TestBed.tick();
+    http.expectOne(url).flush({ engagementId, page: 0, hasMore: false, canRecord: true, eligibleStaff: [], entries: [{
+      id: entry().id, kind: 'MEETING', occurredOn: '2026-10-12', subject: 'Internal meeting result', notes: 'Synthetic discussion',
+      correspondenceReference: null, commitment: null, followUpOn: null, responsibleName: null, recordedByName: null,
+      recordedAtUtc: entry().recordedAtUtc,
+    }] });
+    fixture.detectChanges(); TestBed.tick(); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Internal meeting result');
+    TestBed.inject(SessionService).current.set(null);
+    TestBed.tick(); fixture.detectChanges();
+    expect(root.textContent).not.toContain('Internal meeting result');
+    fixture.destroy();
+  });
 });
