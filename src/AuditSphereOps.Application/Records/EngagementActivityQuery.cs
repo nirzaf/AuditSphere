@@ -67,8 +67,20 @@ public static class EngagementActivityQuery
       .Select(x => (x.CreatedAt, ActivityKinds.Comment, x.AuthorUserId, x.FromClient ? "Client comment on a shared deliverable" : "Auditor comment on a shared deliverable", x.Id)));
     events.AddRange((await db.ClientDeliverableReviews.AsNoTracking().Where(x => x.FirmId == f && x.EngagementId == engagementId && x.AcknowledgedAt != null).ToListAsync(ct))
       .Select(x => (x.AcknowledgedAt!.Value, ActivityKinds.SignOff, x.AcknowledgedByUserId!.Value, "Client acknowledged a shared deliverable", x.Id)));
-    var freeze = await db.EngagementFileFreezes.AsNoTracking().SingleOrDefaultAsync(x => x.FirmId == f && x.EngagementId == engagementId, ct);
-    if (freeze?.FrozenAt is { } frozenAt) events.Add((frozenAt, ActivityKinds.Freeze, Guid.Empty, "File frozen 60 days after the signed report", freeze.Id));
+    var freeze = await db.EngagementFileFreezes.AsNoTracking()
+      .Where(x => x.FirmId == f && x.ClientId == engagement.PracticeClientId && x.EngagementId == engagementId && x.FrozenAt != null)
+      .Select(x => new
+      {
+        x.Id,
+        x.FrozenAt,
+        PartnerId = db.FileFreezeEarlyLocks
+          .Where(r => r.FirmId == x.FirmId && r.ClientId == x.ClientId && r.EngagementId == x.EngagementId && r.FreezeId == x.Id
+            && r.ReportDeliverableId == x.ReportDeliverableId && r.FreezeRevision == x.Revision && r.LockedAt == x.FrozenAt)
+          .Select(r => (Guid?)r.LockedByUserId).FirstOrDefault()
+      }).SingleOrDefaultAsync(ct);
+    if (freeze?.FrozenAt is { } frozenAt)
+      events.Add((frozenAt, ActivityKinds.Freeze, freeze.PartnerId ?? Guid.Empty,
+        freeze.PartnerId is null ? "Audit file frozen" : "Audit file locked early by the Engagement Partner", freeze.Id));
     events.AddRange((await db.FileFreezeAmendments.AsNoTracking().Where(x => x.FirmId == f && x.EngagementId == engagementId && x.OpenedAt != null).ToListAsync(ct))
       .Select(x => (x.OpenedAt!.Value, ActivityKinds.Freeze, x.ApprovedByUserId!.Value, $"Amendment opened: {x.Reason}", x.Id)));
     events.AddRange((await db.FrozenAccessAttempts.AsNoTracking().Where(x => x.FirmId == f && x.EngagementId == engagementId).ToListAsync(ct))

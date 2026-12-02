@@ -360,13 +360,20 @@ describe('Early compliance lock panel (STE 4.4.3)', () => {
 
   it('shows the digest-bound confirmation to a Partner when readiness has no blockers', () => {
     const http = setup();
-    const f = load(http, scheduled);
+    const reportSignedAt = '2026-10-02T00:20:00.123456+03:00';
+    const dueAt = '2026-12-01T00:20:00.123456+03:00';
+    const f = load(http, { ...scheduled, freeze: { ...scheduled.freeze, reportSignedAt, dueAt } });
     http.expectOne(readinessUrl).flush(readyRecord);
     f.detectChanges();
     const host = f.nativeElement as HTMLElement;
+    const records = host.querySelector('[aria-labelledby="records-heading"]');
+    const earlyLock = host.querySelector('[aria-labelledby="early-lock-heading"]');
     expect(host.textContent).toContain('Early compliance lock (STE 4.4.3)');
     expect(host.querySelector('input[name="lockConfirm"]')).not.toBeNull();
     expect(host.textContent).toContain(hash64);
+    expect(records?.querySelector(`time[datetime="${reportSignedAt}"]`)?.textContent).toBe('01 Oct 2026, 21:20 UTC');
+    expect(records?.querySelector(`time[datetime="${dueAt}"]`)?.textContent).toBe('30 Nov 2026, 21:20 UTC');
+    expect(earlyLock?.querySelector(`time[datetime="${dueAt}"]`)?.textContent).toBe('30 Nov 2026, 21:20 UTC');
   });
 
   it('lists readiness blockers and withholds the confirmation until they are cleared', () => {
@@ -534,7 +541,8 @@ describe('Early compliance lock panel (STE 4.4.3)', () => {
     });
     f.detectChanges();
     const host = f.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Frozen at 2026-10-08 10:00 UTC.');
+    const frozenAt = host.querySelector('[aria-labelledby="records-heading"] time[datetime="2026-10-08T10:00:00Z"]');
+    expect(frozenAt?.textContent).toBe('08 Oct 2026, 10:00 UTC');
     expect(host.textContent).not.toContain('Early compliance lock (STE 4.4.3)');
     expect(page.early.confirmed).toBe(false);
   });

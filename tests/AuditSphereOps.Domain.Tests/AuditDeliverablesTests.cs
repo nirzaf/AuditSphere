@@ -2042,6 +2042,9 @@ public sealed partial class AuditDeliverablesTests
       var trail = (await EngagementActivityQuery.GetAsync(db, manager, w.EngagementId)).Value!;
       foreach (var kind in new[] { ActivityKinds.Edit, ActivityKinds.SignOff, ActivityKinds.Freeze, ActivityKinds.Denied })
         Assert.Contains(trail, x => x.Kind == kind);
+      var scheduledFreeze = Assert.Single(trail, x => x.Kind == ActivityKinds.Freeze && x.EntityId == view.FreezeId);
+      Assert.Equal((view.FrozenAt!.Value, "System (scheduled)", "Audit file frozen"),
+        (scheduledFreeze.At, scheduledFreeze.Actor, scheduledFreeze.Description));
       Assert.Contains(trail, x => x.Kind == ActivityKinds.SignOff && x.Description.Contains("signed") && x.Actor == "partner");
       Assert.Contains(trail, x => x.Kind == ActivityKinds.Denied && x.Actor == "manager");
       Assert.Equal(ErrorCodes.ScopeDenied, (await EngagementActivityQuery.GetAsync(db, w.A("associate", "Staff"), w.EngagementId)).ErrorCode);

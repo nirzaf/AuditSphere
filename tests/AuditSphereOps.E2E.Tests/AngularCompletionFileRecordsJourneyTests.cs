@@ -157,6 +157,18 @@ public sealed class AngularCompletionFileRecordsJourneyTests
     await Assertions.Expect(page.GetByText(
       "The audit file is locked early and is read-only in AuditSphere. Provider protection is recorded separately.",
       new() { Exact = true })).ToBeVisibleAsync();
+    var archiveEvent = page.GetByRole(AriaRole.Table, new() { Name = "Activity trail", Exact = true })
+      .GetByRole(AriaRole.Row).Filter(new() { HasText = "Audit file locked early by the Engagement Partner" });
+    await Assertions.Expect(archiveEvent).ToContainTextAsync(partner.DisplayName);
+    foreach (var width in new[] { 720, 320 })
+    {
+      await page.SetViewportSizeAsync(width, 844);
+      await Assertions.Expect(page.Locator("aside#workspace-navigation")).ToHaveCountAsync(width > 700 ? 1 : 0);
+      Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+        $"The completion evidence must fit the page at {width} CSS pixels.");
+    }
+    await page.SetViewportSizeAsync(1440, 900);
+    await OwnedBrowserFixtureHandoff.WaitAsync(origin, completionRoute, "completion-freeze");
 
     await using (var db = host.CreateDbContext())
     {

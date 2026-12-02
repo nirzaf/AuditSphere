@@ -253,7 +253,7 @@ const REPORTS: [string, string][] = [['AUDIT_FINDINGS_REPORT', 'Audit Findings R
             <dt>External checkpoint</dt><dd><audit-status [value]="r.checkpointState" /> {{ r.checkpointId ?? 'No checkpoint recorded' }}@if (r.checkpointVerifiedAt) { · checked {{ r.checkpointVerifiedAt.slice(0, 16).replace('T', ' ') }} UTC }</dd>
             <dt>Checkpoint bound to candidate</dt><dd>{{ r.checkpointMatchesCandidate ? 'Yes' : 'No' }} · read-back matches manifest: {{ r.checkpointReadBackMatchesManifest ? 'Yes' : 'No' }}</dd>
             <dt>Release issue</dt><dd><audit-status [value]="r.issueState" />@if (r.releaseId) { {{ r.releaseId }} · {{ r.releasedAt?.slice(0, 16)?.replace('T', ' ') }} UTC }</dd>
-            <dt>Delivery disposition</dt><dd><audit-status [value]="r.deliveryDisposition" /></dd>
+            <dt>Delivery disposition</dt><dd>{{ r.deliveryDisposition | codeLabel }}</dd>
             @if (r.releaseManifestDigest) { <dt>Issued manifest SHA-256</dt><dd><code>{{ r.releaseManifestDigest }}</code></dd> }
             @if (r.releaseCheckpointId) { <dt>Issued checkpoint identity</dt><dd>{{ r.releaseCheckpointId }}</dd> }
           </dl>
@@ -440,7 +440,9 @@ const REPORTS: [string, string][] = [['AUDIT_FINDINGS_REPORT', 'Audit Findings R
       <section class="panel" aria-labelledby="records-heading">
         <h2 id="records-heading">File freeze and activity trail</h2>
         @if (w.freeze; as fz) {
-          <p><audit-status [value]="fz.state" /> Report signed {{ fz.reportSignedAt.slice(0, 10) }}; freeze due {{ fz.dueAt.slice(0, 10) }}{{ fz.state === 'SCHEDULED' ? ' (' + fz.daysRemaining + ' day(s) remaining)' : '' }}.@if (fz.frozenAt) { Frozen at {{ fz.frozenAt.slice(0, 16).replace('T', ' ') }} UTC. }</p>
+          <p><audit-status [value]="fz.state" /> Report signed <time [attr.datetime]="fz.reportSignedAt">{{ fz.reportSignedAt | utcTime }}</time>.
+            Scheduled freeze <time [attr.datetime]="fz.dueAt">{{ fz.dueAt | utcTime }}</time>{{ fz.state === 'SCHEDULED' ? ' (' + fz.daysRemaining + ' day(s) remaining)' : '' }}.
+            @if (fz.frozenAt) { Local freeze recorded at <time [attr.datetime]="fz.frozenAt">{{ fz.frozenAt | utcTime }}</time>. }</p>
           <p><small>SharePoint read-only: <strong>{{ fz.externalReadOnly }}</strong>. {{ fz.externalReadOnly === 'BLOCKED_EXTERNAL' ? 'AuditSphere refuses changes to the frozen file; the SharePoint folder is not confirmed read-only until an authorized tenant change is observed.' : '' }}</small></p>
           @if (fz.state === 'FROZEN') {
             <p><small>The original archive is terminal and remains read-only. Supplementary record requests and approvals are retained separately; they do not authorize edits to archived content.</small></p>
@@ -505,7 +507,7 @@ const REPORTS: [string, string][] = [['AUDIT_FINDINGS_REPORT', 'Audit Findings R
         @if (fz.state === 'SCHEDULED' && readiness.error() !== partnerOnlyMessage) {
           <section class="panel" aria-labelledby="early-lock-heading">
             <h2 id="early-lock-heading">Early compliance lock (STE 4.4.3)</h2>
-            <p>The file locks automatically on {{ fz.dueAt.slice(0, 10) }}, with {{ fz.daysRemaining }} day(s) remaining. A Partner may lock it earlier once the final release and archive readiness are reviewed.</p>
+            <p>Scheduled freeze <time [attr.datetime]="fz.dueAt">{{ fz.dueAt | utcTime }}</time>, with {{ fz.daysRemaining }} day(s) remaining. A Partner may lock it earlier once the final release and archive readiness are reviewed.</p>
             <p>Provider protection status: <strong>{{ fz.externalReadOnly }}</strong>. The AuditSphere lock does not by itself make the provider copy read-only.</p>
             @if (readiness.data(); as r) {
               <p>Archive readiness at countdown revision {{ r.revision }}: <audit-status [value]="r.state" /></p>
