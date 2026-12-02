@@ -31,7 +31,7 @@ public static partial class ConsolidationService
       return InvalidDeliverable<GroupDeliverableResult>("A scope, run, current group revision, SHA-256 and canonical request identity are required.");
 
     await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
-    var scopeLockResult = await LockGroupDeliverableScopeAsync(db, actor, request.ScopeVersionId, PreparerRoles, ct);
+    var scopeLockResult = await LockAuthorizedGroupScopeAsync(db, actor, request.ScopeVersionId, PreparerRoles, ct);
     if (!scopeLockResult.Succeeded)
       return CommandResult<GroupDeliverableResult>.Fail(scopeLockResult.ErrorCode!, scopeLockResult.Message!);
     var locked = scopeLockResult.Value!;
@@ -172,7 +172,7 @@ public static partial class ConsolidationService
       return InvalidDeliverable<GroupDeliverableResult>("A scope, deliverable, current revisions, SHA-256, release reference and canonical request identity are required.");
 
     await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
-    var scopeLockResult = await LockGroupDeliverableScopeAsync(db, actor, request.ScopeVersionId,
+    var scopeLockResult = await LockAuthorizedGroupScopeAsync(db, actor, request.ScopeVersionId,
       ["Partner", "Administrator"], ct);
     if (!scopeLockResult.Succeeded)
       return CommandResult<GroupDeliverableResult>.Fail(scopeLockResult.ErrorCode!, scopeLockResult.Message!);
@@ -254,7 +254,7 @@ public static partial class ConsolidationService
       return InvalidDeliverable<GroupDeliverableResult>("A scope, deliverable, current revision, SHA-256, archive reason and canonical request identity are required.");
 
     await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
-    var scopeLockResult = await LockGroupDeliverableScopeAsync(db, actor, request.ScopeVersionId,
+    var scopeLockResult = await LockAuthorizedGroupScopeAsync(db, actor, request.ScopeVersionId,
       ["Partner", "Administrator", "RecordsCustodian"], ct);
     if (!scopeLockResult.Succeeded)
       return CommandResult<GroupDeliverableResult>.Fail(scopeLockResult.ErrorCode!, scopeLockResult.Message!);
@@ -399,39 +399,6 @@ public static partial class ConsolidationService
     return CreateGroupDeliverableExport(issued.Value!, scopeVersionId);
   }
 
-  private static async Task<CommandResult<LockedGroupDeliverableScope>> LockGroupDeliverableScopeAsync(
-    IClientAccountingDbContext db, ActorContext actor, Guid scopeVersionId,
-    IReadOnlyList<string> roles, CancellationToken ct)
-  {
-    var groupId = await db.ConsolidationScopeVersions.AsNoTracking()
-      .Where(x => x.FirmId == actor.FirmId && x.Id == scopeVersionId)
-      .Select(x => (Guid?)x.GroupId).SingleOrDefaultAsync(ct);
-    if (groupId is null)
-      return CommandResult<LockedGroupDeliverableScope>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
-
-    var auth = await GroupAuthAsync(db, actor, groupId.Value, roles, ct);
-    if (!auth.Succeeded)
-      return CommandResult<LockedGroupDeliverableScope>.Fail(auth.ErrorCode!, auth.Message!);
-    if (!await LockGroupAuthorityFenceAsync(db, actor.FirmId, ct))
-      return CommandResult<LockedGroupDeliverableScope>.Fail(ErrorCodes.ScopeDenied,
-        "The firm safety state is unavailable.");
-
-    var group = await db.ClientGroups.FromSqlInterpolated($"""
-      SELECT * FROM client_groups WHERE id = {groupId.Value} AND firm_id = {actor.FirmId} FOR UPDATE
-      """).AsNoTracking().SingleOrDefaultAsync(ct);
-    var scope = await db.ConsolidationScopeVersions.FromSqlInterpolated($"""
-      SELECT * FROM consolidation_scope_versions
-      WHERE id = {scopeVersionId} AND firm_id = {actor.FirmId} AND group_id = {groupId.Value} FOR UPDATE
-      """).AsNoTracking().SingleOrDefaultAsync(ct);
-    if (group is null || scope is null)
-      return CommandResult<LockedGroupDeliverableScope>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
-
-    auth = await GroupAuthAsync(db, actor, group.Id, roles, ct);
-    if (!auth.Succeeded)
-      return CommandResult<LockedGroupDeliverableScope>.Fail(auth.ErrorCode!, auth.Message!);
-    return CommandResult<LockedGroupDeliverableScope>.Ok(new LockedGroupDeliverableScope(group, scope));
-  }
-
   private static Task<GroupDeliverable?> LockGroupDeliverableAsync(
     IClientAccountingDbContext db, Guid firmId, ConsolidationScopeVersion scope, Guid deliverableId, CancellationToken ct) =>
     db.GroupDeliverables.FromSqlInterpolated($"""
@@ -493,8 +460,6 @@ public static partial class ConsolidationService
       $"group-deliverable-{scopeVersionId:N}-{prefix}.json", bytes, contentSha,
       deliverable.DeliverableSha256, deliverable.Status));
   }
-
-  private sealed record LockedGroupDeliverableScope(ClientGroup Group, ConsolidationScopeVersion Scope);
 
   private static GroupDeliverableResult MapDeliverable(
     GroupDeliverable d, string? status = null, bool clearIssue = false, bool clearArchive = false, long? revision = null) => new(

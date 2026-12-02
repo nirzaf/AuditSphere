@@ -1,3 +1,4 @@
+using System.Data;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Domain.Accounting;
@@ -70,29 +71,52 @@ public static partial class ConsolidationService
     IClientAccountingDbContext db, ActorContext actor, Guid runId,
     CancellationToken ct = default)
   {
-    var run = await db.ConsolidationRuns.SingleOrDefaultAsync(x => x.Id == runId && x.FirmId == actor.FirmId, ct);
+    var scopeId = await db.ConsolidationRuns.AsNoTracking()
+      .Where(x => x.Id == runId && x.FirmId == actor.FirmId).Select(x => (Guid?)x.ScopeVersionId).SingleOrDefaultAsync(ct);
+    if (scopeId is null)
+      return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+
+    await using var tx = db.Database.CurrentTransaction is null
+      ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct) : null;
+    var scopeLock = await LockAuthorizedGroupScopeAsync(db, actor, scopeId.Value, ReviewerRoles, ct);
+    if (!scopeLock.Succeeded)
+      return CommandResult.Fail(scopeLock.ErrorCode!, scopeLock.Message!);
+    var scope = scopeLock.Value!.Scope;
+    var run = await db.ConsolidationRuns.FromSqlInterpolated($"""
+      SELECT * FROM consolidation_runs
+      WHERE id = {runId} AND firm_id = {actor.FirmId} AND group_id = {scope.GroupId}
+        AND scope_version_id = {scope.Id} FOR UPDATE
+      """).AsNoTracking().SingleOrDefaultAsync(ct);
     if (run is null)
       return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
-    var auth = await GroupAuthAsync(db, actor, run.GroupId, ReviewerRoles, ct);
-    if (!auth.Succeeded)
-      return auth;
-    if (run.Status != AccountingWorkflowStates.Submitted || run.CreatedByUserId == actor.UserId)
+    if (run.Status != AccountingWorkflowStates.Submitted || run.CreatedByUserId == actor.UserId ||
+        run.ApprovedByUserId is not null || run.ApprovedAt is not null)
       return CommandResult.Fail(ErrorCodes.Accounting.MappingInvalid, "Only a separate reviewer can approve a submitted balanced run.");
     if (run.SignedTotal != 0m)
       return CommandResult.Fail(ErrorCodes.GateBlocked, "The consolidation run is not balanced.");
-    var scope = await db.ConsolidationScopeVersions.AsNoTracking().SingleOrDefaultAsync(x =>
-      x.Id == run.ScopeVersionId && x.FirmId == actor.FirmId && x.GroupId == run.GroupId, ct);
-    if (scope is null || scope.Status != AccountingWorkflowStates.Approved)
+    if (scope.Status != AccountingWorkflowStates.Approved)
       return CommandResult.Fail(ErrorCodes.GenerationStale, "The consolidation perimeter changed; rebuild the group run.");
     var current = await BuildCalculationAsync(db, actor.FirmId, scope, ct);
     if (!current.Succeeded)
       return CommandResult.Fail(current.ErrorCode!, current.Message!);
     if (current.Value!.Calculation.RunHash != run.RunHash || current.Value.Calculation.InputManifest != run.InputManifest)
       return CommandResult.Fail(ErrorCodes.GenerationStale, "A component, match or group journal changed; rebuild the group run.");
-    run.Status = AccountingWorkflowStates.Approved;
-    run.ApprovedByUserId = actor.UserId;
-    run.ApprovedAt = DateTimeOffset.UtcNow;
+    var retained = db.ConsolidationRuns.Local.SingleOrDefault(x => x.Id == run.Id);
+    if (retained is null)
+      retained = db.ConsolidationRuns.Attach(run).Entity;
+    else
+    {
+      var entry = db.ConsolidationRuns.Entry(retained);
+      if (entry.State != EntityState.Unchanged)
+        return CommandResult.Fail(ErrorCodes.StaleRevision, "The consolidation run has pending changes; reload before approval.");
+      entry.CurrentValues.SetValues(run);
+      entry.OriginalValues.SetValues(run);
+    }
+    retained.Status = AccountingWorkflowStates.Approved;
+    retained.ApprovedByUserId = actor.UserId;
+    retained.ApprovedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(ct);
+    if (tx is not null) await tx.CommitAsync(ct);
     return CommandResult.Ok();
   }
 

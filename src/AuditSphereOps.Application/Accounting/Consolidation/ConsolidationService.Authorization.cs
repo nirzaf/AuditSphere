@@ -30,6 +30,40 @@ public static partial class ConsolidationService
       $"SELECT * FROM firm_safety_states WHERE id = {firmId} FOR SHARE")
       .AsNoTracking().SingleOrDefaultAsync(ct) is not null;
 
+  private sealed record LockedGroupScope(ClientGroup Group, ConsolidationScopeVersion Scope);
+
+  private static async Task<CommandResult<LockedGroupScope>> LockAuthorizedGroupScopeAsync(
+    IClientAccountingDbContext db, ActorContext actor, Guid scopeVersionId,
+    IReadOnlyList<string> roles, CancellationToken ct)
+  {
+    var groupId = await db.ConsolidationScopeVersions.AsNoTracking()
+      .Where(x => x.FirmId == actor.FirmId && x.Id == scopeVersionId)
+      .Select(x => (Guid?)x.GroupId).SingleOrDefaultAsync(ct);
+    if (groupId is null)
+      return CommandResult<LockedGroupScope>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+
+    var auth = await GroupAuthAsync(db, actor, groupId.Value, roles, ct);
+    if (!auth.Succeeded)
+      return CommandResult<LockedGroupScope>.Fail(auth.ErrorCode!, auth.Message!);
+    if (!await LockGroupAuthorityFenceAsync(db, actor.FirmId, ct))
+      return CommandResult<LockedGroupScope>.Fail(ErrorCodes.ScopeDenied, "The firm safety state is unavailable.");
+
+    var group = await db.ClientGroups.FromSqlInterpolated($"""
+      SELECT * FROM client_groups WHERE id = {groupId.Value} AND firm_id = {actor.FirmId} FOR UPDATE
+      """).AsNoTracking().SingleOrDefaultAsync(ct);
+    var scope = await db.ConsolidationScopeVersions.FromSqlInterpolated($"""
+      SELECT * FROM consolidation_scope_versions
+      WHERE id = {scopeVersionId} AND firm_id = {actor.FirmId} AND group_id = {groupId.Value} FOR UPDATE
+      """).AsNoTracking().SingleOrDefaultAsync(ct);
+    if (group is null || scope is null)
+      return CommandResult<LockedGroupScope>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+
+    auth = await GroupAuthAsync(db, actor, group.Id, roles, ct);
+    return auth.Succeeded
+      ? CommandResult<LockedGroupScope>.Ok(new LockedGroupScope(group, scope))
+      : CommandResult<LockedGroupScope>.Fail(auth.ErrorCode!, auth.Message!);
+  }
+
   private static Task<bool> HasMethodOwnerAcceptanceAsync(
     IClientAccountingDbContext db, Guid firmId, Guid groupId, string method, CancellationToken ct) =>
     (from profile in db.AccountingCapabilityProfiles.AsNoTracking()

@@ -239,7 +239,7 @@ public sealed partial class ClientAccountingTests
     Assert.False(await proof.OwnershipInterestVersions.AnyAsync(x => x.ScopeVersionId == draft.Value, ct));
   }
 
-  private sealed class PauseGroupAuthorityBoundary : DbCommandInterceptor
+  private sealed class PauseGroupAuthorityBoundary(string inputTable = "client_group_memberships") : DbCommandInterceptor
   {
     public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -249,7 +249,7 @@ public sealed partial class ClientAccountingTests
     {
       var sql = command.CommandText;
       if (sql.Contains("firm_safety_states", StringComparison.Ordinal) && sql.Contains("FOR SHARE", StringComparison.Ordinal) ||
-          sql.Contains("client_group_memberships", StringComparison.Ordinal))
+          sql.Contains(inputTable, StringComparison.Ordinal))
       {
         Reached.TrySetResult();
         await Resume.Task.WaitAsync(cancellationToken);
@@ -535,7 +535,7 @@ public sealed partial class ClientAccountingTests
       Assert.Equal(ErrorCodes.GenerationStale, staleComponent.ErrorCode);
       component.PackageHash = packageHash;
       await db.SaveChangesAsync();
-      Assert.True((await ConsolidationService.ApproveRunAsync(db, reviewer, rebuiltRunId)).Succeeded);
+      await ApproveRunAndVerifyFirstReviewerAsync(pg, db, scope, groupId, rebuiltRunId, reviewer);
       var report = await ConsolidationService.GetLatestReportAsync(db, groupViewerActor, consolidationScopeId);
       Assert.True(report.Succeeded, report.Message);
       Assert.Equal("CURRENT_APPROVED", report.Value!.State);
@@ -1166,6 +1166,47 @@ public sealed partial class ClientAccountingTests
     Assert.Equal(AccountingWorkflowStates.Draft, retained.Status);
     Assert.Null(retained.ApprovedByUserId);
     Assert.Null(retained.ApprovedAt);
+  }
+
+  private static async Task ApproveRunAndVerifyFirstReviewerAsync(
+    PgTestSchema pg, AuditSphereDbContext db, Scope scope, Guid groupId, Guid runId, ActorContext firstReviewer)
+  {
+    var secondReviewer = User(scope.FirmId, "second-run-reviewer");
+    db.Users.Add(secondReviewer);
+    db.GroupAccessGrants.Add(new GroupAccessGrant
+    {
+      Id = Guid.NewGuid(), FirmId = scope.FirmId, GroupId = groupId, UserId = secondReviewer.Id,
+      Role = "AccountingReviewer", GrantedAt = DateTimeOffset.UtcNow, GrantedByUserId = firstReviewer.UserId
+    });
+    await db.SaveChangesAsync();
+
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    var ct = timeout.Token;
+    var boundary = new PauseGroupAuthorityBoundary("consolidation_components");
+    await using var writer = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(boundary).Options);
+    var overlapping = ConsolidationService.ApproveRunAsync(writer, Actor(secondReviewer, "AccountingReviewer"), runId, ct);
+    await boundary.Reached.Task.WaitAsync(ct);
+
+    CommandResult first;
+    ConsolidationRun approved;
+    try
+    {
+      first = await ConsolidationService.ApproveRunAsync(db, firstReviewer, runId, ct);
+      approved = await db.ConsolidationRuns.AsNoTracking().SingleAsync(r => r.Id == runId, ct);
+    }
+    finally { boundary.Resume.TrySetResult(); }
+
+    Assert.True(first.Succeeded, first.Message);
+    Assert.Equal(AccountingWorkflowStates.Approved, approved.Status);
+    Assert.Equal(firstReviewer.UserId, approved.ApprovedByUserId);
+    Assert.NotNull(approved.ApprovedAt);
+    var duplicate = await overlapping.WaitAsync(ct);
+    Assert.Equal(ErrorCodes.Accounting.MappingInvalid, duplicate.ErrorCode);
+    var retained = await db.ConsolidationRuns.AsNoTracking().SingleAsync(r => r.Id == runId, ct);
+    Assert.Equal(approved.ApprovedByUserId, retained.ApprovedByUserId);
+    Assert.Equal(approved.ApprovedAt, retained.ApprovedAt);
+    Assert.Equal(approved.RunHash, retained.RunHash);
   }
 
   private static async Task WaitForClientGroupLockBlockingPidAsync(AuditSphereDbContext observer, int waitingPid)
