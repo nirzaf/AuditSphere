@@ -1,3 +1,4 @@
+using AuditSphereOps.Application.Acceptance;
 using AuditSphereOps.Application.Accounting;
 using AuditSphereOps.Application.Completion;
 using AuditSphereOps.Application.Practice;
@@ -1060,6 +1061,38 @@ public sealed class PortfolioWorkspaceTests(ITestOutputHelper output)
     }
     Assert.True(interceptor.Fired);
     Assert.True((await PortfolioQuery.ListAsync(db, actor)).Succeeded);
+  }
+
+  [Fact]
+  public async Task LifecycleBatchBindsEachSummaryToItsCurrentEngagementAndClient()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var engagement = await db.Engagements.SingleAsync(e => e.Id == f.EngagementId);
+    engagement.ServiceRoute = "FinancialStatementAudit";
+    var sibling = new Engagement { Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = f.ClientId,
+      ServiceRoute = engagement.ServiceRoute, Status = "Active", CreatedAt = DateTimeOffset.UtcNow };
+    var otherClient = new PracticeClient { Id = Guid.NewGuid(), FirmId = f.FirmId, LegalName = "Other client",
+      CreatedAt = DateTimeOffset.UtcNow };
+    db.Engagements.Add(sibling);
+    db.PracticeClients.Add(otherClient);
+    await db.SaveChangesAsync();
+
+    var wrongParent = new Engagement { Id = sibling.Id, FirmId = f.FirmId, PracticeClientId = otherClient.Id };
+    await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead);
+    var staff = await EngagementLifecycleQuery.GetForProgressAsync(db, PbcSeed.Actor(f.Staff, "Staff"),
+      [(sibling, "Client"), (engagement, "Client")], default);
+    var own = Assert.Single(staff);
+    Assert.Equal(engagement.Id, own.Key);
+    Assert.Equal([EngagementLifecycleQuery.RestrictedBlockers], own.Value.Summary.BlockedReasons);
+
+    var admin = await EngagementLifecycleQuery.GetForProgressAsync(db, PbcSeed.Actor(f.Admin, "Administrator"),
+      [(wrongParent, otherClient.LegalName), (engagement, "Client")], default);
+    var exact = Assert.Single(admin);
+    Assert.Equal(engagement.Id, exact.Key);
+    Assert.Equal(CanonicalEngagementStages.LeadIngestion, exact.Value.Summary.CanonicalStage);
+    Assert.DoesNotContain(EngagementLifecycleQuery.RestrictedBlockers, exact.Value.Summary.BlockedReasons);
   }
 
   [Fact]

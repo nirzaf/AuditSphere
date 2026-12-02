@@ -66,6 +66,8 @@ The query recalculates on every read, so there is no stored figure to go stale. 
 
 Bound and unbound task sources each use a bounded overflow witness. Their combined projection is still limited to 500 steps per engagement; adding ordinary tasks cannot silently exceed that cap or put an oversized plan's gate on its neighbour.
 
+Audit progress pages check initial lifecycle-read and detailed-blocker grants for the bounded set of engagements in one repeatable-read snapshot. Each decision uses the stored client and engagement. The lifecycle rechecks access before returning each summary, and the tracker checks scope and detail privileges again after the data snapshot closes.
+
 For an audit engagement, Partner handover requires a current Summary Review Memorandum. When it is absent, the lifecycle evaluates the complete handover blocker list only if Manager review can display it. The Partner-stage view reads the current opinion when it needs to show the next signing action.
 
 Procedure submission requires the stored result revision to match the latest retained revision. Fieldwork reports rework against the stored revision. The lifecycle reads the result status and the latest decision for that exact result. Staff can inspect work-performed narratives, evidence references and reviewer comments in the fieldwork workspace.

@@ -94,20 +94,34 @@ public static class EngagementLifecycleQuery
     AuthorizationDecision.CaptureEngagementProjectionAsync(db, actor, clientId, engagementId,
       ReadRequest(actor, engagementId), DetailRequest(actor, engagementId), action, staffingLevel, ct);
 
-  public static Task<CommandResult<EngagementLifecycleReport>> GetAsync(
-    IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct = default) =>
-    GetCoreAsync(db, actor, engagementId, null, ct);
-
-  internal static async Task<(CommandResult<EngagementLifecycleReport> Result, bool IncludesVisibleHolds)> GetForProgressAsync(
-    IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct)
+  internal static async Task<Dictionary<Guid, (EngagementLifecycleSummary Summary, bool IncludesVisibleHolds)>> GetForProgressAsync(
+    IAuditSphereDbContext db, ActorContext actor, IReadOnlyList<(Engagement Engagement, string ClientName)> records, CancellationToken ct)
   {
-    var includesVisibleHolds = false;
-    var result = await GetCoreAsync(db, actor, engagementId, value => includesVisibleHolds = value, ct);
-    return (result, includesVisibleHolds);
+    var summaries = new Dictionary<Guid, (EngagementLifecycleSummary, bool)>();
+    if (records.Count == 0) return summaries;
+
+    var requests = new List<AuthorizationRequest>(records.Count * 2);
+    foreach (var (engagement, _) in records)
+    {
+      requests.Add(ReadRequest(actor, engagement.Id) with { ClientId = engagement.PracticeClientId });
+      requests.Add(DetailRequest(actor, engagement.Id) with { ClientId = engagement.PracticeClientId });
+    }
+    var decisions = await AuthorizationDecision.AuthorizeReadSnapshotAsync(db, actor, requests, ct);
+    for (var index = 0; index < records.Count; index++)
+    {
+      var (engagement, clientName) = records[index];
+      if (engagement.FirmId != actor.FirmId || !decisions[index * 2].Succeeded) continue;
+      var includesVisibleHolds = false;
+      var result = await BuildReportAsync(db, actor, engagement, clientName, decisions[index * 2 + 1].Succeeded,
+        value => includesVisibleHolds = value, ct);
+      if (result.Succeeded && result.Value is { } report)
+        summaries.Add(engagement.Id, (report.Summary, includesVisibleHolds));
+    }
+    return summaries;
   }
 
-  private static async Task<CommandResult<EngagementLifecycleReport>> GetCoreAsync(
-    IAuditSphereDbContext db, ActorContext actor, Guid engagementId, Action<bool>? reportVisibleHolds, CancellationToken ct)
+  public static async Task<CommandResult<EngagementLifecycleReport>> GetAsync(
+    IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct = default)
   {
     var auth = await AuthorizeReadAsync(db, actor, engagementId, ct);
     if (!auth.Succeeded) return CommandResult<EngagementLifecycleReport>.Fail(auth.ErrorCode!, auth.Message!);
@@ -118,21 +132,29 @@ public static class EngagementLifecycleQuery
     var client = await db.PracticeClients.AsNoTracking().SingleOrDefaultAsync(x => x.FirmId == actor.FirmId && x.Id == engagement.PracticeClientId, ct);
     if (client is null) return CommandResult<EngagementLifecycleReport>.Fail(ErrorCodes.ScopeDenied, "Client unavailable.");
 
-    var now = DateTimeOffset.UtcNow;
     var detailAuthorization = await AuthorizeDetailedBlockersAsync(db, actor, engagementId, ct);
-    var canViewDetailedBlockers = detailAuthorization.Succeeded;
+    return await BuildReportAsync(db, actor, engagement, client.LegalName, detailAuthorization.Succeeded, null, ct);
+  }
+
+  private static async Task<CommandResult<EngagementLifecycleReport>> BuildReportAsync(
+    IAuditSphereDbContext db, ActorContext actor, Engagement engagement, string clientName, bool canViewDetailedBlockers,
+    Action<bool>? reportVisibleHolds, CancellationToken ct)
+  {
+    var engagementId = engagement.Id;
+    var clientId = engagement.PracticeClientId;
+    var now = DateTimeOffset.UtcNow;
 
     async Task<CommandResult<EngagementLifecycleReport>> ProjectAsync(EngagementLifecycleSummary summary, bool includesHolds = false)
     {
       var currentRead = await AuthorizeReadAsync(db, actor, engagementId, ct);
       if (!currentRead.Succeeded) return CommandResult<EngagementLifecycleReport>.Fail(currentRead.ErrorCode!, currentRead.Message!);
-      var final = await AuthorizeProjectionAsync(db, actor, client.Id, engagementId, null, null, ct);
+      var final = await AuthorizeProjectionAsync(db, actor, clientId, engagementId, null, null, ct);
       if (!final.Read.Succeeded) return CommandResult<EngagementLifecycleReport>.Fail(final.Read.ErrorCode!, final.Read.Message!);
       var detailStillAuthorized = canViewDetailedBlockers && final.CanViewDetails;
       if (!detailStillAuthorized && summary.BlockedReasons.Count > 0)
         summary = summary with { BlockedReasons = [RestrictedBlockers], BlockerDetails = null };
       reportVisibleHolds?.Invoke(includesHolds && detailStillAuthorized);
-      return Success(engagement, client.LegalName, summary, now);
+      return Success(engagement, clientName, summary, now);
     }
 
     // 11. Archived Read-Only & 10. Compliance Countdown. The countdown is anchored to the Partner's report-signature date
@@ -163,7 +185,7 @@ public static class EngagementLifecycleQuery
     var signedReportId = freeze is null
       ? await signedReports.OrderByDescending(x => x.Version).ThenByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
         .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct)
-      : await signedReports.Where(x => x.ClientId == client.Id && x.Id == freeze.ReportDeliverableId)
+      : await signedReports.Where(x => x.ClientId == clientId && x.Id == freeze.ReportDeliverableId)
         .Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
     var completionLink = $"/app/engagements/{engagementId}/completion";
 
@@ -173,7 +195,7 @@ public static class EngagementLifecycleQuery
         ? Math.Max(0, (int)Math.Ceiling((freeze.DueAt - now).TotalDays)) : (int?)null;
       var deliveredBundle = release is null || signedReportId is null || release.PinnedArtifactId is null
         ? null
-        : await db.CommercialDeliverableBundles.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.ClientId == client.Id &&
+        : await db.CommercialDeliverableBundles.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.ClientId == clientId &&
             x.EngagementId == engagementId && x.SignedReportId == signedReportId && x.FinancialPackageReleaseId == release.Id &&
             x.FinancialPackageArtifactId == release.PinnedArtifactId && x.FinancialStatementCompositionId == release.PinnedCompositionId &&
             x.CompositionManifestDigest == release.PinnedCompositionManifestDigest)
@@ -239,12 +261,12 @@ public static class EngagementLifecycleQuery
     // Manager handover (STE lifecycle 7 -> 8): Partner Approval begins once current manager-reviewed evidence,
     // a current SRM and the completion prerequisites are clear. Partner clearance remains a separate outstanding action.
     var results = db.AuditProcedureResults.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
-      x.ClientId == client.Id && x.EngagementId == engagementId);
+      x.ClientId == clientId && x.EngagementId == engagementId);
     var reviews = db.AuditProcedureReviews.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
-      x.ClientId == client.Id && x.EngagementId == engagementId);
+      x.ClientId == clientId && x.EngagementId == engagementId);
     // Rework follows the stored pointer. Submission also requires that pointer to be the latest revision.
     var rows = await (from procedure in db.AuditProcedures.AsNoTracking()
-      where procedure.FirmId == actor.FirmId && procedure.ClientId == client.Id && procedure.EngagementId == engagementId
+      where procedure.FirmId == actor.FirmId && procedure.ClientId == clientId && procedure.EngagementId == engagementId
       from result in results.Where(r => r.AuditProcedureId == procedure.Id && r.Revision == procedure.CurrentResultRevision)
         .DefaultIfEmpty()
       select new
@@ -258,7 +280,7 @@ public static class EngagementLifecycleQuery
           .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Select(r => r.Decision).FirstOrDefault()
       }).ToListAsync(ct);
     var procedures = rows.Select(row => row.Procedure).ToList();
-    var applicability = await AuditProgramService.EffectiveApplicabilityStatusesAsync(db, actor.FirmId, client.Id,
+    var applicability = await AuditProgramService.EffectiveApplicabilityStatusesAsync(db, actor.FirmId, clientId,
       engagementId, procedures, ct);
     var procedureProgress = rows.Select(row => (row.Procedure, row.PointedStatus,
       IsSubmitted: IsCurrentProcedureSubmittedForReview(row.Procedure, row.LatestRevision, row.PointedStatus,
@@ -285,7 +307,7 @@ public static class EngagementLifecycleQuery
         AddGuidedBlocker(handoverBlockers, handoverDetails, "OPEN_REVIEW_NOTES_REQUIRE_RESOLUTION",
           $"{openReviewNotes} open review note(s) require resolution", "Preparer and authorized reviewer",
           "Waiting for the preparer to respond and an authorized reviewer to resolve each open thread. This projection does not respond to or resolve notes.");
-      var completion = await AuditFieldworkService.EvaluateCompletionForAuthorizedScopeAsync(db, actor.FirmId, client.Id, engagementId, ct);
+      var completion = await AuditFieldworkService.EvaluateCompletionForAuthorizedScopeAsync(db, actor.FirmId, clientId, engagementId, ct);
       handoverBlockers.AddRange(completion.Succeeded
         ? completion.Value!.Blockers.Select(b => $"Completion gate: {b}")
         : ["Completion gate could not be evaluated for your role."]);
@@ -472,7 +494,7 @@ public static class EngagementLifecycleQuery
     // not carry an opportunity foreign key, so resolve only a single exact client/route/period candidate;
     // multiple candidates remain blocked rather than being selected by recency.
     var acceptanceOpportunities = await db.Opportunities.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
-      x.AcceptanceClientId == client.Id && x.ServiceRoute == engagement.ServiceRoute &&
+      x.AcceptanceClientId == clientId && x.ServiceRoute == engagement.ServiceRoute &&
       x.PeriodStart == engagement.PeriodStart && x.PeriodEnd == engagement.PeriodEnd &&
       x.Stage != CrmStates.OpportunityLost).Take(2).ToListAsync(ct);
     if (acceptanceOpportunities.Count != 1 ||
@@ -495,7 +517,7 @@ public static class EngagementLifecycleQuery
       else
       {
         var opportunity = acceptanceOpportunities[0];
-        deepLink = $"/app/clients/{client.Id:D}/assessment?opportunityId={opportunity.Id:D}";
+        deepLink = $"/app/clients/{clientId:D}/assessment?opportunityId={opportunity.Id:D}";
         AddGuidedBlocker(acceptanceBlockers, acceptanceDetails, "CURRENT_OPPORTUNITY_ACCEPTANCE_REQUIRED",
           "A current unconditional Partner acceptance or continuance decision for this exact opportunity is required before proposal or quotation preparation.",
           "Partner",

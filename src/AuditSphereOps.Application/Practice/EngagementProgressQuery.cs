@@ -137,7 +137,7 @@ public static class EngagementProgressQuery
     var ids = engagements.Select(x => x.Id).ToArray();
     var clientIds = engagements.Select(x => x.PracticeClientId).Distinct().ToArray();
     var clients = await db.PracticeClients.AsNoTracking().Where(x => x.FirmId == f && clientIds.Contains(x.Id))
-      .ToDictionaryAsync(x => x.Id, x => x.CommercialName ?? x.LegalName, ct);
+      .Select(x => new { x.Id, x.LegalName, DisplayName = x.CommercialName ?? x.LegalName }).ToDictionaryAsync(x => x.Id, ct);
     var taskRows = from binding in db.WorkflowTaskBindings.AsNoTracking()
       join task in db.WorkTasks.AsNoTracking() on new { binding.FirmId, Id = binding.WorkTaskId } equals new { task.FirmId, task.Id }
       join step in db.WorkflowTemplateSteps.AsNoTracking() on binding.TemplateStepId equals (Guid?)step.Id into steps
@@ -252,6 +252,11 @@ public static class EngagementProgressQuery
       }).ToListAsync(ct);
     var now = DateTimeOffset.UtcNow;
 
+    var auditRecords = engagements.Where(e => LifecycleRoutes.Contains(e.ServiceRoute, StringComparer.Ordinal) &&
+        clients.ContainsKey(e.PracticeClientId))
+      .Select(e => (e, clients[e.PracticeClientId].LegalName)).ToArray();
+    var lifecycleSummaries = await EngagementLifecycleQuery.GetForProgressAsync(db, actor, auditRecords, ct);
+
     var views = new List<ProgressSnapshot>();
     foreach (var engagement in engagements)
     {
@@ -301,14 +306,13 @@ public static class EngagementProgressQuery
       var lifecycleIncludesVisibleHolds = false;
       if (lifecycleRoute)
       {
-        var (lifecycle, includesVisibleHolds) = await EngagementLifecycleQuery.GetForProgressAsync(db, actor, engagement.Id, ct);
-        if (!lifecycle.Succeeded || lifecycle.Value is null)
+        if (!lifecycleSummaries.TryGetValue(engagement.Id, out var lifecycle))
           gates.Add("Lifecycle readiness is unavailable in your current scope, so release gates are treated as open.");
         else
         {
-          var summary = lifecycle.Value.Summary;
+          var summary = lifecycle.Summary;
           lifecycleBlockerCount = summary.BlockedReasons.Count;
-          lifecycleIncludesVisibleHolds = includesVisibleHolds;
+          lifecycleIncludesVisibleHolds = lifecycle.IncludesVisibleHolds;
           stageLabel = summary.StageLabel; stageIndex = summary.StageIndex; canonicalStage = summary.CanonicalStage;
           responsibleRole = summary.ResponsibleRole; gateLink = summary.DeepLink;
           gates.InsertRange(0, summary.BlockedReasons);
@@ -467,7 +471,7 @@ public static class EngagementProgressQuery
       }
       else if (gates.Count > 0) nextLink = gateLink ?? $"/app/engagements/{engagement.Id:D}";
       var view = new EngagementProgressView(engagement.Id, engagement.PracticeClientId,
-        clients.GetValueOrDefault(engagement.PracticeClientId, "Client"), engagement.ServiceRoute, engagement.PeriodStart,
+        clients.GetValueOrDefault(engagement.PracticeClientId)?.DisplayName ?? "Client", engagement.ServiceRoute, engagement.PeriodStart,
         engagement.PeriodEnd, lifecycleRoute, phase, stageLabel, stageIndex, figures.PercentComplete, figures.ApplicableRequired,
         figures.CompletedRequired, figures.PendingRequired, figures.BlockedRequired, figures.NotApplicable,
         figures.OptionalApplicable, figures.OptionalCompleted, figures.GateOpen, gates, disclosure,
