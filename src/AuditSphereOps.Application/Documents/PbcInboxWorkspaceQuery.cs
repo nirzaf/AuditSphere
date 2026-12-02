@@ -26,7 +26,7 @@ public sealed record PbcInboxWorkspace(Guid EngagementId, string ServiceRoute, s
 /// </summary>
 public static class PbcInboxWorkspaceQuery
 {
-  private static readonly string[] StaffRoles = ["Administrator", "Partner", "Manager", "Reviewer", "Senior", "Staff", "Auditor", "Accountant", "AccountingPreparer", "AccountingReviewer"];
+  internal static readonly string[] StaffRoles = ["Administrator", "Partner", "Manager", "Reviewer", "Senior", "Staff", "Auditor", "Accountant", "AccountingPreparer", "AccountingReviewer"];
 
   public static async Task<CommandResult<PbcInboxWorkspace>> GetAsync(IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct = default)
   {

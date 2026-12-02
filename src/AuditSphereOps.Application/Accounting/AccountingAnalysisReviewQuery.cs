@@ -27,7 +27,7 @@ public sealed record AccountingAnalysisReview(Guid Id, string Kind, Guid ClientI
 /// <summary>Bounded read-only inspection. Retained approval and current input verification are separate facts.</summary>
 public static partial class AccountingAnalysisReviewQuery
 {
-  private static readonly string[] Roles = ["Administrator", "Partner", "Manager", "AccountingPreparer", "AccountingReviewer"];
+  internal static readonly string[] Roles = ["Administrator", "Partner", "Manager", "AccountingPreparer", "AccountingReviewer"];
   private static readonly string[] Kinds = ["ECL", "INVENTORY", "SPECIALIST", "ANALYTICAL", "JOURNAL_RISK"];
   private const int MaximumLinks = 500;
   private sealed record Retained(Guid Id, string Kind, Guid ClientId, Guid EngagementId, Guid PeriodId, string Area,

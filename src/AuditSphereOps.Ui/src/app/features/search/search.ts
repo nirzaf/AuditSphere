@@ -87,9 +87,9 @@ export function decodeSearch(value: unknown): SearchResult {
         }
       </mat-autocomplete>
       <p id="search-help" class="sr-only">
-        Press slash outside fields and dialogs to focus search. Search authorized clients,
-        engagements, PBC requests, leads, invoices, library and pages. Documents and emails are not
-        searched.
+        Press slash outside fields and dialogs to focus search. Search authorized practice records,
+        workpapers, financial packages, accepted PBC filenames and evidence references.
+        Search covers metadata only. Emails and file contents are excluded.
       </p>
       @if (loading() || error() || data()) {
         <div class="search-panel" role="region" aria-label="Search results">

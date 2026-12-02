@@ -4,11 +4,17 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Find audit evidence from global search.** Search can locate authorized workpapers, financial packages, accepted PBC filenames and recorded specialist evidence references. Results open the corresponding workspace and show only relevant metadata.
 - **Communication register.** Engagement leaders can record meetings, calls and correspondence references. A commitment includes a due date and a responsible staff member. The register retains the original note and recovers the exact receipt when a response is lost. Notes remain internal to the engagement.
 - **Profitability forecasts.** Firm-wide analytics users can review remaining effort, projected staff costs and contribution, budget overrun and staffing needs for active engagements. Missing inputs remain visible alongside estimates.
 - **Deadlines and exceptions.** Portfolio now groups authorized milestone dates, overdue work, task holds, requests awaiting clients, rework and pending procedure reviews. Each entry opens its existing task, audit plan or review workspace.
-- **Reusable PBC packs.** Staff can reserve typed evidence requests when creating a task plan. They can select requests from the retained service template, review their assignments and dates, and save drafts or queue the selected batch for delivery. Typed tasks require their linked evidence before completion.
-- **PBC recipient checks.** Request creation, queueing and worker delivery check the client's current scope. A revoked recipient leaves the message blocked before delivery.
+
+## Reusable PBC request packs
+
+Beta verified `b04aa2e1149f9e1277a38d75113535c6989d7556` at 07:30 UTC on 2 December 2026. The receipt confirms expected images, internal health and HTTPS readiness. The rollout retained the beta database. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46832523727) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46828016868)
+
+- **Reusable PBC packs.** Staff can reserve typed evidence requests when creating a task plan. They can select requests from the retained service template, review assignments and dates, and save drafts or queue the selected batch. Typed tasks require their linked evidence before completion.
+- **Current PBC recipients.** Request creation, queueing and worker delivery check the client's current scope. A revoked recipient leaves the message blocked before delivery.
 
 ## Annual engagement renewals
 
@@ -39,6 +45,7 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | `b04aa2e1` | Deployed `b04aa2e1` | [Reusable PBC request packs](#reusable-pbc-request-packs) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46832523727) |
 | 2026-12-02 | `3f7bfe34` | Deployed `3f7bfe34` | [Annual engagement renewals](#annual-engagement-renewals) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46825941707) |
 | 2026-12-02 | `dc379174` | Deployed `dc379174` | [Consolidation concurrency and verified release notes](#consolidation-concurrency-and-release-notes) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46819700131) |
 | 2026-12-02 | `d3f1db7b` | Deployed `d3f1db7b` | [Ownership, perimeter and calculated run approvals](#consolidation-authority-and-approval) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46814481569) |

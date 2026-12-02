@@ -1,6 +1,11 @@
 using AuditSphereOps.Application.Abstractions;
+using AuditSphereOps.Application.Accounting;
+using AuditSphereOps.Application.Audit;
+using AuditSphereOps.Application.Documents;
 using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Application.Search;
+using AuditSphereOps.Domain.Accounting;
+using AuditSphereOps.Domain.Audit;
 using AuditSphereOps.Domain.Completion;
 using AuditSphereOps.Domain.Documents;
 using AuditSphereOps.Domain.Engagements;
@@ -60,6 +65,83 @@ public sealed class GlobalSearchQueryTests
     var result = await GlobalSearchQuery.SearchAsync(db, actor, term);
     Assert.True(result.Succeeded, result.Message);
     return result.Value!;
+  }
+
+  [Fact]
+  public async Task EvidenceSearchUsesExactDestinationScopeAndRetainedMetadata()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var transfer = await PbcSeed.CreateTransferHarnessAsync(pg);
+    var fixture = transfer.Fixture;
+    var visible = await SiblingClientSeed.SeedAsync(pg, fixture.FirmId, $"{Marker}-VISIBLE");
+    var hidden = await SiblingClientSeed.SeedAsync(pg, fixture.FirmId, $"{Marker}-HIDDEN");
+    try
+    {
+      const string reference = "https://private.example.test/ZQXSEARCH-evidence";
+      var workpaperId = Guid.NewGuid();
+      var specialist = Guid.NewGuid();
+      var actor = new ActorContext(fixture.Staff.Id, fixture.FirmId, fixture.Staff.SessionEpoch, ["Staff", "AccountingPreparer"]);
+      await using var db = new AuditSphereDbContext(pg.Options);
+      db.RoleGrants.Add(PbcSeed.Grant(fixture.FirmId, fixture.Staff, "AccountingPreparer", visible.Fixture.ClientId, visible.Fixture.EngagementId));
+      foreach (var (scope, id, evidenceId) in new[] { (visible, workpaperId, specialist), (hidden, Guid.NewGuid(), Guid.NewGuid()) })
+      {
+        // The prepared actors can search professional records only within the scope of the applicable role.
+        if (scope == visible)
+          db.RoleGrants.Add(PbcSeed.Grant(fixture.FirmId, fixture.Staff, "Staff", scope.Fixture.ClientId, scope.Fixture.EngagementId));
+        db.Workpapers.Add(new Workpaper { Id = id, FirmId = fixture.FirmId, ClientId = scope.Fixture.ClientId,
+          EngagementId = scope.Fixture.EngagementId, ActorId = scope.Fixture.Staff.Id, Index = "WP-01",
+          Title = $"{Marker} year-end file", Objective = "Confirm retained metadata scope", TemplateVersion = "synthetic-1",
+          Procedure = "Inspect retained test data", Conclusion = "private working conclusion", CreatedAt = DateTimeOffset.UtcNow });
+        db.SpecialistAccountingSchedules.Add(new SpecialistAccountingSchedule { Id = evidenceId, FirmId = fixture.FirmId,
+          ClientId = scope.Fixture.ClientId, EngagementId = scope.Fixture.EngagementId, PeriodId = scope.PeriodId,
+          Area = "ASSETS", MethodologyVersion = "SYNTHETIC-V1", DepreciationMethod = "STRAIGHT_LINE", UsefulLifeMonths = 12,
+          AssumptionsHash = new('a', 64), EvidenceReference = reference, CreatedByUserId = scope.Fixture.Staff.Id, CreatedAt = DateTimeOffset.UtcNow });
+      }
+      await db.SaveChangesAsync();
+
+      Assert.True(await transfer.Worker.ProcessNextAsync(CancellationToken.None));
+      Assert.Empty((await GlobalSearchQuery.SearchAsync(db, actor, transfer.Staged.UploadIntentId.ToString())).Value!.Hits);
+      var reviewer = PbcSeed.Actor(fixture.Reviewer, "Reviewer");
+      var request = await db.PbcRequests.AsNoTracking().SingleAsync(x => x.Id == transfer.RequestId);
+      Assert.True((await PbcService.ChangeStateAsync(db, reviewer, new(request.Id, PbcStates.UnderReview, request.Revision))).Succeeded);
+      var upload = await db.PbcUploadIntents.AsNoTracking().SingleAsync(x => x.Id == transfer.Staged.UploadIntentId);
+      var accepted = await PbcService.ChangeStateAsync(db, reviewer, new(request.Id, PbcStates.Accepted, request.Revision + 1,
+        ReviewedUploadIntentId: upload.Id, ReviewedUploadRevision: upload.Revision, ReviewedContentSha256Hex: transfer.Staged.DeclaredSha256Hex));
+      Assert.True(accepted.Succeeded, accepted.Message);
+      var document = Assert.Single((await GlobalSearchQuery.SearchAsync(db, actor, upload.Id.ToString())).Value!.Hits);
+      Assert.Equal(GlobalSearchQuery.Kinds.Document, document.Kind);
+      Assert.Equal(upload.FileName, document.Title);
+      Assert.Equal($"/app/engagements/{fixture.EngagementId:D}/pbc", document.Href);
+      Assert.DoesNotContain(transfer.Staged.DeclaredSha256Hex, document.Detail);
+      Assert.True((await PbcInboxWorkspaceQuery.GetAsync(db, actor, fixture.EngagementId)).Succeeded);
+
+      var hits = (await GlobalSearchQuery.SearchAsync(db, actor, Marker)).Value!;
+      Assert.False(hits.Truncated);
+      var paper = Assert.Single(hits.Hits, x => x.Kind == GlobalSearchQuery.Kinds.Workpaper);
+      Assert.Equal($"/app/audit/workpapers/{workpaperId:D}", paper.Href);
+      Assert.DoesNotContain("private working conclusion", paper.Detail);
+      Assert.True((await AuditRecordQueries.WorkpaperAsync(db, actor, workpaperId)).Succeeded);
+      var packages = hits.Hits.Where(x => x.Kind == GlobalSearchQuery.Kinds.Package).ToArray();
+      Assert.Equal(2, packages.Length); // Two retained revisions, both in the authorized engagement.
+      Assert.DoesNotContain(packages, x => x.Href.Contains(hidden.PackageId.ToString("D"), StringComparison.Ordinal));
+      Assert.True((await FinancialPackageWorkspaceQuery.GetAsync(db, actor, visible.PackageId)).Succeeded);
+      var evidence = Assert.Single(hits.Hits, x => x.Kind == GlobalSearchQuery.Kinds.Evidence);
+      Assert.Equal($"/app/accounting/evidence/SPECIALIST/{specialist:D}", evidence.Href);
+      Assert.DoesNotContain(reference, evidence.Title + evidence.Detail + evidence.Href);
+      Assert.True((await AccountingAnalysisReviewQuery.GetAsync(db, actor, "SPECIALIST", specialist)).Succeeded);
+
+      var revoked = await db.RoleGrants.Where(g => g.FirmId == fixture.FirmId && g.UserId == fixture.Staff.Id &&
+        g.EngagementId == visible.Fixture.EngagementId).ToListAsync();
+      foreach (var grant in revoked) grant.RevokedAt = DateTimeOffset.UtcNow;
+      await db.SaveChangesAsync();
+      Assert.Empty((await GlobalSearchQuery.SearchAsync(db, actor, Marker)).Value!.Hits);
+    }
+    finally
+    {
+      PbcSeed.DeleteDirectory(transfer.Staged.StagingRoot);
+      PbcSeed.DeleteDirectory(visible.StagingRoot);
+      PbcSeed.DeleteDirectory(hidden.StagingRoot);
+    }
   }
 
   [Fact]

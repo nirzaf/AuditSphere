@@ -1,4 +1,5 @@
 using AuditSphereOps.Application.Abstractions;
+using AuditSphereOps.Application.Documents;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Application.Security;
@@ -14,11 +15,10 @@ public sealed record GlobalSearchHit(string Kind, string Title, string Detail, s
 public sealed record GlobalSearchResult(string Term, IReadOnlyList<GlobalSearchHit> Hits, bool Truncated);
 
 /// <summary>
-/// Bounded staff navigation search (UX-029). It covers exactly: clients, engagements, PBC requests, leads,
-/// invoices and staff pages. Every record hit is re-authorized with the same decision its detail route applies,
-/// so a hit never discloses a record the link would refuse. It is not a document, email or evidence search.
+/// Bounded staff navigation search. Record hits apply the authorization of their destination routes.
+/// Evidence results use locally retained metadata and leave file content and provider access to the owning workspace.
 /// </summary>
-public static class GlobalSearchQuery
+public static partial class GlobalSearchQuery
 {
   public const int MinimumTermLength = 2;
   public const int MaximumTermLength = 100;
@@ -26,7 +26,7 @@ public static class GlobalSearchQuery
   private const int Candidates = 25;
 
   public const string Coverage =
-    "Searches clients, engagements, PBC requests, leads, invoices, the technical library and staff pages you can open. Client documents, evidence and emails are not searched.";
+    "Searches authorized practice records, technical guidance, workpapers, financial packages, accepted PBC filenames and recorded evidence references. Search covers metadata only. Emails and file contents are excluded.";
 
   public static class Kinds
   {
@@ -37,12 +37,16 @@ public static class GlobalSearchQuery
     public const string Invoice = "Invoice";
     public const string Library = "Technical library";
     public const string Page = "Page";
+    public const string Document = "PBC document";
+    public const string Workpaper = "Workpaper";
+    public const string Package = "Financial package";
+    public const string Evidence = "Evidence reference";
   }
 
   // The same role sets the destination routes authorize with.
   private static readonly string[] ClientRoles = ["Administrator", "Partner", "Manager", "Senior", "Staff", "CommercialManager", "EngagementLeader", "RelationshipManager"];
   private static readonly string[] EngagementRoles = ["Administrator", "Partner", "Manager", "Senior", "Staff", "EngagementLeader", "Auditor"];
-  private static readonly string[] PbcRoles = ["Administrator", "Partner", "Manager", "Reviewer", "Senior", "Staff", "Auditor", "Accountant", "AccountingPreparer", "AccountingReviewer"];
+  private static readonly string[] PbcRoles = PbcInboxWorkspaceQuery.StaffRoles;
   private static readonly string[] CommercialRoles = ["Administrator", "Partner", "Manager", "RelationshipManager"];
   private static readonly string[] FinanceRoles = ["FinanceManager", "FinanceReviewer"];
 
@@ -198,6 +202,7 @@ public static class GlobalSearchQuery
       var current = await AdministratorOversightReadAuthorization.CheckEligibilityAsync(db, actor, ct);
       if (!current.Succeeded) return CommandResult<GlobalSearchResult>.Fail(current.ErrorCode!, current.Message!);
     }
+    truncated |= await AddEvidenceHitsAsync(db, actor, lowered, ScopeFor, hits, ct);
     return CommandResult<GlobalSearchResult>.Ok(new(text, hits, truncated));
   }
 

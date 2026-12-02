@@ -1,5 +1,6 @@
 using AuditSphereOps.Domain.Tests;
 using AuditSphereOps.Application.Practice;
+using AuditSphereOps.Domain.Audit;
 using AuditSphereOps.Domain.Completion;
 using AuditSphereOps.Domain.Practice;
 using Microsoft.EntityFrameworkCore;
@@ -26,12 +27,17 @@ public sealed class GlobalSearchJourneyTests
     const string libraryTerm = "ZQXTECHLIBRARY";
     const string firstLibraryCode = "ZQX-ALL-STAFF-00";
     const string firstLibraryTitle = "ZQXTECHLIBRARY approved guidance 00";
+    const string workpaperTitle = "ZQXWP audit worksheet";
+    var workpaperId = Guid.NewGuid();
     var libraryDocumentId = Guid.Empty;
     await using (var db = host.CreateDbContext())
     {
       db.Users.Add(user);
       db.RoleGrants.AddRange(PbcSeed.Grant(host.Fixture.FirmId, user, "Staff", host.Fixture.ClientId),
         PbcSeed.Grant(host.Fixture.FirmId, user, "Partner", host.Fixture.ClientId));
+      db.Workpapers.Add(new Workpaper { Id = workpaperId, FirmId = host.Fixture.FirmId, ClientId = host.Fixture.ClientId,
+        EngagementId = host.Fixture.EngagementId, ActorId = user.Id, Index = "WP-SEARCH", Title = workpaperTitle,
+        Objective = "Synthetic test evidence", TemplateVersion = "1", Procedure = "Inspect retained source", CreatedAt = DateTimeOffset.UtcNow });
       await db.SaveChangesAsync();
 
       var curator = PbcSeed.User(host.Fixture.FirmId, "Staff");
@@ -92,7 +98,7 @@ public sealed class GlobalSearchJourneyTests
         Assert.Equal(["Client", "Engagement", "PBC request"], kindOrder);
       }
       await Assertions.Expect(results.GetByRole(AriaRole.Link, new() { Name = "PBC TEST CLIENT" }).First).ToBeVisibleAsync(new() { Timeout = 15000 });
-      await Assertions.Expect(results).ToContainTextAsync("Documents and emails are not searched.");
+      await Assertions.Expect(results).ToContainTextAsync("Emails and file contents are excluded.");
       Assert.DoesNotContain(Marker, await results.InnerTextAsync(), StringComparison.OrdinalIgnoreCase);
 
       // Page-only overflow exposes the same refinement hint as capped record results.
@@ -123,6 +129,13 @@ public sealed class GlobalSearchJourneyTests
       Assert.Equal($"/app/library/{libraryDocumentId:D}", new Uri(page.Url).AbsolutePath);
       await Assertions.Expect(search).ToHaveValueAsync(string.Empty);
       await Assertions.Expect(results.GetByRole(AriaRole.Status)).ToHaveCountAsync(0);
+
+      await search.FillAsync("ZQXWP");
+      var paper = results.GetByRole(AriaRole.Link, new() { Name = $"WP-SEARCH · {workpaperTitle}", Exact = true });
+      await Assertions.Expect(paper).ToBeVisibleAsync();
+      await paper.ClickAsync();
+      await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = $"Workpaper: {workpaperTitle}" })).ToBeVisibleAsync();
+      Assert.Equal($"/app/audit/workpapers/{workpaperId:D}", new Uri(page.Url).AbsolutePath);
 
       // Supported page hits also resolve to a current Angular-owned destination.
       await search.FillAsync("practice time");

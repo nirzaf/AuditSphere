@@ -29,7 +29,7 @@ public sealed record FinancialPackageWorkspace(Guid Id, Guid EngagementId, Guid?
 /// </summary>
 public static class FinancialPackageWorkspaceQuery
 {
-  private static readonly string[] Roles = ["Administrator", "Partner", "Manager", "Reviewer", "Staff", "AccountingPreparer", "AccountingReviewer"];
+  internal static readonly string[] Roles = ["Administrator", "Partner", "Manager", "Reviewer", "Staff", "AccountingPreparer", "AccountingReviewer"];
 
   public static async Task<CommandResult<FinancialPackageWorkspace>> GetAsync(IClientAccountingDbContext db, ActorContext actor, Guid packageId, CancellationToken ct = default)
   {

@@ -106,7 +106,7 @@ public sealed class AngularOperationsRecoveryJourneyTests
     Assert.Equal(1, await page.Locator("#search-help.sr-only").CountAsync());
     Assert.Equal(1, await page.Locator("input[aria-describedby~='search-help']").CountAsync());
     await Assertions.Expect(page.Locator("#search-help")).ToContainTextAsync("Press slash outside fields and dialogs to focus search.");
-    await Assertions.Expect(page.Locator("#search-help")).ToContainTextAsync("Documents and emails are not searched.");
+    await Assertions.Expect(page.Locator("#search-help")).ToContainTextAsync("Emails and file contents are excluded.");
     foreach (var width in new[] { 1141, 1024, 700, 390 })
     {
       await page.SetViewportSizeAsync(width, 844);
