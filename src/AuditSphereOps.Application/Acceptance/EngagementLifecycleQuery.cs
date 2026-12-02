@@ -289,12 +289,12 @@ public static class EngagementLifecycleQuery
     var allSubmittedForReview = procedures.Count > 0 && procedureProgress.All(x => x.IsSubmitted);
 
     var managerReview = allSubmittedForReview || partnerClearance is not null;
-    var currentMemorandum = await AuditDeliverableService.CurrentSummaryReviewMemorandumAsync(db, actor, engagementId, ct);
+    var hasCurrentMemorandum = await AuditDeliverableService.HasCurrentSummaryReviewMemorandumAsync(db, actor, engagementId, ct);
     var handoverBlockers = new List<string>();
     var handoverDetails = new List<EngagementLifecycleBlockerDetail>();
     // Without a current memorandum Partner handover is blocked. Only Manager review
     // displays the full blocker list when that prerequisite is missing.
-    if (managerReview || currentMemorandum is not null)
+    if (managerReview || hasCurrentMemorandum)
     {
       var openReviewNotes = await (from note in db.ProcedureReviewNotes.AsNoTracking()
         where note.FirmId == actor.FirmId && note.EngagementId == engagementId
@@ -312,7 +312,7 @@ public static class EngagementLifecycleQuery
         ? completion.Value!.Blockers.Select(b => $"Completion gate: {b}")
         : ["Completion gate could not be evaluated for your role."]);
     }
-    if (currentMemorandum is null)
+    if (!hasCurrentMemorandum)
       AddGuidedBlocker(handoverBlockers, handoverDetails, "CURRENT_SRM_REQUIRED",
         "A current Summary Review Memorandum is required for Partner handover.", "Manager, Partner, or Administrator",
         "Waiting for an authorized Manager, Partner, or Administrator to prepare the current factual memorandum after review. It does not record Partner clearance or an audit opinion.");

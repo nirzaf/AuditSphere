@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Audit lifecycle.** Tracker and engagement summaries use memorandum metadata to check Partner handover eligibility. They still compare the memorandum's recorded digest with current authorized facts.
+
+## Record section links and release recovery
+
+Beta verified `b2d62a5f` on 2 December 2026 at 18:38 UTC. The rollout matched the expected images, passed internal health and public readiness checks, and retained the beta database. The automatic deployment reused the API, worker and migration artifacts from the successful build. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46941556907) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46935370668)
+
 - **Beta release recovery.** When GitHub's commit search lags, deployment can find a completed master build in the workflow's recent history and reuse its verified output.
 - **Record section links.** You can copy a section link or open it in a new tab with its record and page context intact. For example, the Messages link on an engagement opens its communications section after the engagement loads.
 
@@ -96,6 +102,7 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | `b2d62a5f` | Deployed `b2d62a5f` | [Record section links and release recovery](#record-section-links-and-release-recovery) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46941556907) |
 | 2026-12-02 | `cd20fc2b` | Deployed `cd20fc2b` | [Audit progress page reads](#audit-progress-page-reads) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46922790017) |
 | 2026-12-02 | `d6d95972` | Deployed `d6d95972` | [Signed and archived engagements](#signed-and-archived-engagements) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46911601308) |
 | 2026-12-02 | `3ecf2b23` | Deployed `3ecf2b23` | [Procedure review history](#procedure-review-history) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46900936201) |

@@ -1069,7 +1069,14 @@ public sealed class EngagementLifecycleQueryTests
       await db.SaveChangesAsync();
 
       // A hand-built clearance bound to a stale synthetic SRM is not current and cannot hand over the workflow.
-      report = await EngagementLifecycleQuery.GetAsync(db, partner, engagementId);
+      var memorandumColumns = new ProjectionColumns("audit_deliverables");
+      await using (var summaryDb = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+        .AddInterceptors(memorandumColumns).Options))
+      {
+        report = await EngagementLifecycleQuery.GetAsync(summaryDb, partner, engagementId);
+      }
+      Assert.Contains("input_digest", memorandumColumns.Columns);
+      Assert.DoesNotContain("content", memorandumColumns.Columns);
       Assert.True(report.Succeeded);
       Assert.Equal(CanonicalEngagementStages.ManagerialReview, report.Value!.Summary.CanonicalStage);
       Assert.Equal(7, report.Value.Summary.StageIndex);

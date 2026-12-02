@@ -185,7 +185,10 @@ public static partial class AuditDeliverableService
     DateTimeOffset CreatedAt);
 
   /// <summary>True while the facts a deliverable was generated from are unchanged (a signed copy follows its source).</summary>
-  public static async Task<bool> IsCurrentAsync(IAuditSphereDbContext db, ActorContext actor, AuditDeliverable deliverable, CancellationToken ct = default)
+  public static Task<bool> IsCurrentAsync(IAuditSphereDbContext db, ActorContext actor, AuditDeliverable deliverable, CancellationToken ct = default) =>
+    IsCurrentAsync(db, actor, ToMeta(deliverable), ct);
+
+  private static async Task<bool> IsCurrentAsync(IAuditSphereDbContext db, ActorContext actor, DeliverableMeta deliverable, CancellationToken ct)
   {
     var client = actor.Roles.Contains("ClientUser", StringComparer.OrdinalIgnoreCase);
     if (deliverable.FirmId != actor.FirmId || !(await AuthorizationDecision.AuthorizeAsync(db, actor,
@@ -1223,16 +1226,18 @@ public static partial class AuditDeliverableService
   public static async Task<PartnerCompletionClearance?> CurrentClearanceAsync(IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct = default) =>
     (await AuthorizeAsync(db, actor, engagementId, ReaderRoles, ct)).Succeeded ? await CurrentClearanceForAuthorizedScopeAsync(db, actor, engagementId, ct) : null;
 
-  /// <summary>Returns the current SRM only when its exact factual digest still matches the authorized engagement.</summary>
-  internal static async Task<AuditDeliverable?> CurrentSummaryReviewMemorandumAsync(
+  /// <summary>Checks the latest unsigned SRM against current authorized facts using its metadata.</summary>
+  internal static async Task<bool> HasCurrentSummaryReviewMemorandumAsync(
     IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct = default)
   {
-    if (!(await AuthorizeAsync(db, actor, engagementId, ReaderRoles, ct)).Succeeded) return null;
+    if (!(await AuthorizeAsync(db, actor, engagementId, ReaderRoles, ct)).Succeeded) return false;
     var latest = await db.AuditDeliverables.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
         x.EngagementId == engagementId && x.Kind == DeliverableKinds.SummaryReviewMemorandum && x.SignedFromDeliverableId == null)
       .OrderByDescending(x => x.Version).ThenByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+      .Select(x => new DeliverableMeta(x.Id, x.FirmId, x.ClientId, x.EngagementId, x.Kind, x.Version,
+        x.InputDigest, x.InputSummaryJson, x.SignedFromDeliverableId, x.ContentSha256, x.CreatedByUserId, x.CreatedAt))
       .FirstOrDefaultAsync(ct);
-    return latest is not null && await IsCurrentAsync(db, actor, latest, ct) ? latest : null;
+    return latest is not null && await IsCurrentAsync(db, actor, latest, ct);
   }
 
   public static async Task<AuditOpinionDecision?> CurrentOpinionAsync(IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct = default) =>
