@@ -70,6 +70,8 @@ For an audit engagement, Partner handover requires a current Summary Review Memo
 
 Procedure submission requires the stored result revision to match the latest retained revision. Fieldwork reports rework against the stored revision. The lifecycle reads the result status and the latest decision for that exact result. Staff can inspect work-performed narratives, evidence references and reviewer comments in the fieldwork workspace.
 
+After signing, the lifecycle uses the report identity and exact financial release pins to find the matching client bundle. The countdown still checks the bundle bytes and manifest against their retained hashes. A committed local freeze supplies the archived state and the separate provider-protection status.
+
 ## Presentation
 
 `src/AuditSphereOps.Ui/src/app/features/practice/engagement-progress.ts` holds the decoder and three components:

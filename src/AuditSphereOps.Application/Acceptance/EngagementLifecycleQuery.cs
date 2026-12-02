@@ -135,28 +135,10 @@ public static class EngagementLifecycleQuery
       return Success(engagement, client.LegalName, summary, now);
     }
 
-    var holds = await db.EngagementHolds.AsNoTracking()
-      .Where(x => x.FirmId == actor.FirmId && x.EngagementId == engagementId && !x.Released)
-      .Select(x => x.Reason).ToListAsync(ct);
-
     // 11. Archived Read-Only & 10. Compliance Countdown. The countdown is anchored to the Partner's report-signature date
     // (the same anchor as FileFreezeService). The file is archived only when the local freeze has committed; elapsed time
     // alone never archives it, and an active document lock is a working lock, not an archive.
     var freeze = await db.EngagementFileFreezes.AsNoTracking().FirstOrDefaultAsync(x => x.FirmId == actor.FirmId && x.EngagementId == engagementId, ct);
-    var release = await db.Releases.AsNoTracking()
-      .Where(x => x.FirmId == actor.FirmId && x.EngagementId == engagementId &&
-        db.ReleaseCandidates.Any(candidate => candidate.FirmId == x.FirmId && candidate.Id == x.ReleaseCandidateId &&
-          candidate.TargetKind == ReleaseTargetKinds.FinancialPackage))
-      .OrderByDescending(x => x.ReleasedAt).ThenByDescending(x => x.Id).FirstOrDefaultAsync(ct);
-    var signedReport = freeze is null
-      ? await db.AuditDeliverables.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.EngagementId == engagementId &&
-          x.Kind == DeliverableKinds.IndependentAuditorsReport && x.SignedFromDeliverableId != null)
-        .OrderByDescending(x => x.Version).ThenByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).FirstOrDefaultAsync(ct)
-      : await db.AuditDeliverables.AsNoTracking().SingleOrDefaultAsync(x => x.FirmId == actor.FirmId && x.ClientId == client.Id &&
-          x.EngagementId == engagementId && x.Id == freeze.ReportDeliverableId && x.Kind == DeliverableKinds.IndependentAuditorsReport &&
-          x.SignedFromDeliverableId != null, ct);
-    var completionLink = $"/app/engagements/{engagementId}/completion";
-
     if (freeze is { State: FileFreezeStates.Frozen })
     {
       return await ProjectAsync(new EngagementLifecycleSummary(
@@ -165,14 +147,34 @@ public static class EngagementLifecycleQuery
         freeze.State, freeze.ExternalReadOnly));
     }
 
+    var holds = await db.EngagementHolds.AsNoTracking()
+      .Where(x => x.FirmId == actor.FirmId && x.EngagementId == engagementId && !x.Released)
+      .Select(x => x.Reason).ToListAsync(ct);
+
+    var release = await db.Releases.AsNoTracking()
+      .Where(x => x.FirmId == actor.FirmId && x.EngagementId == engagementId &&
+        db.ReleaseCandidates.Any(candidate => candidate.FirmId == x.FirmId && candidate.Id == x.ReleaseCandidateId &&
+          candidate.TargetKind == ReleaseTargetKinds.FinancialPackage))
+      .OrderByDescending(x => x.ReleasedAt).ThenByDescending(x => x.Id)
+      .Select(x => new { x.Id, x.PinnedArtifactId, x.PinnedCompositionId, x.PinnedCompositionManifestDigest })
+      .FirstOrDefaultAsync(ct);
+    var signedReports = db.AuditDeliverables.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
+      x.EngagementId == engagementId && x.Kind == DeliverableKinds.IndependentAuditorsReport && x.SignedFromDeliverableId != null);
+    var signedReportId = freeze is null
+      ? await signedReports.OrderByDescending(x => x.Version).ThenByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+        .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct)
+      : await signedReports.Where(x => x.ClientId == client.Id && x.Id == freeze.ReportDeliverableId)
+        .Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
+    var completionLink = $"/app/engagements/{engagementId}/completion";
+
     if (freeze is not null)
     {
       var remaining = freeze.State == FileFreezeStates.Scheduled
         ? Math.Max(0, (int)Math.Ceiling((freeze.DueAt - now).TotalDays)) : (int?)null;
-      var deliveredBundle = release is null || signedReport is null || release.PinnedArtifactId is null
+      var deliveredBundle = release is null || signedReportId is null || release.PinnedArtifactId is null
         ? null
         : await db.CommercialDeliverableBundles.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.ClientId == client.Id &&
-            x.EngagementId == engagementId && x.SignedReportId == signedReport.Id && x.FinancialPackageReleaseId == release.Id &&
+            x.EngagementId == engagementId && x.SignedReportId == signedReportId && x.FinancialPackageReleaseId == release.Id &&
             x.FinancialPackageArtifactId == release.PinnedArtifactId && x.FinancialStatementCompositionId == release.PinnedCompositionId &&
             x.CompositionManifestDigest == release.PinnedCompositionManifestDigest)
           .OrderByDescending(x => x.AssembledAt).ThenByDescending(x => x.Id).FirstOrDefaultAsync(ct);
@@ -212,11 +214,11 @@ public static class EngagementLifecycleQuery
         BlockerDetails: countdownDetails.Count == 0 ? null : countdownDetails), includesHolds: holds.Count > 0);
     }
 
-    if (release is not null || signedReport is not null)
+    if (release is not null || signedReportId is not null)
     {
       var releaseBlockers = new List<string>();
       var releaseDetails = new List<EngagementLifecycleBlockerDetail>();
-      if (signedReport is null)
+      if (signedReportId is null)
         AddGuidedBlocker(releaseBlockers, releaseDetails, "PARTNER_REPORT_SIGNATURE_REQUIRED",
           "The compliance countdown starts when the Partner signs the Independent Auditor's Report.",
           "Engagement Partner",

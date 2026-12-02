@@ -475,14 +475,13 @@ public sealed class EngagementLifecycleQueryTests
     }
   }
 
-  private sealed class ProcedureHistoryColumns : DbCommandInterceptor
+  private sealed class ProjectionColumns(params string[] tables) : DbCommandInterceptor
   {
     public HashSet<string> Columns { get; } = [];
     public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
       DbDataReader result, CancellationToken ct = default)
     {
-      if (command.CommandText.Contains("audit_procedure_results", StringComparison.Ordinal) ||
-          command.CommandText.Contains("audit_procedure_reviews", StringComparison.Ordinal))
+      if (tables.Any(table => command.CommandText.Contains(table, StringComparison.Ordinal)))
       {
         for (var index = 0; index < result.FieldCount; index++) Columns.Add(result.GetName(index));
       }
@@ -1011,7 +1010,7 @@ public sealed class EngagementLifecycleQueryTests
       await db.SaveChangesAsync();
       // A stale pointer to the returned revision retains its rework blocker. Pointing at the
       // older submitted revision cannot advance to Manager review while a newer result exists.
-      var projection = new ProcedureHistoryColumns();
+      var projection = new ProjectionColumns("audit_procedure_results", "audit_procedure_reviews");
       await using (var summaryDb = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
         .AddInterceptors(projection).Options))
       {
@@ -1088,7 +1087,14 @@ public sealed class EngagementLifecycleQueryTests
       db.AuditDeliverables.Add(signedReport);
       await db.SaveChangesAsync();
 
-      report = await EngagementLifecycleQuery.GetAsync(db, partner, engagementId);
+      var reportColumns = new ProjectionColumns("audit_deliverables");
+      await using (var summaryDb = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+        .AddInterceptors(reportColumns).Options))
+      {
+        report = await EngagementLifecycleQuery.GetAsync(summaryDb, partner, engagementId);
+      }
+      Assert.NotEmpty(reportColumns.Columns);
+      Assert.DoesNotContain("content", reportColumns.Columns);
       Assert.True(report.Succeeded);
       Assert.Equal(CanonicalEngagementStages.DeliverableRelease, report.Value!.Summary.CanonicalStage);
       Assert.Equal(9, report.Value.Summary.StageIndex);
@@ -1218,7 +1224,13 @@ public sealed class EngagementLifecycleQueryTests
       freeze.DueAt = now.AddDays(-61).AddDays(60);
       await db.SaveChangesAsync();
 
-      report = await EngagementLifecycleQuery.GetAsync(db, partner, engagementId);
+      var archivedReads = new ProjectionColumns("FROM audit_deliverables", "FROM releases", "FROM engagement_holds");
+      await using (var summaryDb = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+        .AddInterceptors(archivedReads).Options))
+      {
+        report = await EngagementLifecycleQuery.GetAsync(summaryDb, partner, engagementId);
+      }
+      Assert.Empty(archivedReads.Columns);
       Assert.True(report.Succeeded);
       Assert.Equal(CanonicalEngagementStages.ArchivedReadOnly, report.Value!.Summary.CanonicalStage);
       Assert.Equal(11, report.Value.Summary.StageIndex);
@@ -1588,7 +1600,7 @@ public sealed class EngagementLifecycleQueryTests
       }
     }
     var actor = PbcSeed.Actor(user, "Staff");
-    var marker = lateDetail ? "U12 engagement projection final authorization" : workflow ? "FROM workflow_task_bindings" : "FROM engagement_holds";
+    var marker = lateDetail ? "U12 engagement projection final authorization" : workflow ? "FROM workflow_task_bindings" : "FROM engagement_file_freezes";
     var race = new LifecycleAuthorizationRace(marker, async () =>
     {
       await using var writer = new AuditSphereDbContext(pg.Options);

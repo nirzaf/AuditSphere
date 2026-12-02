@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Signed and archived engagements.** Opening the lifecycle summary reads the signed report identity without downloading its contents from the database. Once the local freeze has committed, the summary can show the archive and provider-protection states directly from the freeze record.
+
+## Procedure review history
+
+Beta verified `3ecf2b23` on 2 December 2026 at 14:21 UTC. Internal health, public readiness and running image identities passed. The rollout retained the beta database. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46900936201)
+
 - **Procedure history in the tracker.** The lifecycle summary reads the result status and review decision it needs to show Manager review or preparer rework. Opening the tracker no longer loads the full procedure result history for this calculation.
 
 ## Early-stage audit progress
@@ -77,6 +83,7 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | `3ecf2b23` | Deployed `3ecf2b23` | [Procedure review history](#procedure-review-history) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46900936201) |
 | 2026-12-02 | `920ff6e7` | Deployed `920ff6e7` | [Early-stage audit progress](#early-stage-audit-progress) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46890932973) |
 | 2026-12-02 | `ee9e4d8b` | Deployed `ee9e4d8b` | [Worker image preparation](#worker-image-preparation) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46881002291) |
 | 2026-12-02 | `5e93caab` | Deployed `5e93caab` | [Task assignment and time review](#task-assignment-and-time-review) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46861303321) |
