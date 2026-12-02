@@ -83,10 +83,14 @@ esac
             command.chmod(0o700)
             for name in ("git", "gh", "curl", "sha256sum", "ssh-keygen", "sleep", "ssh"):
                 (root / name).symlink_to(command)
+            no_op = scenario == "verified-no-op"
             (root / "receipt").write_text(json.dumps({
-                "requestedSha": SHA, "deployedSha": SHA, "target": "https://audit.steaudit.com",
+                "requestedSha": SHA, "deployedSha": "c" * 40 if no_op else SHA, "target": "https://audit.steaudit.com",
                 "composeProject": "auditsphere-gbs-beta", "internalHealth": "PASS", "httpsReadiness": "PASS",
-                "imageIdentity": "PASS", "status": "DEPLOYED", "durationSeconds": 1, "fullVerification": "NOT_RUN",
+                "imageIdentity": "PASS", "status": "VERIFIED_NO_OP" if no_op else "DEPLOYED",
+                "durationSeconds": 1, "fullVerification": "NOT_RUN", "finishedAt": "2026-12-01T00:00:05Z",
+                "migration": {"status": "APPLIED"}, "betaReset": False,
+                "workflowRunId": 23, "workflowRunAttempt": 1, "fastCiRunId": 3,
             }))
             result = subprocess.run(
                 ["bash", str(script)], cwd=root, capture_output=True, text=True, check=False, timeout=15,
@@ -102,7 +106,8 @@ esac
                 },
             )
             requests = [json.loads(line) for line in (root / "requests").read_text().splitlines()]
-            return result, requests
+            summary = root / "summary"
+            return result, requests, summary.read_text() if summary.is_file() else ""
 
     def test_probe_requires_credentials_without_resolving_release_source(self):
         script = Path(__file__).with_name("request_hostinger_beta.sh")
@@ -116,19 +121,33 @@ esac
         self.assertEqual(result.stderr, "")
 
     def test_pre_command_banner_timeout_retries_one_exact_request(self):
-        result, requests = self.run_simulated_rollout("recovered")
+        result, requests, summary = self.run_simulated_rollout("recovered")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(requests), 2)
         self.assertEqual(requests[0], requests[1])
         self.assertEqual(requests[1]["sourceSha"], SHA)
         self.assertIn("Connection timed out during banner exchange", result.stderr)
+        self.assertIn("## AuditSphere beta release notes", summary)
+        self.assertIn("Outcome `DEPLOYED`", summary)
+        self.assertIn(f"Requested source `{SHA}` and observed live source `{SHA}`", summary)
+        self.assertIn("hostinger-beta-receipt-23-1", summary)
+
+    def test_verified_no_op_notes_keep_requested_and_live_sources_distinct(self):
+        result, requests, summary = self.run_simulated_rollout("verified-no-op")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(requests), 1)
+        self.assertIn("Outcome `VERIFIED_NO_OP`", summary)
+        self.assertIn(f"Requested source `{SHA}` and observed live source `{'c' * 40}`", summary)
+        self.assertIn(f"/blob/{SHA}/docs/operations/", summary)
+        self.assertIn("/actions/runs/3", summary)
 
     def test_retry_stops_on_repeat_failure_supersession_or_non_banner_error(self):
         for scenario, expected in (("repeated", 2), ("superseded", 1), ("authentication", 1), ("lost-response", 1)):
             with self.subTest(scenario=scenario):
-                result, requests = self.run_simulated_rollout(scenario)
+                result, requests, summary = self.run_simulated_rollout(scenario)
                 self.assertEqual(result.returncode, 255, result.stderr)
                 self.assertEqual(len(requests), expected)
+                self.assertNotIn("## AuditSphere beta release notes", summary)
 
 
 class ReleaseIdentityTests(unittest.TestCase):

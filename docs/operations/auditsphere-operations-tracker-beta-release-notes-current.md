@@ -1,0 +1,46 @@
+# AuditSphere beta release notes
+
+This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
+
+## Prepared for the next beta candidate
+
+- **Component approval.** The first approved decision retains its reviewer, timestamp and source package when two authorized reviews overlap. [Implementation](https://github.com/nirzaf/AuditSphere/commit/fdc1f7182564bf579a74ee99b0c35bc85058b2fa)
+- **Component submission.** Overlapping submissions for one legal entity retain the first package and return a conflict to the later request. Submission checks current authority and perimeter before recording the pin. [Implementation](https://github.com/nirzaf/AuditSphere/commit/4edddc165a3e7f09e58f9cf82c4fed5accc9ce85)
+- **Consolidation calculation retries.** Overlapping standard calculations with identical inputs return the same saved run for review. [Implementation](https://github.com/nirzaf/AuditSphere/commit/1d20c97278d83830d177dea6dd249d1b1b10032a)
+- **Release notes.** Each verified beta run links its source-specific improvement notes and records the observed version, health, migration, data reset and full-regression status in the run summary.
+
+The beta run summary supplies the exact release source and verified outcome for this set.
+
+## Consolidation authority and approval
+
+Beta verified `d3f1db7b4509a5037dcd97c10b1c2198483309e2` at 05:09 UTC on 2 December 2026. The receipt confirms the expected images, internal health and HTTPS readiness. The rollout retained the beta database. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46814481569) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46809799486)
+
+- **Ownership evidence.** Ownership changes recheck the current group grant before publishing the exact relationship. [Implementation](https://github.com/nirzaf/AuditSphere/commit/b18fab9d5d090dc628cb9109c4691e924612606e)
+- **Perimeter approval.** A decision requires the reviewer's current grant and the locked perimeter evidence. A revoked reviewer leaves the draft available for authorized review. [Implementation](https://github.com/nirzaf/AuditSphere/commit/8ce0a3ec79ac4a0c51e6a07f3006ed8e54d8ffc7)
+- **Calculated run approval.** Overlapping reviews retain the first approval and its exact run manifest. [Implementation](https://github.com/nirzaf/AuditSphere/commit/d3f1db7b4509a5037dcd97c10b1c2198483309e2)
+
+## Verified beta runs
+
+Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-op identifies the source that continued serving the beta. Use the run's independent verification evidence for full-regression status.
+
+| Date | Requested source | Outcome | Improvements and scope | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-02 | `d3f1db7b` | Deployed `d3f1db7b` | [Ownership, perimeter and calculated run approvals](#consolidation-authority-and-approval) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46814481569) |
+| 2026-12-02 | `ed30017c` | Deployed `ed30017c` | Membership writes recheck current group authority. After an uncertain response, the editor reconciles against the group that originally received the request. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46808991433) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46803310899) |
+| 2026-12-02 | `5710e6f3` | Verified no-op at `5710e6f3` | Repair verified the active source, images and readiness through the existing transport. | [Repair run](https://github.com/nirzaf/AuditSphere/actions/runs/46803007060) |
+| 2026-12-02 | `5710e6f3` | Deployed `5710e6f3` | Workspace navigation eligibility uses fewer database requests. Beta repair correctly extracts the previously verified image manifest. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46802224499) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46798312131) · [Full regression passed](https://github.com/nirzaf/AuditSphere/actions/runs/46802825921) |
+| 2026-12-02 | `b59e6207` | Deployed `b59e6207` | Beta migration images can reuse the exact-source migration bundle from fast CI. | [Beta run, attempt 2](https://github.com/nirzaf/AuditSphere/actions/runs/46796363644) |
+| 2026-12-02 | `ac181623` | Deployed `ac181623` | Archive review shows exact early-lock evidence and timing. Browser journeys cover responsive navigation in the portal and group workspaces. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46786034696) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/46786064135) |
+| 2026-12-02 | `42699232` | Deployed `42699232` | Fast CI checks affected HTTP authentication boundaries in isolated PostgreSQL. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46779786627) |
+| 2026-12-01 | `5a77ccb3` | Deployed `5a77ccb3` | Browser verification checks accounting preparation permissions for the engagement actually loaded. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46772617050) |
+| 2026-12-01 | `839ce7ea` | Verified no-op at `33508798` | Recorded the task-first workspace design and observed browser and release verification. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46764467425) |
+| 2026-12-01 | `33508798` | Deployed `33508798` | Access-grant denial checks run in the relevant fast CI lane. Agent guidance records the verified test ownership. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46763134592) |
+| 2026-12-01 | `9eb34edf` | Deployed `9eb34edf` | Invoice tables show exact monetary values and support keyboard scrolling. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46755627293) |
+| 2026-12-01 | `ad334026` | Deployed `ad334026` | Completion puts professional review gates and blockers ahead of supporting forms. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46748046727) |
+| 2026-12-01 | `c68d62b2` | Deployed `c68d62b2` | Workspace navigation gained collapsible groups, a compact desktop rail, an accessible mobile drawer and a shortcut to Client progress. | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46740291696) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46734026139) |
+
+## Maintaining the notes
+
+Add a short entry for each improvement to its delivery slice. Describe what users or operators can now do and include the source or verification link when available. Keep entries clear of client records, credentials and internal diagnostic details.
+
+Use the beta run summary and receipt as the release record once the rollout is healthy or a runtime-equivalent no-op is verified. Record the actual source, relevant checks, migration or data impact and independent full-regression status. Fold verified entries into the history during the next regular change so recording the receipt does not trigger another rollout.

@@ -126,6 +126,8 @@ The owner authorizes routine, reversible AuditSphere engineering and verificatio
 
 Monitor the exact automated beta release through healthy, source-verified deployment or a verified runtime-equivalent no-op. A push, passing fast CI, published image or pending deployment is an intermediate state. Repair evidenced recoverable failures, verify the affected cohort and retain the runtime receipt. Keep full regression independent and report its actual status. Do not ask the owner whether to repair an evidenced in-scope failure.
 
+Write a short entry for each improvement in the [beta release notes](docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md) as part of the delivery slice. Use the verified run summary and receipt to record each release's observed source, outcome and verification. Fold prior verified entries into the history during regular changes. Keep release notes free of client records and credentials, and avoid receipt-only commits.
+
 On every release, inspect comparable run/job/step timings and the request-to-healthy critical path. Apply the smallest evidence-backed acceleration that fits the current release slice, reuse verified outputs and avoid redundant jobs. Preserve all essential checks. Record measured stages, bottleneck, applied optimization or the reason no change was justified, and remaining opportunities in release evidence without a new receipt-only commit.
 
 Use terminal/PowerShell and structured tools first. When insufficient, use the available built-in browser, then available computer-use tools, on the same authorized targets. Tool fallback never bypasses scope, consent, MFA, business review, unknown-outcome recovery or managed platform policy.

@@ -116,5 +116,15 @@ jq -e --arg sha "$SOURCE_SHA" --arg mode "$RELEASE_MODE" '
   ((.status == "DEPLOYED" and .deployedSha == $sha) or
    (.status == "VERIFIED_NO_OP" and ($mode == "probe" or .deployedSha == $sha)))
 ' .beta-release-receipt.json >/dev/null
-jq -r '"Beta \(.status) · requested \(.requestedSha) · observed \(.deployedSha) · \(.durationSeconds)s host rollout · full regression \(.fullVerification)"' \
-  .beta-release-receipt.json >> "$GITHUB_STEP_SUMMARY"
+jq -r --arg repo "$GITHUB_REPOSITORY" '
+  "## AuditSphere beta release notes",
+  "",
+  "- Outcome `\(.status)` at \(.finishedAt)",
+  "- Requested source `\(.requestedSha)` and observed live source `\(.deployedSha)`",
+  "- Internal health, public HTTPS readiness and image identity passed",
+  "- Recorded migration `\(.migration.status)` and beta data-reset flag `\(.betaReset)`",
+  "- Host rollout \(.durationSeconds)s and full regression `\(.fullVerification)` at rollout",
+  "- [Improvement notes for the requested source](https://github.com/\($repo)/blob/\(.requestedSha)/docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md)",
+  "- [Exact-source fast CI](https://github.com/\($repo)/actions/runs/\(.fastCiRunId))",
+  "- Verified receipt artifact `hostinger-beta-receipt-\(.workflowRunId)-\(.workflowRunAttempt)`"
+' .beta-release-receipt.json >> "$GITHUB_STEP_SUMMARY"
