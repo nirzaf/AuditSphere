@@ -21,6 +21,7 @@ import time
 import xml.etree.ElementTree as ET
 
 MAX_ROWS = 24
+RUNNER_GROUPS = 2
 # A four-collection shard exceeded the verified 3 GiB process-group RSS ceiling
 # on the exact full run. Keep fixture collections intact, but reduce co-location.
 MAX_COLLECTIONS = 3
@@ -157,7 +158,8 @@ def reconcile(path, expected, rows):
 
 
 
-def retained_count(directory, repository, source_sha, run_id, run_attempt, *, expected_sdk, expected_target_framework):
+def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
+                   expected_sdk, expected_target_framework, group=None):
     """Reconcile one downloaded API artifact using the same discovery/result owners.
 
     Only the canonical manifest-assigned shard paths contribute. Extra TRXs, partial
@@ -187,21 +189,29 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *, ex
     rows = inventory(read("xunit.json"), read("vstest.json"))
     assignments = partition(rows)
     require(rows == read("inventory.json") and assignments == read("assignments.json"), "Discovery/assignment evidence differs")
+    if group is None:
+        require("group" not in coverage, "Partial API evidence cannot satisfy the release gate")
+        indices = list(range(len(assignments)))
+    else:
+        require(type(coverage.get("group")) is int and coverage["group"] == group and
+                type(coverage.get("workerAttempt")) is int and
+                source["runAttempt"] <= coverage["workerAttempt"] <= run_attempt, "Unbound API runner group")
+        indices = list(range(group, len(assignments), RUNNER_GROUPS))
     expected_counts = {"discovered": len(rows), "collections": len({r["collection"] for r in rows}),
                        "concurrency": 1, "maxRowsPerShard": MAX_ROWS,
                        "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT}
     require(all(type(coverage[k]) is int and coverage[k] == v for k, v in expected_counts.items()),
             "Invalid API coverage counters/limits")
-    require(isinstance(coverage["shards"], list) and len(coverage["shards"]) == len(assignments), "Incomplete shard list")
-    expected_paths = {output / f"shard-{i:03}" / "results.trx" for i in range(len(assignments))}
+    require(isinstance(coverage["shards"], list) and len(coverage["shards"]) == len(indices), "Incomplete shard list")
+    expected_paths = {output / f"shard-{i:03}" / "results.trx" for i in indices}
     require(set(directory.rglob("*.trx")) == expected_paths, "Unexpected/missing API TRX paths")
     require({p.name for p in output.glob("shard-*") if p.is_dir()} ==
-            {f"shard-{i:03}" for i in range(len(assignments))}, "Unexpected shard directories")
+            {f"shard-{i:03}" for i in indices}, "Unexpected shard directories")
     elapsed = 0.0
-    for index, ids in enumerate(assignments):
+    for index, item in zip(indices, coverage["shards"], strict=True):
+        ids = assignments[index]
         shard = output / f"shard-{index:03}"
         require(not shard.is_symlink() and read(f"shard-{index:03}/ids.json") == ids, "Shard assignment differs")
-        item = coverage["shards"][index]
         require(type(item["index"]) is int and item["index"] == index and
                 type(item["passed"]) is int and item["passed"] == len(ids), "Shard counters differ")
         for name, key in (("results.trx", "trxSha256"), ("events.json", "eventsSha256")):
@@ -239,7 +249,45 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *, ex
                 "Invalid Linux self-check elapsed time")
         require(type(outcome["exit"]) is int and (outcome["exit"] == 0 if reason is None else outcome["exit"] != 0) and
                 outcome["reason"] == reason and outcome["groupDrained"] is True, "Linux ownership self-check failed")
-    return len(rows)
+    return sum(len(assignments[i]) for i in indices)
+
+
+def aggregate_groups(root, output, repository, source, run_id, attempt, *, expected_sdk, expected_target_framework):
+    """Verify each isolated runner, then produce the existing canonical API evidence."""
+    names = [f"api-runner-group-{i}" for i in range(RUNNER_GROUPS)]
+    require({p.name for p in root.iterdir()} == set(names), "Missing or extra API runner group")
+    toolchain = dict(expected_sdk=expected_sdk, expected_target_framework=expected_target_framework)
+    common = ("source.json", "inventory.json", "assignments.json", "binary-hashes.json")
+    identity = None
+    manifests = []
+    for group, name in enumerate(names):
+        directory = root / name
+        retained_count(directory, repository, source, run_id, attempt, group=group, **toolchain)
+        evidence = directory / "api-shards"
+        manifest = json.loads((evidence / "coverage.json").read_text())
+        actual = ([json.loads((evidence / n).read_text()) for n in common],
+                  manifest["helpers"], manifest["runnerHashes"], manifest["dotnetHostSha256"])
+        if identity is None:
+            identity = actual
+        require(actual == identity, "API runner discovery, source or binaries differ")
+        manifests.append(manifest)
+    first = root / names[0] / "api-shards"
+    target = output / "api-shards"
+    target.mkdir(parents=True, exist_ok=False)
+    for name in (*common, "xunit.json", "vstest.json"):
+        shutil.copyfile(first / name, target / name)
+    for name in ("helper-source", "supervisor-checks"):
+        shutil.copytree(first / name, target / name)
+    for name, manifest in zip(names, manifests, strict=True):
+        for item in manifest["shards"]:
+            label = f"shard-{item['index']:03}"
+            evidence = root / name / "api-shards"
+            shutil.copytree(evidence / label, target / label)
+            shutil.copyfile(evidence / (label + ".exit.json"), target / (label + ".exit.json"))
+    complete = {k: v for k, v in manifests[0].items() if k not in {"group", "workerAttempt", "shards"}}
+    complete["shards"] = sorted((item for m in manifests for item in m["shards"]), key=lambda s: s["index"])
+    write(target / "coverage.json", complete)
+    return retained_count(output, repository, source, run_id, attempt, **toolchain)
 
 
 def group_state(pgid):
@@ -393,7 +441,11 @@ def run(args):
         manifest.update({"discovered": len(rows), "collections": len({r["collection"] for r in rows}), "concurrency": 1,
                          "maxRowsPerShard": MAX_ROWS, "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT})
         deadline = time.monotonic() + 150 * 60
-        for index, ids in enumerate(shards):
+        if args.group is not None:
+            manifest.update(group=args.group, workerAttempt=int(os.environ["GITHUB_RUN_ATTEMPT"]))
+        indices = range(len(shards)) if args.group is None else range(args.group, len(shards), RUNNER_GROUPS)
+        for index in indices:
+            ids = shards[index]
             require(time.monotonic() < deadline, "Aggregate deadline")
             shard = output / f"shard-{index:03}"
             shard.mkdir()
@@ -404,7 +456,7 @@ def run(args):
             manifest["shards"].append({"index": index, "passed": len(ids), "trxSha256": digest(shard / "results.trx"), "eventsSha256": digest(shard / "events.json")})
             write(output / "coverage.json", manifest)
         require(all(digest(binary / p) == h for p, h in hashes.items()), "Binaries changed after execution")
-        require(sum(s["passed"] for s in manifest["shards"]) == len(rows), "Incomplete aggregate")
+        require(sum(s["passed"] for s in manifest["shards"]) == sum(len(shards[i]) for i in indices), "Incomplete aggregate")
         manifest["status"] = "PASSED"
     except BaseException as error:
         manifest["error"] = str(error)
@@ -423,4 +475,5 @@ if __name__ == "__main__":
     parser.add_argument("--provenance", type=Path, required=True)
     parser.add_argument("--source", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--group", type=int, choices=range(RUNNER_GROUPS))
     run(parser.parse_args())

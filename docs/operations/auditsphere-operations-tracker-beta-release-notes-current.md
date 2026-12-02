@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Full regression.** Two isolated runners execute the API suite. The final gate verifies complete passing results across both runners and retains their diagnostics.
+
+## Memorandum metadata for audit lifecycle
+
+Beta verified `f375f6af` on 2 December 2026 at 20:53 UTC with the expected images, internal health and public readiness. The rollout retained the beta database. The exact-source full regression also passed. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46947635306/attempts/2) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/46968507175)
+
 - **Audit lifecycle.** Tracker and engagement summaries use memorandum metadata to check Partner handover eligibility. They still compare the memorandum's recorded digest with current authorized facts.
 
 ## Record section links and release recovery

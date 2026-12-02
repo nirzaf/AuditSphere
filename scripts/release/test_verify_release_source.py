@@ -77,6 +77,41 @@ def api_fixture(folder, repository, source, run_id, attempt):
 
 
 class ReleaseEvidenceTests(unittest.TestCase):
+    def test_api_runner_groups_require_complete_matching_evidence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            inputs = root / "groups"
+            inputs.mkdir()
+            original = root / "fixture"
+            original.mkdir()
+            source = "b" * 40
+            baseline = api_fixture(original, "nirzaf/AuditSphere", source, 12, 1)
+            for group in range(2):
+                target = inputs / f"api-runner-group-{group}" / "api-shards"
+                shutil.copytree(baseline, target)
+                manifest = json.loads((target / "coverage.json").read_text())
+                for item in manifest["shards"]:
+                    index = item["index"]
+                    if index % 2 != group:
+                        shutil.rmtree(target / f"shard-{index:03}")
+                        (target / f"shard-{index:03}.exit.json").unlink()
+                manifest.update(group=group, workerAttempt=1, runnerHashes={"test": "c" * 64},
+                                dotnetHostSha256="d" * 64, shards=manifest["shards"][group::2])
+                shards.write(target / "coverage.json", manifest)
+            kwargs = dict(expected_sdk="10.0.300", expected_target_framework="net10.0")
+            def aggregate(output):
+                return shards.aggregate_groups(inputs, root / output, "nirzaf/AuditSphere", source, 12, 1, **kwargs)
+            self.assertEqual(10, aggregate("verified"))
+            other = inputs / "api-runner-group-1/api-shards"
+            manifest = json.loads((other / "coverage.json").read_text())
+            shards.write(other / "coverage.json", {**manifest, "dotnetHostSha256": "e" * 64})
+            with self.assertRaisesRegex(ValueError, "discovery, source or binaries differ"):
+                aggregate("different")
+            shards.write(other / "coverage.json", manifest)
+            (other / "shard-001/results.trx").unlink()
+            with self.assertRaisesRegex(ValueError, "missing API TRX"):
+                aggregate("incomplete")
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)

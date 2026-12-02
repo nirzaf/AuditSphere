@@ -262,8 +262,14 @@ jobs:
             key: domain
             project: tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj
             assembly: AuditSphereOps.Domain.Tests
-          - name: API
+          - name: API 1/2
             key: api
+            shard: 0
+            project: tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj
+            assembly: AuditSphereOps.Api.Tests
+          - name: API 2/2
+            key: api
+            shard: 1
             project: tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj
             assembly: AuditSphereOps.Api.Tests
           - name: Playwright E2E 1/4
@@ -528,13 +534,14 @@ jobs:
         if: ${{ matrix.key == 'api' }}
         env:
           SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+          API_RUNNER_GROUP: ${{ matrix.shard }}
         run: |
           set -euo pipefail
           bash scripts/release/run-verification-step.sh "Complete API suite via verified process-isolated shards" \
             python3 scripts/release/api_test_shards.py \
             --assembly tests/AuditSphereOps.Api.Tests/bin/Release/net11.0/AuditSphereOps.Api.Tests.dll \
             --provenance "$RUNNER_TEMP/release-verification-test-build/source.json" \
-            --source "$SOURCE_COMMIT" --output "$VERIFICATION_TRX_DIR/api-shards"
+            --source "$SOURCE_COMMIT" --output "$VERIFICATION_TRX_DIR/api-shards" --group "$API_RUNNER_GROUP"
 
       - name: Capture PostgreSQL service diagnostics
         if: ${{ always() }}
@@ -554,7 +561,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: release-verification-logs-${{ matrix.key }}${{ matrix.key == 'e2e' && format('-shard-{0}', matrix.shard) || '' }}-attempt-${{ github.run_attempt }}
+          name: release-verification-logs-${{ matrix.key }}${{ matrix.key != 'domain' && format('-shard-{0}', matrix.shard) || '' }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-verification/logs
           if-no-files-found: warn
           retention-days: 30
@@ -563,7 +570,7 @@ jobs:
         if: ${{ always() && matrix.key != 'e2e' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: release-verification-trx-${{ matrix.key }}
+          name: ${{ matrix.key == 'api' && format('api-runner-group-{0}', matrix.shard) || 'release-verification-trx-domain' }}
           path: ${{ runner.temp }}/release-verification/trx
           if-no-files-found: warn
           retention-days: 30
@@ -1248,6 +1255,59 @@ jobs:
             exit 1
           fi
           echo "All release verification gates passed for $SOURCE_COMMIT."
+
+      - name: Download independent API runner evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: api-runner-group-*
+          path: ${{ runner.temp }}/api-runner-evidence
+          merge-multiple: false
+
+      - name: Download API runner diagnostics
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: release-verification-logs-api-shard-*
+          path: ${{ runner.temp }}/api-runner-logs
+          merge-multiple: false
+
+      - name: Upload canonical API diagnostics
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-verification-logs-api-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/api-runner-logs
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Reconcile complete API coverage
+        env:
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+          PYTHONPATH: scripts/release
+        run: |
+          python3 - <<'PY'
+          import json, os, xml.etree.ElementTree as ET
+          from pathlib import Path
+          from api_test_shards import aggregate_groups
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          sdk = json.loads(Path("global.json").read_text())["sdk"]["version"]
+          framework = ET.parse("Directory.Build.props").findtext("./PropertyGroup/TargetFramework")
+          passed = aggregate_groups(
+              temp / "api-runner-evidence", temp / "verified-api-trx",
+              os.environ["GITHUB_REPOSITORY"], os.environ["SOURCE_COMMIT"],
+              int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              expected_sdk=sdk, expected_target_framework=framework)
+          print(f"Verified {passed} passing API tests across two isolated runners.")
+          PY
+
+      - name: Upload canonical API TRX aggregate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-verification-trx-api
+          path: ${{ runner.temp }}/verified-api-trx
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
 
       - name: Download .NET test result artifacts for evidence counting
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
