@@ -369,6 +369,69 @@ public sealed class RoleAssignmentTests
   }
 
   [Fact]
+  public async Task GroupMembershipWaitingForAuthorityRefusesCommittedRevocation()
+  {
+    await using var f = await TenantAdministrationFixture.CreateAsync();
+    var manager = await StaffAsync(f, "membership-manager@example.test");
+    await using var setup = f.Db();
+    var group = await ConsolidationService.CreateGroupAsync(setup, f.AdminActor,
+      new("MEMBERSHIP-RACE", "Membership authority test"));
+    Assert.True(group.Succeeded, group.Message);
+    var grant = await RoleAssignmentService.AssignAsync(setup, f.AdminActor,
+      new(manager.Id, "Manager", "GROUP", GroupId: group.Value, Reason: "Group perimeter maintenance",
+        ConfirmScopeExpansion: true), DateTimeOffset.UtcNow);
+    Assert.True(grant.Succeeded, grant.Message);
+    var managerActor = new ActorContext(manager.Id, f.FirmId, f.CurrentEpoch(manager.Id), ["Manager"]);
+    var revision = await setup.ClientGroups.Where(g => g.Id == group.Value).Select(g => g.Revision).SingleAsync();
+    var request = new GroupMembershipRequest(group.Value, f.ClientId, new DateOnly(2026, 1, 1), null,
+      "CONTROLLED", 75.123456m, 70.654321m, "Synthetic group-perimeter evidence");
+
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    var ct = timeout.Token;
+    await using var blocker = f.Db();
+    await using var transaction = await blocker.Database.BeginTransactionAsync(ct);
+    await blocker.FirmSafetyStates.FromSqlInterpolated(
+      $"SELECT * FROM firm_safety_states WHERE id = {f.FirmId} FOR UPDATE").SingleAsync(ct);
+    await blocker.ClientGroups.FromSqlInterpolated(
+      $"SELECT * FROM client_groups WHERE id = {group.Value} AND firm_id = {f.FirmId} FOR UPDATE").SingleAsync(ct);
+
+    var signal = new ObserveMembershipMutationLock();
+    await using var writer = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(f.Pg.Options)
+      .AddInterceptors(signal).Options);
+    var attempt = ConsolidationService.AddMembershipAsync(writer, managerActor, request, ct);
+    await signal.Reached.Task.WaitAsync(ct);
+
+    // Publish the same grant and session changes as group-grant revocation while holding its firm lock.
+    var revokedAt = DateTimeOffset.UtcNow;
+    await blocker.GroupAccessGrants.Where(g => g.Id == grant.Value!.GrantId)
+      .ExecuteUpdateAsync(update => update.SetProperty(g => g.RevokedAt, revokedAt), ct);
+    await blocker.Users.Where(u => u.Id == manager.Id)
+      .ExecuteUpdateAsync(update => update.SetProperty(u => u.SessionEpoch, u => u.SessionEpoch + 1), ct);
+    await transaction.CommitAsync(ct);
+
+    var result = await attempt.WaitAsync(ct);
+    Assert.Equal(ErrorCodes.ScopeDenied, result.ErrorCode);
+    await using var proof = f.Db();
+    Assert.False(await proof.ClientGroupMemberships.AnyAsync(m => m.GroupId == group.Value, ct));
+    Assert.Equal(revision, await proof.ClientGroups.Where(g => g.Id == group.Value).Select(g => g.Revision).SingleAsync(ct));
+  }
+
+  private sealed class ObserveMembershipMutationLock : DbCommandInterceptor
+  {
+    public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+      var sql = command.CommandText;
+      if (sql.Contains("firm_safety_states", StringComparison.Ordinal) && sql.Contains("FOR SHARE", StringComparison.Ordinal) ||
+          sql.Contains("client_groups", StringComparison.Ordinal) && sql.Contains("FOR UPDATE", StringComparison.Ordinal))
+        Reached.TrySetResult();
+      return ValueTask.FromResult(result);
+    }
+  }
+
+  [Fact]
   public async Task StaleOrDisabledDirectoryObservationBlocksAssignment()
   {
     await using var f = await TenantAdministrationFixture.CreateAsync();

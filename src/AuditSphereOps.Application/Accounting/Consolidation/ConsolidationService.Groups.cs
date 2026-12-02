@@ -1,3 +1,4 @@
+using System.Data;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Domain.Accounting;
@@ -60,16 +61,22 @@ public static partial class ConsolidationService
         string.IsNullOrWhiteSpace(request.ControlMethod) || string.IsNullOrWhiteSpace(request.EvidenceReference) ||
         request.OwnershipPercent is < 0 or > 100 || request.EconomicInterestPercent is < 0 or > 100)
       return CommandResult.Fail(ErrorCodes.Accounting.MappingInvalid, "A group membership needs valid dates, method, ownership and evidence.");
-    var auth = await GroupAuthAsync(db, actor, request.GroupId, ["Manager", "Partner", "Administrator"], ct);
+    string[] manageRoles = ["Manager", "Partner", "Administrator"];
+    var auth = await GroupAuthAsync(db, actor, request.GroupId, manageRoles, ct);
     if (!auth.Succeeded)
       return auth;
-    if (!await db.PracticeClients.AnyAsync(x => x.FirmId == actor.FirmId && x.Id == request.ClientId, ct))
-      return CommandResult.Fail(ErrorCodes.ScopeDenied, "The legal entity is outside the firm scope.");
-    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+    if (!await LockGroupAuthorityFenceAsync(db, actor.FirmId, ct))
+      return CommandResult.Fail(ErrorCodes.ScopeDenied, "The firm safety state is unavailable.");
     var group = await db.ClientGroups.FromSqlInterpolated($"SELECT * FROM client_groups WHERE id = {request.GroupId} AND firm_id = {actor.FirmId} FOR UPDATE")
       .SingleOrDefaultAsync(ct);
     if (group is null)
       return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+    auth = await GroupAuthAsync(db, actor, group.Id, manageRoles, ct);
+    if (!auth.Succeeded)
+      return auth;
+    if (!await db.PracticeClients.AnyAsync(x => x.FirmId == actor.FirmId && x.Id == request.ClientId, ct))
+      return CommandResult.Fail(ErrorCodes.ScopeDenied, "The legal entity is outside the firm scope.");
     var overlaps = await db.ClientGroupMemberships.AnyAsync(x => x.FirmId == actor.FirmId && x.GroupId == request.GroupId &&
       x.ClientId == request.ClientId && x.EffectiveFrom <= (request.EffectiveTo ?? DateOnly.MaxValue) &&
       request.EffectiveFrom <= (x.EffectiveTo ?? DateOnly.MaxValue), ct);
