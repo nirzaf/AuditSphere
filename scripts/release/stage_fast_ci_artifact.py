@@ -17,14 +17,14 @@ def stage(archive, digest, destination, kind):
     if digest != f"sha256:{actual}":
         raise ValueError(f"{kind} artifact digest mismatch")
     with zipfile.ZipFile(archive) as package:
-        member = {"api-publish": "api-publish.tar", "migration-bundle": "efbundle"}[kind]
+        member = {"api-publish": "api-publish.tar", "worker-publish": "worker-publish.tar", "migration-bundle": "efbundle"}[kind]
         if package.namelist() != [member]:
             raise ValueError(f"unexpected {kind} artifact members")
         with package.open(member) as payload:
             if kind == "migration-bundle":
                 stage_bundle(payload, destination)
             else:
-                stage_api(payload, destination)
+                stage_publication(payload, destination, kind)
 
 
 def stage_bundle(payload, destination):
@@ -37,21 +37,23 @@ def stage_bundle(payload, destination):
         shutil.copyfileobj(payload, output)
 
 
-def stage_api(payload, destination):
+def stage_publication(payload, destination, kind):
     with tarfile.open(fileobj=payload, mode="r|") as tar:
         for member in tar:
             if not (member.isfile() or member.isdir()):
-                raise ValueError("unsupported API publish file type")
+                raise ValueError("unsupported publish file type")
             tar.extract(member, destination, filter="data")
-    required = ("AuditSphereOps.Api.dll", "AuditSphereOps.Api.deps.json",
-                "AuditSphereOps.Api.runtimeconfig.json", "ui/index.html")
+    assembly = "AuditSphereOps.Worker" if kind == "worker-publish" else "AuditSphereOps.Api"
+    required = [f"{assembly}.{suffix}" for suffix in ("dll", "deps.json", "runtimeconfig.json")]
+    if kind == "api-publish":
+        required.append("ui/index.html")
     if not all((destination / path).is_file() and (destination / path).stat().st_size for path in required):
-        raise ValueError("incomplete API publication")
+        raise ValueError(f"incomplete {kind} publication")
 
 
 def main():
     kind, repo, source, run_id, scratch, destination = sys.argv[1:]
-    if kind not in {"api-publish", "migration-bundle"}:
+    if kind not in {"api-publish", "worker-publish", "migration-bundle"}:
         raise ValueError("unknown fast CI deployment artifact")
     root = f"repos/{repo}/actions/runs/{run_id}"
     run = json.loads(subprocess.check_output(["gh", "api", root]))

@@ -39,6 +39,8 @@ Dockerfile*
 .dockerignore
 !docs/task_breakdown/tasks/**/*.md
 release-assets/*
+!release-assets/worker-publish/
+!release-assets/worker-publish/**
 !release-assets/api-publish/
 !release-assets/api-publish/**
 !release-assets/angular/

@@ -15,7 +15,7 @@ class ArtifactStagingTests(unittest.TestCase):
         self.archive = root / "artifact.zip"
         self.destination = root / "staged"
 
-    def package(self, names):
+    def package(self, names, kind="api-publish"):
         payload = io.BytesIO()
         with tarfile.open(fileobj=payload, mode="w") as tar:
             for name in names:
@@ -23,7 +23,7 @@ class ArtifactStagingTests(unittest.TestCase):
                 member.size = 1
                 tar.addfile(member, io.BytesIO(b"x"))
         with zipfile.ZipFile(self.archive, "w") as archive:
-            archive.writestr("api-publish.tar", payload.getvalue())
+            archive.writestr(f"{kind}.tar", payload.getvalue())
         return "sha256:" + hashlib.sha256(self.archive.read_bytes()).hexdigest()
 
     def test_reuses_complete_publication(self):
@@ -31,6 +31,14 @@ class ArtifactStagingTests(unittest.TestCase):
                                "AuditSphereOps.Api.runtimeconfig.json", "ui/index.html"])
         stage(self.archive, digest, self.destination, "api-publish")
         self.assertEqual((self.destination / "ui/index.html").read_bytes(), b"x")
+
+    def test_worker_requires_its_own_runtime_publication(self):
+        files = ["AuditSphereOps.Worker.dll", "AuditSphereOps.Worker.deps.json"]
+        with self.assertRaisesRegex(ValueError, "incomplete worker-publish"):
+            stage(self.archive, self.package(files, "worker-publish"), self.destination, "worker-publish")
+        files.append("AuditSphereOps.Worker.runtimeconfig.json")
+        stage(self.archive, self.package(files, "worker-publish"), self.destination, "worker-publish")
+        self.assertTrue((self.destination / files[-1]).is_file())
 
     def test_rejects_modified_archive_before_extraction(self):
         self.package(["ui/index.html"])

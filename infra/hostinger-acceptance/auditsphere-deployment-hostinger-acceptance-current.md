@@ -53,6 +53,8 @@ Fast CI also packages the Linux x64 EF migration bundle from the verified Releas
 
 ### Timing baseline
 
+For the Worker, fast CI publishes the compiled Linux output and retains it for the successful master attempt. The image job verifies the artifact digest and runtime files before building the runtime image. If the publication is unavailable, the job uses the existing verified Release build and publishes it in Docker.
+
 The last directly comparable pre-lane run measured about 30 minutes from fast CI creation to completion, with 26 minutes 40 seconds in the .NET Release producer. Image publication followed in about four minutes, with API and migration jobs taking around 80 seconds and the worker job taking 2 minutes 42 seconds. These are observed durations for the 29 November 2026 exact-source runs and omit any target rollout. Measure the new lane separately. Existing bounded compiler settings and all essential checks remain in place. The lane eliminates rebuilds for verified exact-source retries and skips the compile swap setup for the prebuilt worker path. See [fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46289517182) and [image publication](https://github.com/nirzaf/AuditSphere/actions/runs/46292302377).
 
 ## Historical source verification and release boundary (2026-11-26)

@@ -111,14 +111,13 @@ jobs:
           ref: ${{ needs.resolve-source.outputs.source_sha }}
           persist-credentials: false
 
-      - name: Stage verified exact-source API publication or migration bundle
+      - name: Stage verified exact-source deployment artifact
         id: stage-artifact
-        if: ${{ matrix.key != 'worker' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.resolve-source.outputs.source_sha }}
           CI_RUN_ID: ${{ needs.resolve-source.outputs.ci_run_id }}
-          ARTIFACT_KIND: ${{ matrix.key == 'api' && 'api-publish' || 'migration-bundle' }}
+          ARTIFACT_KIND: ${{ matrix.key == 'api' && 'api-publish' || matrix.key == 'worker' && 'worker-publish' || 'migration-bundle' }}
         run: |
           set -euo pipefail
           staged="$(mktemp -d "$RUNNER_TEMP/$ARTIFACT_KIND.XXXXXXXX")"
@@ -127,7 +126,7 @@ jobs:
             mv -- "$staged" "release-assets/$ARTIFACT_KIND"
             echo 'available=true' >> "$GITHUB_OUTPUT"
           else
-            echo "$ARTIFACT_KIND could not be reused. Building from source." >> "$GITHUB_STEP_SUMMARY"
+            echo "$ARTIFACT_KIND could not be reused. Using the fallback build path." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Add temporary swap for image compilation
@@ -178,7 +177,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Download exact-source Release outputs for worker publication
-        if: ${{ matrix.key == 'worker' }}
+        if: ${{ matrix.key == 'worker' && steps.stage-artifact.outputs.available != 'true' }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ${{ needs.resolve-source.outputs.build_artifact_name }}
@@ -188,14 +187,14 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Set up the exact .NET SDK and verify Release outputs
-        if: ${{ matrix.key == 'worker' }}
+        if: ${{ matrix.key == 'worker' && steps.stage-artifact.outputs.available != 'true' }}
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           global-json-file: global.json
 
       - name: Verify and stage worker Release outputs
         id: prepare-worker
-        if: ${{ matrix.key == 'worker' }}
+        if: ${{ matrix.key == 'worker' && steps.stage-artifact.outputs.available != 'true' }}
         env:
           BUILD_RUN_ID: ${{ needs.resolve-source.outputs.build_run_id }}
           BUILD_RUN_ATTEMPT: ${{ needs.resolve-source.outputs.build_run_attempt }}

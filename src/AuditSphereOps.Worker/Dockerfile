@@ -40,7 +40,7 @@ RUN if [ "$USE_PREBUILT_RELEASE" = "true" ]; then \
     fi \
   && test -f /out/AuditSphereOps.Worker.dll
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime-base
 WORKDIR /app
 # Reuse runtime packages when the published worker changes.
 RUN apt-get update \
@@ -48,7 +48,12 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /var/lib/auditsphere/pbc-staging /var/lib/auditsphere/release-checkpoints \
   && chown -R $APP_UID:$APP_UID /var/lib/auditsphere
-COPY --from=build /out/ .
 ENV DOTNET_gcServer=1
 USER $APP_UID
 ENTRYPOINT ["dotnet", "AuditSphereOps.Worker.dll"]
+
+FROM runtime-base AS worker-artifact
+COPY release-assets/worker-publish/ /app/
+
+FROM runtime-base AS runtime
+COPY --from=build /out/ /app/

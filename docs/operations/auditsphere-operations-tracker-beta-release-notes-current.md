@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Worker image preparation.** The beta release can copy a verified Worker publication directly into the runtime image, eliminating the intermediate build archive and Docker SDK stage on this path.
+
+## Task assignment and time review
+
+Beta verified `5e93caabf401edb0d3c6d786ac9a8994e54f2923` at 10:32 UTC on 2 December 2026. Internal and public readiness passed, the expected images were running and the beta database was retained. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46861303321) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/46861543559)
+
 - **Task assignment and time review.** Client-wide tasks can be routed to staff with a current grant covering the whole client. Reviewing time recorded against a firm-level task requires a firm-wide approval role.
 - **Beta build setup.** Fast CI preallocates compiler swap where the runner supports it. The build verifies active swap and can fall back to writing the file in full.
 
@@ -59,6 +65,7 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | `5e93caab` | Deployed `5e93caab` | [Task assignment and time review](#task-assignment-and-time-review) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46861303321) |
 | 2026-12-02 | `22353840` | Deployed `22353840` | [Practice management and fieldwork](#practice-management-and-fieldwork) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46846467205) |
 | 2026-12-02 | `fcd2df03` | Deployed `fcd2df03` | [Portfolio deadlines and exceptions](#portfolio-deadlines-and-exceptions) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46839053211) |
 | 2026-12-02 | `b04aa2e1` | Deployed `b04aa2e1` | [Reusable PBC request packs](#reusable-pbc-request-packs) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46832523727) |

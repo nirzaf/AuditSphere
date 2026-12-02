@@ -440,6 +440,33 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Package Worker publication from verified Release outputs
+        id: package-worker
+        if: ${{ github.ref == 'refs/heads/master' }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          worker="$RUNNER_TEMP/auditsphere-worker"
+          dotnet publish src/AuditSphereOps.Worker --no-build --no-restore --configuration Release \
+            -p:DebugType=None -p:DebugSymbols=false --output "$worker"
+          for suffix in dll deps.json runtimeconfig.json; do
+            test -s "$worker/AuditSphereOps.Worker.$suffix"
+          done
+          # Docker installs these files as root and runs the Worker under APP_UID.
+          chmod -R u=rwX,go=rX "$worker"
+          tar -cf "$RUNNER_TEMP/worker-publish.tar" -C "$worker" .
+
+      - name: Retain exact-source Worker publication for the beta image
+        if: ${{ steps.package-worker.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: auditsphere-worker-publish-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/worker-publish.tar
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Package migration bundle from verified Release outputs
         id: package-migration-bundle
         if: ${{ github.ref == 'refs/heads/master' }}
