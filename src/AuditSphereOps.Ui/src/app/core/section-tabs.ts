@@ -10,8 +10,9 @@ export interface PageSection { id: string; label: string }
   selector: 'audit-section-tabs',
   template: `
     <nav class="section-tabs" [attr.aria-label]="label()">
+      @let page = recordUrl;
       @for (s of sections(); track s.id) {
-        <a [attr.href]="'#' + s.id" [attr.aria-current]="active() === s.id ? 'location' : null" (click)="jump($event, s.id)">{{ s.label }}</a>
+        <a [attr.href]="page + '#' + s.id" [attr.aria-current]="active() === s.id ? 'location' : null" (click)="follow($event, s.id)">{{ s.label }}</a>
       }
     </nav>
   `,
@@ -47,7 +48,11 @@ export class SectionTabs {
     };
     afterNextRender(() => {
       window.addEventListener('scroll', onScroll, { passive: true });
-      this.track();
+      const fragment = window.location.hash.slice(1);
+      const focus = document.activeElement;
+      if (this.sections().some(section => section.id === fragment) && (focus === document.body || focus?.id === 'main'))
+        this.jump(fragment);
+      else this.track();
     });
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
@@ -57,13 +62,22 @@ export class SectionTabs {
     });
   }
 
+  protected get recordUrl(): string {
+    return window.location.href.split('#', 1)[0];
+  }
+
+  protected follow(event: MouseEvent, id: string): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    this.jump(id);
+  }
+
   /**
    * Jumps straight to the section, then briefly re-aligns it while sections that load on idle above it finish
    * rendering. An instant jump never passes through sections that load on view, so it does not trigger them.
    */
-  jump(event: Event, id: string): void {
+  private jump(id: string): void {
     const target = document.getElementById(id);
-    event.preventDefault();
     if (!target) return;
     this.cancelSettling();
     const align = () => {

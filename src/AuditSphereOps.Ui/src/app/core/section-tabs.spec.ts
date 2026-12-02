@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SectionTabs } from './section-tabs';
@@ -31,6 +32,27 @@ describe('record section tabs', () => {
     expect(links[1].getAttribute('aria-current')).toBe('location');
     links[2].click();
     expect(location.href).toBe(before);
+  });
+
+  it('keeps the record path and query in section links and lets the browser handle modified clicks', () => {
+    const previous = location.href;
+    const base = document.createElement('base');
+    base.href = '/ui/';
+    document.head.prepend(base);
+    try {
+      history.replaceState(null, '', '/app/engagements/record?holdPage=2');
+      const fixture = TestBed.createComponent(Host);
+      fixture.detectChanges();
+      const link = fixture.nativeElement.querySelectorAll('nav a')[1] as HTMLAnchorElement;
+      expect(link.href).toBe(location.origin + '/app/engagements/record?holdPage=2#second');
+      const click = new MouseEvent('click', { ctrlKey: true, cancelable: true });
+      fixture.debugElement.queryAll(By.css('nav a'))[1].triggerEventHandler('click', click);
+      expect(click.defaultPrevented).toBe(false);
+      expect(document.activeElement?.id).not.toBe('second');
+    } finally {
+      base.remove();
+      history.replaceState(null, '', previous);
+    }
   });
 
   it('cancels delayed alignment when the tabs view is destroyed', () => {

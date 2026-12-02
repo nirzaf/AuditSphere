@@ -28,7 +28,13 @@ public sealed class AngularEngagementProfileJourneyTests
     var workspace = $"/app/engagements/{f.EngagementId:D}";
     var registerPath = $"/api/ui/engagements/{f.EngagementId:D}/communication-register";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(workspace));
-    await page.GetByText("Communications", new() { Exact = true }).ScrollIntoViewIfNeededAsync();
+    var messagesLink = page.GetByRole(AriaRole.Navigation, new() { Name = "Engagement sections" })
+      .GetByRole(AriaRole.Link, new() { Name = "Messages", Exact = true });
+    var sectionUrl = await messagesLink.EvaluateAsync<string>("link => link.href");
+    Assert.Equal(origin + workspace + "#engagement-messages", sectionUrl);
+    await page.GotoAsync("about:blank");
+    await page.GotoAsync(sectionUrl);
+    await Assertions.Expect(page.Locator("#engagement-messages")).ToBeFocusedAsync();
     await page.GetByText("Communication register", new() { Exact = true }).PressAsync("Enter");
     var register = page.GetByRole(AriaRole.Region, new() { Name = "Internal communication register", Exact = true });
     await register.GetByLabel("Communication type").SelectOptionAsync("PHONE_CALL");

@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Record section links.** You can copy a section link or open it in a new tab with its record and page context intact. For example, the Messages link on an engagement opens its communications section after the engagement loads.
+
+## Audit progress page reads
+
+Beta verified `cd20fc2b` on 2 December 2026 at 16:12 UTC. The expected images passed internal health and public readiness checks. The rollout retained the beta database. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46922790017)
+
 - **Client progress tracker.** Opening a page of audit engagements reuses the client and engagement records already read for that page. The tracker checks initial access to each engagement in a batch and rechecks permission before showing its stage and blockers.
 
 ## Signed and archived engagements
@@ -89,6 +95,7 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | `cd20fc2b` | Deployed `cd20fc2b` | [Audit progress page reads](#audit-progress-page-reads) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46922790017) |
 | 2026-12-02 | `d6d95972` | Deployed `d6d95972` | [Signed and archived engagements](#signed-and-archived-engagements) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46911601308) |
 | 2026-12-02 | `3ecf2b23` | Deployed `3ecf2b23` | [Procedure review history](#procedure-review-history) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46900936201) |
 | 2026-12-02 | `920ff6e7` | Deployed `920ff6e7` | [Early-stage audit progress](#early-stage-audit-progress) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46890932973) |
