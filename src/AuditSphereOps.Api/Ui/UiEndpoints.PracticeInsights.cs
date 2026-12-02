@@ -28,6 +28,11 @@ public static partial class UiEndpoints
           new PracticeAnalyticsPageRequest(afterEngagementId, engagementPageSize ?? 50), ct))
         : Task.FromResult(Invalid("Choose a from and to date.")))
       .WithT046Response<PracticeAnalyticsView>();
+    group.MapGet("/practice/forecasts", (Guid? afterEngagementId, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) => PracticeAnalyticsQuery.ForecastAsync(db, actor, afterEngagementId, ct)))
+      .WithSummary("Read active engagement profitability forecasts")
+      .WithDescription("Estimates effort and costs from approved time, the current planned tasks and recorded staff rates. Creates no accounting records.")
+      .WithT046Response<PracticeForecastPage>();
 
     group.MapUiGet("/library", http => ReadAsync(http, (db, actor, ct) => TechnicalLibraryWorkspaceQuery.CatalogueAsync(db, actor, ct)))
       .WithT046Response<IReadOnlyList<LibraryCatalogueItem>>();

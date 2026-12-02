@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { Api } from '../../core/api';
 import { arr, bool, date, dec, guid, int, nat, nullable, obj, text } from '../../core/decode';
 import { SHARED } from '../../core/ui';
+import { PracticeForecast } from './practice-forecast';
 
 const row = obj({ engagementId: guid, label: text, currency: text, budgetMinutes: nat, budgetValue: nullable(dec), actualMinutes: nat, standardValue: nullable(dec),
   actualCost: nullable(dec), billed: nullable(dec), collected: nullable(dec), realizationPercent: nullable(dec), collectionPercent: nullable(dec), profit: nullable(dec),
@@ -32,7 +33,7 @@ export function decodeAnalytics(value: unknown, path: string) {
   return result;
 }
 
-export type AnalyticsView = 'economics' | 'contract' | 'capacity' | 'operations';
+export type AnalyticsView = 'economics' | 'contract' | 'capacity' | 'operations' | 'forecast';
 
 /** Focused views over one unchanged projection; each states the basis of what it shows. */
 export const ANALYTICS_VIEWS: readonly { key: AnalyticsView; label: string; basis: string }[] = [
@@ -44,6 +45,7 @@ export const ANALYTICS_VIEWS: readonly { key: AnalyticsView; label: string; basi
     'Department utilization is approved billable time over net capacity; planned allocation is not shown here.' },
   { key: 'operations', label: 'Operational delivery', basis: 'These summaries cover the whole selected period, not the engagement page. ' +
     'Operational indicators do not establish audit quality, professional approval or phase completion.' },
+  { key: 'forecast', label: 'Forecast', basis: 'Current plan and lifetime approved time for active engagements.' },
 ];
 
 export function hours(minutes: number, places = 1): string {
@@ -52,23 +54,28 @@ export function hours(minutes: number, places = 1): string {
 
 @Component({
   selector: 'audit-practice-analytics',
-  imports: [FormsModule, MatButtonModule, ...SHARED],
+  imports: [FormsModule, MatButtonModule, PracticeForecast, ...SHARED],
   styles: [`
     .analytics-basis, .analytics-scope { color: var(--as-text-muted); max-width: 72ch; }
   `],
   template: `
     <audit-page-header title="Practice analytics" eyebrow="Economics"
       description="Engagement economics, billing realization, budget hours, utilization and operational delivery from approved records, with every formula stated." />
+    @if (selected() !== 'forecast') {
     <form class="inline-form filter-bar" aria-label="Reporting period" (submit)="$event.preventDefault(); apply()">
       <label>From <input type="date" name="from" [(ngModel)]="from" /></label>
       <label>To <input type="date" name="to" [(ngModel)]="to" /></label>
       <button matButton="outlined" type="submit">Show</button>
     </form>
+    }
     <nav class="analytics-views" aria-label="Analytics views">
       @for (item of views; track item.key) {
         <button matButton type="button" [attr.aria-pressed]="selected() === item.key" (click)="selected.set(item.key)">{{ item.label }}</button>
       }
     </nav>
+    @if (selected() === 'forecast') {
+      <audit-practice-forecast />
+    } @else {
     <audit-state [loading]="view.loading()" [error]="view.error()" label="practice analytics" />
     @if (view.data(); as v) {
       @if (selected() !== 'operations') {
@@ -181,6 +188,7 @@ export function hours(minutes: number, places = 1): string {
         <ul>@for (d of v.definitions; track $index) { <li>{{ d }}</li> }</ul>
       </section>
     }
+    }
   `,
 })
 export class PracticeAnalytics {
@@ -191,8 +199,10 @@ export class PracticeAnalytics {
   readonly economicsCursor = signal<string | null>(null);
   readonly views = ANALYTICS_VIEWS;
   readonly selected = signal<AnalyticsView>('economics');
+  private readonly forecastActive = computed(() => this.selected() === 'forecast');
   readonly current = computed(() => ANALYTICS_VIEWS.find(item => item.key === this.selected())!);
   readonly view = this.api.resource(() => {
+    if (this.forecastActive()) return null;
     const params = new URLSearchParams({ from: this.range().from, to: this.range().to, engagementPageSize: '50' });
     const after = this.economicsCursor();
     if (after) params.set('afterEngagementId', after);

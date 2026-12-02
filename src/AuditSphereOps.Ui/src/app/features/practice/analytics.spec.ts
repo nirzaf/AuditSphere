@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeAnalytics } from './analytics';
+import { decodeForecast } from './practice-forecast';
 
 const payload = {
   from: '2026-10-01',
@@ -30,6 +31,16 @@ const payload = {
 };
 
 describe('Practice analytics task completion contract', () => {
+  it('keeps forecast cost strings exact and requires a currency for monetary projections', () => {
+    const engagementId = '11111111-1111-4111-8111-111111111111';
+    const item = { engagementId, label: 'Synthetic forecast', currency: 'QAR', remainingMinutes: 180,
+      approvedMinutesToDate: 60, costToComplete: '450.000001', projectedStaffCost: '550.120001',
+      projectedContribution: '19449.879999', budgetOverrunMinutes: 30, limitations: [], resources: [] };
+    const page = { asOfDateUtc: '2026-12-02', pageSize: 25, hasMore: false, nextEngagementId: null, items: [item] };
+    expect(decodeForecast(page, null).items[0].projectedStaffCost).toBe(item.projectedStaffCost);
+    expect(() => decodeForecast({ ...page, items: [{ ...item, currency: null }] }, null)).toThrow();
+    expect(() => decodeForecast(page, engagementId)).toThrow();
+  });
   it('keeps the applicable-task counts and exact decimal percentages', () => {
     const decoded = decodeAnalytics(payload, 'analytics');
     expect(decoded.milestones.due).toBe(4);

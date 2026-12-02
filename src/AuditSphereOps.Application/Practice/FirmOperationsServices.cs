@@ -224,19 +224,7 @@ public static partial class PracticeAnalyticsQuery
     var nextEngagementId = hasMore ? engagementIds[^1] : (Guid?)null;
     var selectedInvoiceIds = await SelectEconomicsInvoiceIdsAsync(db, f, engagementIds, ct);
     var time = await db.TimeEntries.AsNoTracking().Where(x => x.FirmId == f && x.Status == PracticeTimeStates.TimeApproved && x.WorkDate >= from && x.WorkDate <= to).ToListAsync(ct);
-    var costRates = await db.StaffCostRates.AsNoTracking().Where(x => x.FirmId == f).ToListAsync(ct);
-    static string? NormalizeCurrency(string? currency) => string.IsNullOrWhiteSpace(currency) || currency.Trim().Length != 3
-      ? null : currency.Trim().ToUpperInvariant();
-    decimal? Cost(TimeEntry t, string? reportCurrency)
-    {
-      var safeCurrency = NormalizeCurrency(reportCurrency);
-      if (safeCurrency is null) return null;
-      var applicableRates = costRates.Where(r => r.UserId == t.UserId && r.EffectiveFrom <= t.WorkDate && NormalizeCurrency(r.Currency) == safeCurrency).ToArray();
-      if (applicableRates.Length == 0) return null;
-      var latestEffectiveFrom = applicableRates.Max(r => r.EffectiveFrom);
-      var latestRates = applicableRates.Where(r => r.EffectiveFrom == latestEffectiveFrom).Select(r => r.HourlyCost).Distinct().Take(2).ToArray();
-      return latestRates.Length == 1 ? t.DurationMinutes * latestRates[0] / 60m : null;
-    }
+    var costRates = (await db.StaffCostRates.AsNoTracking().Where(x => x.FirmId == f).ToListAsync(ct)).ToLookup(x => x.UserId);
     // Billing traced to engagements through invoice line sources.
     var lines = await db.InvoiceLines.AsNoTracking().Join(db.Invoices.AsNoTracking(), l => l.InvoiceId, i => i.Id, (l, i) => new { l, i })
       .Where(x => x.i.FirmId == f && (x.i.Status == BillingStates.InvoicePosted || x.i.Status == BillingStates.InvoiceSent) && x.i.PostedAt != null && selectedInvoiceIds.Contains(x.i.Id)).ToListAsync(ct);
@@ -280,18 +268,18 @@ public static partial class PracticeAnalyticsQuery
       var budget = budgets.Where(b => b.EngagementId == id).OrderByDescending(b => b.Version).FirstOrDefault();
       var bl = budget is null ? [] : budgetLines.Where(l => l.EngagementBudgetId == budget.Id).ToList();
       var currencyInputs = new List<string?>();
-      if (budget is not null) currencyInputs.Add(NormalizeCurrency(budget.Currency));
+      if (budget is not null) currencyInputs.Add(NormalizeCurrencyCode(budget.Currency));
       // ADR-0018: approved non-billable and no-charge time carries hours and cost but no charge-out value, so it neither needs a
       // rate nor decides the currency. Billable time with a missing rate or currency still makes the value unavailable.
       var valued = mine.Where(t => t.BillableClassification == PracticeTimeStates.Billable).ToList();
-      currencyInputs.AddRange(valued.Select(t => NormalizeCurrency(t.Currency)));
+      currencyInputs.AddRange(valued.Select(t => NormalizeCurrencyCode(t.Currency)));
       var engagementInvoices = billedLines.Where(x => x.Engagement == id).GroupBy(x => x.i.Id).Select(x => x.First().i).ToList();
-      currencyInputs.AddRange(engagementInvoices.Select(i => NormalizeCurrency(i.Currency ?? billingCurrencies.GetValueOrDefault(i.BillingAccountId))));
+      currencyInputs.AddRange(engagementInvoices.Select(i => NormalizeCurrencyCode(i.Currency ?? billingCurrencies.GetValueOrDefault(i.BillingAccountId))));
       var knownCurrencies = currencyInputs.Where(x => x is not null).Distinct(StringComparer.Ordinal).ToArray();
       var currency = knownCurrencies.Length > 1 ? "MIXED"
         : currencyInputs.Count == 0 || currencyInputs.Any(x => x is null) ? "UNAVAILABLE" : knownCurrencies[0]!;
       var currencyIsSafe = currency is not ("MIXED" or "UNAVAILABLE");
-      var costs = mine.Select(t => Cost(t, currencyIsSafe ? currency : null)).ToList();
+      var costs = mine.Select(t => CostAtRate(costRates[t.UserId], t.WorkDate, t.DurationMinutes, currencyIsSafe ? currency : null)).ToList();
       var billed = 0m; var collected = 0m;
       foreach (var invoice in billedLines.Where(x => x.Engagement == id).GroupBy(x => x.i.Id))
       {
@@ -440,6 +428,20 @@ public static partial class PracticeAnalyticsQuery
   internal static Task<CommandResult> AuthorizeReadAsync(IClientAccountingDbContext db, ActorContext actor, CancellationToken ct) =>
     AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId,
       RequiredRoles: ["Partner", "Administrator", "FinanceManager"], InternalOnly: true, RequireFirmWide: true), ct);
+
+  private static string? NormalizeCurrencyCode(string? currency) => string.IsNullOrWhiteSpace(currency) || currency.Trim().Length != 3
+    ? null : currency.Trim().ToUpperInvariant();
+
+  private static decimal? CostAtRate(IEnumerable<StaffCostRate> rates, DateOnly date, long minutes, string? currency)
+  {
+    var safeCurrency = NormalizeCurrencyCode(currency);
+    if (safeCurrency is null) return null;
+    var applicableRates = rates.Where(r => r.EffectiveFrom <= date && NormalizeCurrencyCode(r.Currency) == safeCurrency).ToArray();
+    if (applicableRates.Length == 0) return null;
+    var latestEffectiveFrom = applicableRates.Max(r => r.EffectiveFrom);
+    var latestRates = applicableRates.Where(r => r.EffectiveFrom == latestEffectiveFrom).Select(r => r.HourlyCost).Distinct().Take(2).ToArray();
+    return latestRates.Length == 1 ? minutes * latestRates[0] / 60m : null;
+  }
 
   public static async Task<CommandResult<Guid>> RecordCostRateAsync(IClientAccountingDbContext db, ActorContext actor, Guid userId, decimal hourlyCost, string currency, DateOnly effectiveFrom, CancellationToken ct = default)
   {

@@ -33,8 +33,11 @@ public sealed class AngularPracticeAnalyticsCurrencyJourneyTests
       var budget = (await PracticeTimeService.ReviseBudgetAsync(db, administrator,
         new(f.EngagementId, "QAR", [new("Staff", "AUDIT", 60, BudgetPhases.Fieldwork)]))).Value;
       Assert.True((await PracticeTimeService.ApproveBudgetAsync(db, partner, budget)).Succeeded);
-      taskId = (await PracticeTimeService.CreateTaskAsync(db, administrator,
-        new("QAR analytics work", f.ClientId, f.EngagementId, f.Staff.Id))).Value;
+      var planned = await EngagementWorkflowTaskService.CreateAsync(db, administrator, f.EngagementId,
+        new("QAR analytics work", WorkflowTaskPhases.AuditFieldwork, 1, AssigneeUserId: f.Staff.Id,
+          PlannedEffortMinutes: 180, AssignedRole: StaffingLevels.StaffAssociate, IdempotencyKey: Guid.NewGuid()));
+      Assert.True(planned.Succeeded, planned.Message);
+      taskId = planned.Value;
       timeEntryId = (await PracticeTimeService.SaveTimeDraftAsync(db, PbcSeed.Actor(f.Staff, "Staff"),
         new(taskId, today, 540, 60, "Staff", "AUDIT", Currency: "QAR"))).Value;
       Assert.True((await PracticeTimeService.SubmitTimeAsync(db, PbcSeed.Actor(f.Staff, "Staff"), timeEntryId)).Succeeded);
@@ -74,6 +77,16 @@ public sealed class AngularPracticeAnalyticsCurrencyJourneyTests
     await ExpectView("Engagement economics", ["QAR", "600.00", "200.00", "0.00", "0.00", "0%", "n/a", "-200.00", "n/a"]);
     await ExpectView("Capacity and time", ["1.0", "1.0", "0.0", "0.0"]);
     await ExpectView("Contract comparison", ["Unavailable", "Unavailable", "Unavailable", "Unavailable"]);
+    var forecastButton = page.GetByRole(AriaRole.Button, new() { Name = "Forecast", Exact = true });
+    await forecastButton.ClickAsync();
+    var forecast = page.GetByRole(AriaRole.Region, new() { Name = "Profitability forecast", Exact = true });
+    await Assertions.Expect(forecast).ToContainTextAsync("QAR 600.00");
+    await Assertions.Expect(forecast).ToContainTextAsync("2 h 0 min over budget");
+    await forecast.GetByText("Resource requirements", new() { Exact = true }).ClickAsync();
+    await Assertions.Expect(forecast).ToContainTextAsync("2 h 0 min estimated");
+    await page.SetViewportSizeAsync(320, 844);
+    Assert.True(await page.Locator("main").EvaluateAsync<bool>("element => element.scrollWidth <= element.clientWidth + 1"));
+    await page.SetViewportSizeAsync(1440, 1000);
 
     await using (var db = host.CreateDbContext())
     {
@@ -94,6 +107,9 @@ public sealed class AngularPracticeAnalyticsCurrencyJourneyTests
       ["Mixed — financial totals unavailable", "—", "—", "—", "—", "n/a", "n/a", "—", "n/a"]);
     await ExpectView("Capacity and time", ["1.0", "2.0", "0.0", "-1.0 overrun"]);
     await ExpectView("Contract comparison", ["Unavailable", "Unavailable", "Unavailable", "Unavailable"]);
+    await forecastButton.ClickAsync();
+    await Assertions.Expect(forecast).ToContainTextAsync("Some open tasks have no effort estimate");
+    await Assertions.Expect(forecast).Not.ToContainTextAsync("QAR 600.00");
     Assert.Empty(errors);
   }
 }

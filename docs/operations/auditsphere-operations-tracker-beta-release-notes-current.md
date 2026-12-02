@@ -4,6 +4,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Profitability forecasts.** Firm-wide analytics users can review remaining effort, projected staff costs and contribution, budget overrun and staffing needs for active engagements. Missing inputs remain visible alongside estimates.
 - **Deadlines and exceptions.** Portfolio now groups authorized milestone dates, overdue work, task holds, requests awaiting clients, rework and pending procedure reviews. Each entry opens its existing task, audit plan or review workspace.
 - **Reusable PBC packs.** Staff can reserve typed evidence requests when creating a task plan. They can select requests from the retained service template, review their assignments and dates, and save drafts or queue the selected batch for delivery. Typed tasks require their linked evidence before completion.
 - **PBC recipient checks.** Request creation, queueing and worker delivery check the client's current scope. A revoked recipient leaves the message blocked before delivery.
