@@ -19,6 +19,48 @@ public sealed class AngularAuditFieldworkParityJourneyTests
   };
 
   [Fact]
+  [Trait("CaseId", "AS-FIELDWORK-INVESTIGATION-01")]
+  public async Task InvestigationSuggestionsLoadOnDemandAndOpenTheExactFindingAtMobileWidth()
+  {
+    await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "AS-FIELDWORK-INVESTIGATION-01");
+    var f = host.Fixture;
+    const string title = "Synthetic unresolved evidence finding";
+    var findingId = Guid.NewGuid();
+    await using (var db = host.CreateDbContext())
+    {
+      db.Findings.Add(new Finding { Id = findingId, FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+        ActorId = f.Staff.Id, FindingType = title, ImpactDescription = "Corroborating notes stay on the exact source.", CreatedAt = DateTimeOffset.UtcNow });
+      await db.SaveChangesAsync();
+    }
+    var origin = await host.StartApiForIdentityAsync(f.Staff, Angular);
+    using var playwright = await Playwright.CreateAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 320, Height = 800 } });
+    var page = await context.NewPageAsync();
+    var errors = new List<string>();
+    page.PageError += (_, error) => errors.Add(error);
+    var requests = new List<string>();
+    page.Request += (_, request) =>
+    {
+      if (request.Url.EndsWith("/fieldwork/investigations", StringComparison.Ordinal)) requests.Add(request.Method);
+    };
+    var fieldworkPath = $"/app/engagements/{f.EngagementId:D}/audit-fieldwork";
+    await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(fieldworkPath));
+    var disclosure = page.Locator("audit-fieldwork-investigations summary");
+    await Assertions.Expect(disclosure).ToBeVisibleAsync();
+    Assert.Empty(requests);
+    await disclosure.PressAsync("Enter");
+    var source = page.GetByRole(AriaRole.Link, new() { Name = $"Open source for {title}", Exact = true });
+    await Assertions.Expect(source).ToBeVisibleAsync();
+    Assert.Equal(new[] { "GET" }, requests);
+    Assert.False(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth > window.innerWidth"));
+    await source.PressAsync("Enter");
+    await Assertions.Expect(page.GetByText("Corroborating notes stay on the exact source.", new() { Exact = true })).ToBeVisibleAsync();
+    Assert.Equal($"/app/findings/{findingId:D}", new Uri(page.Url).AbsolutePath);
+    Assert.Empty(errors);
+  }
+
+  [Fact]
   [Trait("CaseId", "AS-BANK-INSPECTION-01")]
   public async Task BankInspectionShowsRetainedSourceEvidenceWithoutChangingReview()
   {

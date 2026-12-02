@@ -51,13 +51,14 @@ public sealed record ProcedureReviewWorkspace(Guid ProcedureId, FieldworkResultV
 /// Engagement-scoped fieldwork control-center projection (programme coverage, differences, sampling log, evidence
 /// candidates and physical file index). An out-of-scope engagement is indistinguishable from a missing one.
 /// </summary>
-public static class AuditFieldworkWorkspaceQuery
+public static partial class AuditFieldworkWorkspaceQuery
 {
   public const string DefaultProgramVersion = "2026.1";
   private static readonly string[] FieldworkRoles = ["Partner", "Manager", "SeniorManager", "Senior", "Staff", "Auditor", "EngagementLeader", "Administrator"];
   private static readonly string[] ReviewRoles = ["Reviewer", "Senior", "Manager", "Partner", "Administrator"];
   private static readonly string[] SelectionReviewRoles = ["Reviewer", "Manager", "Partner", "Administrator"];
   private static readonly string[] ReviewParticipantRoles = ["Reviewer", "Senior", "Staff", "Manager", "Partner", "Administrator", "Auditor"];
+  private static readonly string[] FieldworkReadRoles = FieldworkRoles.Concat(ReviewParticipantRoles).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
   private static readonly string[] PartnerApplicabilityRoles = ["Partner"];
 
   private sealed record WorkspaceAuthorization(Domain.Engagements.Engagement? Engagement, CommandResult Auth,
@@ -74,7 +75,7 @@ public static class AuditFieldworkWorkspaceQuery
 
     var access = await AuthorizationDecision.AuthorizeAsync(db, actor,
       new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagement.Id,
-        FieldworkRoles.Concat(ReviewParticipantRoles).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), InternalOnly: true), ct);
+        FieldworkReadRoles, InternalOnly: true), ct);
     if (!access.Succeeded) return new(engagement, access, false, false, false, false, false, false);
 
     // This query only projects the fieldwork workspace. RequireProfessionalWork authorization records

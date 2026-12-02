@@ -8,6 +8,7 @@
       @if (fieldworkSections().length) {
         <audit-section-tabs [sections]="fieldworkSections()" label="Fieldwork sections" />
       }
+      <audit-fieldwork-investigations [engagementId]="w.engagementId" />
       @if (w.canManageFieldwork) {
         <button #bankCommandTrigger mat-button type="button" aria-controls="bank-reconciliation-command-workspace"
           [attr.aria-expanded]="bankInspectionOpen()" (click)="openBankInspection($event.currentTarget)">

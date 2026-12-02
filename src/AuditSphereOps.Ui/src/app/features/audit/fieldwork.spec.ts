@@ -9,6 +9,7 @@ import { SessionService } from '../../core/session';
 import { TabDrafts, pendingRequestReference, type DraftRead, type PendingRequestReference } from '../../core/tab-drafts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AuditFieldwork } from './fieldwork';
+import { decodeInvestigations } from './fieldwork-investigations';
 import { FieldworkProcedureState } from './fieldwork-procedure-state';
 import { FieldworkSourceIntakeState } from './fieldwork-source-intake-state';
 import { decodeAreaSummary } from './fieldwork-contracts';
@@ -25,6 +26,16 @@ const id5 = '55555555-5555-4555-8555-555555555555';
 const hash64 = 'd'.repeat(64);
 
 describe('Audit Fieldwork Contracts', () => {
+  it('refuses investigation data for another engagement or the wrong source kind', () => {
+    const row = { sourceId: id2, sourceKind: 'TASK', subject: 'Gather evidence', observation: 'One prerequisite', nextStep: 'Open task' };
+    const group = { category: 'EVIDENCE', isPartial: false, items: [row] };
+    const response = { engagementId: id1, canOpenGeneralLedger: false, groups: [group] };
+    expect(decodeInvestigations(response, '', id1).groups[0].items[0].sourceId).toBe(id2);
+    expect(() => decodeInvestigations(response, '', id3)).toThrow('did not match');
+    expect(() => decodeInvestigations({ ...response, groups: [{ ...group, category: 'REVIEWS' }] }, '', id1)).toThrow('did not match');
+    expect(() => decodeInvestigations({ ...response, groups: [{ ...group, items: [row, row] }] }, '', id1)).toThrow('did not match');
+  });
+
   it('decodes a valid fieldwork coverage payload', () => {
     const raw = {
       engagementId: id1,

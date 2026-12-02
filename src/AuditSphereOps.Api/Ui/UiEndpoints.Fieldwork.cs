@@ -57,6 +57,11 @@ public static partial class UiEndpoints
       ReadAsync(http, (db, actor, ct) => ManagerReviewSummaryQuery.GetAsync(db, actor, id, ct))));
     UiEndpointContractMetadata.WithUiResponse<AuditFieldworkWorkspace>(group.MapGet("/engagements/{id:guid}/fieldwork", (Guid id, HttpContext http) =>
       ReadAsync(http, (db, actor, ct) => AuditFieldworkWorkspaceQuery.GetAsync(db, actor, id, ct))));
+    group.MapGet("/engagements/{id:guid}/fieldwork/investigations", (Guid id, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) => AuditFieldworkWorkspaceQuery.InvestigationsAsync(db, actor, id,
+        http.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("WorkflowExperience:Enabled"), ct)))
+      .WithDescription("Returns bounded investigation suggestions from exact-scope recorded evidence without changing audit records.")
+      .WithUiResponse<AuditInvestigationPage>();
     UiEndpointContractMetadata.WithUiResponse<EngagementProgramOptionsView>(group.MapGet("/engagements/{id:guid}/fieldwork/program-options", (Guid id, HttpContext http) =>
       ReadAsync(http, (db, actor, ct) => EngagementAuditProgramQuery.GetOptionsAsync(db, actor, id, ct))));
     UiEndpointContractMetadata.WithUiResponse<ProcedureReviewWorkspace>(group.MapGet("/procedures/{id:guid}/review", (Guid id, HttpContext http) =>

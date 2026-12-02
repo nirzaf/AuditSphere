@@ -15,6 +15,7 @@ import { SHARED } from '../../core/ui';
 import { SectionTabs, type PageSection } from '../../core/section-tabs';
 import { TabDrafts } from '../../core/tab-drafts';
 import { FieldworkProcedureState } from './fieldwork-procedure-state';
+import { FieldworkInvestigations } from './fieldwork-investigations';
 import { ProcedureSubmittedEvidence } from './procedure-submitted-evidence';
 import { FieldworkSamplingState } from './fieldwork-sampling-state';
 import { FieldworkSourceIntakeState } from './fieldwork-source-intake-state';
@@ -71,7 +72,8 @@ function bankCommandPending(raw: unknown): PendingBankCommand | null {
 
 @Component({
   selector: 'audit-fieldwork',
-  imports: [DatePipe, FormsModule, RouterLink, MatButtonModule, MatTabsModule, PlanningCommandReview, ProcedureSubmittedEvidence, SectionTabs, ...SHARED],
+  imports: [DatePipe, FormsModule, RouterLink, MatButtonModule, MatTabsModule, PlanningCommandReview, ProcedureSubmittedEvidence, SectionTabs,
+    FieldworkInvestigations, ...SHARED],
   templateUrl: './fieldwork.html',
   styles: '.submitted-evidence-json { white-space:pre-wrap; overflow-wrap:anywhere; max-inline-size:100%; }',
 })

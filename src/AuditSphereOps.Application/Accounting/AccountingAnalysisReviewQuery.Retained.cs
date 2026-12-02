@@ -121,7 +121,7 @@ public static partial class AccountingAnalysisReviewQuery
       null, null, null, null, null, risk.CreatedByUserId, risk.CreatedAt, risk.ReviewedByUserId, risk.ReviewedAt, amounts, details, problems, JsonSerializer.Serialize(new { risk, batch }));
   }
 
-  private static bool ReplayMatches(AnalyticalReview a)
+  internal static bool ReplayMatches(AnalyticalReview a)
   {
     if (a.InputSnapshotJson.Length is 0 or > 64000 || Digest(a.InputHash) is null || Hashing.Sha256Hex(a.InputSnapshotJson) != Digest(a.InputHash)) return false;
     try

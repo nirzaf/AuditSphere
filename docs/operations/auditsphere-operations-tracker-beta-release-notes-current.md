@@ -4,6 +4,8 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Workflow access on beta.** The enrolled beta API enables My Work and reviewed task plans under existing roles. This makes PBC pack preparation and task evidence follow-up available in the same workspace. Scheduled workflow reminders retain their off setting.
+- **Fieldwork investigation suggestions.** Open the new Fieldwork panel to inspect journal indicators, current financial comparisons, outstanding task evidence and unresolved findings. Suggestions link to the retained record so the responsible staff member can verify the source and decide on follow-up.
 - **Find audit evidence from global search.** Search can locate authorized workpapers, financial packages, accepted PBC filenames and recorded specialist evidence references. Results open the corresponding workspace and show only relevant metadata.
 - **Communication register.** Engagement leaders can record meetings, calls and correspondence references. A commitment includes a due date and a responsible staff member. The register retains the original note and recovers the exact receipt when a response is lost. Notes remain internal to the engagement.
 - **Profitability forecasts.** Firm-wide analytics users can review remaining effort, projected staff costs and contribution, budget overrun and staffing needs for active engagements. Missing inputs remain visible alongside estimates.
