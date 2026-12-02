@@ -18,11 +18,12 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
+using Xunit.Abstractions;
 
 namespace AuditSphereOps.Domain.Tests;
 
 [Trait("Profile", "Database")]
-public sealed class EngagementWorkflowTaskTests
+public sealed class EngagementWorkflowTaskTests(ITestOutputHelper output)
 {
   [Trait("CompletionUnit", "WU-016")]
   [Fact]
@@ -1401,6 +1402,18 @@ public sealed class EngagementWorkflowTaskTests
     }
   }
 
+  private sealed class WorkspaceReadCounter : DbCommandInterceptor
+  {
+    public int Count { get; private set; }
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken ct = default)
+    {
+      Count++;
+      return ValueTask.FromResult(result);
+    }
+  }
+
   [Fact]
   public async Task WorkspaceAvailability_UsesCurrentOwnersAndKeepsMixedScopesSeparate()
   {
@@ -1423,15 +1436,21 @@ public sealed class EngagementWorkflowTaskTests
        Grant(firm, accountant, "AccountingReviewer", clientA, engagementA),
        Grant(firm, mixed, "Staff", clientA, engagementA),
        Grant(firm, mixed, "Reviewer", clientB, engagementB), expiredGrant]);
-    await using var db = new AuditSphereDbContext(pg.Options);
+    var counter = new WorkspaceReadCounter();
+    await using var db = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(counter).Options);
     var staffActor = Actor(staff, "Staff");
     var reviewActor = Actor(reviewer, "Reviewer");
     var accountingActor = Actor(accountant, "AccountingReviewer");
     var mixedActor = Actor(mixed, "Staff", "Reviewer");
     async Task<WorkspaceAvailabilityView> Read(ActorContext actor, bool enabled = true)
     {
+      var start = counter.Count;
       var result = await WorkspaceAvailabilityQuery.GetAsync(db, actor, enabled);
       Assert.True(result.Succeeded, result.Message);
+      var reads = counter.Count - start;
+      output.WriteLine($"Workspace availability ({string.Join(",", actor.Roles)}, workflow enabled: {enabled}) issued {reads} database reads.");
+      Assert.InRange(reads, 1, 60);
       return result.Value!;
     }
     var staffView = await Read(staffActor);

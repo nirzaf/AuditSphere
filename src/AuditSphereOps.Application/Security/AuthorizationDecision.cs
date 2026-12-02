@@ -263,6 +263,32 @@ public static class AuthorizationDecision
     });
   }
 
+  private static async Task<CommandResult> AuthorizeInternalFirmRequestAsync(
+    IAuditSphereDbContext db, ActorContext actor, AuthorizationRequest request, CancellationToken ct)
+  {
+    // Read the identity and its grants together, with a fresh statement for each decision.
+    // Keep the user row even with no grants so disabled and stale identities retain their refusal.
+    var rows = await (from user in db.Users.AsNoTracking().Where(u => u.Id == actor.UserId)
+      from grant in db.RoleGrants.AsNoTracking().Where(g => g.FirmId == request.FirmId &&
+        g.UserId == user.Id && g.RevokedAt == null).DefaultIfEmpty()
+      select new
+      {
+        user.FirmId, user.Disabled, user.SessionEpoch, user.UserKind,
+        GrantId = (Guid?)grant.Id, grant.Role, grant.ClientId, grant.EngagementId, grant.ExpiresAt
+      }).ToListAsync(ct);
+
+    var userRow = rows.FirstOrDefault();
+    if (userRow is null) return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+    var identity = ValidateIdentity(actor, request.FirmId, userRow.FirmId, userRow.Disabled, userRow.SessionEpoch);
+    if (!identity.Succeeded) return identity;
+
+    var grants = rows.Where(x => x.GrantId.HasValue)
+      .Select(x => new GrantFact(x.Role, x.ClientId, x.EngagementId, x.ExpiresAt)).ToList();
+    var decision = EvaluateGrants(request, null, grants, DateTimeOffset.UtcNow);
+    return decision.Succeeded && IsClientActor(actor, userRow.UserKind)
+      ? CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.") : decision;
+  }
+
   public static async Task<CommandResult> AuthorizeGroupAsync(
     IClientAccountingDbContext db,
     ActorContext actor,
@@ -302,6 +328,9 @@ public static class AuthorizationDecision
       return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     if (actor.FirmId != request.FirmId)
       return CommandResult.Fail(ErrorCodes.ScopeDenied, "Cross-firm access denied.");
+
+    if (request is { ClientId: null, EngagementId: null, InternalOnly: true, RequireProfessionalWork: false })
+      return await AuthorizeInternalFirmRequestAsync(db, actor, request, ct);
 
     var user = await db.Users.AsNoTracking()
       .SingleOrDefaultAsync(u => u.Id == actor.UserId, ct);

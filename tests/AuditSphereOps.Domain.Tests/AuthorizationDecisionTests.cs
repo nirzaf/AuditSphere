@@ -383,6 +383,11 @@ public sealed class AuthorizationDecisionTests
     var adapter = new OperationContextAdapter(query);
     Assert.False((await TrialBalanceDatasetQuery.GetDatasetAsync(
       adapter, Actor(nogt, "Staff"), scope.DatasetId)).Succeeded);
+    var firmRequest = new AuthorizationRequest(firmId, InternalOnly: true);
+    Assert.Equal(ErrorCodes.ScopeDenied,
+      (await AuthorizationDecision.AuthorizeAsync(adapter, Actor(nogt, "Staff"), firmRequest)).ErrorCode);
+    Assert.Equal(ErrorCodes.GenerationStale, (await AuthorizationDecision.AuthorizeAsync(adapter,
+      Actor(nogt, "Staff") with { SessionEpoch = 0 }, firmRequest)).ErrorCode);
     var roleDenied = await AuthorizationDecision.AuthorizeAsync(adapter,
       Actor(wrong, "Staff"),
       new AuthorizationRequest(firmId, scope.ClientId, scope.EngagementId, ["Partner"]));
@@ -439,6 +444,8 @@ public sealed class AuthorizationDecisionTests
       Actor(client, "ClientUser"),
       new AuthorizationRequest(firmId, scope.ClientId, scope.EngagementId, null, true));
     Assert.False(internalDenied.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, (await AuthorizationDecision.AuthorizeAsync(adapter,
+      Actor(client, "Staff"), new AuthorizationRequest(firmId, InternalOnly: true))).ErrorCode);
   }
 
   [Fact]
