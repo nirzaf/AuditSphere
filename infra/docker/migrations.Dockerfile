@@ -40,13 +40,18 @@ RUN PATH="$PATH:/root/.dotnet/tools" \
 # Framework-dependent bundle: the self-contained publish of the full design-time host exceeded
 # the image job budget. The aspnet runtime supplies Microsoft.AspNetCore.App and the .NET 11
 # runtime; the bundle still carries the same migration IL and applies the same SQL.
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS migration-runtime
 WORKDIR /app
 RUN apt-get update \
   && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
   && rm -rf /var/lib/apt/lists/*
-COPY --from=bundle --chmod=0555 /out/efbundle /app/efbundle
 ENV AUDITSPHERE_MIGRATION_BUNDLE=1
 USER $APP_UID
 # The design-time factory reads ConnectionStrings__AuditSphere from the job environment.
 ENTRYPOINT ["/app/efbundle"]
+
+FROM migration-runtime AS migrations-artifact
+COPY --chmod=0555 release-assets/migration-bundle/efbundle /app/efbundle
+
+FROM migration-runtime AS runtime
+COPY --from=bundle --chmod=0555 /out/efbundle /app/efbundle

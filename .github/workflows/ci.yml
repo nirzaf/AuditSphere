@@ -434,6 +434,37 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Package migration bundle from verified Release outputs
+        id: package-migration-bundle
+        if: ${{ github.ref == 'refs/heads/master' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          # EF publishes a generated launcher even with --no-build. Compile only that launcher.
+          BuildProjectReferences: 'false'
+          AppendRuntimeIdentifierToOutputPath: 'false'
+          PublishAngularUi: 'false'
+          DebugType: None
+          DebugSymbols: 'false'
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/efbundle"
+          dotnet ef migrations bundle --configuration Release --no-build --target-runtime linux-x64 \
+            --project src/AuditSphereOps.Infrastructure --startup-project src/AuditSphereOps.Api \
+            --output "$bundle"
+          "$bundle" --help
+
+      - name: Retain exact-source migration bundle for the beta image
+        if: ${{ steps.package-migration-bundle.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: auditsphere-migration-bundle-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/efbundle
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Summarize
         if: ${{ always() }}
         env:

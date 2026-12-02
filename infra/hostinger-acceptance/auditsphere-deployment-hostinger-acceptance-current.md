@@ -44,6 +44,10 @@ The helper checks current master before changing the target, verifies the enroll
 
 Fast CI retains its verified Linux API publication with the Angular browser assets already included. The beta image job checks the successful master run, exact SHA and attempt, and the GitHub artifact SHA-256 before packaging those bytes in the Docker runtime stage. A missing or rejected publication falls back to the source build. The image manifest and live rollout checks apply to either path.
 
+### Migration image build
+
+Fast CI also packages the Linux x64 EF migration bundle from the verified Release assemblies. The beta migration image checks the same run, source, attempt and artifact digest before copying the bundle into its runtime stage. A missing or rejected bundle uses the existing Dockerfile source build. Both paths run the same EF migrator with the deployment connection and keep migration success and health checks in the rollout gate.
+
 ### Timing baseline
 
 The last directly comparable pre-lane run measured about 30 minutes from fast CI creation to completion, with 26 minutes 40 seconds in the .NET Release producer. Image publication followed in about four minutes, with API and migration jobs taking around 80 seconds and the worker job taking 2 minutes 42 seconds. These are observed durations for the 29 November 2026 exact-source runs and omit any target rollout. Measure the new lane separately. Existing bounded compiler settings and all essential checks remain in place. The lane eliminates rebuilds for verified exact-source retries and skips the compile swap setup for the prebuilt worker path. See [fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46289517182) and [image publication](https://github.com/nirzaf/AuditSphere/actions/runs/46292302377).

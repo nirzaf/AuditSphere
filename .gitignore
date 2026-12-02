@@ -102,3 +102,4 @@ wiki/
 
 # Exact-source worker Release outputs staged only for the CI image build
 /release-assets/worker-release-build/worker-release-build.tar.gz
+/release-assets/migration-bundle/
