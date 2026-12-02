@@ -1,3 +1,4 @@
+using System.Data.Common;
 using AuditSphereOps.Application.Accounting;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Domain.Accounting;
@@ -176,6 +177,84 @@ public sealed partial class ClientAccountingTests
       Assert.False(cycle.Succeeded);
       Assert.Equal(ErrorCodes.Accounting.MappingInvalid, cycle.ErrorCode);
       Assert.Equal(1, await db.OwnershipInterestVersions.CountAsync(x => x.ScopeVersionId == scopeVersionId));
+    }
+  }
+
+  [Fact]
+  [Trait("Profile", "Database")]
+  public async Task OwnershipInterest_RejectsGroupRevocationBeforePublication()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var scope = await SeedAsync(pg);
+    var partner = Actor(scope.Reviewer, "Partner");
+    var from = new DateOnly(2026, 1, 1);
+    var to = new DateOnly(2026, 12, 31);
+    await using var setup = new AuditSphereDbContext(pg.Options);
+    var group = await ConsolidationService.CreateGroupAsync(setup, partner,
+      new ClientGroupRequest("OWNERSHIP-AUTHORITY", "Ownership authority test"));
+    Assert.True(group.Succeeded, group.Message);
+    foreach (var clientId in new[] { scope.ClientA, scope.ClientB })
+      Assert.True((await ConsolidationService.AddMembershipAsync(setup, partner,
+        new GroupMembershipRequest(group.Value, clientId, from, to, "CONTROLLED", 100m, 100m,
+          "Synthetic approved membership"))).Succeeded);
+    var periodId = Guid.NewGuid();
+    setup.ClientReportingPeriods.Add(new ClientReportingPeriod
+    {
+      Id = periodId, FirmId = scope.FirmId, ClientId = scope.ClientA, PeriodCode = "FY2026",
+      StartDate = from, EndDate = to, Basis = "STATUTORY", Currency = "QAR", Status = AccountingWorkflowStates.Active,
+      CreatedAt = DateTimeOffset.UtcNow, CreatedByUserId = scope.Preparer.Id
+    });
+    await setup.SaveChangesAsync();
+    var revision = await setup.ClientGroups.Where(g => g.Id == group.Value).Select(g => g.Revision).SingleAsync();
+    var draft = await ConsolidationService.CreateScopeAsync(setup, partner,
+      new ConsolidationScopeRequest(group.Value, periodId, "QAR", ConsolidationCalculator.RestrictedMethod,
+        "SYNTHETIC-OPENING", ExpectedGroupRevision: revision));
+    Assert.True(draft.Succeeded, draft.Message);
+    var request = new OwnershipInterestRequest(draft.Value, scope.ClientA, scope.ClientB, from, to,
+      75.123456m, 70.654321m, "CONTROLLED", "DIRECT", "Synthetic ownership evidence", revision);
+
+    using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    var ct = budget.Token;
+    await using var revocation = new AuditSphereDbContext(pg.Options);
+    await using var transaction = await revocation.Database.BeginTransactionAsync(ct);
+    await revocation.FirmSafetyStates.FromSqlInterpolated(
+      $"SELECT * FROM firm_safety_states WHERE id = {scope.FirmId} FOR UPDATE").SingleAsync(ct);
+    var now = DateTimeOffset.UtcNow;
+    Assert.Equal(1, await revocation.GroupAccessGrants.Where(g => g.GroupId == group.Value && g.UserId == partner.UserId && g.Role == "Partner")
+      .ExecuteUpdateAsync(update => update.SetProperty(g => g.RevokedAt, now), ct));
+    Assert.Equal(1, await revocation.Users.Where(u => u.Id == partner.UserId)
+      .ExecuteUpdateAsync(update => update.SetProperty(u => u.SessionEpoch, u => u.SessionEpoch + 1), ct));
+
+    var boundary = new PauseOwnershipAuthorityBoundary();
+    await using var writer = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(boundary).Options);
+    var adding = ConsolidationService.AddOwnershipInterestAsync(writer, partner, request, ct);
+    await boundary.Reached.Task.WaitAsync(ct);
+    await transaction.CommitAsync(ct);
+    boundary.Resume.TrySetResult();
+
+    var result = await adding.WaitAsync(ct);
+    Assert.Equal(ErrorCodes.ScopeDenied, result.ErrorCode);
+    await using var proof = new AuditSphereDbContext(pg.Options);
+    Assert.False(await proof.OwnershipInterestVersions.AnyAsync(x => x.ScopeVersionId == draft.Value, ct));
+  }
+
+  private sealed class PauseOwnershipAuthorityBoundary : DbCommandInterceptor
+  {
+    public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+      var sql = command.CommandText;
+      if (sql.Contains("firm_safety_states", StringComparison.Ordinal) && sql.Contains("FOR SHARE", StringComparison.Ordinal) ||
+          sql.Contains("client_group_memberships", StringComparison.Ordinal))
+      {
+        Reached.TrySetResult();
+        await Resume.Task.WaitAsync(cancellationToken);
+      }
+      return result;
     }
   }
 
