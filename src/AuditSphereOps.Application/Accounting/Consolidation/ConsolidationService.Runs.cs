@@ -17,16 +17,20 @@ public static partial class ConsolidationService
     IClientAccountingDbContext db, ActorContext actor, Guid scopeVersionId,
     CancellationToken ct = default)
   {
-    var scope = await db.ConsolidationScopeVersions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == scopeVersionId && x.FirmId == actor.FirmId, ct);
-    if (scope is null)
-      return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
-    var auth = await GroupAuthAsync(db, actor, scope.GroupId, PreparerRoles, ct);
-    if (!auth.Succeeded)
-      return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
+    await using var tx = db.Database.CurrentTransaction is null
+      ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct) : null;
+    var scopeLock = await LockAuthorizedGroupScopeAsync(db, actor, scopeVersionId, PreparerRoles, ct);
+    if (!scopeLock.Succeeded)
+      return CommandResult<Guid>.Fail(scopeLock.ErrorCode!, scopeLock.Message!);
+    var scope = scopeLock.Value!.Scope;
     if (scope.Status != AccountingWorkflowStates.Approved)
       return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked, "An approved perimeter is required before calculation.");
     if (AdvancedConsolidationMethods.All.Contains(scope.Method))
-      return await RunAdvancedProfileAsync(db, actor, scope, ct);
+    {
+      var execution = await RunAdvancedProfileAsync(db, actor, scope, ct);
+      if (execution.Succeeded && tx is not null) await tx.CommitAsync(ct);
+      return execution;
+    }
     var build = await BuildCalculationAsync(db, actor.FirmId, scope, ct);
     if (!build.Succeeded)
       return CommandResult<Guid>.Fail(build.ErrorCode!, build.Message!);
@@ -64,6 +68,7 @@ public static partial class ConsolidationService
       });
     }
     await db.SaveChangesAsync(ct);
+    if (tx is not null) await tx.CommitAsync(ct);
     return CommandResult<Guid>.Ok(run.Id);
   }
 

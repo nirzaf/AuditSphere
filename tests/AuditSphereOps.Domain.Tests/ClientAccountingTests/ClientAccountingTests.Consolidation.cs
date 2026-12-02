@@ -505,7 +505,7 @@ public sealed partial class ClientAccountingTests
         [new(null, "CASH", 100m, 0m, "Group-only cash reclassification"),
          new(null, "REVENUE", 0m, 100m, "Group-only revenue reclassification")]))).Value;
       Assert.True((await ConsolidationService.ApproveConsolidationJournalAsync(db, reviewer, journalId)).Succeeded);
-      runId = (await ConsolidationService.RunAsync(db, preparer, consolidationScopeId)).Value;
+      runId = await RunAndVerifyConcurrentReplayAsync(pg, db, preparer, consolidationScopeId);
       var linkedJournalId = (await ConsolidationService.CreateConsolidationJournalAsync(db, preparer,
         new ConsolidationJournalRequest(consolidationScopeId, "GC-LINKED", "GROUP_RECLASSIFICATION", "QAR", "linked-match-adjustment",
         [new(matchId, "CASH", 100m, 0m, "Reviewed linked elimination"),
@@ -1173,6 +1173,31 @@ public sealed partial class ClientAccountingTests
     Assert.Equal(AccountingWorkflowStates.Draft, retained.Status);
     Assert.Null(retained.ApprovedByUserId);
     Assert.Null(retained.ApprovedAt);
+  }
+
+  private static async Task<Guid> RunAndVerifyConcurrentReplayAsync(
+    PgTestSchema pg, AuditSphereDbContext db, ActorContext preparer, Guid scopeVersionId)
+  {
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    var ct = timeout.Token;
+    var boundary = new PauseGroupAuthorityBoundary("INSERT INTO consolidation_runs");
+    await using var writer = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(boundary).Options);
+    var overlapping = ConsolidationService.RunAsync(writer, preparer, scopeVersionId, ct);
+    await boundary.Reached.Task.WaitAsync(ct);
+
+    CommandResult<Guid> first;
+    try { first = await ConsolidationService.RunAsync(db, preparer, scopeVersionId, ct); }
+    finally { boundary.Resume.TrySetResult(); }
+
+    Assert.True(first.Succeeded, first.Message);
+    var replay = await overlapping.WaitAsync(ct);
+    Assert.True(replay.Succeeded, replay.Message);
+    Assert.Equal(first.Value, replay.Value);
+    Assert.Equal(first.Value, await db.ConsolidationRuns.AsNoTracking()
+      .Where(run => run.FirmId == preparer.FirmId && run.ScopeVersionId == scopeVersionId)
+      .Select(run => run.Id).SingleAsync(ct));
+    return first.Value;
   }
 
   private static async Task SubmitComponentAndVerifyDuplicateConflictAsync(
