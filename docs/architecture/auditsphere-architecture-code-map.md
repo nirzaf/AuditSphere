@@ -302,6 +302,7 @@ unclassified line is an explicit unmapped issue, never assumed ASSETS.
 
 - `ConsolidationService.Groups.cs` locks the firm authority row before the group row when adding membership. The read-committed transaction checks the current group grant and same-firm client before validating overlaps and saving the revision.
 - `ConsolidationService.Ownership.cs` and `ConsolidationService.Scopes.cs` take the firm authority lock before the group and scope locks. Ownership writes and perimeter approval recheck the exact group grant under lock, then apply the existing graph and readiness checks before saving.
+- Internal component submission shares the external-pack workflow's firm, group and scope lock order. It checks the locked perimeter and current authority before pinning a package. An overlapping submission for the same legal entity receives a conflict and retains the first pin.
 - Component and calculated run approvals share the deliverable workflow's firm, group and scope locks. Each approval locks and rereads the exact row before checking its source evidence or run manifest. Overlapping reviewers preserve the first approval's reviewer and timestamp.
 - The membership editor binds form fields and history to the displayed perimeter and session. If a submission response is lost and the user switches perimeters, recovery reads the original group and requires a matching group identity and exact saved facts. A session change clears the prior submission state.
 

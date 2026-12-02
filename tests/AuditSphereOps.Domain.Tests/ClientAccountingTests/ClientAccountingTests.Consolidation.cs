@@ -392,8 +392,9 @@ public sealed partial class ClientAccountingTests
           "CONTROLLED", "STATUTORY", "tax-v1", "not-a-mapping-id"));
       Assert.False(invalidLineage.Succeeded);
       Assert.Equal(ErrorCodes.Accounting.MappingInvalid, invalidLineage.ErrorCode);
-      Assert.True((await ConsolidationService.SubmitComponentAsync(db, preparer,
-        new ConsolidationComponentRequest(consolidationScopeId, scope.ClientA, scope.EngagementA, packageA, 100m, "CONTROLLED", "STATUTORY", "tax-v1", packageMappings[packageA].ToString("D")))).Succeeded);
+      await SubmitComponentAndVerifyDuplicateConflictAsync(pg, db, preparer,
+        new ConsolidationComponentRequest(consolidationScopeId, scope.ClientA, scope.EngagementA, packageA, 100m,
+          "CONTROLLED", "STATUTORY", "tax-v1", packageMappings[packageA].ToString("D")));
       Assert.True((await ConsolidationService.SubmitComponentAsync(db, preparer,
         new ConsolidationComponentRequest(consolidationScopeId, scope.ClientB, scope.EngagementB, packageB, 100m, "CONTROLLED", "STATUTORY", "tax-v1", packageMappings[packageB].ToString("D")))).Succeeded);
       var components = await db.ConsolidationComponents.Where(x => x.ScopeVersionId == consolidationScopeId).Select(x => x.Id).ToListAsync();
@@ -1172,6 +1173,32 @@ public sealed partial class ClientAccountingTests
     Assert.Equal(AccountingWorkflowStates.Draft, retained.Status);
     Assert.Null(retained.ApprovedByUserId);
     Assert.Null(retained.ApprovedAt);
+  }
+
+  private static async Task SubmitComponentAndVerifyDuplicateConflictAsync(
+    PgTestSchema pg, AuditSphereDbContext db, ActorContext preparer, ConsolidationComponentRequest request)
+  {
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    var ct = timeout.Token;
+    // Pause after the baseline duplicate check, or before the fixed submission takes its authority lock.
+    var boundary = new PauseGroupAuthorityBoundary("INSERT INTO consolidation_components");
+    await using var writer = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(boundary).Options);
+    var overlapping = ConsolidationService.SubmitComponentAsync(writer, preparer, request, ct);
+    await boundary.Reached.Task.WaitAsync(ct);
+
+    CommandResult<Guid> first;
+    try { first = await ConsolidationService.SubmitComponentAsync(db, preparer, request, ct); }
+    finally { boundary.Resume.TrySetResult(); }
+
+    Assert.True(first.Succeeded, first.Message);
+    var duplicate = await overlapping.WaitAsync(ct);
+    Assert.Equal(ErrorCodes.IdempotencyConflict, duplicate.ErrorCode);
+    var submitted = await db.ConsolidationComponents.AsNoTracking().SingleAsync(c => c.FirmId == preparer.FirmId &&
+      c.ScopeVersionId == request.ScopeVersionId && c.ClientId == request.ClientId, ct);
+    Assert.Equal(first.Value, submitted.Id);
+    Assert.Equal(request.PackageId, submitted.PackageId);
+    Assert.Equal(AccountingWorkflowStates.Submitted, submitted.Status);
   }
 
   private static async Task ApproveComponentAndVerifyFirstReviewerAsync(

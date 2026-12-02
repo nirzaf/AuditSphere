@@ -25,15 +25,16 @@ public static partial class ConsolidationService
     IClientAccountingDbContext db, ActorContext actor, ConsolidationComponentRequest request,
     CancellationToken ct = default)
   {
-    var scope = await db.ConsolidationScopeVersions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == request.ScopeVersionId && x.FirmId == actor.FirmId, ct);
-    if (scope is null)
-      return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
-    var auth = await GroupAuthAsync(db, actor, scope.GroupId, PreparerRoles, ct);
-    if (!auth.Succeeded)
-      return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
+    await using var tx = db.Database.CurrentTransaction is null
+      ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct) : null;
+    var scopeLock = await LockAuthorizedGroupScopeAsync(db, actor, request.ScopeVersionId, PreparerRoles, ct);
+    if (!scopeLock.Succeeded)
+      return CommandResult<Guid>.Fail(scopeLock.ErrorCode!, scopeLock.Message!);
+    var locked = scopeLock.Value!;
+    var scope = locked.Scope;
     if (scope.Status != AccountingWorkflowStates.Draft)
       return CommandResult<Guid>.Fail(ErrorCodes.ProtectedState, "The perimeter is no longer collecting components.");
-    if (!await ConsolidationScopeGuards.IsCurrentAsync(db, actor.FirmId, scope.GroupId, scope.GroupRevision, ct))
+    if (locked.Group.Revision != scope.GroupRevision)
       return CommandResult<Guid>.Fail(ErrorCodes.GenerationStale, "The group perimeter changed; create a new scope version.");
     var advancedMethod = AdvancedConsolidationMethods.All.Contains(scope.Method);
     if ((!advancedMethod && request.OwnershipPercent != 100m) || request.OwnershipPercent is < 0m or > 100m ||
@@ -81,6 +82,7 @@ public static partial class ConsolidationService
     };
     db.ConsolidationComponents.Add(component);
     await db.SaveChangesAsync(ct);
+    if (tx is not null) await tx.CommitAsync(ct);
     return CommandResult<Guid>.Ok(component.Id);
   }
 
