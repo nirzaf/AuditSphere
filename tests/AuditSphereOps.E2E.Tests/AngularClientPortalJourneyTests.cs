@@ -762,7 +762,14 @@ public sealed class AngularClientPortalJourneyTests
     var page = await context.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fui%2Fportal");
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Client portal", Exact = true })).ToBeVisibleAsync();
-    Assert.DoesNotContain("Portfolio", await page.Locator("aside").InnerTextAsync());
+    var openNavigation = page.GetByRole(AriaRole.Button, new() { Name = "Open navigation", Exact = true });
+    await openNavigation.PressAsync("Enter");
+    var navigation = page.GetByRole(AriaRole.Dialog, new() { Name = "Workspace navigation", Exact = true });
+    await Assertions.Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Client portal", Exact = true }))
+      .ToHaveAttributeAsync("href", "/ui/portal");
+    await Assertions.Expect(navigation.GetByRole(AriaRole.Link)).ToHaveCountAsync(1);
+    await page.Keyboard.PressAsync("Escape");
+    await Assertions.Expect(navigation).ToHaveCountAsync(0);
     await page.GetByRole(AriaRole.Checkbox, new() { Name = "I will keep my sign-in private", Exact = false }).CheckAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Complete first sign-in", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByText("First sign-in complete. Uploads are open for your requests.")).ToBeVisibleAsync();

@@ -263,9 +263,13 @@ public sealed partial class SiblingClientIsolationJourneyTests(ITestOutputHelper
     foreach (var width in new[] { 320, 390, 760, 1024, 1440, 1920 })
     {
       await page.SetViewportSizeAsync(width, 900);
-      await page.WaitForFunctionAsync(width < 700
-        ? "() => { const w = document.querySelector('.workspace'), a = document.querySelector('.workspace aside'); return !!w && getComputedStyle(a).display === 'none' && getComputedStyle(w).gridTemplateColumns.split(' ').length === 1; }"
-        : "() => { const w = document.querySelector('.workspace'), a = document.querySelector('.workspace aside'); return !!w && getComputedStyle(a).display !== 'none' && getComputedStyle(w).gridTemplateColumns.split(' ').length === 2; }");
+      var mobile = width <= 700;
+      var sidebar = page.Locator(".workspace aside#workspace-navigation");
+      await Assertions.Expect(sidebar).ToHaveCountAsync(mobile ? 0 : 1);
+      if (!mobile) await Assertions.Expect(sidebar).ToBeVisibleAsync();
+      await page.WaitForFunctionAsync(
+        "columns => { const shell = document.querySelector('.workspace'); return !!shell && getComputedStyle(shell).gridTemplateColumns.split(' ').length === columns; }",
+        mobile ? 1 : 2);
       if (Environment.GetEnvironmentVariable("AUDITSPHERE_GROUP_UI_CAPTURE_DIR") is { Length: > 0 } captureDir &&
           width is 320 or 390 or 1440)
       {
