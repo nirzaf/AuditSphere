@@ -66,6 +66,8 @@ The query recalculates on every read, so there is no stored figure to go stale. 
 
 Bound and unbound task sources each use a bounded overflow witness. Their combined projection is still limited to 500 steps per engagement; adding ordinary tasks cannot silently exceed that cap or put an oversized plan's gate on its neighbour.
 
+For an audit engagement, Partner handover requires a current Summary Review Memorandum. When it is absent, the lifecycle evaluates the complete handover blocker list only if Manager review can display it. The Partner-stage view reads the current opinion when it needs to show the next signing action.
+
 ## Presentation
 
 `src/AuditSphereOps.Ui/src/app/features/practice/engagement-progress.ts` holds the decoder and three components:

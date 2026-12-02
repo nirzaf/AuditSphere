@@ -233,18 +233,9 @@ public static class EngagementLifecycleQuery
 
     // 9. Deliverable Release & 8. Partner Approval
     var partnerClearance = await AuditDeliverableService.CurrentClearanceAsync(db, actor, engagementId, ct);
-    var opinion = await AuditDeliverableService.CurrentOpinionAsync(db, actor, engagementId, ct);
 
     // Manager handover (STE lifecycle 7 -> 8): Partner Approval begins once current manager-reviewed evidence,
     // a current SRM and the completion prerequisites are clear. Partner clearance remains a separate outstanding action.
-    var openReviewNotes = await (from note in db.ProcedureReviewNotes.AsNoTracking()
-      where note.FirmId == actor.FirmId && note.EngagementId == engagementId
-      let latestEvent = db.ProcedureReviewNoteEvents.AsNoTracking()
-        .Where(e => e.FirmId == actor.FirmId && e.NoteId == note.Id)
-        .OrderByDescending(e => e.CreatedAt).FirstOrDefault()
-      where latestEvent == null || latestEvent.Kind != ReviewNoteEventKinds.Resolved
-      select note.Id).CountAsync(ct);
-
     var procedures = await db.AuditProcedures.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.ClientId == client.Id &&
       x.EngagementId == engagementId).ToListAsync(ct);
     var applicability = procedures.Count == 0 ? new Dictionary<Guid, string>() :
@@ -265,17 +256,31 @@ public static class EngagementLifecycleQuery
     }).ToArray();
     var allSubmittedForReview = procedures.Count > 0 && procedureProgress.All(x => x.IsSubmitted);
 
+    var managerReview = allSubmittedForReview || partnerClearance is not null;
+    var currentMemorandum = await AuditDeliverableService.CurrentSummaryReviewMemorandumAsync(db, actor, engagementId, ct);
     var handoverBlockers = new List<string>();
     var handoverDetails = new List<EngagementLifecycleBlockerDetail>();
-    if (openReviewNotes > 0)
-      AddGuidedBlocker(handoverBlockers, handoverDetails, "OPEN_REVIEW_NOTES_REQUIRE_RESOLUTION",
-        $"{openReviewNotes} open review note(s) require resolution", "Preparer and authorized reviewer",
-        "Waiting for the preparer to respond and an authorized reviewer to resolve each open thread. This projection does not respond to or resolve notes.");
-    var completion = await AuditFieldworkService.EvaluateCompletionForAuthorizedScopeAsync(db, actor.FirmId, client.Id, engagementId, ct);
-    handoverBlockers.AddRange(completion.Succeeded
-      ? completion.Value!.Blockers.Select(b => $"Completion gate: {b}")
-      : ["Completion gate could not be evaluated for your role."]);
-    if (await AuditDeliverableService.CurrentSummaryReviewMemorandumAsync(db, actor, engagementId, ct) is null)
+    // Without a current memorandum Partner handover is blocked. Only Manager review
+    // displays the full blocker list when that prerequisite is missing.
+    if (managerReview || currentMemorandum is not null)
+    {
+      var openReviewNotes = await (from note in db.ProcedureReviewNotes.AsNoTracking()
+        where note.FirmId == actor.FirmId && note.EngagementId == engagementId
+        let latestEvent = db.ProcedureReviewNoteEvents.AsNoTracking()
+          .Where(e => e.FirmId == actor.FirmId && e.NoteId == note.Id)
+          .OrderByDescending(e => e.CreatedAt).FirstOrDefault()
+        where latestEvent == null || latestEvent.Kind != ReviewNoteEventKinds.Resolved
+        select note.Id).CountAsync(ct);
+      if (openReviewNotes > 0)
+        AddGuidedBlocker(handoverBlockers, handoverDetails, "OPEN_REVIEW_NOTES_REQUIRE_RESOLUTION",
+          $"{openReviewNotes} open review note(s) require resolution", "Preparer and authorized reviewer",
+          "Waiting for the preparer to respond and an authorized reviewer to resolve each open thread. This projection does not respond to or resolve notes.");
+      var completion = await AuditFieldworkService.EvaluateCompletionForAuthorizedScopeAsync(db, actor.FirmId, client.Id, engagementId, ct);
+      handoverBlockers.AddRange(completion.Succeeded
+        ? completion.Value!.Blockers.Select(b => $"Completion gate: {b}")
+        : ["Completion gate could not be evaluated for your role."]);
+    }
+    if (currentMemorandum is null)
       AddGuidedBlocker(handoverBlockers, handoverDetails, "CURRENT_SRM_REQUIRED",
         "A current Summary Review Memorandum is required for Partner handover.", "Manager, Partner, or Administrator",
         "Waiting for an authorized Manager, Partner, or Administrator to prepare the current factual memorandum after review. It does not record Partner clearance or an audit opinion.");
@@ -289,6 +294,7 @@ public static class EngagementLifecycleQuery
         AddGuidedBlocker(partnerBlocked, partnerDetails, "PARTNER_CURRENT_SRM_CLEARANCE_REQUIRED",
           "Partner clearance of the current Summary Review Memorandum is pending.", "Engagement Partner",
           "Waiting for the authorized Engagement Partner to clear the exact current memorandum. This projection does not record clearance.");
+      var opinion = await AuditDeliverableService.CurrentOpinionAsync(db, actor, engagementId, ct);
       if (opinion is null)
         AddGuidedBlocker(partnerBlocked, partnerDetails, "PARTNER_AUDIT_OPINION_REQUIRED",
           "Partner audit opinion decision pending", "Engagement Partner",
@@ -303,7 +309,7 @@ public static class EngagementLifecycleQuery
         BlockerDetails: partnerDetails.Count == 0 ? null : partnerDetails), includesHolds: holds.Count > 0);
     }
 
-    if (allSubmittedForReview || partnerClearance is not null)
+    if (managerReview)
     {
       var mgrBlocked = new List<string>();
       var mgrDetails = new List<EngagementLifecycleBlockerDetail>();
