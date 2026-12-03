@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { CommunicationRegister } from './communication-register';
 import { SessionService } from '../../core/session';
 import { COMMUNICATION_STATUS_LABELS, decodeEngagementCommunications, EngagementCommunicationsPanel } from './engagement-communications';
 
@@ -99,6 +100,39 @@ describe('engagement communications panel', () => {
     expect(sourceLinks[1].getAttribute('aria-label')).toContain('COMMERCIAL source for PBC request email, Bank confirmations, recorded 2026-10-12 07:00 UTC');
 
     fixture.destroy();
+  });
+
+  it('keeps focus during register paging and reloads only page one on session change', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const session = TestBed.inject(SessionService);
+    const fixture = TestBed.createComponent(CommunicationRegister);
+    fixture.componentRef.setInput('engagementId', engagementId);
+    const path = `/api/ui/engagements/${engagementId}/communication-register`;
+    const empty = { engagementId, page: 0, hasMore: false, canRecord: false, eligibleStaff: [], entries: [] };
+    TestBed.tick();
+    const entries = Array.from({ length: 20 }, (_, index) => ({
+      id: `22222222-2222-4222-8222-${String(index + 1).padStart(12, '0')}`,
+      kind: 'MEETING', occurredOn: '2026-10-12', subject: 'Synthetic note', notes: 'Synthetic discussion',
+      correspondenceReference: null, commitment: null, followUpOn: null, responsibleName: null, recordedByName: null,
+      recordedAtUtc: '2026-10-12T07:00:00Z',
+    }));
+    http.expectOne(path + '?page=0').flush({ ...empty, hasMore: true, entries });
+    TestBed.tick();
+    const root = fixture.nativeElement as HTMLElement;
+    const next = [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Next notes')!;
+    next.focus();
+    next.click();
+    TestBed.tick();
+    const pending = http.expectOne(path + '?page=1');
+    expect(root.contains(next)).toBe(false);
+
+    expect(document.activeElement).toBe(root.querySelector('#register-heading'));
+
+    session.current.set({ ...session.current()!, generation: '2' });
+    TestBed.tick();
+    expect(pending.cancelled).toBe(true);
+    http.expectNone(path + '?page=1');
+    http.expectOne(path + '?page=0').flush(empty);
   });
 
   it('opens the register on demand and clears the entries when the staff session changes', () => {

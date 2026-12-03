@@ -1,5 +1,5 @@
 <section aria-labelledby="register-heading">
-  <h3 id="register-heading">Internal communication register</h3>
+  <h3 #registerHeading id="register-heading" tabindex="-1">Internal communication register</h3>
   <p>Record a meeting, telephone conversation or correspondence reference and any agreed follow-up.</p>
   <audit-state [loading]="view.loading()" [error]="view.error()" label="communication register" />
   @if (view.error()) { <button matButton type="button" (click)="view.reload()">Retry register</button> }
@@ -69,9 +69,9 @@
       <p>No communication notes on this page.</p>
     }
     <nav aria-label="Communication register pages">
-      <button matButton type="button" [disabled]="page() === 0 || view.loading()" (click)="page.set(page() - 1)">Previous notes</button>
+      <button matButton type="button" [disabled]="page() === 0 || view.loading()" (click)="registerHeading.focus(); page.set(page() - 1)">Previous notes</button>
       <span>Page {{ page() + 1 }}</span>
-      <button matButton type="button" [disabled]="!register.hasMore || page() >= 1000 || view.loading()" (click)="page.set(page() + 1)">Next notes</button>
+      <button matButton type="button" [disabled]="!register.hasMore || page() >= 1000 || view.loading()" (click)="registerHeading.focus(); page.set(page() + 1)">Next notes</button>
     </nav>
   }
 </section>

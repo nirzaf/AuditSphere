@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 import zipfile
 
@@ -51,6 +52,48 @@ def artifact(run, name):
     if len(match) > 1:
         raise ValueError("duplicate exact-run artifact")
     return match[0]["id"] if match else None
+
+
+def full_verification(sha):
+    if not SHA.fullmatch(sha):
+        raise ValueError("invalid full verification source")
+    workflow = "release-verification.yml"
+    query = f"actions/workflows/{workflow}/runs?branch=master&per_page=10"
+    for run in api(query)["workflow_runs"]:
+        if (run.get("head_branch") != "master" or
+                (run.get("head_repository") or {}).get("full_name") != REPO or
+                (run.get("repository") or {}).get("full_name") != REPO or
+                run.get("event") not in {"workflow_dispatch", "schedule"}):
+            continue
+        title = run.get("display_title") or ""
+        if run.get("head_sha") != sha and title.split(" · ")[1:2] != [sha]:
+            continue
+        status, conclusion = run["status"], run.get("conclusion")
+        passed = status == "completed" and conclusion == "success"
+        name = f"release-verification-evidence-{sha}" if passed else "release-verification-source"
+        artifact_id = artifact(run, name)
+        if artifact_id is None:
+            continue
+        archive = subprocess.check_output(["gh", "api", f"repos/{REPO}/actions/artifacts/{artifact_id}/zip"])
+        filename = "release-verification-evidence.json" if passed else "source.json"
+        with zipfile.ZipFile(io.BytesIO(archive)) as contents:
+            if contents.namelist() != [filename] or contents.getinfo(filename).file_size > 65536:
+                continue
+            record = json.loads(contents.read(filename))
+        if passed:
+            evidence_run = record.get("run", {})
+            if (record.get("repository") == REPO and record.get("source", {}).get("resolvedCommit") == sha and
+                    evidence_run.get("id") == run["id"] and evidence_run.get("attempt") == run["run_attempt"] and
+                    evidence_run.get("headSha") == run["head_sha"] and evidence_run.get("event") == run["event"]):
+                return "PASSED"
+        elif (record.get("repository") == REPO and record.get("resolvedCommit") == sha and
+              record.get("runId") == run["id"] and record.get("workflowSha") == run["head_sha"] and
+              record.get("event") == run["event"]):
+            if status != "completed":
+                return "PENDING"
+            if conclusion == "failure":
+                return "FAILED"
+    return "NOT_RUN"
 
 
 def previous_runtime_matches(inputs):
@@ -160,4 +203,7 @@ def resolve():
 
 
 if __name__ == "__main__":
-    resolve()
+    if len(sys.argv) == 3 and sys.argv[1] == "full-verification":
+        print(full_verification(sys.argv[2]))
+    else:
+        resolve()

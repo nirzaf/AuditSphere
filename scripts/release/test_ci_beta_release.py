@@ -1,10 +1,12 @@
 """Regression gates for beta release identity, recovery and evidence."""
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 import beta_release_source as source
@@ -51,7 +53,13 @@ case "${0##*/}" in
         else
           printf '%s\n' "$SOURCE_SHA"
         fi ;;
-      */release-verification.yml/runs\?*) ;;
+      */release-verification.yml/runs\?*)
+        if [[ "$TRANSPORT_SCENARIO" == full-verification-of-other-source ]]; then
+          jq -n --arg repository "$GITHUB_REPOSITORY" --arg sha "$SOURCE_SHA" '{workflow_runs:[{id:123,head_branch:"master",head_repository:{full_name:$repository},repository:{full_name:$repository},head_sha:$sha,event:"workflow_dispatch",status:"completed",conclusion:"success",run_attempt:1}]}'
+        else
+          printf '%s\n' '{"workflow_runs":[]}'
+        fi ;;
+      */actions/runs/123/artifacts\?*) printf '%s\n' '{"artifacts":[]}' ;;
       */actions/runs/*) printf '%s\n' '2026-12-01T00:00:00Z' ;;
       *) exit 2 ;;
     esac ;;
@@ -132,6 +140,11 @@ esac
         self.assertIn(f"Requested source `{SHA}` and observed live source `{SHA}`", summary)
         self.assertIn("hostinger-beta-receipt-23-1", summary)
 
+    def test_regression_of_another_resolved_commit_does_not_count(self):
+        result, requests, _ = self.run_simulated_rollout("full-verification-of-other-source")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(requests[0]["fullVerification"], "NOT_RUN")
+
     def test_verified_no_op_notes_keep_requested_and_live_sources_distinct(self):
         result, requests, summary = self.run_simulated_rollout("verified-no-op")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -148,6 +161,43 @@ esac
                 self.assertEqual(result.returncode, 255, result.stderr)
                 self.assertEqual(len(requests), expected)
                 self.assertNotIn("## AuditSphere beta release notes", summary)
+
+
+class FullVerificationTests(unittest.TestCase):
+    def test_exact_resolved_commit_controls_regression_status(self):
+        head = "c" * 40
+        event = "workflow_dispatch"
+        candidate = {
+            "id": 123, "head_branch": "master", "head_repository": {"full_name": source.REPO},
+            "repository": {"full_name": source.REPO}, "head_sha": head,
+            "display_title": f"AuditSphere release verification · {SHA} · synthetic",
+            "event": event, "run_attempt": 2,
+        }
+        for status, conclusion, resolved, attempt, expected in (
+            ("completed", "success", SHA, 2, "PASSED"),
+            ("completed", "success", head, 2, "NOT_RUN"),
+            ("completed", "success", SHA, 1, "NOT_RUN"),
+            ("completed", "failure", SHA, 1, "FAILED"),
+            ("completed", "failure", head, 1, "NOT_RUN"),
+            ("in_progress", None, SHA, 1, "PENDING"),
+        ):
+            with self.subTest(status=status, conclusion=conclusion, resolved=resolved, attempt=attempt):
+                run = {**candidate, "status": status, "conclusion": conclusion}
+                if conclusion == "success":
+                    name = "release-verification-evidence.json"
+                    record = {"repository": source.REPO, "source": {"resolvedCommit": resolved},
+                              "run": {"id": 123, "attempt": attempt, "headSha": head, "event": event}}
+                else:
+                    name = "source.json"
+                    record = {"repository": source.REPO, "resolvedCommit": resolved, "runId": 123,
+                              "runAttempt": attempt, "workflowSha": head, "event": event}
+                archive = io.BytesIO()
+                with zipfile.ZipFile(archive, "w") as zipped:
+                    zipped.writestr(name, json.dumps(record))
+                with patch.object(source, "api", return_value={"workflow_runs": [run]}), patch.object(
+                    source, "artifact", return_value=234
+                ), patch.object(subprocess, "check_output", return_value=archive.getvalue()):
+                    self.assertEqual(source.full_verification(SHA), expected)
 
 
 class ReleaseIdentityTests(unittest.TestCase):

@@ -4,6 +4,14 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Communication register.** Session and engagement changes load the first page directly, avoiding a request for the previous scope’s page. Keyboard focus stays in the register during paging.
+
+- **Release evidence.** Beta receipts use the commit resolved by the full regression workflow. A successful run that checked an earlier commit cannot certify the current candidate.
+
+## Practice analytics paging
+
+Beta verified `87ee1844` on 3 December 2026. Fast CI recovered from a hosted runner disconnect. Public readiness, internal health, image identity and migration passed. The live analytics chunk matched its exact CI artifact, and no database reset was recorded. The receipt’s full-verification flag came from the earlier PBC regression and is superseded by the exact-source determination. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47185342750) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47168059974/attempts/2)
+
 - **Practice analytics navigation.** Forecast paging keeps keyboard focus in the panel. Forecast and engagement economics return to the first page when staff scope changes. Both reject out-of-order or repeated engagement results.
 
 ## PBC pack readiness and CI checks

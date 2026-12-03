@@ -66,17 +66,11 @@ else
   python3 scripts/release/hostinger_image_manifest.py verify --manifest "$manifest" \
     --repository "$GITHUB_REPOSITORY" --source-sha "$SOURCE_SHA" --run-id "$IMAGE_RUN_ID" --run-attempt "$IMAGE_RUN_ATTEMPT"
 fi
-full="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release-verification.yml/runs?head_sha=$SOURCE_SHA&branch=master&per_page=10" \
-  --jq 'first(.workflow_runs[] | select(.head_repository.full_name == "nirzaf/AuditSphere") | .status + ":" + (.conclusion // "")) // ""')"
-case "$full" in
-  completed:success) verification=PASSED ;;
-  completed:failure)
-    echo '::error::Full regression has an observed failure for this source. Diagnose before release.'
-    exit 1 ;;
-  completed:*) verification=NOT_RUN ;;
-  "") verification=NOT_RUN ;;
-  *) verification=PENDING ;;
-esac
+verification="$(python3 "$(dirname "${BASH_SOURCE[0]}")/beta_release_source.py" full-verification "$SOURCE_SHA")"
+if [[ "$verification" == FAILED ]]; then
+  echo '::error::Full regression has an observed failure for this source. Diagnose before release.'
+  exit 1
+fi
 requested="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)"
 jq -n --arg sha "$SOURCE_SHA" --arg inputs "$RUNTIME_INPUTS" --arg verification "$verification" --arg requested "$requested" \
   --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" --argjson ci "$CI_RUN_ID" \

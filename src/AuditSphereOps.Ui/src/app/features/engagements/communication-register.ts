@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Api } from '../../core/api';
@@ -53,7 +53,6 @@ export class CommunicationRegister {
   private readonly api = inject(Api);
   private readonly drafts = inject(TabDrafts);
   readonly engagementId = input.required<string>();
-  readonly page = signal(0);
   readonly busy = signal(false);
   readonly message = signal('');
   readonly failed = signal(false);
@@ -67,6 +66,7 @@ export class CommunicationRegister {
     return actor?.staff && guidPattern.test(id)
       ? JSON.stringify([actor.firmId, actor.userId, actor.generation, this.session.invalidation(), id]) : null;
   });
+  readonly page = linkedSignal({ source: this.owner, computation: () => 0 });
   private readonly url = computed(() => this.owner() ? '/api/ui/engagements/' + this.engagementId() + '/communication-register' : null);
   readonly view = progressResource(() => this.url() ? this.url() + '?page=' + this.page() : null, value => {
     const decoded = decode(pageShape, value);
@@ -82,7 +82,7 @@ export class CommunicationRegister {
     effect(() => {
       this.owner();
       untracked(() => {
-        this.page.set(0); this.draft = emptyDraft(); this.pending.set(null);
+        this.draft = emptyDraft(); this.pending.set(null);
         this.busy.set(false); this.message.set(''); this.failed.set(false); this.recoveryBlocked.set(false);
       });
     });
