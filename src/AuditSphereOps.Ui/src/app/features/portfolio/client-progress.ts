@@ -115,8 +115,11 @@ export class ClientProgressTracker {
     void this.go({ selected, engagementPage: null });
   }
 
-  pageClients(page: number): void {
-    if (page >= 0 && page <= 10000) void this.go({ page, selected: null, engagementPage: null });
+  pageClients(page: number, focusTarget: HTMLElement): void {
+    if (page >= 0 && page <= 10000) {
+      focusTarget.focus();
+      void this.go({ page, selected: null, engagementPage: null });
+    }
   }
 
   pageEngagements(page: number, focusTarget: MatButton): void {

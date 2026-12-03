@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { AnnualRenewals } from './annual-renewals';
+import { ClientProgressTracker } from './client-progress';
 import { Portfolio } from './portfolio';
 import { DeadlineCentre, decodeDeadlineCalendar } from './deadline-centre';
 import { PortfolioNavigation, decodeAnnualRenewals, decodeClientProgress, decodeClientProgressEngagements, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
@@ -318,6 +319,36 @@ describe('client progress read contract', () => {
     ]) {
       expect(() => decodeClientProgress(bad, location)).toThrow();
     }
+  });
+
+  it('keeps focus in the tracker while another client page loads', () => {
+    TestBed.configureTestingModule({ imports: [ClientProgressTracker],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.inject(SessionService).current.set({ userId: id, firmId: id, generation: '1', staff: true });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(ClientProgressTracker);
+    const http = TestBed.inject(HttpTestingController);
+    const list = (index: number) => http.expectOne(request => request.url.startsWith('/api/ui/portfolio/client-progress?') &&
+      new URLSearchParams(request.url.split('?')[1]).get('page') === String(index));
+    const firstPage = { ...location, selected: null };
+    fixture.componentRef.setInput('location', { ...firstPage, page: 1 });
+    TestBed.tick();
+    list(1).flush({ ...page, page: 1, totalClients: 11 });
+    TestBed.tick();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const previous = root.querySelector<HTMLButtonElement>('nav[aria-label="Client progress pages"] button')!;
+    expect(previous.textContent?.trim()).toBe('Previous clients');
+    previous.focus();
+    previous.click();
+    expect(navigate).toHaveBeenCalled();
+    fixture.componentRef.setInput('location', firstPage);
+    TestBed.tick();
+    expect(root.contains(previous)).toBe(false);
+    expect(document.activeElement).toBe(root.querySelector('#client-progress-results'));
+    list(0).flush(page);
+    TestBed.tick();
+    expect(document.activeElement).toBe(root.querySelector('#client-progress-results'));
   });
 
   it('fences refreshed results and only links to currently available task destinations', () => {

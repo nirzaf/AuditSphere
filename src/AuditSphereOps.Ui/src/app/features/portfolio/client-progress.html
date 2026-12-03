@@ -32,6 +32,7 @@
   <button matButton type="button" (click)="list.reload()" [disabled]="!location() || list.loading()">Refresh progress</button>
   @if (canOpenPipeline()) { <a matButton routerLink="/app/practice/pipeline">Prospects and opportunities</a> }
 </div>
+<h2 #resultsTitle id="client-progress-results" tabindex="-1">Client progress results</h2>
 <audit-state [loading]="list.loading()" [error]="list.error()" label="client progress" />
 @if (list.error()) { <p>Results could not be verified. Refresh to check current access and progress.</p> }
 @if (list.data(); as page) {
@@ -73,7 +74,8 @@
                 </button>
                 <section [id]="'client-progress-' + row.clientId" [attr.aria-label]="'Engagements for ' + row.clientName">
                   @if (location()?.selected === row.clientId) {
-                    <audit-state [loading]="details.loading()" [error]="details.error()" label="matching engagements" />
+                    <h2 #resultsTitle id="client-progress-results" tabindex="-1">Client progress results</h2>
+<audit-state [loading]="details.loading()" [error]="details.error()" label="matching engagements" />
                     @if (details.error()) {
                       <button matButton type="button" (click)="details.reload()">Retry engagements</button>
                     }
@@ -108,9 +110,9 @@
     </table>
   }
   <nav class="actions" aria-label="Client progress pages">
-    <button matButton type="button" (click)="pageClients(page.page - 1)" [disabled]="page.page === 0">Previous clients</button>
+    <button matButton type="button" (click)="pageClients(page.page - 1, resultsTitle)" [disabled]="page.page === 0">Previous clients</button>
     <span>Page {{ page.page + 1 }}</span>
-    <button matButton type="button" (click)="pageClients(page.page + 1)"
+    <button matButton type="button" (click)="pageClients(page.page + 1, resultsTitle)"
       [disabled]="(page.page + 1) * page.pageSize >= page.totalClients || page.page >= 10000">Next clients</button>
   </nav>
 }

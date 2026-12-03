@@ -4,9 +4,17 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
-- **Full regression evidence.** The final verification job reads the API results it already reconciled on disk. It downloads the Domain and browser results separately, avoiding a race with the API artifact upload.
+- **Client tracker keyboard navigation.** Focus stays at the results heading while changing the client page and after the new results load.
+
+## Annual renewal paging
+
+Beta verified `d891387f` on 3 December 2026. Public readiness, internal health and deployed image identity passed. The release receipt recorded a successful migration and no database reset. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47136218993) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47129072067)
 
 - **Annual renewals keyboard navigation.** Focus moves to the renewal schedule heading before paging replaces the Previous and Next controls.
+
+## Full regression evidence
+
+Beta verified `3f35d29b` on 3 December 2026. The final verification job uses the API results it already reconciled on disk and downloads the Domain and browser results separately. The exact-source regression for `9b2787ae` passed with the corrected workflow. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47125345471) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47119293544)
 
 ## Deadline calendar paging
 
