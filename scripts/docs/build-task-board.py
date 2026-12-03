@@ -107,7 +107,7 @@ def main():
         blockers = [f'{d} ({cards[d]["status"]})' for d in card['depends_on'] if cards[d]['status'] != 'COMPLETED']
         if card['status'] == 'BLOCKED':
             for dependency in re.findall(r'T\d{3}', card['blocked_reason']):
-                if dependency in cards and cards[dependency]['status'] != 'COMPLETED':
+                if dependency != card_id and dependency in cards and cards[dependency]['status'] != 'COMPLETED':
                     blocker = f'{dependency} ({cards[dependency]["status"]})'
                     if blocker not in blockers:
                         blockers.append(blocker)

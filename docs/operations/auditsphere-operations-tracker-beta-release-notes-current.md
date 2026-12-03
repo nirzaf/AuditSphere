@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Engineering task board.** Blocker summaries no longer list a task as its own dependency when its ID appears in the explanation.
+
+## Workspace search scope and verification evidence
+
+Beta verified `b5d92eb8` on 3 December 2026. Public readiness, internal health, image identity and migration passed. The live search bundle matched its exact CI artifact. The rollout recorded no database reset and reached healthy in 250 seconds. Authenticated browser smoke remains unverified. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47199803493) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47194012352) · [Independent full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47200774812)
+
 - **Workspace search.** Losing staff scope clears search results and stops in-flight requests. A response for a different term is refused so the user can retry the current search.
 
 - **Release evidence.** Full regressions requested by branch or tag can be recognized by the commit in their retained evidence, even if the workflow ran from a different commit.
