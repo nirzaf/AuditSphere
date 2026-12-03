@@ -63,7 +63,9 @@
               @if (row.visibleEngagementCount === 0) {
                 <p>No engagement in your current scope.</p>
               } @else {
-                <p>{{ row.visibleEngagementCount }} matching visible {{ row.visibleEngagementCount === 1 ? 'engagement' : 'engagements' }}</p>
+                @if (location()?.selected !== row.clientId || !details.data()) {
+                  <p>{{ row.visibleEngagementCount }} matching visible {{ row.visibleEngagementCount === 1 ? 'engagement' : 'engagements' }}</p>
+                }
                 <button matButton type="button" (click)="showClient(row.clientId)"
                   [attr.aria-expanded]="location()?.selected === row.clientId"
                   [attr.aria-controls]="'client-progress-' + row.clientId">
@@ -78,12 +80,20 @@
                     @if (details.data(); as detail) {
                       <p role="status">{{ detail.totalVisibleEngagements }} matching visible engagements.
                         Evaluated {{ detail.evaluatedAtUtc | utcTime }}.</p>
-                      <audit-progress-summary [items]="detail.items" [availability]="workspace()" caption="Matching engagement details" />
-                      <div class="actions" aria-label="Engagement pages">
-                        <button matButton type="button" (click)="pageEngagements(detail.page - 1)" [disabled]="detail.page === 0">Previous engagements</button>
-                        <button matButton type="button" (click)="pageEngagements(detail.page + 1)"
-                          [disabled]="(detail.page + 1) * detail.pageSize >= detail.totalVisibleEngagements || detail.page >= 10000">Next engagements</button>
-                      </div>
+                      @if (detail.totalVisibleEngagements === 0) {
+                        <p>No engagements match these filters in your current scope.</p>
+                      } @else if (detail.items.length === 0) {
+                        <p>No engagements on this page. Return to an earlier page.</p>
+                      } @else {
+                        <audit-progress-summary [items]="detail.items" [availability]="workspace()" caption="Matching engagement details" />
+                      }
+                      @if (detail.totalVisibleEngagements > 0 || detail.page > 0) {
+                        <nav class="actions" aria-label="Engagement pages">
+                          <button matButton type="button" (click)="pageEngagements(detail.page - 1)" [disabled]="detail.page === 0">Previous engagements</button>
+                          <button matButton type="button" (click)="pageEngagements(detail.page + 1)"
+                            [disabled]="(detail.page + 1) * detail.pageSize >= detail.totalVisibleEngagements || detail.page >= 10000">Next engagements</button>
+                        </nav>
+                      }
                     }
                   } @else {
                     <audit-progress-summary [items]="row.engagementPreview" [availability]="workspace()"

@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Client progress details.** An expanded client uses its latest matching engagement count and shows a clear message when the filtered results are empty or the current page is no longer available.
+
+## Portfolio browser coverage and build reliability
+
+Beta verified `81ee4013` on 3 December 2026 at 08:46 UTC. The expected runtime images, public readiness and internal health passed. The beta database was retained. Exact-source full regression passed 2,150 Domain, 457 API and 357 hosted browser tests. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47068997265) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47069030707)
+
 - **Build reliability.** The fast .NET Release runner reserves additional compiler swap after two hosted runners lost communication during compilation. The job still reserves 10 GiB of working disk space.
 
 - **Portfolio regression coverage.** The browser journey confirms the client filter response before testing keyboard expansion and verifying that one scoped detail request was sent.

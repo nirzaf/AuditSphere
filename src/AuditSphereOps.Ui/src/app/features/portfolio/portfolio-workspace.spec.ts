@@ -295,6 +295,17 @@ describe('client progress read contract', () => {
       http.expectNone(request => request.url.startsWith('/api/ui/portfolio/workspace') ||
         request.url.startsWith('/api/ui/portfolio/client-progress/'));
 
+      // The independent detail snapshot can be empty even while the list still has a preview.
+      params.next(convertToParamMap({ view: 'progress', search: 'Synthetic', selected: clientId }));
+      TestBed.tick();
+      http.expectOne(request => request.url.startsWith('/api/ui/portfolio/client-progress/' + clientId + '/engagements?'))
+        .flush({ clientId, filter: result.filter, page: 0, pageSize: 10, totalVisibleEngagements: 0,
+          evaluatedAtUtc: utc, items: [] });
+      TestBed.tick();
+      expect(text()).toContain('No engagements match these filters in your current scope.');
+      params.next(convertToParamMap({ view: 'progress', search: 'Synthetic' }));
+      TestBed.tick();
+
       const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
         .find(element => element.textContent?.trim() === 'View matching engagements')!;
       button.focus();
