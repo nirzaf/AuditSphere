@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Regression diagnostics.** PostgreSQL tests report how long a fresh template takes to migrate, so a slow setup can be distinguished from slow test execution.
+
+## Parallel API regression
+
+Beta verified `cab41b29` on 2 December 2026 at 23:11 UTC with the expected images and healthy internal and public endpoints. The beta database was retained. Full regression verified 457 API, 2,150 Domain and 357 browser tests. The slower of the two parallel API jobs took 34m 51s. The prior serial API job took 82m 35s. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46991698065) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/46991711367) · [Serial baseline](https://github.com/nirzaf/AuditSphere/actions/runs/46968507175)
+
 - **Full regression.** Two isolated runners execute the API suite. The final gate verifies complete passing results across both runners and retains their diagnostics.
 
 ## Memorandum metadata for audit lifecycle

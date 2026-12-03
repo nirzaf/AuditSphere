@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using AuditSphereOps.Infrastructure.Persistence;
@@ -203,10 +204,14 @@ public sealed class PgTestSchema : IAsyncDisposable, ITestPostgresDatabase
           {
             var buildBuilder = new NpgsqlConnectionStringBuilder(rawConnection) { Database = building, Pooling = false, Timeout = 60 };
             var buildOptions = new DbContextOptionsBuilder<AuditSphereDbContext>().UseNpgsql(buildBuilder.ConnectionString).Options;
+            var migrationTimer = Stopwatch.StartNew();
             await using (var db = new AuditSphereDbContext(buildOptions))
               await db.GetService<IMigrator>().MigrateAsync();
+            migrationTimer.Stop();
             NpgsqlConnection.ClearAllPools();
             await ExecuteOnAsync(admin, $"ALTER DATABASE {building} RENAME TO {template}");
+            Console.WriteLine(FormattableString.Invariant(
+              $"PostgreSQL test template migration took {migrationTimer.Elapsed.TotalSeconds:F2} s."));
           }
           catch
           {
