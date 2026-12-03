@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import os
+import subprocess
 import unittest
+from unittest.mock import patch
 
 import ci_change_scope
 
@@ -66,6 +69,20 @@ class CiChangeScopeTests(unittest.TestCase):
         self.assertTrue(ci_change_scope.requires_application_checks(
             paths + ["docs/task_breakdown/tasks/example.md"]
         ))
+
+    def test_stale_task_board_cannot_emit_a_build_skip(self) -> None:
+        push = {"EVENT_NAME": "push", "REF_NAME": "refs/heads/master",
+                "BEFORE_SHA": "1" * 40, "HEAD_SHA": "2" * 40}
+        diff = ci_change_scope.TASK_BOARD_GENERATOR.encode() + b"\0"
+        commands = [subprocess.CompletedProcess([], 0),
+                    subprocess.CompletedProcess([], 0, stdout=diff),
+                    subprocess.CalledProcessError(1, "build-task-board.py --check")]
+        with (patch.dict(os.environ, push),
+              patch.object(ci_change_scope.subprocess, "run", side_effect=commands),
+              patch.object(ci_change_scope, "_set_output") as output):
+            with self.assertRaises(subprocess.CalledProcessError):
+                ci_change_scope.main()
+            output.assert_not_called()
 
     def test_execution_status_ledger_can_accompany_docs_markdown(self) -> None:
         self.assertFalse(ci_change_scope.requires_application_checks(["docs/execution/status.json"]))
