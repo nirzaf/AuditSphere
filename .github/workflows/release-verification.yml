@@ -641,7 +641,8 @@ jobs:
     name: Build · Exact-source Release and test artifacts
     needs: [resolve-ref]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Allow the scheduled reuse window plus the existing clean-build budget.
+    timeout-minutes: ${{ github.event_name == 'schedule' && 90 || 60 }}
     permissions:
       actions: read
       contents: read
@@ -696,6 +697,40 @@ jobs:
           bash scripts/release/run-verification-step.sh "dotnet tool restore" dotnet tool restore
           bash scripts/release/run-verification-step.sh "dotnet restore (locked mode)" \
             dotnet restore AuditSphereOps.slnx --locked-mode
+
+      - name: Wait for active exact-source fast CI on scheduled runs
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if ! runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+              -f branch=master -f head_sha="$SOURCE_COMMIT" -f per_page=20); then
+            exit 0
+          fi
+          if ! run_id=$(jq -r --arg sha "$SOURCE_COMMIT" '
+            [.workflow_runs[] | select(.head_sha == $sha and .head_branch == "master"
+              and (.event == "push" or .event == "workflow_dispatch"))]
+            | if any(.[]; .status == "completed" and .conclusion == "success") then empty
+              else first(.[] | select(.status == "in_progress")) | .id // empty end' <<< "$runs"); then
+            exit 0
+          fi
+          if [[ ! "$run_id" =~ ^[1-9][0-9]*$ ]]; then
+            exit 0
+          fi
+          echo "Exact-source fast CI run $run_id is active. Waiting up to 30 minutes for reuse."
+          deadline=$((SECONDS + 1800))
+          while (( SECONDS < deadline )); do
+            if ! status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq .status); then
+              break
+            fi
+            if [[ "$status" != in_progress && "$status" != queued ]]; then
+              break
+            fi
+            sleep 20
+          done
+          echo "Fast CI observation finished after $((SECONDS + 1800 - deadline)) seconds."
 
       # A successful master push or manually dispatched master run of ci.yml may have compiled
       # this exact commit in the same pinned SDK and ubuntu-24.04 image family. Hosted image patch

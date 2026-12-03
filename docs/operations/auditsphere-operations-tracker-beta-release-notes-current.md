@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Scheduled regression.** When fast CI is already building the same master commit, the nightly run waits up to 30 minutes for a verified build artifact. A clean build remains available if the wait ends without usable evidence.
+
+## PostgreSQL test diagnostics
+
+Beta verified `7e06eedc` on 3 December 2026 at 00:53 UTC with the expected images and healthy internal and public endpoints. The beta database was retained. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47006367836) · [Scheduled regression](https://github.com/nirzaf/AuditSphere/actions/runs/47002800549)
+
 - **Regression diagnostics.** PostgreSQL tests report how long a fresh template takes to migrate, so a slow setup can be distinguished from slow test execution.
 
 ## Parallel API regression
