@@ -386,6 +386,7 @@ describe('client progress read contract', () => {
           evaluatedAtUtc: utc, items: [] });
       TestBed.tick();
       expect(text()).toContain('No engagements match these filters in your current scope.');
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('#client-progress-results')).toHaveLength(1);
       const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
       const previous = buttons.find(element => element.textContent?.trim() === 'Previous engagements')!;
       previous.focus();

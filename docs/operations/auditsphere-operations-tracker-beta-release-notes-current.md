@@ -4,6 +4,8 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Client progress tracker.** Expanding a client keeps one results heading and a unique focus target for client paging.
+
 - **Task-board CI.** Generator-only changes must reproduce the checked-in board before CI can skip application builds. Bundled task-card changes still run the application gate.
 
 ## Engineering task board

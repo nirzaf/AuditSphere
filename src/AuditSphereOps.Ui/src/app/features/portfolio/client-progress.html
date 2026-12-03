@@ -74,8 +74,7 @@
                 </button>
                 <section [id]="'client-progress-' + row.clientId" [attr.aria-label]="'Engagements for ' + row.clientName">
                   @if (location()?.selected === row.clientId) {
-                    <h2 #resultsTitle id="client-progress-results" tabindex="-1">Client progress results</h2>
-<audit-state [loading]="details.loading()" [error]="details.error()" label="matching engagements" />
+                    <audit-state [loading]="details.loading()" [error]="details.error()" label="matching engagements" />
                     @if (details.error()) {
                       <button matButton type="button" (click)="details.reload()">Retry engagements</button>
                     }
