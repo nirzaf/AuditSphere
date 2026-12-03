@@ -1328,7 +1328,7 @@ jobs:
           sdk = json.loads(Path("global.json").read_text())["sdk"]["version"]
           framework = ET.parse("Directory.Build.props").findtext("./PropertyGroup/TargetFramework")
           passed = aggregate_groups(
-              temp / "api-runner-evidence", temp / "verified-api-trx",
+              temp / "api-runner-evidence", temp / "release-verification/retained-trx/release-verification-trx-api",
               os.environ["GITHUB_REPOSITORY"], os.environ["SOURCE_COMMIT"],
               int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"]),
               expected_sdk=sdk, expected_target_framework=framework)
@@ -1339,17 +1339,24 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-verification-trx-api
-          path: ${{ runner.temp }}/verified-api-trx
+          path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-api
           if-no-files-found: error
           retention-days: 30
           overwrite: true
 
-      - name: Download .NET test result artifacts for evidence counting
+      # The API aggregate was already reconciled in this job. Download only the
+      # outputs of the other jobs, so artifact indexing cannot race an API overwrite.
+      - name: Download Domain test results for evidence counting
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: release-verification-trx-*
-          path: ${{ runner.temp }}/release-verification/retained-trx
-          merge-multiple: false
+          name: release-verification-trx-domain
+          path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-domain
+
+      - name: Download browser test results for evidence counting
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-verification-trx-e2e
+          path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-e2e
 
       - name: Record full-regression evidence for the resolved source
         env:
