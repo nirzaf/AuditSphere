@@ -1,8 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Api } from '../../core/api';
 import { arr, bool, date, dec, guid, int, nat, nullable, obj, text } from '../../core/decode';
+import { SessionService } from '../../core/session';
 import { SHARED } from '../../core/ui';
 import { PracticeForecast } from './practice-forecast';
 
@@ -22,13 +23,14 @@ const analyticsProjection = obj({ from: date, to: date, engagements: arr(row, 10
     averageOpenHours: nullable(dec), available: bool, unavailableReason: nullable(text) }),
   definitions: arr(text, 50) });
 
-export function decodeAnalytics(value: unknown, path: string) {
+export function decodeAnalytics(value: unknown, path: string, after: string | null = null) {
   const result = analyticsProjection(value, path);
+  const ids = result.engagements.map(item => item.engagementId.toLowerCase());
+  const cursor = after?.toLowerCase() ?? '';
   if (result.engagementPageSize < 1 || result.engagementPageSize > 100 ||
-      result.engagements.length > result.engagementPageSize ||
+      ids.length > result.engagementPageSize || ids.some((id, index) => id <= (ids[index - 1] ?? cursor)) ||
       result.hasMoreEngagements !== (result.nextEngagementId !== null) ||
-      (result.hasMoreEngagements && (result.engagements.length !== result.engagementPageSize ||
-        result.nextEngagementId?.toLowerCase() !== result.engagements.at(-1)?.engagementId.toLowerCase())))
+      (result.hasMoreEngagements && (ids.length !== result.engagementPageSize || result.nextEngagementId?.toLowerCase() !== ids.at(-1))))
     throw new Error('Unsupported analytics page or cursor.');
   return result;
 }
@@ -196,7 +198,10 @@ export class PracticeAnalytics {
   from = new Date().getFullYear() + '-01-01';
   to = new Date().toISOString().slice(0, 10);
   private readonly range = signal({ from: this.from, to: this.to });
-  readonly economicsCursor = signal<string | null>(null);
+  readonly economicsCursor = linkedSignal({
+    source: inject(SessionService).staffScopeKey,
+    computation: (): string | null => null,
+  });
   readonly views = ANALYTICS_VIEWS;
   readonly selected = signal<AnalyticsView>('economics');
   private readonly forecastActive = computed(() => this.selected() === 'forecast');
@@ -207,7 +212,7 @@ export class PracticeAnalytics {
     const after = this.economicsCursor();
     if (after) params.set('afterEngagementId', after);
     return `/api/ui/practice/analytics?${params.toString()}`;
-  }, decodeAnalytics,
+  }, (value, path) => decodeAnalytics(value, path, this.economicsCursor()),
     'Practice analytics require a firm-wide Partner, Administrator, or Finance Manager assignment.');
   readonly hrs = hours;
   apply(): void { this.economicsCursor.set(null); this.range.set({ from: this.from, to: this.to }); }

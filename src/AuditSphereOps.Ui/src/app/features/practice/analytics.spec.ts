@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeAnalytics } from './analytics';
-import { decodeForecast } from './practice-forecast';
+import { decodeForecast, PracticeForecast } from './practice-forecast';
 
 const payload = {
   from: '2026-10-01',
@@ -40,7 +40,43 @@ describe('Practice analytics task completion contract', () => {
     expect(decodeForecast(page, null).items[0].projectedStaffCost).toBe(item.projectedStaffCost);
     expect(() => decodeForecast({ ...page, items: [{ ...item, currency: null }] }, null)).toThrow();
     expect(() => decodeForecast(page, engagementId)).toThrow();
+    const later = { ...item, engagementId: '22222222-2222-4222-8222-222222222222' };
+    expect(() => decodeForecast({ ...page, items: [later, item] }, null)).toThrow();
   });
+  it('starts at the first forecast page when the active staff scope changes', () => {
+    TestBed.configureTestingModule({ imports: [PracticeForecast], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const firmId = '11111111-1111-4111-8111-111111111111';
+    const actor = { userId: firmId, firmId, generation: '1', staff: true };
+    const session = TestBed.inject(SessionService);
+    session.current.set(actor);
+    const fixture = TestBed.createComponent(PracticeForecast);
+    const http = TestBed.inject(HttpTestingController);
+    const url = '/api/ui/practice/forecasts';
+    const rows = Array.from({ length: 25 }, (_, index) => ({
+      engagementId: `22222222-2222-4222-8222-${String(index + 1).padStart(12, '0')}`, label: 'Prior-scope forecast',
+      currency: null, remainingMinutes: null, approvedMinutesToDate: null, costToComplete: null,
+      projectedStaffCost: null, projectedContribution: null, budgetOverrunMinutes: null, limitations: [], resources: [],
+    }));
+    const response = { asOfDateUtc: '2026-12-03', pageSize: 25, items: rows, hasMore: true, nextEngagementId: rows[24].engagementId };
+    TestBed.tick();
+    http.expectOne(url).flush(response);
+    TestBed.tick();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const next = [...root.querySelectorAll('button')].find(button => button.textContent?.includes('Next forecasts'))!;
+    next.focus();
+    next.click();
+    TestBed.tick();
+    const pending = http.expectOne(url + '?afterEngagementId=' + response.nextEngagementId);
+    session.current.set({ ...actor, firmId: '33333333-3333-4333-8333-333333333333' });
+    TestBed.tick();
+    expect(pending.cancelled).toBe(true);
+    http.expectOne(url).flush({ ...response, items: [], hasMore: false, nextEngagementId: null });
+    TestBed.tick();
+    expect(root.textContent).not.toContain('Prior-scope forecast');
+    expect(document.activeElement).toBe(root.querySelector('#forecast-heading'));
+  });
+
   it('keeps the applicable-task counts and exact decimal percentages', () => {
     const decoded = decodeAnalytics(payload, 'analytics');
     expect(decoded.milestones.due).toBe(4);
@@ -96,10 +132,12 @@ import { SessionService } from '../../core/session';
 import { PracticeAnalytics } from './analytics';
 
 describe('Analytics economics continuation', () => {
-  it('sends the page cursor and resets it when the reporting period is applied again', () => {
+  it('resets the economics cursor when the period or staff scope changes', () => {
     TestBed.configureTestingModule({ imports: [PracticeAnalytics], providers: [provideHttpClient(), provideHttpClientTesting()] });
     const id = '11111111-1111-4111-8111-111111111111';
-    TestBed.inject(SessionService).current.set({ userId: id, firmId: id, generation: '1', staff: true });
+    const session = TestBed.inject(SessionService);
+    const actor = { userId: id, firmId: id, generation: '1', staff: true };
+    session.current.set(actor);
     const fixture = TestBed.createComponent(PracticeAnalytics);
     const http = TestBed.inject(HttpTestingController);
     const read = () => http.expectOne(request => request.url.startsWith('/api/ui/practice/analytics?'));
@@ -116,6 +154,13 @@ describe('Analytics economics continuation', () => {
       const reset = read();
       expect(new URL(reset.request.url, 'http://localhost').searchParams.has('afterEngagementId')).toBe(false);
       reset.flush(payload);
+      fixture.componentInstance.nextPage(id); TestBed.tick();
+      const pending = read();
+      session.current.set({ ...actor, generation: '2' }); TestBed.tick();
+      expect(pending.cancelled).toBe(true);
+      const newScope = read();
+      expect(new URL(newScope.request.url, 'http://localhost').searchParams.has('afterEngagementId')).toBe(false);
+      newScope.flush(payload);
       http.verify({ ignoreCancelled: true });
     } finally { fixture.destroy(); TestBed.resetTestingModule(); }
   });
@@ -135,6 +180,13 @@ describe('Analytics focused views and metric labels', () => {
     collectionPercent: null, profit: null, marginPercent: null, costComplete: false, contractedFee: null, contractCurrency: null,
     lifetimeStandardValue: null, contractedFeeLessStandardValue: null,
   };
+
+  it('refuses unordered, duplicate or previous-page engagement economics rows', () => {
+    expect(decodeAnalytics({ ...payload, engagements: [engagement, mixed] }, 'analytics').engagements).toHaveLength(2);
+    expect(() => decodeAnalytics({ ...payload, engagements: [mixed, engagement] }, 'analytics')).toThrow();
+    expect(() => decodeAnalytics({ ...payload, engagements: [engagement, engagement] }, 'analytics')).toThrow();
+    expect(() => decodeAnalytics({ ...payload, engagements: [engagement] }, 'analytics', engagement.engagementId)).toThrow();
+  });
 
   function render() {
     TestBed.configureTestingModule({ imports: [PracticeAnalytics], providers: [provideHttpClient(), provideHttpClientTesting()] });

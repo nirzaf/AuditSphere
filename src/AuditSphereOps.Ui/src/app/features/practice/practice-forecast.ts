@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, linkedSignal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { arr, bool, date, dec, decode, guid, int, nat, nullable, obj, oneOf, str, text } from '../../core/decode';
+import { SessionService } from '../../core/session';
 import { CodeLabelPipe, MoneyPipe, StateBlock } from '../../core/ui';
 import { progressResource } from './engagement-progress';
 
@@ -27,9 +28,10 @@ const forecastShape = obj({
 export function decodeForecast(value: unknown, after: string | null) {
   const page = decode(forecastShape, value);
   const ids = page.items.map(item => item.engagementId.toLowerCase());
+  const cursor = after?.toLowerCase() ?? '';
   if (page.pageSize !== 25 || page.hasMore !== (page.nextEngagementId !== null) ||
       (page.hasMore && (ids.length !== page.pageSize || page.nextEngagementId?.toLowerCase() !== ids.at(-1))) ||
-      new Set(ids).size !== ids.length || (after && ids.some(id => id <= after.toLowerCase())) ||
+      ids.some((id, index) => id <= (ids[index - 1] ?? cursor)) ||
       page.items.some(item => item.resources.some(r => r.unstaffedMinutes > r.knownRemainingMinutes) ||
         (item.currency === null && [item.projectedStaffCost, item.costToComplete, item.projectedContribution].some(n => n !== null))))
     throw new Error('Unsupported engagement forecast.');
@@ -41,7 +43,7 @@ export function decodeForecast(value: unknown, after: string | null) {
   imports: [MatButtonModule, CodeLabelPipe, MoneyPipe, StateBlock],
   template: `
     <section class="panel" aria-labelledby="forecast-heading">
-      <h2 id="forecast-heading">Profitability forecast</h2>
+      <h2 #forecastHeading id="forecast-heading" tabindex="-1">Profitability forecast</h2>
       <p>Estimates for active engagements combine approved time through the current UTC date with the recorded effort on open tasks. Projected contribution uses the agreed fee and staff cost. The forecast creates no billing or ledger entries.</p>
       <button matButton type="button" (click)="view.reload()" [disabled]="view.loading()">Refresh forecast</button>
       <audit-state [loading]="view.loading()" [error]="view.error()" label="profitability forecast" />
@@ -78,12 +80,12 @@ export function decodeForecast(value: unknown, after: string | null) {
             }
           </article>
         } @empty {
-          <p>No active engagements are available for forecasting.</p>
+          <p>{{ after() ? 'No further forecasts are available. Return to the first page to check current engagements.' : 'No active engagements are available for forecasting.' }}</p>
         }
         <nav aria-label="Forecast pages">
-          <button matButton type="button" [disabled]="!after() || view.loading()" (click)="after.set(null)">First forecasts</button>
+          <button matButton type="button" [disabled]="!after() || view.loading()" (click)="forecastHeading.focus(); after.set(null)">First forecasts</button>
           @if (result.nextEngagementId) {
-            <button matButton type="button" [disabled]="view.loading()" (click)="after.set(result.nextEngagementId)">Next forecasts</button>
+            <button matButton type="button" [disabled]="view.loading()" (click)="forecastHeading.focus(); after.set(result.nextEngagementId)">Next forecasts</button>
           }
         </nav>
       }
@@ -98,7 +100,11 @@ export function decodeForecast(value: unknown, after: string | null) {
   `],
 })
 export class PracticeForecast {
-  readonly after = signal<string | null>(null);
+  private readonly session = inject(SessionService);
+  readonly after = linkedSignal({
+    source: this.session.staffScopeKey,
+    computation: (): string | null => null,
+  });
   readonly limitations = limitations;
   readonly view = progressResource(() => {
     const after = this.after();

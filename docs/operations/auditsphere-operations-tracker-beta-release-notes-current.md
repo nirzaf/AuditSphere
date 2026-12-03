@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Practice analytics navigation.** Forecast paging keeps keyboard focus in the panel. Forecast and engagement economics return to the first page when staff scope changes. Both reject out-of-order or repeated engagement results.
+
+## PBC pack readiness and CI checks
+
+Beta verified `e92b85ba` on 3 December 2026. Public readiness, internal health, image identity and migration passed. The live PBC asset matched the exact Angular CI artifact, and the receipt recorded no database reset. The hosted OpenAPI verification step took 18 seconds, compared with 81 and 102 seconds in the previous two runs. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47167168057) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47159863330)
+
 - **PBC request packs.** The preview explains which request needs a reviewer confirmation, due date, description or updated owner selections.
 
 - **Faster OpenAPI checks.** Schema tests share one generated HTTP response. The separate two-request determinism check and all 12 test cases are retained.

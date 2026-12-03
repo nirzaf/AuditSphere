@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { computed, Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 
@@ -17,6 +17,10 @@ export class SessionService {
   readonly current = signal<Session | null>(null);
   readonly checked = signal(false);
   readonly invalidation = signal(0);
+  readonly staffScopeKey = computed(() => {
+    const actor = this.current();
+    return actor?.staff ? JSON.stringify([actor.userId, actor.firmId, actor.generation, this.invalidation()]) : null;
+  });
   private logoutRequested = false;
   private pending?: Promise<boolean>;
   refresh(): Promise<boolean> {
