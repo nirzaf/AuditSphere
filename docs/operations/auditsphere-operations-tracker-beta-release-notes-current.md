@@ -6,6 +6,8 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 - **Full regression evidence.** The final verification job reads the API results it already reconciled on disk. It downloads the Domain and browser results separately, avoiding a race with the API artifact upload.
 
+- **Annual renewals keyboard navigation.** Focus moves to the renewal schedule heading before paging replaces the Previous and Next controls.
+
 ## Deadline calendar paging
 
 Beta verified `9b2787ae` on 3 December 2026. Fast CI recovered after a hosted runner disconnected. The deployed images and live Angular asset matched their verified artifacts. Internal and public health passed, and the beta database was retained. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47107873978) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47092314059/attempts/2)

@@ -21,6 +21,7 @@
   }
 </form>
 @if (!location()) { <p role="alert">Invalid annual renewal filters.</p> }
+<h2 #renewalResults id="renewal-results" tabindex="-1">Renewal schedule</h2>
 <audit-state [loading]="view.loading()" [error]="view.error()" label="annual renewals" />
 @if (view.error()) { <button matButton type="button" (click)="view.reload()">Retry renewals</button> }
 @if (view.data(); as page) {
@@ -37,9 +38,9 @@
   <p>Each new engagement requires fresh commercial consent and professional acceptance.</p>
   <nav aria-label="Renewal pages">
     <span role="status">{{ page.total }} matching renewal{{ page.total === 1 ? '' : 's' }}</span>
-    @if (page.page > 0) { <button matButton type="button" (click)="go(page.page - 1)">Previous</button> }
+    @if (page.page > 0) { <button matButton type="button" (click)="renewalResults.focus(); go(page.page - 1)">Previous</button> }
     @if ((page.page + 1) * page.pageSize < page.total && page.page < 10000) {
-      <button matButton type="button" (click)="go(page.page + 1)">Next</button>
+      <button matButton type="button" (click)="renewalResults.focus(); go(page.page + 1)">Next</button>
     }
     <button matButton type="button" [disabled]="view.loading()" (click)="view.reload()">Refresh renewals</button>
   </nav>

@@ -3,6 +3,7 @@ import { ActivatedRoute, convertToParamMap, Router, provideRouter } from '@angul
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
+import { AnnualRenewals } from './annual-renewals';
 import { Portfolio } from './portfolio';
 import { DeadlineCentre, decodeDeadlineCalendar } from './deadline-centre';
 import { PortfolioNavigation, decodeAnnualRenewals, decodeClientProgress, decodeClientProgressEngagements, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
@@ -67,6 +68,33 @@ describe('Portfolio workspace and navigation contracts', () => {
     expect(() => decodeAnnualRenewals({ ...renewal, canReadPriorFees: false }, location)).toThrow();
     expect(() => decodeAnnualRenewals({ ...renewal, page: 1 }, location)).toThrow();
     expect(portfolioLocation(k => ({ view: 'renewals', status: 'ready' })[k as 'view' | 'status'] ?? null)).toBeNull();
+  });
+
+  it('keeps focus on the annual renewal results when moving to the next page', () => {
+    const location = portfolioLocation(key => key === 'view' ? 'renewals' : null);
+    if (location?.view !== 'renewals') throw new Error('Missing renewal location');
+    TestBed.configureTestingModule({ imports: [AnnualRenewals],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.inject(SessionService).current.set({ userId: id, firmId: id, generation: '1', staff: true });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(AnnualRenewals);
+    fixture.componentRef.setInput('location', location);
+    TestBed.tick();
+    TestBed.inject(HttpTestingController).expectOne('/api/ui/portfolio/renewals?search=&status=all&page=0')
+      .flush({ ...renewal, total: 26, counts: { ...renewal.counts, overdue: 26 },
+        items: Array.from({ length: 25 }, (_, index) => {
+          const key = `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`;
+          return { ...renewal.items[0], clientId: key, sourceEngagementId: key };
+        }),
+      });
+    TestBed.tick();
+    const root = fixture.nativeElement as HTMLElement;
+    const next = root.querySelector<HTMLButtonElement>('nav[aria-label="Renewal pages"] button')!;
+    expect(next.textContent?.trim()).toBe('Next');
+    next.focus();
+    next.click();
+    expect(navigate).toHaveBeenCalledWith(['/app'], { queryParams: { view: 'renewals', search: null, status: null, page: 1 } });
+    expect(document.activeElement).toBe(root.querySelector('#renewal-results'));
   });
 
   it('keeps focus inside the deadline calendar while a different page loads', () => {
