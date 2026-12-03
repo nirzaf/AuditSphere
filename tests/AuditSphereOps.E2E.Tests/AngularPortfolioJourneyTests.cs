@@ -360,7 +360,12 @@ public sealed class AngularPortfolioJourneyTests
       Assert.DoesNotContain("HIDDEN-PORTFOLIO-B", await tracker.InnerTextAsync());
 
       await tracker.GetByLabel("Client name or exact ID", new() { Exact = true }).FillAsync("PORTFOLIO-A");
-      await tracker.GetByRole(AriaRole.Button, new() { Name = "Apply", Exact = true }).ClickAsync();
+      var filtered = await page.RunAndWaitForResponseAsync(
+        () => tracker.GetByRole(AriaRole.Button, new() { Name = "Apply", Exact = true }).ClickAsync(),
+        response => new Uri(response.Url) is var url &&
+          url.AbsolutePath == "/api/ui/portfolio/client-progress" &&
+          url.Query.Contains("search=PORTFOLIO-A", StringComparison.Ordinal));
+      Assert.True(filtered.Ok);
       var expand = tracker.GetByRole(AriaRole.Button, new() { Name = "View matching engagements", Exact = true });
       await expand.PressAsync("Enter");
       var detail = tracker.GetByRole(AriaRole.Table, new() { Name = "Matching engagement details", Exact = true });

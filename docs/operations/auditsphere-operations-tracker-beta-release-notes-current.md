@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Portfolio regression coverage.** The browser journey confirms the client filter response before testing keyboard expansion and verifying that one scoped detail request was sent.
+
+## Scheduled regression build reuse
+
+Beta verified `6f3b0d35` on 3 December 2026 at 01:37 UTC with the expected images and healthy internal and public endpoints. The beta database was retained. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47012563505) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47006994253)
+
 - **Scheduled regression.** When fast CI is already building the same master commit, the nightly run waits up to 30 minutes for a verified build artifact. A clean build remains available if the wait ends without usable evidence.
 
 ## PostgreSQL test diagnostics
