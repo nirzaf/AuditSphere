@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Deadline calendar keyboard navigation.** Focus stays in the calendar when the paging controls are replaced during a page load.
+
+## Portfolio engagement paging
+
+Beta verified `2cb906f6` on 3 December 2026. The live Angular asset and all three image digests matched the fast CI and release artifacts. Public and internal health passed, and the beta database was retained. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47090767082) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47091680985)
+
 - **Portfolio keyboard navigation.** Paging through an expanded client's engagements moves focus to the persistent expansion control while the next page loads.
 
 ## Client progress detail results

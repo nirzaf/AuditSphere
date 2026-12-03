@@ -8,7 +8,7 @@
 
   @if (q.mode === 'calendar') {
     <section aria-labelledby="calendar-title">
-      <h2 id="calendar-title">Deadline calendar</h2>
+      <h2 #calendarTitle id="calendar-title" tabindex="-1">Deadline calendar</h2>
       <div class="calendar-filters">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Calendar window</mat-label>
@@ -63,9 +63,11 @@
           }
         </ul>
         <nav aria-label="Deadline calendar pages">
-          <button matButton type="button" [disabled]="page.page === 0 || calendar.loading()" (click)="go(page.page - 1)">Previous</button>
+          <button matButton type="button" [disabled]="page.page === 0 || calendar.loading()"
+            (click)="calendarTitle.focus(); go(page.page - 1)">Previous</button>
           <span>Page {{ page.page + 1 }}</span>
-          <button matButton type="button" [disabled]="!page.hasMore || page.page >= 1000 || calendar.loading()" (click)="go(page.page + 1)">Next</button>
+          <button matButton type="button" [disabled]="!page.hasMore || page.page >= 1000 || calendar.loading()"
+            (click)="calendarTitle.focus(); go(page.page + 1)">Next</button>
         </nav>
       }
     </section>

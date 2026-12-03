@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { Portfolio } from './portfolio';
-import { decodeDeadlineCalendar } from './deadline-centre';
+import { DeadlineCentre, decodeDeadlineCalendar } from './deadline-centre';
 import { PortfolioNavigation, decodeAnnualRenewals, decodeClientProgress, decodeClientProgressEngagements, decodePortfolioWorkspace, portfolioLocation, portfolioWindow } from './portfolio-contracts';
 import { SessionService } from '../../core/session';
 import { WorkspaceAvailability } from '../../core/workspace-availability';
@@ -67,6 +67,30 @@ describe('Portfolio workspace and navigation contracts', () => {
     expect(() => decodeAnnualRenewals({ ...renewal, canReadPriorFees: false }, location)).toThrow();
     expect(() => decodeAnnualRenewals({ ...renewal, page: 1 }, location)).toThrow();
     expect(portfolioLocation(k => ({ view: 'renewals', status: 'ready' })[k as 'view' | 'status'] ?? null)).toBeNull();
+  });
+
+  it('keeps focus inside the deadline calendar while a different page loads', () => {
+    const location = portfolioLocation(key => key === 'view' ? 'deadlines' : key === 'page' ? '1' : null);
+    if (location?.view !== 'deadlines') throw new Error('Missing deadline location');
+    TestBed.configureTestingModule({ imports: [DeadlineCentre],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.inject(SessionService).current.set({ userId: id, firmId: id, generation: '1', staff: true });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(DeadlineCentre);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('location', location);
+    TestBed.tick();
+    http.expectOne(request => request.url.startsWith('/api/ui/portfolio/deadlines?')).flush({
+      page: 1, days: 30, asOfDateUtc: '2026-12-02', throughDateUtc: '2027-01-01', timing: 'all',
+      hasMore: false, items: [],
+    });
+    TestBed.tick();
+    const root = fixture.nativeElement as HTMLElement;
+    const previous = root.querySelector<HTMLButtonElement>('nav[aria-label="Deadline calendar pages"] button')!;
+    previous.focus();
+    previous.click();
+    expect(navigate).toHaveBeenCalledWith(['/app'], { queryParams: { view: 'deadlines', days: '30', timing: 'all', page: null } });
+    expect(document.activeElement).toBe(root.querySelector('#calendar-title'));
   });
 });
 
