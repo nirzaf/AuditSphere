@@ -20,8 +20,10 @@ class SamplerTests(unittest.TestCase):
         self.assertEqual(sampler.counters('/nonexistent', ('oom',)), {'oom': None})
         sample = sampler.sample()
         self.assertEqual(set(sample), {'kind', 'sampler_pid', 'unix_seconds', 'memory_kib',
-            'cgroup_memory_events', 'cgroup_cpu', 'disk_available_bytes', 'host_cpu_ticks',
+            'cgroup_memory_events', 'cgroup_cpu', 'disk_available_bytes', 'host_cpu_ticks', 'host_vm_events',
             'host_process_rss_kib', 'host_process_count'})
+        self.assertEqual(set(sample['host_vm_events']), {'oom_kill', 'pgmajfault', 'pswpin', 'pswpout'})
+        self.assertTrue(all(value is None or isinstance(value, int) for value in sample['host_vm_events'].values()))
         json.dumps(sample, allow_nan=False)
 
     def test_build_label_preserves_resource_fields(self):

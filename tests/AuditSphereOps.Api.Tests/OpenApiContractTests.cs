@@ -21,12 +21,18 @@ public sealed class OpenApiContractTests
     ["ExternalEffects:Enabled"] = "false"
   });
 
-  private static async Task<JsonElement> FetchContractAsync(HttpClient client)
+  // The schema assertions all inspect the same read-only HTTP artifact. The
+  // determinism test still issues two independent requests through its own host.
+  private static readonly Lazy<Task<JsonElement>> ServedContract = new(FetchContractAsync);
+
+  private static async Task<JsonElement> FetchContractAsync()
   {
+    using var factory = ContractFactory();
+    using var client = factory.CreateClient();
     using var response = await client.GetAsync($"/api/contract/{ApiContract.DocumentName}.json");
     Assert.True(response.StatusCode == System.Net.HttpStatusCode.OK, $"Contract request returned {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
     await using var stream = await response.Content.ReadAsStreamAsync();
-    var json = await JsonDocument.ParseAsync(stream);
+    using var json = await JsonDocument.ParseAsync(stream);
     return json.RootElement.Clone();
   }
 
@@ -45,9 +51,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task WorkflowApplicabilityContractsPreserveExactRevisionAndReceiptVersionsAsStrings()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
     foreach (var (schema, property) in new[]
     {
       ("WorkflowApplicabilityProposalInput", "expectedTaskRevision"),
@@ -75,9 +79,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task ContractIsGeneratedFromActualEndpointsAsOpenApi31()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
     Assert.StartsWith("3.1", contract.GetProperty("openapi").GetString(), StringComparison.Ordinal);
     var paths = contract.GetProperty("paths");
     Assert.True(paths.TryGetProperty("/api/ui/session", out _));
@@ -137,9 +139,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task ProtectedEndpointsDeclareTheSessionCookieAndBoundaryResponses()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
     var paths = contract.GetProperty("paths");
 
     var sessionGet = paths.GetProperty("/api/ui/session").GetProperty("get");
@@ -160,9 +160,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task SessionSearchAndAuthenticationProtocolsDescribeTheirActualWireShapes()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
     var paths = contract.GetProperty("paths");
     JsonElement SuccessSchema(string path)
     {
@@ -204,9 +202,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task TypedAccountingContractsKeepDirectReadsCommandValuesAndDownloadMediaDistinct()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
     var paths = contract.GetProperty("paths");
     JsonElement Resolve(JsonElement schema)
     {
@@ -285,9 +281,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task PublishedUiSuccessResponsesHaveExplicitBodySchemasOrNoContent()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
     var missing = new List<string>();
     static bool HasStructuralSchema(JsonElement schema) => schema.ValueKind == JsonValueKind.False ||
       schema.ValueKind == JsonValueKind.Object && schema.EnumerateObject().Any(property => property.Name is
@@ -319,9 +313,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task ManualProviderTransportParametersAndCookieRequirementsAreExplicit()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
     var paths = contract.GetProperty("paths");
     var chunks = paths.GetProperty("/api/pbc/uploads/{uploadId}/chunks/{chunkIndex}").GetProperty("post");
     var parameters = chunks.GetProperty("parameters").EnumerateArray().ToArray();
@@ -356,9 +348,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task SafeErrorSchemaIsDocumentedForBoundaryRefusals()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
     var schemas = contract.GetProperty("components").GetProperty("schemas");
     Assert.True(schemas.TryGetProperty(ApiContract.ApiErrorSchemaId, out var error));
     var errorProperties = error.GetProperty("properties");
@@ -432,9 +422,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task EmittedDecimalSchemasUseExactStringsAndRetainClrNullability()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
 
     var journalLine = SchemaProperty(contract, "ConsolidationJournalLineInput", "debit");
     AssertExactDecimalSchema(journalLine, nullable: false);
@@ -482,9 +470,7 @@ public sealed class OpenApiContractTests
   [Fact]
   public async Task NativeAccountingContractsRetainExactEnvelopesReceiptsAndEmptySuccess()
   {
-    using var factory = ContractFactory();
-    using var client = factory.CreateClient();
-    var contract = await FetchContractAsync(client);
+    var contract = await ServedContract.Value;
     var paths = contract.GetProperty("paths");
     var schemas = contract.GetProperty("components").GetProperty("schemas");
     JsonElement Response(string path, string method, string status = "200") =>

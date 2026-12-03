@@ -23,6 +23,8 @@ def sample(kind='API_RUNNER_RESOURCES'):
     # Host totals, not a claim about just the test process. Never read /proc/*/cmdline.
     result = {'kind': kind, 'sampler_pid': os.getpid(), 'unix_seconds': int(time.time()),
               'memory_kib': counters('/proc/meminfo', ('MemTotal', 'MemAvailable', 'SwapFree')),
+              # Cumulative host counters still help when cgroup OOM counters are unavailable.
+              'host_vm_events': counters('/proc/vmstat', ('oom_kill', 'pgmajfault', 'pswpin', 'pswpout')),
               'cgroup_memory_events': counters('/sys/fs/cgroup/memory.events', ('low', 'high', 'max', 'oom', 'oom_kill')),
               'cgroup_cpu': counters('/sys/fs/cgroup/cpu.stat', ('usage_usec', 'nr_throttled', 'throttled_usec'))}
     try:

@@ -376,7 +376,9 @@ function isPendingPlan(value: unknown): value is PendingPlan {
               <p>Select requests in the plan above, confirm the independent reviewer for each and set a due date.</p>
               <label><input type="checkbox" [checked]="queuePack()" [disabled]="packLocked()"
                 (change)="setQueuePack($any($event.target).checked)" /> Queue the selected requests for client delivery after review</label>
-              <button matButton type="button" (click)="previewPbcPack()" [disabled]="packLocked() || !packBasis()">Preview selected PBC requests</button>
+              <p id="pbc-pack-readiness" role="status">{{ packIssue() }}</p>
+              <button matButton type="button" aria-describedby="pbc-pack-readiness"
+                (click)="previewPbcPack()" [disabled]="packLocked() || !packBasis()">Preview selected PBC requests</button>
               @if (currentPackReview(); as pack) {
                 <section aria-label="Reviewed PBC request pack" class="pack-review">
                   <h5>Review {{ pack.view.items.length }} request(s) from template v{{ pack.view.templateVersion }}</h5>
@@ -560,15 +562,25 @@ export class EngagementTaskPlan {
     items: Array.from(this.packEdits(), ([stepKey, edit]) => ({ stepKey, objective: edit.objective.trim(), dueDate: edit.dueDate })),
     queueForDelivery: this.queuePack(),
   }));
-  readonly packBasis = computed(() => {
+  readonly packIssue = computed(() => {
     const plan = this.plan(), selection = this.packSelection();
-    if (!plan?.alreadyInstantiated || !plan.canCreatePbcDrafts || !this.previewContext || !this.isCurrent(this.previewContext) ||
-        !selection.items.length || selection.items.some(item => {
-          const step = plan.steps.find(step => step.stepKey === item.stepKey), pbc = step?.pbc;
-          return !step || pbc?.state !== 'READY_DRAFT' || this.pbcSelectionDiffers(step.stepKey, pbc) ||
-            !this.reviewerConfirmed(plan, step) || !item.objective || item.objective.length > 2000 || !/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate);
-        })) return null;
-    return JSON.stringify([plan.previewDigest, selection]);
+    if (!plan?.alreadyInstantiated || !plan.canCreatePbcDrafts || !this.previewContext || !this.isCurrent(this.previewContext))
+      return 'Refresh the task plan before previewing a PBC pack.';
+    if (!selection.items.length) return 'Select at least one PBC request.';
+    for (const item of selection.items) {
+      const step = plan.steps.find(step => step.stepKey === item.stepKey), pbc = step?.pbc;
+      if (!step || pbc?.state !== 'READY_DRAFT')
+        return 'Refresh the plan and select requests that are ready to draft.';
+      if (this.pbcSelectionDiffers(step.stepKey, pbc)) return `Update the plan preview for the owner selections on ${step.title}.`;
+      if (!this.reviewerConfirmed(plan, step)) return `Confirm the independent reviewer for ${step.title}.`;
+      if (!item.objective || item.objective.length > 2000) return `Enter a description of up to 2,000 characters for ${step.title}.`;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate)) return `Enter a due date for ${step.title}.`;
+    }
+    return '';
+  });
+  readonly packBasis = computed(() => {
+    const plan = this.plan();
+    return plan && !this.packIssue() ? JSON.stringify([plan.previewDigest, this.packSelection()]) : null;
   });
   readonly currentPackReview = computed(() => {
     const current = this.reviewedPack();

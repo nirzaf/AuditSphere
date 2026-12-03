@@ -294,7 +294,7 @@ describe('Engagement task plan preview and receipt recovery', () => {
     await command;
   });
 
-  it('requires a fresh PBC pack preview and assent when the reviewed due date changes', async () => {
+  it('requires a fresh PBC pack preview and assent after a date edit or unknown submission', async () => {
     const fixture = open(), component = fixture.componentInstance, http = TestBed.inject(HttpTestingController);
     component.selectTemplate(revisionId);
     const definition = { objective: 'Evidence', entityScope: 'Entity', area: 'Cash', requestedFormat: 'PDF',
@@ -309,14 +309,27 @@ describe('Engagement task plan preview and receipt recovery', () => {
     await loaded;
     component.togglePackItem(component.plan()!.steps[0], true);
     expect(component.packBasis()).toBeNull();
+    fixture.detectChanges();
+    const pack = (fixture.nativeElement as HTMLElement).querySelector('[aria-labelledby="pbc-pack-heading"]')!;
+    const previewButton = [...pack.querySelectorAll('button')].find(button => button.textContent?.includes('Preview selected PBC requests'))!;
+    expect(previewButton.disabled).toBe(true);
+    expect(pack.querySelector('#pbc-pack-readiness')?.textContent).toContain('Confirm the independent reviewer');
     component.confirmReviewer('planning', true);
+    component.editPackItem('planning', 'dueDate', '');
+    fixture.detectChanges();
+    expect(previewButton.disabled).toBe(true);
+    expect(pack.querySelector('#pbc-pack-readiness')?.textContent).toContain('Enter a due date');
+    component.editPackItem('planning', 'dueDate', pbc.dueDate);
+    fixture.detectChanges();
+    expect(previewButton.disabled).toBe(false);
     const review = component.previewPbcPack();
     const request = http.expectOne(`/api/ui/engagements/${engagementId}/task-plan/pbc-pack/preview`);
     expect(request.request.body.pack.queueForDelivery).toBe(false);
-    request.flush({ value: { engagementId, templateRevisionId: revisionId, templateVersion: active.templateVersion,
+    const packResponse = { value: { engagementId, templateRevisionId: revisionId, templateVersion: active.templateVersion,
       reviewDigest: 'd'.repeat(64), queueForDelivery: false,
       items: [{ stepKey: 'planning', templateStepId: active.steps[0].templateStepId, title: active.steps[0].title,
-        definition, periodStart: pbc.periodStart, periodEnd: pbc.periodEnd, dueDate: pbc.dueDate, ...parties, recipientEmail: null }] } });
+        definition, periodStart: pbc.periodStart, periodEnd: pbc.periodEnd, dueDate: pbc.dueDate, ...parties, recipientEmail: null }] } };
+    request.flush(packResponse);
     await review;
     expect(component.currentPackReview()).not.toBeNull();
     component.packAssent.set(true);
@@ -324,6 +337,30 @@ describe('Engagement task plan preview and receipt recovery', () => {
     await component.submitPbcPack();
     expect(component.packAssent()).toBe(false);
     expect(component.currentPackReview()).toBeNull();
+    http.expectNone(req => req.url.endsWith('/pbc-drafts'));
+
+    component.editPackItem('planning', 'dueDate', pbc.dueDate);
+    const retriedPreview = component.previewPbcPack();
+    http.expectOne(req => req.url.endsWith('/pbc-pack/preview')).flush(packResponse);
+    await retriedPreview;
+    component.packAssent.set(true);
+    const submission = component.submitPbcPack();
+    const draftRequest = http.expectOne(req => req.url.endsWith('/pbc-drafts'));
+    expect(draftRequest.request.body.expectedPreviewDigest).toBe(packResponse.value.reviewDigest);
+    expect(draftRequest.request.body.pack.items).toEqual([{ stepKey: 'planning', objective: 'Evidence', dueDate: pbc.dueDate }]);
+    draftRequest.error(new ProgressEvent('error'));
+    await submission;
+    expect(component.plan()).toBeNull();
+    await component.submitPbcPack();
+    http.expectNone(req => req.url.endsWith('/pbc-drafts'));
+
+    const refreshed = component.previewPlan();
+    http.expectOne(req => req.url.endsWith('/task-plan/preview')).flush({ value: active });
+    await refreshed;
+    component.confirmReviewer('planning', true);
+    expect(component.packAssent()).toBe(false);
+    expect(component.currentPackReview()).toBeNull();
+    await component.submitPbcPack();
     http.expectNone(req => req.url.endsWith('/pbc-drafts'));
   });
 

@@ -4,6 +4,16 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **PBC request packs.** The preview explains which request needs a reviewer confirmation, due date, description or updated owner selections.
+
+- **Faster OpenAPI checks.** Schema tests share one generated HTTP response. The separate two-request determinism check and all 12 test cases are retained.
+
+- **Build runner diagnostics.** Resource samples include cumulative host OOM kills, major page faults and swap traffic to help investigate compiler stalls.
+
+## Client tracker paging
+
+Beta verified `5f92af1b` on 3 December 2026. Fast CI passed after a hosted runner disconnected. Public readiness, internal health, image identity and migration passed. The live tracker chunk matched the fast CI artifact byte for byte, and the deployment recorded no database reset. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47158663525) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47137415220/attempts/2)
+
 - **Client tracker keyboard navigation.** Focus stays at the results heading while changing the client page and after the new results load.
 
 ## Annual renewal paging
@@ -14,7 +24,7 @@ Beta verified `d891387f` on 3 December 2026. Public readiness, internal health a
 
 ## Full regression evidence
 
-Beta verified `3f35d29b` on 3 December 2026. The final verification job uses the API results it already reconciled on disk and downloads the Domain and browser results separately. The exact-source regression for `9b2787ae` passed with the corrected workflow. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47125345471) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47119293544)
+Beta verified `3f35d29b` on 3 December 2026. The final verification job uses the API results it already reconciled on disk and downloads the Domain and browser results separately. The exact-source regression for `9b2787ae` passed with the corrected workflow. The independent exact-source regression for `3f35d29b` also passed. [Exact-source full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47127559913) · [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47125345471) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47119293544)
 
 ## Deadline calendar paging
 
