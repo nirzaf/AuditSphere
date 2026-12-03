@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path, PurePosixPath
 
 
@@ -15,6 +16,7 @@ PG19_PREFLIGHT_PATHS = frozenset(
     }
 )
 FAST_GATE_PATHS = frozenset({"scripts/release/ci_change_scope.py", ".github/workflows/ci.yml"})
+TASK_BOARD_GENERATOR = "scripts/docs/build-task-board.py"
 
 
 def classify_paths(paths: list[str], *, preflight_files_present: bool = True) -> str:
@@ -27,7 +29,7 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         path = PurePosixPath(raw_path)
         if path.is_absolute() or ".." in path.parts or "\\" in raw_path:
             return "application-paths"
-        if raw_path in {"AGENTS.md", "docs/execution/status.json"}:
+        if raw_path in {"AGENTS.md", "docs/execution/status.json", TASK_BOARD_GENERATOR}:
             continue
         if raw_path in PG19_PREFLIGHT_PATHS:
             has_pg19_preflight = True
@@ -151,6 +153,9 @@ def main() -> int:
     preflight_files_present = all(path.is_file() for path in map(Path, PG19_PREFLIGHT_PATHS))
     reason = classify_paths(paths, preflight_files_present=preflight_files_present)
     full_build = reason == "application-paths"
+    if not full_build and TASK_BOARD_GENERATOR in paths:
+        # Generator-only pushes still have to reproduce the checked-in task board.
+        subprocess.run([sys.executable, TASK_BOARD_GENERATOR, "--check"], check=True)
     _set_output(
         full_build,
         reason,

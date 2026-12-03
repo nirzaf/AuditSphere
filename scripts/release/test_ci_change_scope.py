@@ -57,6 +57,16 @@ class CiChangeScopeTests(unittest.TestCase):
             )
         )
 
+    def test_task_board_generator_is_docs_only_but_bundled_cards_are_runtime(self) -> None:
+        paths = [
+            "scripts/docs/build-task-board.py",
+            "docs/execution/auditsphere-execution-index-task-board-current.md",
+        ]
+        self.assertEqual("docs-content-only", ci_change_scope.classify_paths(paths))
+        self.assertTrue(ci_change_scope.requires_application_checks(
+            paths + ["docs/task_breakdown/tasks/example.md"]
+        ))
+
     def test_execution_status_ledger_can_accompany_docs_markdown(self) -> None:
         self.assertFalse(ci_change_scope.requires_application_checks(["docs/execution/status.json"]))
         self.assertFalse(

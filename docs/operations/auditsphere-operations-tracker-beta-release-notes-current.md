@@ -4,11 +4,19 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Task-board CI.** Generator-only changes must reproduce the checked-in board before CI can skip application builds. Bundled task-card changes still run the application gate.
+
+## Engineering task board
+
+Beta verified `e6a9b3fc` on 3 December 2026. Readiness, internal health, image identity and migration passed. The live Angular bundle matched its exact CI artifact. No database reset was recorded. The rollout reached healthy in 218 seconds. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47209187263) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47203407504)
+
 - **Engineering task board.** Blocker summaries no longer list a task as its own dependency when its ID appears in the explanation.
 
 ## Workspace search scope and verification evidence
 
 Beta verified `b5d92eb8` on 3 December 2026. Public readiness, internal health, image identity and migration passed. The live search bundle matched its exact CI artifact. The rollout recorded no database reset and reached healthy in 250 seconds. Authenticated browser smoke remains unverified. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47199803493) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47194012352) · [Independent full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47200774812)
+
+Exact-source full regression passed on attempt 2 after the canonical budget recovery case failed on attempt 1. Both budget recovery cases passed on retry. The cause of the initial failure remains unconfirmed.
 
 - **Workspace search.** Losing staff scope clears search results and stops in-flight requests. A response for a different term is refused so the user can retry the current search.
 
