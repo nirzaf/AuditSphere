@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Portfolio keyboard navigation.** Paging through an expanded client's engagements moves focus to the persistent expansion control while the next page loads.
+
+## Client progress detail results
+
+Beta verified `bec14e52` on 3 December 2026. Public and internal health passed, all three deployed image digests matched the manifest, and the live Angular asset matched the fast CI build. The rollout retained the beta database. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47083551517) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47084555033)
+
 - **Client progress details.** An expanded client uses its latest matching engagement count and shows a clear message when the filtered results are empty or the current page is no longer available.
 
 ## Portfolio browser coverage and build reliability

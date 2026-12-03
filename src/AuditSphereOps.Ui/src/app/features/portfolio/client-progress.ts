@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
+import { MatButton, MatButtonModule } from '@angular/material/button';
 import { Resource } from '../../core/api';
 import { CodeLabelPipe, StateBlock, StatusChip, UtcTimePipe } from '../../core/ui';
 import { WorkspaceAvailability } from '../../core/workspace-availability';
@@ -119,8 +119,11 @@ export class ClientProgressTracker {
     if (page >= 0 && page <= 10000) void this.go({ page, selected: null, engagementPage: null });
   }
 
-  pageEngagements(page: number): void {
-    if (page >= 0 && page <= 10000) void this.go({ engagementPage: page });
+  pageEngagements(page: number, focusTarget: MatButton): void {
+    if (page >= 0 && page <= 10000) {
+      focusTarget.focus();
+      void this.go({ engagementPage: page });
+    }
   }
 
   private go(queryParams: Record<string, string | number | null>, replaceUrl = false): Promise<boolean> {

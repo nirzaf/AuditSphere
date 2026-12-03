@@ -296,13 +296,18 @@ describe('client progress read contract', () => {
         request.url.startsWith('/api/ui/portfolio/client-progress/'));
 
       // The independent detail snapshot can be empty even while the list still has a preview.
-      params.next(convertToParamMap({ view: 'progress', search: 'Synthetic', selected: clientId }));
+      params.next(convertToParamMap({ view: 'progress', search: 'Synthetic', selected: clientId, engagementPage: '1' }));
       TestBed.tick();
       http.expectOne(request => request.url.startsWith('/api/ui/portfolio/client-progress/' + clientId + '/engagements?'))
-        .flush({ clientId, filter: result.filter, page: 0, pageSize: 10, totalVisibleEngagements: 0,
+        .flush({ clientId, filter: result.filter, page: 1, pageSize: 10, totalVisibleEngagements: 0,
           evaluatedAtUtc: utc, items: [] });
       TestBed.tick();
       expect(text()).toContain('No engagements match these filters in your current scope.');
+      const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+      const previous = buttons.find(element => element.textContent?.trim() === 'Previous engagements')!;
+      previous.focus();
+      previous.click();
+      expect(document.activeElement).toBe(buttons.find(element => element.textContent?.trim() === 'Close engagements'));
       params.next(convertToParamMap({ view: 'progress', search: 'Synthetic' }));
       TestBed.tick();
 
