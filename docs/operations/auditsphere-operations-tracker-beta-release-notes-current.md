@@ -4,8 +4,15 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
-- **Communication register.** Session and engagement changes load the first page directly, avoiding a request for the previous scope’s page. Keyboard focus stays in the register during paging.
+- **Workspace search.** Losing staff scope clears search results and stops in-flight requests. A response for a different term is refused so the user can retry the current search.
 
+- **Release evidence.** Full regressions requested by branch or tag can be recognized by the commit in their retained evidence, even if the workflow ran from a different commit.
+
+## Communication register paging
+
+Beta verified `89304bfe` on 3 December 2026. Public readiness, internal health, image identity and migration passed. The live register asset matched its exact CI artifact. No database reset was recorded. Full regression and authenticated smoke were recorded as `NOT_RUN`. The deployment receipt recorded 238 seconds from request to healthy. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47193040006) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47186894477)
+
+- **Communication register.** Session and engagement changes load the first page directly, avoiding a request for the previous scope’s page. Keyboard focus stays in the register during paging.
 - **Release evidence.** Beta receipts use the commit resolved by the full regression workflow. A successful run that checked an earlier commit cannot certify the current candidate.
 
 ## Practice analytics paging

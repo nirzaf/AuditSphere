@@ -93,6 +93,51 @@ describe('Authorized navigation search contract', () => {
     expect(fixture.nativeElement.textContent).not.toContain('ZQXPRIVATE CLIENT');
     fixture.destroy();
   });
+  it('clears search results and cancels search when the active session loses staff scope', () => {
+    TestBed.configureTestingModule({
+      imports: [GlobalSearch],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const session = TestBed.inject(SessionService);
+    const actor = { userId: identity, firmId: identity, generation: '0', staff: true };
+    session.current.set(actor);
+    const fixture = TestBed.createComponent(GlobalSearch);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    fixture.componentInstance.search(new Event('submit'), 'scope');
+    const request = http.expectOne('/api/ui/search?term=scope');
+    session.current.set({ ...actor, staff: false });
+    TestBed.tick();
+    expect(request.cancelled).toBe(true);
+    expect(fixture.componentInstance.data()).toBeNull();
+  });
+
+  it.each([
+    ['\u0085  active  \u0085', 'active'],
+    ['\uFEFFactive', '\uFEFFactive'],
+  ])('checks the response echo for input %j and allows a retry', (input, term) => {
+    TestBed.configureTestingModule({
+      imports: [GlobalSearch],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(SessionService).current.set({ userId: identity, firmId: identity, generation: '0', staff: true });
+    const fixture = TestBed.createComponent(GlobalSearch);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    const search = () => fixture.componentInstance.search(new Event('submit'), input);
+    const requestForTerm = () => http.expectOne((request) =>
+      request.url === '/api/ui/search' && request.params.get('term') === term);
+
+    search();
+    requestForTerm().flush({ term: 'earlier', truncated: false, hits: [] });
+    expect(fixture.componentInstance.data()).toBeNull();
+    expect(fixture.componentInstance.error()).toContain('unsupported response');
+    search();
+    requestForTerm().flush({ term, truncated: false, hits: [] });
+    expect(fixture.componentInstance.data()?.term).toBe(term);
+  });
+
   it('detaches already-open suggestions before presenting replacement results and dismissal', async () => {
     TestBed.configureTestingModule({
       imports: [GlobalSearch],

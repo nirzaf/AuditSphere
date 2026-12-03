@@ -170,19 +170,20 @@ class FullVerificationTests(unittest.TestCase):
         candidate = {
             "id": 123, "head_branch": "master", "head_repository": {"full_name": source.REPO},
             "repository": {"full_name": source.REPO}, "head_sha": head,
-            "display_title": f"AuditSphere release verification · {SHA} · synthetic",
             "event": event, "run_attempt": 2,
         }
-        for status, conclusion, resolved, attempt, expected in (
-            ("completed", "success", SHA, 2, "PASSED"),
-            ("completed", "success", head, 2, "NOT_RUN"),
-            ("completed", "success", SHA, 1, "NOT_RUN"),
-            ("completed", "failure", SHA, 1, "FAILED"),
-            ("completed", "failure", head, 1, "NOT_RUN"),
-            ("in_progress", None, SHA, 1, "PENDING"),
+        for status, conclusion, resolved, attempt, requested, expected in (
+            ("completed", "success", SHA, 2, SHA, "PASSED"),
+            ("completed", "success", SHA, 2, "beta-candidate", "PASSED"),
+            ("completed", "success", head, 2, SHA, "NOT_RUN"),
+            ("completed", "success", SHA, 1, SHA, "NOT_RUN"),
+            ("completed", "failure", SHA, 1, SHA, "FAILED"),
+            ("completed", "failure", head, 1, SHA, "NOT_RUN"),
+            ("in_progress", None, SHA, 1, SHA, "PENDING"),
         ):
-            with self.subTest(status=status, conclusion=conclusion, resolved=resolved, attempt=attempt):
-                run = {**candidate, "status": status, "conclusion": conclusion}
+            with self.subTest(status=status, conclusion=conclusion, resolved=resolved, attempt=attempt, requested=requested):
+                run = {**candidate, "status": status, "conclusion": conclusion,
+                       "display_title": f"AuditSphere release verification · {requested} · synthetic"}
                 if conclusion == "success":
                     name = "release-verification-evidence.json"
                     record = {"repository": source.REPO, "source": {"resolvedCommit": resolved},

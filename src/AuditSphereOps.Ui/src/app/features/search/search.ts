@@ -31,6 +31,11 @@ interface SearchResult {
   hits: Hit[];
   truncated: boolean;
 }
+function searchTerm(value: string): string {
+  // Match the server's .NET whitespace trimming, including U+0085 and excluding U+FEFF.
+  return value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
+}
+
 export function decodeSearch(value: unknown): SearchResult {
   if (!value || typeof value !== 'object') throw new Error('Invalid search');
   const v = value as Record<string, unknown>;
@@ -174,7 +179,7 @@ export class GlobalSearch {
         if (field) field.nativeElement.value = '';
       });
     effect(() => {
-      this.session.invalidation();
+      this.session.staffScopeKey();
       untracked(() => {
         this.dismiss();
         const field = this.field();
@@ -218,7 +223,7 @@ export class GlobalSearch {
     this.field()?.nativeElement.focus();
   }
   typing(value: string): void {
-    const term = value.trim();
+    const term = searchTerm(value);
     if (term && this.lastRequestedTerm === term) return;
     this.dismiss();
     if (term) this.debounce = setTimeout(() => this.run(value), 250);
@@ -236,8 +241,9 @@ export class GlobalSearch {
     this.run(value);
   }
   private run(value: string): void {
-    if (!this.session.current()?.staff) return;
-    const term = value.trim();
+    const scope = this.session.staffScopeKey();
+    if (!scope) return;
+    const term = searchTerm(value);
     if (term.length < 2 || term.length > 100) {
       this.dismiss();
       this.error.set('Enter between 2 and 100 characters.');
@@ -247,16 +253,17 @@ export class GlobalSearch {
     this.dismiss();
     this.lastRequestedTerm = term;
     this.loading.set(true);
-    const generation = this.session.invalidation();
     this.request = this.http
       .get<unknown>('/api/ui/search', { params: { term } })
       .pipe(timeout(15000))
       .subscribe({
         next: (value) => {
-          if (generation !== this.session.invalidation()) return;
+          if (scope !== this.session.staffScopeKey()) return;
           this.suggestionsTrigger()?.closePanel();
           try {
-            this.data.set(decodeSearch(value));
+            const result = decodeSearch(value);
+            if (result.term !== term) throw new Error('Unexpected search response term');
+            this.data.set(result);
           } catch {
             this.lastRequestedTerm = null;
             this.error.set('Search returned an unsupported response.');
@@ -264,6 +271,7 @@ export class GlobalSearch {
           this.loading.set(false);
         },
         error: (failure) => {
+          if (scope !== this.session.staffScopeKey()) return;
           this.suggestionsTrigger()?.closePanel();
           this.lastRequestedTerm = null;
           this.loading.set(false);

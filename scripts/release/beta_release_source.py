@@ -65,8 +65,9 @@ def full_verification(sha):
                 (run.get("repository") or {}).get("full_name") != REPO or
                 run.get("event") not in {"workflow_dispatch", "schedule"}):
             continue
-        title = run.get("display_title") or ""
-        if run.get("head_sha") != sha and title.split(" · ")[1:2] != [sha]:
+        requested_ref = (run.get("display_title") or "").partition(" · ")[2].partition(" · ")[0]
+        # Skip an explicitly different SHA. Named refs and scheduled runs need their resolved evidence.
+        if SHA.fullmatch(requested_ref) and requested_ref != sha:
             continue
         status, conclusion = run["status"], run.get("conclusion")
         passed = status == "completed" and conclusion == "success"
