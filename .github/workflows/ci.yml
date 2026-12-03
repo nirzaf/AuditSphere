@@ -135,18 +135,19 @@ jobs:
         run: |
           set -euo pipefail
           # An exact-source compiler reached 53 MiB available RAM and was cancelled with no swap.
-          # Preserve at least 10 GiB for runner work by requiring 18 GiB before allocating 8 GiB.
+          # Two subsequent runners lost communication during compilation. Allow more
+          # swap while preserving the same 10 GiB of working disk space.
           free_kib="$(df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { print $4 }')"
-          if (( free_kib < 18 * 1024 * 1024 )); then
-            echo "::error::Release compiler runner needs 18 GiB free to allocate swap and build outputs."
+          if (( free_kib < 26 * 1024 * 1024 )); then
+            echo "::error::Release compiler runner needs 26 GiB free to allocate swap and build outputs."
             exit 1
           fi
           swap_file="$(mktemp "$RUNNER_TEMP/auditsphere-dotnet-build-swap.XXXXXXXX")"
           # Some filesystems reject preallocated extents for swap. Keep the fully written fallback.
-          if fallocate -l 8G "$swap_file" && sudo mkswap "$swap_file" && sudo swapon "$swap_file"; then
+          if fallocate -l 16G "$swap_file" && sudo mkswap "$swap_file" && sudo swapon "$swap_file"; then
             echo "Activated preallocated compiler swap."
           else
-            dd if=/dev/zero of="$swap_file" bs=1M count=8192 status=none
+            dd if=/dev/zero of="$swap_file" bs=1M count=16384 status=none
             sudo mkswap "$swap_file"
             sudo swapon "$swap_file"
             echo "Activated fully written compiler swap."

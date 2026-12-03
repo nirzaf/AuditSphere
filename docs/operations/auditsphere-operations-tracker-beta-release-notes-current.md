@@ -4,6 +4,8 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Build reliability.** The fast .NET Release runner reserves additional compiler swap after two hosted runners lost communication during compilation. The job still reserves 10 GiB of working disk space.
+
 - **Portfolio regression coverage.** The browser journey confirms the client filter response before testing keyboard expansion and verifying that one scoped detail request was sent.
 
 ## Scheduled regression build reuse
