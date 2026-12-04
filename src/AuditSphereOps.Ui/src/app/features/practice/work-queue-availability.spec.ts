@@ -82,6 +82,16 @@ describe('work availability and session fencing', () => {
     http.verify({ ignoreCancelled: true }); fixture.destroy();
   });
 
+  it('explains missing workflow access without requesting protected sections', () => {
+    const { http, fixture } = start();
+    http.expectOne('/api/ui/workspace-availability').flush(availability('not_authorized', 'not_authorized', []));
+    TestBed.tick();
+    http.expectNone(tasksUrl); http.expectNone(reviewsUrl);
+    expect(fixture.nativeElement.textContent).toContain('Your current access does not include workflow tasks or procedure reviews.');
+    expect(fixture.nativeElement.textContent).not.toContain('Workflow work is not enabled');
+    http.verify({ ignoreCancelled: true }); fixture.destroy();
+  });
+
   it('clears the projection and cancels delayed section reads when the session changes', () => {
     const { http, session, fixture, availability: service } = start();
     http.expectOne('/api/ui/workspace-availability').flush(availability('available', 'available'));

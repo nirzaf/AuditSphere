@@ -204,6 +204,9 @@ const queueViews: { key: QueueView; label: string }[] = [
     @if (availability.state() === 'unavailable') { <p role="alert">Work availability is temporarily unavailable. <button matButton (click)="availability.refresh()">Retry</button></p> }
     @if (availability.current(); as access) {
       @if (access.tasks === 'not_enabled' && access.reviews === 'not_enabled') { <p role="status">Workflow work is not enabled on this server.</p> }
+      @else if (access.tasks === 'not_authorized' && access.reviews === 'not_authorized') {
+        <p role="status">Your current access does not include workflow tasks or procedure reviews. If you expected work here, check your assignment with a firm administrator.</p>
+      }
     }
     @if (taskRefused()) { <p role="alert">The task queue is unavailable in your current scope. <button matButton (click)="retrySection('tasks')">Retry task queue</button></p> }
     @if (reviewRefused()) { <p role="alert">The review inbox is unavailable in your current scope. <button matButton (click)="retrySection('reviews')">Retry review inbox</button></p> }

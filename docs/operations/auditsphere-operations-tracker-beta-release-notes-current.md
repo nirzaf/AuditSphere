@@ -6,6 +6,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 - **Communication register.** Browser validation catches a typed follow-up date earlier than the communication date before submitting the note.
 - **Portfolio.** The client filter’s submit button is labelled **Search clients** so it can be distinguished from workspace-wide search.
+- **My Work.** Staff without access to workflow tasks or procedure reviews now see an explanation and who to contact about an expected assignment.
 
 ## Communication register follow-up dates
 
