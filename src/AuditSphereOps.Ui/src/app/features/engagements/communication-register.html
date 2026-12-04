@@ -33,14 +33,20 @@
           <label class="wide">Commitment
             <textarea name="commitment" [(ngModel)]="draft.commitment" rows="2" maxlength="2000" [required]="!!draft.followUpOn"></textarea>
           </label>
-          <label>Follow-up due date <input type="date" name="followUpOn" [(ngModel)]="draft.followUpOn" [required]="!!draft.responsibleUserId" /></label>
+          <label>Follow-up due date
+            <input type="date" name="followUpOn" [(ngModel)]="draft.followUpOn"
+              [attr.min]="draft.occurredOn || null" [required]="!!draft.responsibleUserId"
+              aria-describedby="communication-follow-up-guidance" />
+          </label>
           <label>Responsible staff member
             <select name="responsibleUserId" [(ngModel)]="draft.responsibleUserId" [required]="!!draft.followUpOn">
               <option value="">Choose staff</option>
               @for (staff of register.eligibleStaff; track staff.userId) { <option [value]="staff.userId">{{ staff.name }}</option> }
             </select>
           </label>
-          <p class="wide">A follow-up needs a commitment, a date and a responsible staff member.</p>
+          <p class="wide" id="communication-follow-up-guidance">
+            A follow-up needs a commitment, a responsible staff member and a due date on or after the communication date.
+          </p>
           <div class="wide">
             <button matButton="filled" type="submit" [disabled]="busy() || noteForm.invalid">
               {{ pending() ? 'Retry the same note' : 'Record communication' }}

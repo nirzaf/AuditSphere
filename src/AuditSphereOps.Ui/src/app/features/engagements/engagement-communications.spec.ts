@@ -135,7 +135,7 @@ describe('engagement communications panel', () => {
     http.expectOne(path + '?page=0').flush(empty);
   });
 
-  it('opens the register on demand and clears the entries when the staff session changes', () => {
+  it('opens the register on demand and clears the entries when the staff session changes', async () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(EngagementCommunicationsPanel);
     fixture.componentRef.setInput('engagementId', engagementId);
@@ -153,6 +153,16 @@ describe('engagement communications panel', () => {
     fixture.detectChanges(); TestBed.tick(); fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.textContent).toContain('Internal meeting result');
+    await fixture.whenStable();
+    const occurredOn = root.querySelector<HTMLInputElement>('input[name="occurredOn"]')!;
+    const followUpOn = root.querySelector<HTMLInputElement>('input[name="followUpOn"]')!;
+    occurredOn.value = '2026-10-12';
+    occurredOn.dispatchEvent(new Event('input'));
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(followUpOn.min).toBe('2026-10-12');
+    expect(root.querySelector('#' + followUpOn.getAttribute('aria-describedby'))?.textContent)
+      .toContain('on or after the communication date');
     TestBed.inject(SessionService).current.set(null);
     TestBed.tick(); fixture.detectChanges();
     expect(root.textContent).not.toContain('Internal meeting result');

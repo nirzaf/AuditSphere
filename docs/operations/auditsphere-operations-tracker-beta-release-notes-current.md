@@ -5,6 +5,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 ## Prepared for the next beta candidate
 
 - **Fast CI.** Changes limited to the focused verification runner and its tests run the capability catalog and runner safety checks without rebuilding application binaries. The beta lane still verifies the live runtime against the retained receipt.
+- **Communication register.** The follow-up date picker and its guidance show that a due date must fall on or after the communication date.
 
 ## Local verification roles
 
