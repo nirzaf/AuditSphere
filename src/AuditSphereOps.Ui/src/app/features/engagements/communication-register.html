@@ -15,7 +15,7 @@
       </div>
     }
     @if (register.canRecord && !recoveryBlocked()) {
-      <form (ngSubmit)="save()" #noteForm="ngForm" aria-label="Record communication">
+      <form ngNativeValidate (ngSubmit)="save()" #noteForm="ngForm" aria-label="Record communication">
         <fieldset class="register-fields" [disabled]="busy()">
           <legend>Communication details</legend>
           <label>Communication type

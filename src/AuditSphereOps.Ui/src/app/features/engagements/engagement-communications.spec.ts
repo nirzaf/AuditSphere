@@ -156,11 +156,16 @@ describe('engagement communications panel', () => {
     await fixture.whenStable();
     const occurredOn = root.querySelector<HTMLInputElement>('input[name="occurredOn"]')!;
     const followUpOn = root.querySelector<HTMLInputElement>('input[name="followUpOn"]')!;
+    expect(followUpOn.form?.hasAttribute('novalidate')).toBe(false);
     occurredOn.value = '2026-10-12';
     occurredOn.dispatchEvent(new Event('input'));
     TestBed.tick();
     fixture.detectChanges();
     expect(followUpOn.min).toBe('2026-10-12');
+    followUpOn.value = '2026-10-11';
+    expect(followUpOn.validity.rangeUnderflow).toBe(true);
+    followUpOn.value = '2026-10-12';
+    expect(followUpOn.validity.rangeUnderflow).toBe(false);
     expect(root.querySelector('#' + followUpOn.getAttribute('aria-describedby'))?.textContent)
       .toContain('on or after the communication date');
     TestBed.inject(SessionService).current.set(null);

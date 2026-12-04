@@ -4,8 +4,19 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
-- **Fast CI.** Changes limited to the focused verification runner and its tests run the capability catalog and runner safety checks without rebuilding application binaries. The beta lane still verifies the live runtime against the retained receipt.
+- **Communication register.** Browser validation catches a typed follow-up date earlier than the communication date before submitting the note.
+
+## Communication register follow-up dates
+
+Beta verified `9a120d15`. The live Angular bundle matched the exact CI artifact. HTTPS readiness, internal health, image identity and migration checks passed. No database reset occurred. Independent full regression passed. Authenticated browser smoke was recorded as `NOT_RUN`. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47294602841) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47295356541)
+
 - **Communication register.** The follow-up date picker and its guidance show that a due date must fall on or after the communication date.
+
+## Focused runner CI scope
+
+Beta verified `5390db64` on fast CI attempt 3. HTTPS readiness, internal health, image identity and migration checks passed. No database reset occurred. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47289308871) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47269312790/attempts/3)
+
+- **Fast CI.** Changes limited to the focused verification runner and its tests run the capability catalog and runner safety checks without rebuilding application binaries. The beta lane still verifies the live runtime against the retained receipt.
 
 ## Local verification roles
 
