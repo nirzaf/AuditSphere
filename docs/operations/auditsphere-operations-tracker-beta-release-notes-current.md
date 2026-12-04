@@ -4,12 +4,18 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
-- **Mapping preparation.** The source accounts and reviewed allocation tables have captions for screen-reader table navigation.
+- **Firm invoices.** Paging results moves keyboard focus to the invoice list heading while the next page loads.
 - **Financial statements.** Paging through source contributions or related procedures moves focus to the section heading while the next page loads.
+
+## Mapping preparation table captions
+
+Beta verified `e9c75eff`. HTTPS readiness, internal health, image identity and migration checks passed. The live mapping bundle matched the exact CI artifact. No database reset occurred. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47342590411)
+
+- **Mapping preparation.** The source accounts and reviewed allocation tables have captions for screen-reader table navigation.
 
 ## My Work access guidance
 
-Beta verified `cedce7a4`. HTTPS readiness, internal health, image identity and migration checks passed. The live My Work bundle matched the exact CI artifact. No database reset occurred. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47335639989)
+Beta verified `cedce7a4`. HTTPS readiness, internal health, image identity and migration checks passed. The live My Work bundle matched the exact CI artifact. No database reset occurred. Independent full regression passed for this commit. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47335639989) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47336445224)
 
 - **My Work.** Staff without access to workflow tasks or procedure reviews now see an explanation and who to contact about an expected assignment.
 - **Design guidance.** The visual foundation records the installed frontend design and verification skills.

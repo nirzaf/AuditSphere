@@ -40,6 +40,36 @@ describe('invoice page decoder', () => {
 });
 
 describe('FirmInvoices', () => {
+  it('keeps keyboard focus in the invoice list while the next page loads', () => {
+    TestBed.configureTestingModule({ imports: [FirmInvoices], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.inject(SessionService).current.set({ userId: client, firmId: client, generation: '1', staff: true });
+    const fixture = TestBed.createComponent(FirmInvoices);
+    const http = TestBed.inject(HttpTestingController);
+    try {
+      fixture.detectChanges(); TestBed.tick();
+      const page = pageOf();
+      http.expectOne('/api/ui/finance/invoices').flush({ ...page, pageSize: 2, items: page.items.slice(0, 2) });
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const heading = host.querySelector('#invoice-list-heading');
+      const next = [...host.querySelectorAll<HTMLButtonElement>('nav[aria-label="Invoice pages"] button')]
+        .find(button => button.textContent?.trim() === 'Next')!;
+      next.focus();
+      expect(document.activeElement).toBe(next);
+      next.click();
+      TestBed.tick();
+      const request = http.expectOne('/api/ui/finance/invoices?page=1');
+      fixture.detectChanges();
+      expect(host.contains(next)).toBe(false);
+      expect(document.activeElement).toBe(heading);
+      request.flush({ ...page, page: 1, pageSize: 2, items: page.items.slice(2) });
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(heading);
+      expect(host.textContent).toContain('INV-200');
+      http.verify();
+    } finally { fixture.destroy(); TestBed.resetTestingModule(); }
+  });
+
   it('separates posted settlement from unposted value, keeps the sent disclosure and filters by client', () => {
     TestBed.configureTestingModule({ imports: [FirmInvoices], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     TestBed.inject(SessionService).current.set({ userId: client, firmId: client, generation: '1', staff: true });

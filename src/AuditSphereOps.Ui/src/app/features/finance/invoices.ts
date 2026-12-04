@@ -100,8 +100,10 @@ const NO_FILTERS: Filters = { clientId: '', clientName: '', status: '', currency
           } @empty { <tr><td colspan="7">No invoices match these filters.</td></tr> }</tbody>
         </table></div>
       </section>
-      <section class="panel" aria-labelledby="invoice-list-heading">
-        <h2 id="invoice-list-heading">Invoices</h2>
+    }
+    <section class="panel" aria-labelledby="invoice-list-heading">
+      <h2 #invoiceListHeading id="invoice-list-heading" tabindex="-1">Invoices</h2>
+      @if (view.data(); as v) {
         <div class="table-scroll" role="region" tabindex="0" aria-label="Scrollable firm invoices"><table>
           <caption>Firm invoices, newest first, page {{ v.page + 1 }}</caption>
           <thead><tr><th scope="col">Invoice</th><th scope="col">Client</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col">Currency</th>
@@ -121,12 +123,12 @@ const NO_FILTERS: Filters = { clientId: '', clientName: '', status: '', currency
           } @empty { <tr><td colspan="10">No invoices on this page.</td></tr> }</tbody>
         </table></div>
         <nav aria-label="Invoice pages">
-          <button matButton type="button" (click)="goTo(v.page - 1)" [disabled]="v.page === 0 || view.loading()">Previous</button>
+          <button matButton type="button" (click)="invoiceListHeading.focus(); goTo(v.page - 1)" [disabled]="v.page === 0 || view.loading()">Previous</button>
           <span>Showing {{ v.items.length }} of {{ v.total }}</span>
-          <button matButton type="button" (click)="goTo(v.page + 1)" [disabled]="(v.page + 1) * v.pageSize >= v.total || view.loading()">Next</button>
+          <button matButton type="button" (click)="invoiceListHeading.focus(); goTo(v.page + 1)" [disabled]="(v.page + 1) * v.pageSize >= v.total || view.loading()">Next</button>
         </nav>
-      </section>
-    }
+      }
+    </section>
   `,
 })
 export class FirmInvoices {
