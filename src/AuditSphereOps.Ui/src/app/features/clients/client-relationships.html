@@ -288,8 +288,8 @@
         @if (relationshipCandidateError()) { <p role="alert">{{ relationshipCandidateError() }}</p> }
         @if (relationshipCandidates().length) {
           <p>Page {{ relationshipCandidatePage() + 1 }} of {{ relationshipCandidatePageCount() }} · {{ relationshipCandidateTotal() }} authorized choices</p>
-          <button matButton type="button" [disabled]="relationshipCandidatePage() === 0" (click)="changeRelationshipCandidatePage(relationshipCandidatePage() - 1)">Previous clients</button>
-          <button matButton type="button" [disabled]="(relationshipCandidatePage() + 1) * 50 >= relationshipCandidateTotal()" (click)="changeRelationshipCandidatePage(relationshipCandidatePage() + 1)">Next clients</button>
+          <button matButton type="button" [disabled]="relationshipCandidateLoading() || relationshipCandidatePage() === 0" (click)="changeRelationshipCandidatePage(relationshipCandidatePage() - 1)">Previous clients</button>
+          <button matButton type="button" [disabled]="relationshipCandidateLoading() || (relationshipCandidatePage() + 1) * 50 >= relationshipCandidateTotal()" (click)="changeRelationshipCandidatePage(relationshipCandidatePage() + 1)">Next clients</button>
         }
 
         <form (ngSubmit)="reviewRelationshipCreation()">

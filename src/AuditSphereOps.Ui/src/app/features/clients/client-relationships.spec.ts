@@ -163,12 +163,13 @@ const mockResolution = {
 };
 
 function flushWorkspace(httpMock: HttpTestingController, fixture: ComponentFixture<ClientRelationships>, routings: Record<string, unknown>[] = mockRoutings,
-  resolutionPurpose = 'COMMERCIAL', workspace: typeof mockClientWorkspace = mockClientWorkspace): void {
+  resolutionPurpose = 'COMMERCIAL', workspace: typeof mockClientWorkspace = mockClientWorkspace,
+  candidates: typeof mockCandidates = mockCandidates): void {
   httpMock.expectOne(`/api/ui/clients/${clientId}/hierarchy`).flush(mockHierarchy);
   httpMock.expectOne(`/api/ui/clients/${clientId}/routings`).flush(routings);
   httpMock.expectOne(`/api/ui/clients/${clientId}?contactPage=0&contactPageSize=50`).flush(workspace);
   httpMock.expectOne(`/api/ui/clients/${clientId}/profile-maintenance`).flush(mockProfileMaintenanceState);
-  httpMock.expectOne(`/api/ui/clients/${clientId}/relationship-candidates?page=0&pageSize=50`).flush(mockCandidates);
+  httpMock.expectOne(`/api/ui/clients/${clientId}/relationship-candidates?page=0&pageSize=50`).flush(candidates);
   httpMock.expectOne(request => request.urlWithParams.startsWith(
     `/api/ui/clients/${clientId}/routings/resolve?purpose=${resolutionPurpose}&asOfDate=`)).flush(mockResolution);
   fixture.detectChanges();
@@ -252,6 +253,33 @@ describe('ClientRelationships Component', () => {
     expect(text).toContain('Assign contact routing');
     expect(text).toContain('Add a client relationship');
     expect(text).toContain('Current recipient resolution');
+  });
+
+  it('prevents overlapping authorized relationship-candidate page reads', async () => {
+    const fixture = TestBed.createComponent(ClientRelationships);
+    fixture.componentRef.setInput('clientId', clientId);
+    fixture.detectChanges();
+    flushWorkspace(httpMock, fixture, mockRoutings, 'COMMERCIAL', mockClientWorkspace, { ...mockCandidates, total: 51 });
+    await fixture.whenStable();
+
+    const component = fixture.componentInstance;
+    component.changeRelationshipCandidatePage(1);
+    fixture.detectChanges();
+
+    const nextPage = httpMock.expectOne(`/api/ui/clients/${clientId}/relationship-candidates?page=1&pageSize=50`);
+    expect(component.relationshipCandidateLoading()).toBe(true);
+    const nextButton = [...fixture.nativeElement.querySelectorAll('button')]
+      .find((button: HTMLButtonElement) => button.textContent?.trim() === 'Next clients') as HTMLButtonElement;
+    expect(nextButton.disabled).toBe(true);
+
+    component.changeRelationshipCandidatePage(1);
+    httpMock.expectNone(`/api/ui/clients/${clientId}/relationship-candidates?page=1&pageSize=50`);
+
+    nextPage.flush({ ...mockCandidates, total: 51, page: 1 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.relationshipCandidatePage()).toBe(1);
+    expect(component.relationshipCandidateLoading()).toBe(false);
   });
 
   it('reviews profile and contact changes through scoped endpoints and previews primary replacement', async () => {

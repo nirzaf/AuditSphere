@@ -2,6 +2,14 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Engagement hold paging focus
+
+Beta verified `60af9cbd4ccd7ecc3c5a7c7fa304a5a202c92a8b`. [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47382941358) · [Beta deployment](https://github.com/nirzaf/AuditSphere/actions/runs/47410644224)
+
+- **Engagement holds.** Paging retains the section heading and focus during authorized revalidation, while protected hold details remain hidden until the new read completes.
+- **Runtime receipt.** The enrolled `auditsphere-gbs-beta` target at `https://audit.steaudit.com` reports HTTPS readiness, internal health and exact image identity passing. Migration `20261202071747_EngagementCommunicationRegister` applied; no database reset occurred. The API, worker and migration image digests are `sha256:cb5f64e630ae9000a6724580d73172b6d9631ed6a41d0bc2c5f32a1108739fae`, `sha256:edb057b8b80e2ecaeaee4160b500d9fb545e31b34474562d1510c17fdf34a7a9` and `sha256:2acd69114e3f509b4f85b1e5b48812a5940c12806596149a71f16b39c3fe37a6` respectively.
+- **Observed release timing.** Fast CI took 2h35m40s end to end, including two hosted-runner communication losses before the third attempt passed. On the successful attempt, .NET Release outputs took 30m33s, the final .NET gate 2m16s and Angular 4m20s. The beta receipt recorded 229s request-to-healthy: image pull 34.85s, migration/database switch 26.22s and core rollout/health 35.27s. The three image builds ran in parallel and completed in 46–47s. Exact-source Release artifacts were reused; no safe further pipeline change was justified by this run. Full regression and authenticated browser smoke were not run.
+
 ## Consolidation pagination focus
 
 Beta verified `3cb15e959a30b2fd2f27c2fe1aba08c1cbe6a0a4`; the receipt reports exact image identity, HTTPS readiness and internal health passing, with no beta reset. [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47360913129) · [Beta deployment](https://github.com/nirzaf/AuditSphere/actions/runs/47368892127)

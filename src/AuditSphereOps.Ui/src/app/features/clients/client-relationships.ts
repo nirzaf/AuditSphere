@@ -623,7 +623,7 @@ export class ClientRelationships {
   }
 
   changeRelationshipCandidatePage(page: number): void {
-    if (!Number.isSafeInteger(page) || page < 0 || page > 10000 || page * 50 >= this.relationshipCandidateTotal()) return;
+    if (this.relationshipCandidateLoading() || !Number.isSafeInteger(page) || page < 0 || page > 10000 || page * 50 >= this.relationshipCandidateTotal()) return;
     this.loadRelationshipCandidates(page);
   }
 
