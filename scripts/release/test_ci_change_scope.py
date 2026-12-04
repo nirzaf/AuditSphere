@@ -9,6 +9,15 @@ import ci_change_scope
 
 
 class CiChangeScopeTests(unittest.TestCase):
+    def test_focused_packet_paths_keep_docs_checks_without_application_builds(self) -> None:
+        paths = ["scripts/agent/agent-check.py", "scripts/agent/test_agent_check.py", "AGENTS.md"]
+        self.assertEqual("local-packet-only", ci_change_scope.classify_paths(paths))
+        self.assertFalse(ci_change_scope.requires_application_checks(paths))
+        for extra in ("scripts/agent/verify-completion-state.py", ".github/workflows/ci.yml",
+                      "src/AuditSphereOps.Api/Program.cs", "docs/task_breakdown/tasks/example.md"):
+            with self.subTest(extra=extra):
+                self.assertTrue(ci_change_scope.requires_application_checks([*paths, extra]))
+
     def test_pg19_preflight_paths_use_the_database_script_gate(self) -> None:
         paths = [
             "scripts/db/postgresql_major_upgrade_preflight.py",

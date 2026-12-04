@@ -17,14 +17,16 @@ PG19_PREFLIGHT_PATHS = frozenset(
 )
 FAST_GATE_PATHS = frozenset({"scripts/release/ci_change_scope.py", ".github/workflows/ci.yml"})
 TASK_BOARD_GENERATOR = "scripts/docs/build-task-board.py"
+LOCAL_PACKET_PATHS = frozenset({"scripts/agent/agent-check.py", "scripts/agent/test_agent_check.py"})
 
 
 def classify_paths(paths: list[str], *, preflight_files_present: bool = True) -> str:
-    """Classify only verified documentation or PG19-preflight-only diffs as narrow."""
+    """Classify only known documentation and local verification paths as narrow."""
     if not paths:
         return "application-paths"
 
     has_pg19_preflight = False
+    has_local_packet = False
     for raw_path in paths:
         path = PurePosixPath(raw_path)
         if path.is_absolute() or ".." in path.parts or "\\" in raw_path:
@@ -33,6 +35,9 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
             continue
         if raw_path in PG19_PREFLIGHT_PATHS:
             has_pg19_preflight = True
+            continue
+        if raw_path in LOCAL_PACKET_PATHS:
+            has_local_packet = True
             continue
         # API publication includes the task cards as runtime content.
         if raw_path.startswith("docs/task_breakdown/tasks/"):
@@ -44,6 +49,8 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
             return "application-paths"
     if has_pg19_preflight:
         return "pg19-preflight-only" if preflight_files_present else "application-paths"
+    if has_local_packet:
+        return "local-packet-only"
     return "docs-content-only"
 
 

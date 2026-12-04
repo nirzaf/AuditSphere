@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Fast CI.** Changes limited to the focused verification runner and its tests run the capability catalog and runner safety checks without rebuilding application binaries. The beta lane still verifies the live runtime against the retained receipt.
+
+## Local verification roles
+
+Beta verified `c599ac81`. Readiness, internal health, image identity and migration passed. The live Angular asset matched the exact CI bundle, and no database reset was recorded. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47268726731) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47263748836)
+
 - **Local verification.** Focused database packets accept an existing local PostgreSQL role while keeping the test endpoint fixed.
 
 ## Portfolio destination paging

@@ -275,6 +275,22 @@ class ReleaseIdentityTests(unittest.TestCase):
             self.assertFalse(deploy.expected_reset_failure(log, config))
 
 
+class RuntimeFingerprintTests(unittest.TestCase):
+    def test_runtime_fingerprint_ignores_local_packet_but_binds_application_content(self):
+        def fingerprint(app_blob, runner_blob):
+            tree = (
+                f"100644 blob {app_blob}\tsrc/AuditSphereOps.Api/Program.cs\0"
+                f"100644 blob {runner_blob}\tscripts/agent/agent-check.py\0"
+                f"100644 blob {runner_blob}\tscripts/agent/test_agent_check.py\0"
+            ).encode()
+            with patch.object(source.subprocess, "check_output", return_value=tree):
+                return source.fingerprint(SHA)
+
+        original = fingerprint(SHA, SHA)
+        self.assertEqual(original, fingerprint(SHA, "b" * 40))
+        self.assertNotEqual(original, fingerprint("c" * 40, SHA))
+
+
 class ResolverTests(unittest.TestCase):
     def setUp(self):
         environment = {
