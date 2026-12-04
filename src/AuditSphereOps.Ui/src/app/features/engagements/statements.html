@@ -482,6 +482,9 @@
     </section>
   }
   @if (location()?.line && !stale()) {
+    <h2 #contributionsHeading id="statement-contributions-heading" tabindex="-1">
+      Source contributions
+    </h2>
     <audit-state
       [loading]="detail.loading()"
       [error]="detail.error()"
@@ -490,7 +493,7 @@
     @if (currentDetail(); as d) {
       <div class="statement-line-workspace" [class.with-evidence]="!!location()?.procedure">
         <section class="panel" aria-label="Exact account contributions">
-          <h2>{{ d.destinationCode }} · Source contributions</h2>
+          <h3>Statement line {{ d.destinationCode }}</h3>
           <p>
             Complete line total {{ d.lineTotal | money }} {{ d.basis.currency }} · Exact
             {{ d.lineTotal }} · {{ d.accountCount }} accounts
@@ -525,14 +528,14 @@
           <nav class="actions" aria-label="Contribution pages">
             <button
               matButton
-              (click)="navigate({ accounts: d.page - 1, procedure: null })"
+              (click)="contributionsHeading.focus(); navigate({ accounts: d.page - 1, procedure: null })"
               [disabled]="d.page === 1 || downloading()"
             >
               Previous contributions</button
             ><span>Page {{ d.page }} of {{ pages(d.accountCount) }}</span>
             <button
               matButton
-              (click)="navigate({ accounts: d.page + 1, procedure: null })"
+              (click)="contributionsHeading.focus(); navigate({ accounts: d.page + 1, procedure: null })"
               [disabled]="d.page >= pages(d.accountCount) || downloading()"
             >
               Next contributions
@@ -563,7 +566,7 @@
           <nav class="actions" aria-label="Procedure pages">
             <button
               matButton
-              (click)="navigate({ procedures: d.procedurePage - 1, procedure: null })"
+              (click)="contributionsHeading.focus(); navigate({ procedures: d.procedurePage - 1, procedure: null })"
               [disabled]="d.procedurePage === 1 || downloading()"
             >
               Previous procedures</button
@@ -573,7 +576,7 @@
             >
             <button
               matButton
-              (click)="navigate({ procedures: d.procedurePage + 1, procedure: null })"
+              (click)="contributionsHeading.focus(); navigate({ procedures: d.procedurePage + 1, procedure: null })"
               [disabled]="d.procedurePage >= pages(d.procedureCount) || downloading()"
             >
               Next procedures

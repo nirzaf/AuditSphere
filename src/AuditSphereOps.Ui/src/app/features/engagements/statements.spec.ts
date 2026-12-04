@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
+import { vi } from 'vitest';
 import { SessionService } from '../../core/session';
 import { StatementDrillDown } from './statements';
 import {
@@ -171,18 +172,37 @@ describe('Statement review protected async state', () => {
       TestBed.resetTestingModule();
     }
   });
-  function open() {
+  function open(contributions = detail) {
     const f = TestBed.createComponent(StatementDrillDown);
     f.detectChanges();
     TestBed.tick();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne((r) => r.url.includes('/statements/workspace')).flush(summary);
     TestBed.tick();
-    http.expectOne((r) => r.url.includes('/statements/contributions')).flush(detail);
+    http.expectOne((r) => r.url.includes('/statements/contributions')).flush(contributions);
     f.detectChanges();
     TestBed.tick();
     return { f, http, c: f.componentInstance };
   }
+  it('keeps focus on the source contributions heading while the next page loads', () => {
+    const { f, http } = open({ ...detail, accountCount: 26 });
+    const root = f.nativeElement as HTMLElement;
+    const next = [...root.querySelectorAll('button')].find(button => button.textContent?.includes('Next contributions'))!;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    next.focus();
+    next.click();
+    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { accounts: 2, procedure: null } }));
+    query.next(convertToParamMap({ section: 'position', line: 'CASH', lineSection: 'ASSETS', basis: basis.revision, accounts: '2' }));
+    TestBed.tick();
+    expect(root.contains(next)).toBe(false);
+    const heading = root.querySelector('#statement-contributions-heading');
+    expect(heading).not.toBeNull();
+    expect(document.activeElement).toBe(heading);
+    http.expectOne(r => r.url.includes('/statements/contributions') && r.url.includes('page=2'))
+      .flush({ ...detail, page: 2, accountCount: 26 });
+    TestBed.tick();
+    expect(document.activeElement).toBe(heading);
+  });
   it('clears old totals and cancels the old request when the selected mapping changes', () => {
     const f = TestBed.createComponent(StatementDrillDown);
     f.detectChanges();

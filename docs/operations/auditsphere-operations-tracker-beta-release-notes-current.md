@@ -5,6 +5,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 ## Prepared for the next beta candidate
 
 - **Mapping preparation.** The source accounts and reviewed allocation tables have captions for screen-reader table navigation.
+- **Financial statements.** Paging through source contributions or related procedures moves focus to the section heading while the next page loads.
 
 ## My Work access guidance
 
