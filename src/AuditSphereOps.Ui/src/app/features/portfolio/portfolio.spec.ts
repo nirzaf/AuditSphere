@@ -118,6 +118,23 @@ describe('portfolio destination choices', () => {
     finish(fixture, http);
   });
 
+  it('keeps keyboard focus in the client row when the final destinations page removes More engagements', () => {
+    const { http, fixture } = setup();
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.openChoices(client);
+    destinationRequest(http).flush(contextPage({ hasMore: true, nextCursor: 'pc1.abc' }));
+    fixture.detectChanges();
+    const more = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'More engagements')!;
+    const disclosure = root.querySelector<HTMLButtonElement>('button[aria-controls="portfolio-choices-' + client + '"]')!;
+    more.focus();
+    more.click();
+    destinationRequest(http).flush(contextPage({ items: [choice(other)] }));
+    fixture.detectChanges();
+    expect(root.contains(more)).toBe(false);
+    expect(document.activeElement).toBe(disclosure);
+    finish(fixture, http);
+  });
+
   it('hides results synchronously on expiry and rejects an in-flight response after the availability revision changes', () => {
     let clock = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => clock);

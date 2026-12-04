@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Portfolio destinations.** Keyboard focus returns to the client row's Destinations button before paging or retry replaces the activated control.
+
+## Client progress tracker disclosure
+
+Beta verified `caf4f1a7`. Readiness, internal health, image identity and migration passed. No database reset was recorded. The live Portfolio asset matched the exact CI bundle. Independent full regression passed. Authenticated smoke was recorded as `NOT_RUN`. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47243006175) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47237430574) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47243987465)
+
 - **Client progress tracker.** The engagement disclosure identifies the expanded details separately from the preview so assistive technology reports the correct expansion state.
 
 ## Client progress tracker focus
