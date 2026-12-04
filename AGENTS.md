@@ -62,6 +62,8 @@ Prefer existing bounded task packets when relevant:
 ./scripts/agent-check <capability> --run    # only the selected cohort
 ```
 
+Database packets pin `127.0.0.1:5433/auditsphere_tests`. Set `AUDITSPHERE_TEST_DB_ROLE` to an existing local role when the test cluster uses a role other than `postgres`. Leave `AUDITSPHERE_TEST_CONNECTION` unset for these packets.
+
 Otherwise select one named test, never the whole project:
 
 ```bash

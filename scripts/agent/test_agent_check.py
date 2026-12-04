@@ -173,6 +173,18 @@ class FailureEvidenceTests(unittest.TestCase):
         self.assertIn('Database=auditsphere_tests', env['AUDITSPHERE_TEST_CONNECTION'])
         self.assertEqual('false', env['ExternalEffects__Enabled'])
 
+    def test_local_role_does_not_change_the_test_database_target(self):
+        with patch.dict(runner.os.environ, {'AUDITSPHERE_TEST_DB_ROLE': 'local_user',
+                                          'E2E_ADMIN_CONNECTION': 'Host=127.0.0.1;Port=5432;Database=postgres'}, clear=True):
+            env = runner.test_environment()
+            self.assertEqual('Host=127.0.0.1;Port=5433;Database=auditsphere_tests;Username=local_user',
+                             env['AUDITSPHERE_TEST_CONNECTION'])
+            self.assertNotIn('E2E_ADMIN_CONNECTION', env)
+        with patch.dict(runner.os.environ, {'AUDITSPHERE_TEST_DB_ROLE': 'local;Host=external'}, clear=True):
+            self.assertIsNone(runner.test_database_role())
+            self.assertEqual('Host=127.0.0.1;Port=5433;Database=auditsphere_tests;Username=postgres',
+                             runner.test_environment()['AUDITSPHERE_TEST_CONNECTION'])
+
 
 class ComparisonTests(unittest.TestCase):
     def report(self):

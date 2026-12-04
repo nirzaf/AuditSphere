@@ -4,6 +4,12 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
+- **Local verification.** Focused database packets accept an existing local PostgreSQL role while keeping the test endpoint fixed.
+
+## Portfolio destination paging
+
+Beta verified `10b25e0b`. HTTPS readiness, internal health, image identity and migration passed. The live Portfolio asset matched the CI build, and no database reset was recorded. Independent full regression passed. Authenticated smoke was recorded as `NOT_RUN`. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47255868712) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47251339370) · [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47256465327)
+
 - **Portfolio destinations.** Keyboard focus returns to the client row's Destinations button before paging or retry replaces the activated control.
 
 ## Client progress tracker disclosure

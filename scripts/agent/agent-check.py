@@ -84,11 +84,18 @@ def check_command(check, results='<TEMP_RESULTS>'):
     return ['npm', '--prefix', 'src/AuditSphereOps.Ui', 'run', 'test:ci', '--', '--include', check['include']]
 
 
+def test_database_role():
+    role = os.environ.get('AUDITSPHERE_TEST_DB_ROLE', 'postgres')
+    return role if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,62}', role) else None
+
+
 def test_environment():
     env = os.environ.copy()
+    role = test_database_role() or 'postgres'
     env.update({'DOTNET_ENVIRONMENT': 'Test', 'ASPNETCORE_ENVIRONMENT': 'Test', 'ExternalEffects__Enabled': 'false', 'Application__AllowSimulationAdapters': 'true', 'DevelopmentIdentity__Enabled': 'false',
-                'AUDITSPHERE_TEST_CONNECTION': 'Host=127.0.0.1;Port=5433;Database=auditsphere_tests;Username=postgres'})
-    for key in ('AUDITSPHERE_BROWSER_FIXTURE_READY_FILE', 'AUDITSPHERE_BROWSER_FIXTURE_RELEASE_FILE'):
+                'AUDITSPHERE_TEST_CONNECTION': f'Host=127.0.0.1;Port=5433;Database=auditsphere_tests;Username={role}'})
+    for key in ('AUDITSPHERE_BROWSER_FIXTURE_READY_FILE', 'AUDITSPHERE_BROWSER_FIXTURE_RELEASE_FILE',
+                'E2E_ADMIN_CONNECTION'):
         env.pop(key, None)
     return env
 
@@ -139,7 +146,8 @@ def preflight(packet, checks):
     if any(c.get('database') for c in checks):
         connection = os.environ.get('AUDITSPHERE_TEST_CONNECTION', '')
         # Refuse overrides rather than partially parsing credential-bearing Npgsql strings.
-        record('Test database target', not connection, 'Unset AUDITSPHERE_TEST_CONNECTION for this runner. It supports only 127.0.0.1:5433/auditsphere_tests with local postgres authentication.')
+        role = test_database_role()
+        record('Test database target', not connection and role is not None, 'Unset AUDITSPHERE_TEST_CONNECTION. The runner uses 127.0.0.1:5433/auditsphere_tests. AUDITSPHERE_TEST_DB_ROLE may name an existing local role using letters, digits and underscores.')
         pg_home = Path(os.environ.get('PGSQL_HOME', '/opt/homebrew/opt/postgresql@19/bin'))
         psql = shutil.which('psql') or str(pg_home / ('psql.exe' if os.name == 'nt' else 'psql'))
         env = os.environ.copy()
@@ -147,7 +155,7 @@ def preflight(packet, checks):
             if k.startswith('PG'):
                 env.pop(k, None)
         env['PGCONNECT_TIMEOUT'] = '5'
-        db = invoke([psql, '-X', '-w', '-h', '127.0.0.1', '-p', '5433', '-U', 'postgres', '-d', 'auditsphere_tests', '-Atqc', 'show server_version_num'], env=env)
+        db = invoke([psql, '-X', '-w', '-h', '127.0.0.1', '-p', '5433', '-U', role or 'postgres', '-d', 'auditsphere_tests', '-Atqc', 'show server_version_num'], env=env)
         observed = db['output'].strip() if db['exitCode'] == 0 and db['output'].strip().isdigit() else 'unavailable'
         major_version_19 = observed.isdigit() and 190000 <= int(observed) < 200000
         record('PostgreSQL 19 test database', major_version_19, 'Make a PostgreSQL 19.x auditsphere_tests database reachable on port 5433. No database is created, reset or migrated by preflight.')
