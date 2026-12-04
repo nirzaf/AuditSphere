@@ -2,9 +2,13 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
-## Prepared for the next beta candidate
+## Consolidation pagination focus
 
-- **Consolidation ownership.** Keep the ownership relationships heading mounted and focus it before paging replaces the list, so keyboard focus does not fall to the document body during loading. The focused component spec passes; the change is not yet pushed or released.
+Beta verified `3cb15e959a30b2fd2f27c2fe1aba08c1cbe6a0a4`; the receipt reports exact image identity, HTTPS readiness and internal health passing, with no beta reset. [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47360913129) · [Beta deployment](https://github.com/nirzaf/AuditSphere/actions/runs/47368892127)
+
+- **Ownership history.** Paging keeps the ownership relationships heading mounted and focuses it while the next authorized page loads.
+- **Observed release timing.** Fast CI completed 43m07s after its run started. The .NET Release outputs job took 38m42s and Angular took 3m07s. The beta receipt recorded 250s request-to-healthy: image pull 31.36s, migration/database check 24.40s and rollout/health 41.18s. Candidate resolution, parallel image publication, manifest preparation and deployment preflight account for the remaining interval. API, worker and migration images took 48s, 43s and 61s respectively. Exact-source Release outputs were reused; no additional safe UI-slice optimization was justified. Full regression and authenticated browser smoke were not run.
+- **Group membership.** Paging previously dropped focus to the document body while the authorized list refreshed. The regression was reproduced, then fixed by retaining and focusing the section heading. Its focused component spec passes (7 tests); this follow-up is prepared for the next candidate and is not yet pushed or released.
 
 ## Firm invoice list focus
 

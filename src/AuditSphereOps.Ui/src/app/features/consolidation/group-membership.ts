@@ -63,7 +63,7 @@ function sameIntent(row: MembershipRow, intent: MembershipIntent): boolean {
   imports: [FormsModule, ...SHARED],
   template: `
     <section class="panel" id="group-membership-panel" aria-labelledby="membership-heading">
-      <h2 id="membership-heading">Legal-entity perimeter</h2>
+      <h2 #membershipHeading id="membership-heading" tabindex="-1">Legal-entity perimeter</h2>
       <audit-state [loading]="history.loading()" [error]="history.error()" label="the authorized group membership history" />
       @let request = submission();
       @let cmd = request.command;
@@ -82,9 +82,9 @@ function sameIntent(row: MembershipRow, intent: MembershipIntent): boolean {
           } @empty { <tr><td colspan="7">No membership history is recorded for this group.</td></tr> }</tbody>
         </table></div>
         <nav class="actions" aria-label="Group membership history pages">
-          <button type="button" (click)="changePage(page() - 1)" [disabled]="page() === 0">Previous memberships</button>
+          <button type="button" (click)="membershipHeading.focus(); changePage(page() - 1)" [disabled]="page() === 0">Previous memberships</button>
           <span>Page {{ page() + 1 }} of {{ pageCount(w) }}</span>
-          <button type="button" (click)="changePage(page() + 1)" [disabled]="page() + 1 >= pageCount(w)">Next memberships</button>
+          <button type="button" (click)="membershipHeading.focus(); changePage(page() + 1)" [disabled]="page() + 1 >= pageCount(w)">Next memberships</button>
         </nav>
         @if (w.canAddMember) {
           @let fields = draft();

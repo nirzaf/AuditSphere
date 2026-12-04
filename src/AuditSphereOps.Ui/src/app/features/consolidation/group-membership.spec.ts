@@ -70,6 +70,33 @@ describe('consolidation group membership', () => {
     return { fixture, component: fixture.componentInstance };
   }
 
+  it('keeps keyboard focus on the membership heading while a page read replaces the list', async () => {
+    const fixture = TestBed.createComponent(ConsolidationGroupMembership);
+    fixture.componentRef.setInput('groupId', groupId);
+    fixture.detectChanges();
+    http.expectOne(`${baseUrl}?page=0&pageSize=25`).flush({ ...workspace([member()]), total: 26 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const heading = host.querySelector('#membership-heading');
+    const next = host.querySelector<HTMLButtonElement>('[aria-label="Group membership history pages"] button:last-child')!;
+    next.focus();
+    next.click();
+    fixture.detectChanges();
+    const nextPage = http.expectOne(`${baseUrl}?page=1&pageSize=25`);
+    const focusDuringLoad = document.activeElement;
+    nextPage.flush({ ...workspace([member({ id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' })]), page: 1, total: 26 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host.querySelector('#membership-heading')).toBe(heading);
+    expect(focusDuringLoad).toBe(heading);
+    expect(document.activeElement).toBe(heading);
+    expect(host.textContent).toContain('Page 2 of 2');
+    fixture.destroy();
+  });
+
   it('explains Administrator oversight while hiding membership changes and refusing a direct UI submission', async () => {
     const fixture = TestBed.createComponent(ConsolidationGroupMembership);
     fixture.componentRef.setInput('groupId', groupId);
