@@ -192,6 +192,36 @@ describe('Engagement read and command lifetime', () => {
       expect.objectContaining({ queryParams: { holdPage: 1, holdPageSize: 10 } }),
     );
   });
+  it('keeps keyboard focus on the visible hold heading while a page is revalidated', () => {
+    const f = open();
+    read().flush(payload);
+    TestBed.tick();
+    f.detectChanges();
+
+    const host = f.nativeElement as HTMLElement;
+    const heading = host.querySelector<HTMLHeadingElement>('#engagement-clearance h2')!;
+    const next = host.querySelector<HTMLButtonElement>('nav[aria-label="Hold pages"] button:nth-of-type(2)')!;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expect(heading.tabIndex).toBe(-1);
+    next.focus();
+    expect(document.activeElement).toBe(next);
+
+    next.click();
+    expect(document.activeElement).toBe(heading);
+    expect(heading.closest('[hidden]')).toBeNull();
+
+    queries.next(convertToParamMap({ holdPage: '1' }));
+    TestBed.tick();
+    f.detectChanges();
+    expect(document.activeElement).toBe(heading);
+    expect(heading.closest('[hidden]')).toBeNull();
+
+    read().flush({ ...payload, paging: { holdPage: 1, holdPageSize: 10 } });
+    TestBed.tick();
+    f.detectChanges();
+    expect(document.activeElement).toBe(heading);
+    expect(host.textContent).toContain('Page 2');
+  });
   it('cancels superseded reads and rejects another identity or page', () => {
     const f = open(),
       old = read();

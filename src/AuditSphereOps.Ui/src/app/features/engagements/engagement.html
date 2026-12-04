@@ -142,8 +142,10 @@
         }
       </details>
     }
-    <section id="engagement-clearance" aria-label="Holds and clearance gates">
-      <h2>Holds and clearance gates</h2>
+  </div>
+  <section id="engagement-clearance" aria-label="Holds and clearance gates">
+    <h2 #holdsHeading tabindex="-1">Holds and clearance gates</h2>
+    <div [hidden]="loading()">
       <p>
         {{ engagement.holdMetrics.total }} recorded holds ·
         {{ engagement.holdMetrics.active }} active · {{ engagement.holdMetrics.released }} released
@@ -188,7 +190,7 @@
       <nav aria-label="Hold pages">
         <button
           matButton
-          (click)="page(engagement.paging.holdPage - 1)"
+          (click)="holdsHeading.focus(); page(engagement.paging.holdPage - 1)"
           [disabled]="pagingBlocked() || engagement.paging.holdPage === 0"
         >
           Previous holds
@@ -196,7 +198,7 @@
         <span>Page {{ engagement.paging.holdPage + 1 }}</span>
         <button
           matButton
-          (click)="page(engagement.paging.holdPage + 1)"
+          (click)="holdsHeading.focus(); page(engagement.paging.holdPage + 1)"
           [disabled]="
             pagingBlocked() ||
             (engagement.paging.holdPage + 1) * engagement.paging.holdPageSize >=
@@ -209,7 +211,7 @@
         <select
           id="engagement-hold-page-size"
           [value]="engagement.paging.holdPageSize"
-          (change)="size($any($event.target).value)"
+          (change)="holdsHeading.focus(); size($any($event.target).value)"
           [disabled]="pagingBlocked()"
         >
           <option value="10">10</option>
@@ -217,6 +219,6 @@
           <option value="50">50</option>
         </select>
       </nav>
-    </section>
-  </div>
+    </div>
+  </section>
 }

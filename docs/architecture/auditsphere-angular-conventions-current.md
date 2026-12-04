@@ -75,6 +75,7 @@ The expanded sidebar is 16rem wide. Its 4.5rem rail shows Workspace links and on
 - Show money with exact-string helpers and enough digits for material precision. Keep original strings for commands and comparison. Present date-only periods without time-zone conversion and label formatted instants as UTC.
 - Show each engagement's derived lifecycle separately from applicable-task progress. Keep open gates and freshness visible. Cohort counts must describe the complete authorized filter result. Multi-engagement clients have no single averaged percentage or inferred lifecycle stage.
 - Test changed views with keyboard navigation, long labels, narrow layouts, browser zoom and reduced motion. Confirm hidden controls leave the focus order and that recovery remains reachable.
+- When a same-record page change revalidates and temporarily hides protected results, move focus to a stable, visible section heading that remains mounted until the authorized read completes.
 
 The Proposal workspace uses query-backed section selectors and mounts each editor on first access. Same-proposal navigation preserves mounted editors and clears stale review assent when the underlying evidence changes. In workspaces that show several sections together, `SectionTabs` uses labelled anchors and focuses the destination section. Keep the existing guarded command in its own workspace.
 
