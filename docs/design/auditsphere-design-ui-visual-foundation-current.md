@@ -84,6 +84,15 @@ Apply guidance in this order when it conflicts. Functional, security and accessi
 | Emil's Skills | Build or review feedback and motion, address mobile friction, and test extreme data | `$animate`, `$review-animations`, `$animation-performance`, `$mobile-native` or `$break-ui`. Installed under `.agents/skills/` from [cdc447ac](https://github.com/emilkowalski/skills/tree/cdc447ac47ade70daa931b5134a56f9ba0b26e95). |
 | Taste Skill | Visual composition for explicitly scoped onboarding, customer-facing and public experiences | `$design-taste-frontend` under `.agents/skills/`. Version 2.5.1 from [952435f6](https://github.com/Leonxlnx/taste-skill/tree/952435f63acece7d2fcb4b4d3c1786c1c43603e0). |
 
-The project-local copies use the upstream `skills` installer pinned at `1.9.1`, targeting Codex with an explicit skill list. They live in the existing ignored skills directory, and the ignored `skills-lock.json` records their source refs. To reproduce on another workstation, review those pinned sources and use the same Codex target and selection. In an open session, refresh the skill list or start a new session if the entries are absent.
+The Emil and Taste copies were installed with the upstream `skills` installer pinned at `1.9.1`, targeting Codex with an explicit skill list. The ignored `skills-lock.json` records those source refs. The following additional skills were installed in the same ignored `.agents/skills/` directory with the Codex skill installer at the listed revisions.
 
-Use AuditSphere's browser and test harness for verification. The reviewed Impeccable installation supplies text guidance. Taste's development scripts and any third-party hooks require separate review before execution. Keep authenticated records, browser profiles and diagnostic artifacts local to the authorized environment.
+| Skill | Use in AuditSphere | Pinned source |
+| --- | --- | --- |
+| `modern-web-guidance` | Check browser support, responsive CSS and browser performance for the specific feature under review. Review any CLI command before running it. | [9eb7c288](https://github.com/GoogleChrome/modern-web-guidance/tree/9eb7c2884b645e85d6da1731fcaa96f5146f01a6) |
+| `a11y-debugging` | Diagnose semantic HTML, accessible names, focus and contrast. | [dff6128a](https://github.com/ChromeDevTools/chrome-devtools-mcp/tree/dff6128a7aca57ad2b8655285adeacd00a1b4d5f) |
+| `gemini-frontend-design` | Review composition, hierarchy and typography when an assigned change warrants layout work. | [6a5e3641](https://github.com/google-gemini/demolab/tree/6a5e364114af46a31afd64f833a41e3d83271da6) |
+| `stitch::extract-design-md` | Trace existing Angular components and SCSS tokens. Record findings in this visual foundation so design guidance has one owner. | [74b8bcf9](https://github.com/google-labs-code/stitch-skills/tree/74b8bcf98757c27ba6038f08e79ce5c901c11f71) |
+
+To reproduce these installations, review the pinned sources and install only the selected skills for Codex. Refresh the skill list or start a new session if Codex has yet to discover the entries.
+
+Use the Codex built-in browser for interactive verification, including authenticated beta checks. Chrome DevTools MCP is available as a diagnostic tool when explicitly requested for a check. Keep automated Playwright results separate from authenticated beta observations. The reviewed Impeccable installation supplies text guidance. Review third-party scripts and hooks before execution. Keep authenticated records, browser profiles and diagnostic artifacts local to the authorized environment.
