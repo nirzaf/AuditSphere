@@ -374,6 +374,11 @@ describe('client progress read contract', () => {
       list().flush(result);
       TestBed.tick();
       expect(text()).toContain('Review tests');
+      const root = fixture.nativeElement as HTMLElement;
+      const detailPanel = root.querySelector<HTMLElement>('#client-progress-' + clientId)!;
+      expect(root.querySelector('[aria-controls="client-progress-' + clientId + '"]')?.getAttribute('aria-expanded')).toBe('false');
+      expect(detailPanel.hidden).toBe(true);
+      expect(detailPanel.textContent).not.toContain('Review tests');
       expect((fixture.nativeElement as HTMLElement).querySelector('audit-client-progress-tracker a[href^="/app/work"]')).toBeNull();
       http.expectNone(request => request.url.startsWith('/api/ui/portfolio/workspace') ||
         request.url.startsWith('/api/ui/portfolio/client-progress/'));
@@ -386,6 +391,8 @@ describe('client progress read contract', () => {
           evaluatedAtUtc: utc, items: [] });
       TestBed.tick();
       expect(text()).toContain('No engagements match these filters in your current scope.');
+      expect(detailPanel.hidden).toBe(false);
+      expect(detailPanel.textContent).toContain('No engagements match these filters in your current scope.');
       expect((fixture.nativeElement as HTMLElement).querySelectorAll('#client-progress-results')).toHaveLength(1);
       const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
       const previous = buttons.find(element => element.textContent?.trim() === 'Previous engagements')!;

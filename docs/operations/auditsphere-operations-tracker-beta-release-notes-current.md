@@ -4,9 +4,22 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
-- **Client progress tracker.** Expanding a client keeps one results heading and a unique focus target for client paging.
+- **Client progress tracker.** The engagement disclosure identifies the expanded details separately from the preview so assistive technology reports the correct expansion state.
 
-- **Task-board CI.** Generator-only changes must reproduce the checked-in board before CI can skip application builds. Bundled task-card changes still run the application gate.
+## Client progress tracker focus
+
+Beta verified `180886ff`. HTTPS readiness, internal health, image identity and migration passed. No database reset was recorded. The live Angular asset matched the exact CI artifact. The rollout reached healthy in 246 seconds. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47236101872) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47221895426)
+
+- Expanding a client keeps one results heading and a unique focus target for client paging.
+- Added a regression check that a stale task board cannot skip application checks.
+
+[Independent full regression](https://github.com/nirzaf/AuditSphere/actions/runs/47236118567) was pending at rollout. Authenticated smoke was recorded as `NOT_RUN`.
+
+## Task-board CI scope
+
+Beta verified `eefd2c3a`. HTTPS readiness, internal health, image identity and migration passed. No database reset was recorded. The live Angular asset matched the exact CI artifact. The rollout reached healthy in 217 seconds. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/47221152511) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47214850828)
+
+- Generator-only changes must reproduce the checked-in board before CI can skip application builds. Bundled task-card changes still run the application gate.
 
 ## Engineering task board
 

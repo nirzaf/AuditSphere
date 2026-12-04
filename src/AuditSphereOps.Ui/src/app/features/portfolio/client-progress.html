@@ -72,7 +72,8 @@
                   [attr.aria-controls]="'client-progress-' + row.clientId">
                   {{ location()?.selected === row.clientId ? 'Close engagements' : 'View matching engagements' }}
                 </button>
-                <section [id]="'client-progress-' + row.clientId" [attr.aria-label]="'Engagements for ' + row.clientName">
+                <section [id]="'client-progress-' + row.clientId" [hidden]="location()?.selected !== row.clientId"
+                  [attr.aria-label]="'Engagements for ' + row.clientName">
                   @if (location()?.selected === row.clientId) {
                     <audit-state [loading]="details.loading()" [error]="details.error()" label="matching engagements" />
                     @if (details.error()) {
@@ -96,11 +97,12 @@
                         </nav>
                       }
                     }
-                  } @else {
-                    <audit-progress-summary [items]="row.engagementPreview" [availability]="workspace()"
-                      [caption]="row.hasMoreEngagements ? 'Newest matching engagements · preview of ' + row.engagementPreview.length : 'Matching engagement preview'" />
                   }
                 </section>
+                @if (location()?.selected !== row.clientId) {
+                  <audit-progress-summary [items]="row.engagementPreview" [availability]="workspace()"
+                    [caption]="row.hasMoreEngagements ? 'Newest matching engagements · preview of ' + row.engagementPreview.length : 'Matching engagement preview'" />
+                }
               }
             </td>
           </tr>
