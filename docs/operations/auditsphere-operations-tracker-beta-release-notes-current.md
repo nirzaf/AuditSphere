@@ -4,8 +4,20 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
-- **Firm invoices.** Paging results or changing the client filter from the list moves keyboard focus to the invoice list heading while results load.
-- **Financial statements.** Paging through source contributions or related procedures moves focus to the section heading while the next page loads.
+- **Consolidation ownership.** Keep the ownership relationships heading mounted and focus it before paging replaces the list, so keyboard focus does not fall to the document body during loading. The focused component spec passes; the change is not yet pushed or released.
+
+## Firm invoice list focus
+
+Beta verified `73e09dd9`. The enrolled target reported HTTPS and internal health ready, exact image identity and migrations applied, with no beta reset. [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47350155015) · [Beta deployment](https://github.com/nirzaf/AuditSphere/actions/runs/47359233544)
+
+- **Firm invoices.** Paging results or changing/resetting the client filter moves keyboard focus to the stable invoice-list heading while refreshed results load.
+- **Observed release timing.** Fast CI completed about 51m12s after the push; .NET restore/build took 48m03s and Angular build/tests took 3m01s. The beta receipt recorded 231s request-to-healthy. Including CI, push-to-healthy was about 55m06s. The prior comparable .NET stage was about 31m30s; this run was about 16m33s longer. Image builds used exact-source Release outputs and ran in parallel (51–64s each). No safe CI topology or provenance change was justified in this UI-only slice; investigate the compiler-stage increase separately. Full regression and authenticated browser smoke were not run.
+
+## Financial statement source contribution paging
+
+Beta verified `fb8ec923`. HTTPS readiness, internal health, image identity and migration checks passed; the live Angular asset matched the exact CI artifact. No beta reset occurred. [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47343416236) · [Beta deployment](https://github.com/nirzaf/AuditSphere/actions/runs/47349189680)
+
+- **Financial statements.** Paging through source contributions or related procedures moves focus to the stable section heading while the next page loads. Full regression and authenticated browser smoke were not run.
 
 ## Mapping preparation table captions
 

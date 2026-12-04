@@ -20,6 +20,53 @@ function payload() {
 }
 describe('consolidation ownership evidence', () => {
   afterEach(() => TestBed.resetTestingModule());
+  it('keeps keyboard focus on the ownership heading while a page read clears and replaces the list', () => {
+    const firstPage = { ...payload(), total: 26, interests: [{
+      id: edgeId, parentClientId: parentId, parentLegalName: 'Synthetic parent', childClientId: childId,
+      childLegalName: 'Synthetic child', effectiveFrom: '2026-01-01', effectiveTo: null,
+      ownershipPercent: '75', economicInterestPercent: '75', controlAssessment: 'CONTROLLED',
+      method: 'EVIDENCED-METHOD', evidenceReference: 'OWNERSHIP-01', status: 'APPROVED',
+    }] };
+    const secondPage = { ...firstPage, page: 1, interests: [{ ...firstPage.interests[0], id: '66666666-6666-4666-8666-666666666666' }] };
+    const data = signal<ReturnType<typeof decodeOwnershipWorkspace> | null>(decodeOwnershipWorkspace(firstPage));
+    const loading = signal(false);
+    const resource = { data, loading, error: signal(''), reload: vi.fn() };
+    let readUrl = () => '';
+    const api = {
+      resource: vi.fn((url: () => string) => { readUrl = url; return resource; }),
+      command: vi.fn(), get: vi.fn(),
+    };
+    TestBed.configureTestingModule({ imports: [ConsolidationOwnership], providers: [
+      { provide: Api, useValue: api }, { provide: SessionService, useValue: { invalidation: signal(0) } },
+    ] });
+    const fixture = TestBed.createComponent(ConsolidationOwnership);
+    fixture.componentRef.setInput('scopeId', scopeId);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const heading = host.querySelector('#ownership-heading');
+    const next = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find(button => button.textContent?.includes('Next relationships'))!;
+
+    next.focus();
+    next.click();
+    expect(readUrl()).toBe(`/api/ui/consolidation/scopes/${scopeId}/ownership-interests?page=1&pageSize=25`);
+    expect(document.activeElement).toBe(heading);
+
+    loading.set(true);
+    data.set(null);
+    fixture.detectChanges();
+    expect(host.contains(heading)).toBe(true);
+    expect(document.activeElement).toBe(heading);
+
+    data.set(decodeOwnershipWorkspace(secondPage));
+    loading.set(false);
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(heading);
+    expect(host.textContent).toContain('Page 2');
+    expect(api.command).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
   it('sends exact percentage points and current revision, then fences an unknown outcome until exact saved recovery', async () => {
     const data = signal(decodeOwnershipWorkspace(payload()));
     const resource = { data, loading: signal(false), error: signal(''), reload: vi.fn() };

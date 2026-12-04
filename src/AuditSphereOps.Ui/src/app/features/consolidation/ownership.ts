@@ -69,7 +69,7 @@ function matches(row: OwnershipWorkspace['interests'][number], intent: Ownership
   imports: [FormsModule, ...SHARED],
   template: `
     <section class="panel" id="ownership" aria-labelledby="ownership-heading">
-      <h2 id="ownership-heading">Ownership relationships</h2>
+      <h2 #ownershipHeading id="ownership-heading" tabindex="-1">Ownership relationships</h2>
       <audit-state [loading]="workspace.loading()" [error]="workspace.error()" label="this scope's ownership relationships" />
       @if (workspace.data(); as w) {
         <p>{{ w.groupName }} · scope v{{ w.scopeVersion }} · pinned group revision {{ w.groupRevision }}
@@ -89,9 +89,9 @@ function matches(row: OwnershipWorkspace['interests'][number], intent: Ownership
           } @empty { <tr><td colspan="7">No ownership relationships are saved in this scope.</td></tr> }</tbody>
         </table></div>
         <nav class="actions" aria-label="Ownership relationship pages">
-          <button type="button" (click)="changePage(-1)" [disabled]="w.page === 0 || workspace.loading()">Previous relationships</button>
+          <button type="button" (click)="ownershipHeading.focus(); changePage(-1)" [disabled]="w.page === 0 || workspace.loading()">Previous relationships</button>
           <span>Page {{ w.page + 1 }} · {{ w.total }} relationships</span>
-          <button type="button" (click)="changePage(1)" [disabled]="(w.page + 1) * w.pageSize >= w.total || workspace.loading()">Next relationships</button>
+          <button type="button" (click)="ownershipHeading.focus(); changePage(1)" [disabled]="(w.page + 1) * w.pageSize >= w.total || workspace.loading()">Next relationships</button>
           <button type="button" (click)="workspace.reload()" [disabled]="workspace.loading()">Refresh relationships</button>
         </nav>
         @if (w.canAddOwnership) {
