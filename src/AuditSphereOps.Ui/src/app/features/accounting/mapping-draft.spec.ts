@@ -198,7 +198,11 @@ describe('Reviewed new mapping version workflow', () => {
   });
   it('creates once with fresh exact-preview assent and leaves no review in tab checkpoints', async () => {
     const { f, c, http } = open();
+    const rootElement = f.nativeElement as HTMLElement;
+    expect(rootElement.querySelector('table caption')?.textContent).toContain('Source accounts and retained allocations');
     const requestId = await prepare(c, http);
+    expect(rootElement.querySelector('[aria-label="Exact before and after allocations"] table caption')?.textContent)
+      .toContain('Before and after allocations for the reviewed mapping batch');
     await c.create();
     http.expectNone(root + '/draft');
     assent(c);
