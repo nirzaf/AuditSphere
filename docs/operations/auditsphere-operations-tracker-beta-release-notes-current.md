@@ -2,6 +2,12 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Beta transport timing and pinned tunnel client
+
+- **Measured baseline.** On exact source `54965c59b291399adc197715bded2be9b5f77424`, the 4 December beta workflow took 49s end to end and reported 44s request-to-healthy. The source resolver job took 16s; deployment took 25s; its SSH rollout step took 12s. The host-side verified no-op took 2.29s and returned an empty stage breakdown. [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47430184859) · [Beta workflow](https://github.com/nirzaf/AuditSphere/actions/runs/47430557110)
+- **Change.** The beta lane caches the pinned Cloudflare tunnel client by version and SHA-256, verifies its digest on every use, and keeps the verified download as the clean-cache fallback. The receipt now includes measured source-evidence, client-setup, host-request and receipt-validation seconds, plus cache state.
+- **Assessment.** The first rollout after this change may use a cold cache; no savings are claimed until a comparable cache-hit deployment is observed. Source resolution and the serialized job boundary remain opportunities to assess after the transport measurement is available.
+
 ## Engagement hold paging focus
 
 Beta verified `60af9cbd4ccd7ecc3c5a7c7fa304a5a202c92a8b`. [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47382941358) · [Beta deployment](https://github.com/nirzaf/AuditSphere/actions/runs/47410644224)

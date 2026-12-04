@@ -63,8 +63,13 @@ case "${0##*/}" in
       */actions/runs/*) printf '%s\n' '2026-12-01T00:00:00Z' ;;
       *) exit 2 ;;
     esac ;;
-  curl) : > "${!#}" ;;
-  sha256sum) cat >/dev/null ;;
+  curl) printf '%s\n' download >> "$STUB_ROOT/curl.calls"; : > "${!#}" ;;
+  sha256sum)
+    payload=$(cat)
+    if [[ "$TRANSPORT_SCENARIO" == invalid-cloudflared-cache &&
+          "$payload" == *"$STUB_ROOT/auditsphere-cloudflared-2026.10.7/cloudflared"* ]]; then
+      exit 1
+    fi ;;
   ssh-keygen|sleep) ;;
   ssh)
     first=false
@@ -91,6 +96,10 @@ esac
             command.chmod(0o700)
             for name in ("git", "gh", "curl", "sha256sum", "ssh-keygen", "sleep", "ssh"):
                 (root / name).symlink_to(command)
+            if scenario in ("verified-no-op", "invalid-cloudflared-cache"):
+                cache = root / "auditsphere-cloudflared-2026.10.7"
+                cache.mkdir()
+                (cache / "cloudflared").write_text("synthetic cached cloudflared")
             no_op = scenario == "verified-no-op"
             (root / "receipt").write_text(json.dumps({
                 "requestedSha": SHA, "deployedSha": "c" * 40 if no_op else SHA, "target": "https://audit.steaudit.com",
@@ -115,7 +124,11 @@ esac
             )
             requests = [json.loads(line) for line in (root / "requests").read_text().splitlines()]
             summary = root / "summary"
-            return result, requests, summary.read_text() if summary.is_file() else ""
+            downloads = len((root / "curl.calls").read_text().splitlines()) if (root / "curl.calls").is_file() else 0
+            receipt_path = root / ".beta-release-receipt.json"
+            receipt_text = receipt_path.read_text() if receipt_path.is_file() else ""
+            receipt = json.loads(receipt_text) if receipt_text.strip() else None
+            return result, requests, summary.read_text() if summary.is_file() else "", downloads, receipt
 
     def test_probe_requires_credentials_without_resolving_release_source(self):
         script = Path(__file__).with_name("request_hostinger_beta.sh")
@@ -129,38 +142,57 @@ esac
         self.assertEqual(result.stderr, "")
 
     def test_pre_command_banner_timeout_retries_one_exact_request(self):
-        result, requests, summary = self.run_simulated_rollout("recovered")
+        result, requests, summary, downloads, receipt = self.run_simulated_rollout("recovered")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(downloads, 1)
+        self.assertEqual(receipt["cloudflaredCache"], "MISS")
+        self.assertTrue(all(type(value) is int and value >= 0 for value in receipt["workflowStageSeconds"].values()))
         self.assertEqual(len(requests), 2)
         self.assertEqual(requests[0], requests[1])
         self.assertEqual(requests[1]["sourceSha"], SHA)
         self.assertIn("Connection timed out during banner exchange", result.stderr)
         self.assertIn("## AuditSphere beta release notes", summary)
         self.assertIn("Outcome `DEPLOYED`", summary)
+        self.assertIn("Cloudflare tunnel-client cache `MISS`", summary)
+        self.assertIn("workflow stages (s):", summary)
         self.assertIn(f"Requested source `{SHA}` and observed live source `{SHA}`", summary)
         self.assertIn("hostinger-beta-receipt-23-1", summary)
 
     def test_regression_of_another_resolved_commit_does_not_count(self):
-        result, requests, _ = self.run_simulated_rollout("full-verification-of-other-source")
+        result, requests, _, _, _ = self.run_simulated_rollout("full-verification-of-other-source")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(requests[0]["fullVerification"], "NOT_RUN")
 
     def test_verified_no_op_notes_keep_requested_and_live_sources_distinct(self):
-        result, requests, summary = self.run_simulated_rollout("verified-no-op")
+        result, requests, summary, downloads, receipt = self.run_simulated_rollout("verified-no-op")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(downloads, 0)
+        self.assertEqual(receipt["cloudflaredCache"], "HIT")
+        self.assertTrue(all(type(value) is int and value >= 0 for value in receipt["workflowStageSeconds"].values()))
         self.assertEqual(len(requests), 1)
         self.assertIn("Outcome `VERIFIED_NO_OP`", summary)
+        self.assertIn("Cloudflare tunnel-client cache `HIT`", summary)
+        self.assertIn("workflow stages (s):", summary)
         self.assertIn(f"Requested source `{SHA}` and observed live source `{'c' * 40}`", summary)
         self.assertIn(f"/blob/{SHA}/docs/operations/", summary)
         self.assertIn("/actions/runs/3", summary)
 
+    def test_invalid_cloudflared_cache_falls_back_to_pinned_download(self):
+        result, requests, summary, downloads, receipt = self.run_simulated_rollout("invalid-cloudflared-cache")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(downloads, 1)
+        self.assertEqual(receipt["cloudflaredCache"], "INVALID_FALLBACK")
+        self.assertEqual(len(requests), 1)
+        self.assertIn("Cloudflare tunnel-client cache `INVALID_FALLBACK`", summary)
+
     def test_retry_stops_on_repeat_failure_supersession_or_non_banner_error(self):
         for scenario, expected in (("repeated", 2), ("superseded", 1), ("authentication", 1), ("lost-response", 1)):
             with self.subTest(scenario=scenario):
-                result, requests, summary = self.run_simulated_rollout(scenario)
+                result, requests, summary, _, receipt = self.run_simulated_rollout(scenario)
                 self.assertEqual(result.returncode, 255, result.stderr)
                 self.assertEqual(len(requests), expected)
                 self.assertNotIn("## AuditSphere beta release notes", summary)
+                self.assertIsNone(receipt)
 
 
 class FullVerificationTests(unittest.TestCase):

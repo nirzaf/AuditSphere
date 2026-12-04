@@ -446,6 +446,13 @@ jobs:
           name: hostinger-image-manifest-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/beta-manifest
 
+      - name: Restore checksum-pinned Cloudflare tunnel client
+        id: cloudflared-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/auditsphere-cloudflared-2026.10.7
+          key: auditsphere-cloudflared-2026.10.7-1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872
+
       - name: Request verified beta rollout over Cloudflare Access and pinned SSH
         env:
           GH_TOKEN: ${{ github.token }}
@@ -461,6 +468,13 @@ jobs:
           TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.AUDITSPHERE_ACCESS_CLIENT_ID }}
           TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.AUDITSPHERE_ACCESS_CLIENT_SECRET }}
         run: bash scripts/release/request_hostinger_beta.sh
+
+      - name: Save checksum-pinned Cloudflare tunnel client
+        if: ${{ success() && steps.cloudflared-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/auditsphere-cloudflared-2026.10.7
+          key: auditsphere-cloudflared-2026.10.7-1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872
 
       - name: Retain verified beta receipt
         if: ${{ hashFiles('.beta-release-receipt.json') != '' }}
