@@ -42,7 +42,7 @@
 <form (submit)="search($event)">
   <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Search client name or ID</mat-label>
     <input matInput [formField]="fields.search" /></mat-form-field>
-  <button matButton="filled" type="submit" [disabled]="fields().invalid()">Search</button>
+  <button matButton="filled" type="submit" [disabled]="fields().invalid()">Search clients</button>
 </form>
 @if (!location()) { <p role="alert">Invalid portfolio filters. <button matButton (click)="go(0, '')">Reset filters</button></p> }
 <audit-state [loading]="view.loading()" [error]="view.error()" label="portfolio" />

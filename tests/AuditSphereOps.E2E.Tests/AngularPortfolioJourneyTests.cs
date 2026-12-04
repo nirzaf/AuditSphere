@@ -320,7 +320,7 @@ public sealed class AngularPortfolioJourneyTests
       await Assertions.Expect(candidates.Locator("tbody tr")).ToHaveCountAsync(25);
       Assert.DoesNotContain("HIDDEN-PORTFOLIO-B", await page.Locator("body").InnerTextAsync());
       await page.GetByRole(AriaRole.Textbox, new() { Name = "Search client name or ID" }).FillAsync("PORTFOLIO-A");
-      await page.Locator("audit-portfolio").GetByRole(AriaRole.Button, new() { Name = "Search", Exact = true }).ClickAsync();
+      await page.Locator("audit-portfolio").GetByRole(AriaRole.Button, new() { Name = "Search clients", Exact = true }).ClickAsync();
       await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("search=PORTFOLIO-A"));
       var downloadTask = page.WaitForDownloadAsync();
       await page.GetByRole(AriaRole.Button, new() { Name = "Download scoped CSV", Exact = true }).ClickAsync();
@@ -457,10 +457,10 @@ public sealed class AngularPortfolioJourneyTests
     await page.SetViewportSizeAsync(390, 844);
     Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"));
     await page.GetByRole(AriaRole.Textbox, new() {Name = "Search client name or ID"}).FillAsync("NO MATCH");
-    await page.Locator("audit-portfolio").GetByRole(AriaRole.Button, new() {Name = "Search", Exact = true}).ClickAsync();
+    await page.Locator("audit-portfolio").GetByRole(AriaRole.Button, new() {Name = "Search clients", Exact = true}).ClickAsync();
     await Assertions.Expect(page.GetByText("No clients match this search in your current scope.")).ToBeVisibleAsync();
     await page.GetByRole(AriaRole.Textbox, new() {Name = "Search client name or ID"}).FillAsync("");
-    await page.Locator("audit-portfolio").GetByRole(AriaRole.Button, new() {Name = "Search", Exact = true}).ClickAsync();
+    await page.Locator("audit-portfolio").GetByRole(AriaRole.Button, new() {Name = "Search clients", Exact = true}).ClickAsync();
     await Assertions.Expect(page.Locator(".portfolio-clients tbody tr")).ToHaveCountAsync(1);
     await using (var db = host.CreateDbContext())
     {

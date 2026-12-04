@@ -5,6 +5,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 ## Prepared for the next beta candidate
 
 - **Communication register.** Browser validation catches a typed follow-up date earlier than the communication date before submitting the note.
+- **Portfolio.** The client filter’s submit button is labelled **Search clients** so it can be distinguished from workspace-wide search.
 
 ## Communication register follow-up dates
 
