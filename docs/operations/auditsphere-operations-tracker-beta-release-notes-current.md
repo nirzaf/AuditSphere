@@ -4,7 +4,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Prepared for the next beta candidate
 
-- **Firm invoices.** Paging results moves keyboard focus to the invoice list heading while the next page loads.
+- **Firm invoices.** Paging results or changing the client filter from the list moves keyboard focus to the invoice list heading while results load.
 - **Financial statements.** Paging through source contributions or related procedures moves focus to the section heading while the next page loads.
 
 ## Mapping preparation table captions

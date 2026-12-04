@@ -78,7 +78,7 @@ const NO_FILTERS: Filters = { clientId: '', clientName: '', status: '', currency
       <button matButton type="button" (click)="clearFilters()" [disabled]="!hasFilters()">Clear filters</button>
     </form>
     @if (filters().clientId) {
-      <p>Client: {{ filters().clientName }} <button matButton type="button" (click)="clearClient()">Show all clients</button></p>
+      <p>Client: {{ filters().clientName }} <button matButton type="button" (click)="invoiceListHeading.focus(); clearClient()">Show all clients</button></p>
     }
     <audit-state [loading]="view.loading()" [error]="view.error()" label="firm invoices" />
     @if (view.data(); as v) {
@@ -111,7 +111,7 @@ const NO_FILTERS: Filters = { clientId: '', clientName: '', status: '', currency
             <th class="number" scope="col">Outstanding</th><th scope="col">Approved due date</th></tr></thead>
           <tbody>@for (r of v.items; track r.id) {
             <tr><th scope="row"><a [routerLink]="['/app/practice/invoices', r.id]">{{ r.invoiceNumber }}</a></th>
-              <td><button type="button" class="link-button" (click)="filterClient(r)" [attr.aria-label]="'Show only invoices for ' + r.clientName">{{ r.clientName }}</button></td>
+              <td><button type="button" class="link-button" (click)="invoiceListHeading.focus(); filterClient(r)" [attr.aria-label]="'Show only invoices for ' + r.clientName">{{ r.clientName }}</button></td>
               <td>{{ kindLabel(r.kind) }}<small>{{ r.multipleEngagements ? 'Multiple engagements' : r.engagementName ?? 'No single engagement' }}</small></td>
               <td>{{ statusLabel(r.status) }}
                 @if (r.status === 'SENT') { <small>Recorded as sent by staff; no dispatch or delivery evidence.</small> }

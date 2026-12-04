@@ -96,14 +96,29 @@ describe('FirmInvoices', () => {
       expect(rows[2]).toContain('Terms revision pending review');
       expect(host.querySelector('a[href="/app/practice/invoices/22222222-2222-4222-8222-222222222222"]')).not.toBeNull();
 
-      host.querySelector<HTMLButtonElement>('button[aria-label="Show only invoices for Billing Client"]')!.click();
+      const clientFilter = host.querySelector<HTMLButtonElement>('button[aria-label="Show only invoices for Billing Client"]')!;
+      clientFilter.focus();
+      expect(document.activeElement).toBe(clientFilter);
+      clientFilter.click();
       fixture.componentInstance.draft.status = 'POSTED';
       fixture.componentInstance.apply();
       TestBed.tick();
       const filtered = http.expectOne(request => request.url.startsWith('/api/ui/finance/invoices?'));
+      fixture.detectChanges();
+      expect(host.contains(clientFilter)).toBe(false);
+      expect(document.activeElement).toBe(host.querySelector('#invoice-list-heading'));
       const params = new URL(filtered.request.url, 'http://localhost').searchParams;
       expect([params.get('clientId'), params.get('status'), params.has('page')]).toEqual([client, 'POSTED', false]);
       filtered.flush({ ...pageOf(), items: [], total: 0, totals: [] });
+      fixture.detectChanges();
+      const clearClient = [...host.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Show all clients')!;
+      clearClient.focus();
+      clearClient.click();
+      TestBed.tick();
+      http.expectOne('/api/ui/finance/invoices?status=POSTED').flush({ ...pageOf(), items: [], total: 0, totals: [] });
+      fixture.detectChanges();
+      expect(host.contains(clearClient)).toBe(false);
+      expect(document.activeElement).toBe(host.querySelector('#invoice-list-heading'));
       http.verify({ ignoreCancelled: true });
     } finally { fixture.destroy(); TestBed.resetTestingModule(); }
   });
