@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Workspace search contrast
+
+- The global workspace-search field now uses a raised surface with readable input, label, placeholder and outline colors in the dark shell. Search behavior and authorized result handling remain unchanged.
+
 ## HTTP and OpenAPI trace coverage
 
 - The WU-003 trace now reconstructs direct Angular HTTP paths through string and template concatenation, compares verbs and paths with the emitted OpenAPI contract, and enumerates variable-selected route/action variants. The negative boundary cohort continues to cover malformed payloads, absent antiforgery proof and a denied out-of-scope command.

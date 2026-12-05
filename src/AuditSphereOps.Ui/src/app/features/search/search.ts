@@ -71,7 +71,7 @@ export function decodeSearch(value: unknown): SearchResult {
   template: `
     <section aria-label="Global search">
       <form (submit)="search($event, term.value)">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        <mat-form-field class="search-field" appearance="outline" subscriptSizing="dynamic"
           ><mat-label>Search your workspace</mat-label
           ><input
             matInput
@@ -137,6 +137,19 @@ export function decodeSearch(value: unknown): SearchResult {
     section { position: relative; }
     form { display: flex; align-items: center; gap: .5rem; margin: 0; }
     mat-form-field { flex: 1 1 auto; min-width: 0; }
+    .search-field {
+      --mat-form-field-outlined-input-text-color: var(--as-ink, #12385d);
+      --mat-form-field-outlined-input-text-placeholder-color: var(--as-text-muted, #455468);
+      --mat-form-field-outlined-label-text-color: var(--as-text-muted, #455468);
+      --mat-form-field-outlined-hover-label-text-color: var(--as-ink, #12385d);
+      --mat-form-field-outlined-focus-label-text-color: var(--as-accent-ink, #1e4fa8);
+      --mat-form-field-outlined-outline-color: var(--as-control-border, #8191a5);
+      --mat-form-field-outlined-hover-outline-color: var(--as-control-border-hover, #5b6c80);
+      --mat-form-field-outlined-focus-outline-color: var(--as-focus, #075a9c);
+      color: var(--as-ink, #12385d);
+      background: var(--as-surface-raised, #fff);
+      border-radius: var(--as-radius-control, 8px);
+    }
     form > button { min-height: 44px; color: var(--as-shell-text, #f8fafc); }
     .search-panel { position: absolute; inset-block-start: calc(100% + .375rem); inset-inline-end: 0;
       z-index: 100; box-sizing: border-box; width: min(42rem, calc(100vw - 2rem));
