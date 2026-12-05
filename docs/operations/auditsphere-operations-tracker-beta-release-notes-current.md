@@ -10,6 +10,10 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 - The global workspace-search field now sets the native input and caret colors directly as well as its Material form-field tokens, preventing dark entered text on the dark shell. The floating label stays muted at rest and turns white on focus; palette contrast is 13.98:1 for entered text and 9.85:1 for the label. Search behavior and authorized result handling remain unchanged.
 
+## Beta probe capacity separation — host update pending
+
+- The repository helper now keeps the disk reserve on actual image rollouts while allowing its read-only target/health probe and verified no-op path to run without that rollout reserve. A fresh transport-only run (47545993303) showed the currently installed host helper still applies the old coupled check. This source change is **not live** until the root-owned helper is updated through the enrolled administrative path and the read-only probe passes; changed-runtime rollouts retain the existing capacity threshold and mutation ordering.
+
 ## HTTP and OpenAPI trace coverage
 
 - The WU-003 trace now reconstructs direct Angular HTTP paths through string and template concatenation, compares verbs and paths with the emitted OpenAPI contract, and enumerates variable-selected route/action variants. The negative boundary cohort continues to cover malformed payloads, absent antiforgery proof and a denied out-of-scope command.

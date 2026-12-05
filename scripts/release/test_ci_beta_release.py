@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -305,6 +306,101 @@ class ReleaseIdentityTests(unittest.TestCase):
             self.assertFalse(deploy.expected_reset_failure(log, config))
             log.write_text("connection refused")
             self.assertFalse(deploy.expected_reset_failure(log, config))
+
+
+class RolloutCapacityTests(unittest.TestCase):
+    def test_rollout_reserve_keeps_five_gibibyte_floor_and_three_times_live_usage(self):
+        gib = 1024**3
+        scenarios = ((1024, 5 * gib, False), (1024, 5 * gib - 1, True),
+                     (6 * 1024**2, 18 * gib, False), (6 * 1024**2, 18 * gib - 1, True))
+        for usage_kib, free_bytes, refused in scenarios:
+            with self.subTest(usage_kib=usage_kib, free_bytes=free_bytes), patch.object(
+                deploy, "output", return_value=f"{usage_kib}\t/synthetic/live"
+            ), patch.object(deploy.shutil, "disk_usage", return_value=SimpleNamespace(free=free_bytes)):
+                if refused:
+                    with self.assertRaisesRegex(deploy.Refused, "insufficient free capacity"):
+                        deploy.require_rollout_capacity(Path("/synthetic/live"))
+                else:
+                    deploy.require_rollout_capacity(Path("/synthetic/live"))
+
+    def test_runtime_isolation_does_not_consume_or_require_rollout_reserve(self):
+        state = {"overlay": None, "volume": deploy.BASE_VOLUME}
+        config = {"services": {"db": {"image": "postgres:19.0@sha256:" + "a" * 64}}}
+
+        def docker_output(*args):
+            if args[:3] == ("docker", "network", "inspect"):
+                return '[{"Containers":{}}]'
+            if args[:2] == ("docker", "ps"):
+                return deploy.DB
+            raise AssertionError(f"Unexpected read-only isolation command: {args}")
+
+        with patch.object(deploy, "target_config", return_value=config), patch.object(
+            deploy, "output", side_effect=docker_output
+        ), patch.object(deploy, "require_rollout_capacity", side_effect=AssertionError("capacity gate in isolation")):
+            deploy.isolation(state, False)
+
+    def test_read_only_probe_does_not_require_rollout_capacity(self):
+        policy = {"initialClusterId": "synthetic-cluster"}
+        with tempfile.TemporaryDirectory() as root, patch.object(deploy, "preflight", return_value=policy), patch.object(
+            deploy, "verify_live_db", return_value=Path("/synthetic/live")
+        ), patch.object(deploy, "target_config", return_value={}), patch.object(
+            deploy, "image_ids", return_value={"api": "synthetic-image"}
+        ), patch.object(deploy, "isolation") as isolation, patch.object(
+            deploy, "verify_runtime"
+        ) as verify_runtime, patch.object(deploy, "require_rollout_capacity") as capacity:
+            result = deploy.verify_enrolled_target(Path(root))
+
+        self.assertEqual(result, "Verified enrolled GBS beta target, runtime roles, mounts, and HTTPS readiness.")
+        isolation.assert_called_once()
+        verify_runtime.assert_called_once_with({"api": "synthetic-image"})
+        capacity.assert_not_called()
+
+    def test_verified_no_op_does_not_require_rollout_capacity(self):
+        current = {
+            "overlay": None, "volume": deploy.BASE_VOLUME, "dbIdentity": "synthetic-cluster",
+            "sha": SHA, "runtimeInputs": INPUTS, "images": REFS,
+            "migration": {"status": "APPLIED"}, "reset": False,
+        }
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root) / deploy.STATE_PATH).write_text(json.dumps(current), encoding="utf-8")
+            with patch.object(deploy, "preflight", return_value={"initialClusterId": "synthetic-cluster"}), patch.object(
+                deploy, "hold"
+            ), patch.object(deploy, "git_current", return_value=SHA), patch.object(
+                deploy, "verify_live_db", return_value=Path("/synthetic/live")
+            ), patch.object(deploy, "target_config", return_value={}), patch.object(
+                deploy, "image_ids", return_value={"api": "synthetic-image"}
+            ), patch.object(deploy, "verify_runtime"), patch.object(
+                deploy, "isolation"
+            ), patch.object(deploy, "require_rollout_capacity") as capacity:
+                result = deploy.rollout(release_request(), None, Path(root))
+
+        self.assertEqual(result["status"], "VERIFIED_NO_OP")
+        capacity.assert_not_called()
+
+    def test_changed_runtime_checks_capacity_before_any_image_or_volume_mutation(self):
+        data = release_request()
+        data["runtimeInputs"] = "c" * 64
+        with tempfile.TemporaryDirectory() as root, patch.object(
+            deploy, "preflight", return_value={"initialClusterId": "synthetic-cluster"}
+        ), patch.object(deploy, "hold"), patch.object(deploy, "git_current", return_value=SHA), patch.object(
+            deploy, "verify_live_db", return_value=Path("/synthetic/live")
+        ), patch.object(deploy, "target_config", return_value={}), patch.object(
+            deploy, "image_ids", return_value={"api": "synthetic-image"}
+        ), patch.object(deploy, "verify_runtime"), patch.object(deploy, "isolation"), patch.object(
+            deploy, "require_rollout_capacity", side_effect=deploy.Refused("insufficient free capacity")
+        ) as capacity, patch.object(deploy, "command") as command, patch.object(
+            deploy, "create_copy"
+        ) as create_copy, patch.object(deploy, "image_overlay") as image_overlay, patch.object(
+            deploy, "atomic_json"
+        ) as atomic_json:
+            with self.assertRaisesRegex(deploy.Refused, "insufficient free capacity"):
+                deploy.rollout(data, REFS, Path(root))
+
+        capacity.assert_called_once_with(Path("/synthetic/live"))
+        command.assert_not_called()
+        create_copy.assert_not_called()
+        image_overlay.assert_not_called()
+        atomic_json.assert_not_called()
 
 
 class RuntimeFingerprintTests(unittest.TestCase):

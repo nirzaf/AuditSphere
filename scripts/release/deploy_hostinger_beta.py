@@ -241,7 +241,7 @@ def hold():
     require(not Path("private/beta-release/HOLD").exists(), "beta deployment is held")
 
 
-def isolation(state, live_path, runtime):
+def isolation(state, runtime):
     config = target_config(state["overlay"], state["volume"])
     require(config["services"]["db"]["image"].startswith("postgres:19."), "non-PG19 beta database")
     require(config["services"]["db"]["image"].find("@sha256:") > 0, "database image must be digest-pinned")
@@ -261,6 +261,9 @@ def isolation(state, live_path, runtime):
                 }, "unexpected writable runtime mount")
     consumers = output("docker", "ps", "-a", "--filter", f"volume={state['volume']}", "--format", "{{.Names}}")
     require(consumers == DB, "database volume attached to an unexpected container")
+
+
+def require_rollout_capacity(live_path):
     usage = int(output("du", "-sk", str(live_path)).split()[0]) * 1024
     require(shutil.disk_usage(live_path).free >= max(5 * 1024**3, usage * 3), "insufficient free capacity")
 
@@ -382,12 +385,13 @@ def rollout(data, images, store):
     old_config = target_config(current["overlay"], current["volume"])
     old_ids = image_ids(old_config, CORES)
     verify_runtime(old_ids)
-    isolation(current, live_path, True)
+    isolation(current, True)
     if current["runtimeInputs"] == data["runtimeInputs"] and (
         images is None or current["sha"] == data["sourceSha"] and current["images"] == images
     ):
         return receipt(data, current, "VERIFIED_NO_OP", time.monotonic() - started)
     require(images is not None, "runtime differs; exact-source images required")
+    require_rollout_capacity(live_path)
     timings = {}
     phase = time.monotonic()
     for image in images.values():
@@ -476,6 +480,19 @@ def preflight(store):
     return policy
 
 
+def verify_enrolled_target(store):
+    policy = preflight(store)
+    current_file = store / STATE_PATH
+    current = load(current_file) if current_file.exists() else {
+        "overlay": None, "volume": BASE_VOLUME, "dbIdentity": policy["initialClusterId"],
+    }
+    verify_live_db(current)
+    config = target_config(current["overlay"], current["volume"])
+    isolation(current, True)
+    verify_runtime(image_ids(config, CORES))
+    return "Verified enrolled GBS beta target, runtime roles, mounts, and HTTPS readiness."
+
+
 def main():
     try:
         os.umask(0o077)
@@ -487,16 +504,7 @@ def main():
         with (store / LOCK_PATH).open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if data is None:
-                policy = preflight(store)
-                current_file = store / STATE_PATH
-                current = load(current_file) if current_file.exists() else {
-                    "overlay": None, "volume": BASE_VOLUME, "dbIdentity": policy["initialClusterId"],
-                }
-                path = verify_live_db(current)
-                config = target_config(current["overlay"], current["volume"])
-                isolation(current, path, True)
-                verify_runtime(image_ids(config, CORES))
-                print("Verified enrolled GBS beta target, runtime roles, mounts, and HTTPS readiness.")
+                print(verify_enrolled_target(store))
                 return 0
             result = rollout(data, images, store)
             atomic_json(store / f"receipt-{data['runId']}-{data['runAttempt']}.json", result)
