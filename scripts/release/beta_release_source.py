@@ -128,6 +128,8 @@ def fingerprint(sha):
         if not entry:
             continue
         path = entry.split(b"\t", 1)[1].decode()
+        if path.startswith("tests/"):
+            continue
         if classify_paths([path]) not in {"docs-content-only", "local-packet-only"} and path not in {"AGENTS.md", "README.md"}:
             digest.update(entry + b"\0")
     return digest.hexdigest()
@@ -174,6 +176,9 @@ def resolve():
                     emit(mode="reuse", manifest_id=manifest,
                          image_run_id=run["id"], image_run_attempt=run["run_attempt"])
                     return
+            if previous_runtime_matches(inputs):
+                emit(mode="probe")
+                return
             build = find_fast_build_artifact(
                 api_url="https://api.github.com", token=os.environ["GH_TOKEN"],
                 repository=REPO, branch="master", source_sha=sha, candidate_runs=ci_runs,

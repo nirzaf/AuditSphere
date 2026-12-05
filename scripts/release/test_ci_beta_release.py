@@ -322,6 +322,21 @@ class RuntimeFingerprintTests(unittest.TestCase):
         self.assertEqual(original, fingerprint(SHA, "b" * 40))
         self.assertNotEqual(original, fingerprint("c" * 40, SHA))
 
+    def test_runtime_fingerprint_ignores_tests_but_binds_application_and_release_tooling(self):
+        def fingerprint(app_blob, test_blob, release_blob):
+            tree = (
+                f"100644 blob {app_blob}\tsrc/AuditSphereOps.Api/Program.cs\0"
+                f"100644 blob {test_blob}\ttests/AuditSphereOps.Api.Tests/CompletionContractTraceTests.cs\0"
+                f"100644 blob {release_blob}\tscripts/release/beta_release_source.py\0"
+            ).encode()
+            with patch.object(source.subprocess, "check_output", return_value=tree):
+                return source.fingerprint(SHA)
+
+        original = fingerprint(SHA, SHA, SHA)
+        self.assertEqual(original, fingerprint(SHA, "b" * 40, SHA))
+        self.assertNotEqual(original, fingerprint("c" * 40, SHA, SHA))
+        self.assertNotEqual(original, fingerprint(SHA, SHA, "d" * 40))
+
 
 class ResolverTests(unittest.TestCase):
     def setUp(self):
@@ -359,7 +374,9 @@ class ResolverTests(unittest.TestCase):
         build = {"available": True, "runId": 10, "runAttempt": 1, "artifactName": "ci-build"}
         with patch.object(source, "runs", side_effect=[[], [ci], []]), patch.object(
             source, "find_fast_build_artifact", return_value=build
-        ), patch.object(source.time, "sleep"), patch.object(subprocess, "run") as command:
+        ), patch.object(source, "previous_runtime_matches", return_value=False), patch.object(
+            source.time, "sleep"
+        ), patch.object(subprocess, "run") as command:
             source.resolve()
             command.assert_called_once_with(
                 ["gh", "workflow", "run", source.CI, "--repo", source.REPO, "--ref", "master"], check=True)
@@ -410,6 +427,15 @@ class ResolverTests(unittest.TestCase):
         ):
             source.resolve()
             self.emit.assert_called_with(mode="probe")
+
+    def test_runtime_equivalence_probes_before_staging_new_exact_source_artifacts(self):
+        ci = {"id": 10, "status": "completed", "conclusion": "success", "event": "push"}
+        with patch.object(source, "runs", side_effect=[[ci], []]), patch.object(
+            source, "previous_runtime_matches", return_value=True
+        ), patch.object(source, "find_fast_build_artifact") as finder:
+            source.resolve()
+        finder.assert_not_called()
+        self.emit.assert_called_with(mode="probe")
 
 
 if __name__ == "__main__":
