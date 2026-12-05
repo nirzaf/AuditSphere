@@ -138,16 +138,17 @@ export function decodeSearch(value: unknown): SearchResult {
     form { display: flex; align-items: center; gap: .5rem; margin: 0; }
     mat-form-field { flex: 1 1 auto; min-width: 0; }
     .search-field {
-      --mat-form-field-outlined-input-text-color: var(--as-ink, #12385d);
-      --mat-form-field-outlined-input-text-placeholder-color: var(--as-text-muted, #455468);
-      --mat-form-field-outlined-label-text-color: var(--as-text-muted, #455468);
-      --mat-form-field-outlined-hover-label-text-color: var(--as-ink, #12385d);
-      --mat-form-field-outlined-focus-label-text-color: var(--as-accent-ink, #1e4fa8);
-      --mat-form-field-outlined-outline-color: var(--as-control-border, #8191a5);
-      --mat-form-field-outlined-hover-outline-color: var(--as-control-border-hover, #5b6c80);
-      --mat-form-field-outlined-focus-outline-color: var(--as-focus, #075a9c);
-      color: var(--as-ink, #12385d);
-      background: var(--as-surface-raised, #fff);
+      --mat-form-field-outlined-caret-color: var(--as-shell-text, #f8fafc);
+      --mat-form-field-outlined-input-text-color: var(--as-shell-text, #f8fafc);
+      --mat-form-field-outlined-input-text-placeholder-color: var(--as-shell-muted, #cbd5e1);
+      --mat-form-field-outlined-label-text-color: var(--as-shell-muted, #cbd5e1);
+      --mat-form-field-outlined-hover-label-text-color: var(--as-shell-text, #f8fafc);
+      --mat-form-field-outlined-focus-label-text-color: var(--as-shell-text, #f8fafc);
+      --mat-form-field-outlined-outline-color: var(--as-shell-border, #64748b);
+      --mat-form-field-outlined-hover-outline-color: var(--as-shell-muted, #cbd5e1);
+      --mat-form-field-outlined-focus-outline-color: var(--as-shell-text, #f8fafc);
+      color: var(--as-shell-text, #f8fafc);
+      background: var(--as-shell-raised, #1e293b);
       border-radius: var(--as-radius-control, 8px);
     }
     form > button { min-height: 44px; color: var(--as-shell-text, #f8fafc); }
