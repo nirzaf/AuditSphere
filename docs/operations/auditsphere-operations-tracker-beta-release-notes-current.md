@@ -309,6 +309,7 @@ Beta verified `b04aa2e1149f9e1277a38d75113535c6989d7556` at 07:30 UTC on 2 Decem
 Beta verified `3f7bfe3453aab0dc06762b05035615aeeedc0418` at 06:40 UTC on 2 December 2026. The receipt confirms expected images, internal health and HTTPS readiness. The rollout retained the beta database. [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46825941707) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/46821703209)
 
 - **Annual renewals.** Portfolio shows which client and service periods are overdue or approaching, which already have successors and which overlap. Authorized preparers can open review for a missing period. Prior agreed fees appear under existing commercial read permissions.
+- **Period validation.** Malformed legacy engagement dates no longer create false successor-overlap results. Exact successors and overlaps are based only on canonical, Gregorian-valid periods; the renewal regression test passes with an invalid period string inside the candidate window.
 
 ## Consolidation concurrency and release notes
 

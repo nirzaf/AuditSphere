@@ -63,12 +63,13 @@ public static partial class PortfolioQuery
       }
 
       var engagements = db.Engagements.AsNoTracking().Where(e => e.FirmId == actor.FirmId);
+      var validPeriods = ValidRenewalEngagementPeriods(db, actor.FirmId);
       var candidates = from period in AnnualRenewalPeriods(db, actor.FirmId, scope, through)
         join client in clients on period.ClientId equals client.Id
         join source in engagements on period.SourceId equals source.Id
-        let exists = engagements.Any(e => e.PracticeClientId == client.Id && e.ServiceRoute == source.ServiceRoute &&
+        let exists = validPeriods.Any(e => e.ClientId == client.Id && e.ServiceRoute == source.ServiceRoute &&
           e.PeriodStart == period.NextStart && e.PeriodEnd == period.NextEnd)
-        let overlaps = engagements.Any(e => e.PracticeClientId == client.Id && e.ServiceRoute == source.ServiceRoute &&
+        let overlaps = validPeriods.Any(e => e.ClientId == client.Id && e.ServiceRoute == source.ServiceRoute &&
           string.Compare(e.PeriodStart, period.NextEnd) <= 0 && string.Compare(e.PeriodEnd, period.NextStart) >= 0)
         select new
         {
@@ -110,6 +111,20 @@ public static partial class PortfolioQuery
   }
 
   private sealed record RenewalPeriod(Guid SourceId, Guid ClientId, string NextStart, string NextEnd);
+  private sealed record RenewalEngagementPeriod(Guid Id, Guid ClientId, string ServiceRoute, string PeriodStart, string PeriodEnd);
+
+  private static IQueryable<RenewalEngagementPeriod> ValidRenewalEngagementPeriods(IAuditSphereDbContext db, Guid firmId) =>
+    db.Database.SqlQuery<RenewalEngagementPeriod>($$"""
+      SELECT id AS "Id", practice_client_id AS "ClientId", service_route AS "ServiceRoute",
+        period_start COLLATE "C" AS "PeriodStart", period_end COLLATE "C" AS "PeriodEnd"
+      FROM engagements
+      WHERE firm_id = {{firmId}}
+        AND period_start ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+        AND period_end ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+        AND pg_input_is_valid(period_start, 'date')
+        AND pg_input_is_valid(period_end, 'date')
+        AND period_start COLLATE "C" <= period_end COLLATE "C"
+      """);
 
   private static IQueryable<RenewalPeriod> AnnualRenewalPeriods(IAuditSphereDbContext db, Guid firmId, Scope scope, DateOnly through) =>
     db.Database.SqlQuery<RenewalPeriod>($$"""

@@ -82,6 +82,8 @@ public sealed class PortfolioWorkspaceTests(ITestOutputHelper output)
     var overlap = AnnualSource(f.FirmId, f.ClientId, "TaxCompliance", today.AddDays(14));
     var upcoming = AnnualSource(f.FirmId, f.ClientId, "Advisory", today.AddDays(30));
     var dueToday = AnnualSource(f.FirmId, f.ClientId, "Bookkeeping", today);
+    var malformedOverlapStart = DateText(today.AddDays(30))[..8] + "32";
+    var malformedOverlapEnd = DateText(today.AddDays(30).AddMonths(1));
     var scopeGrant = PbcSeed.Grant(f.FirmId, f.Staff, "RelationshipManager", f.ClientId);
     db.RoleGrants.AddRange(scopeGrant, PbcSeed.Grant(f.FirmId, f.Reviewer, "Manager", f.ClientId, overdue.Id),
       PbcSeed.Grant(f.FirmId, f.Client, "Manager"));
@@ -92,6 +94,8 @@ public sealed class PortfolioWorkspaceTests(ITestOutputHelper output)
         ServiceProfileId = overlap.ServiceProfileId, PeriodStart = DateText(today.AddDays(15)), PeriodEnd = DateText(today.AddDays(16)) },
       new Engagement { Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = f.ClientId, ServiceRoute = upcoming.ServiceRoute,
         ServiceProfileId = upcoming.ServiceProfileId, PeriodStart = "2040-02-31", PeriodEnd = "2041-02-30" },
+      new Engagement { Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = f.ClientId, ServiceRoute = upcoming.ServiceRoute,
+        ServiceProfileId = upcoming.ServiceProfileId, PeriodStart = malformedOverlapStart, PeriodEnd = malformedOverlapEnd },
       AnnualSource(f.FirmId, f.ClientId, "Assurance", today.AddDays(91)),
       AnnualSource(foreign.FirmId, foreign.ClientId, overdue.ServiceRoute, today.AddDays(-7)));
     EngagementActivationReviewSeed.LinkFeeAgreement(db, f.FirmId, f.ClientId, overdue.Id, f.Admin.Id, FeeMilestoneStates.Planned);

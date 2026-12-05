@@ -24,7 +24,7 @@ The list, counts and preview candidates use the same repeatable-read snapshot wi
 
 Open **Annual renewals** from Portfolio or a current client profile with engagement preparation access. Filter by client name or exact ID and renewal status. The counts cover the whole matching client search, and the schedule shows up to 25 rows per page.
 
-Each row uses the latest supported annual source per current client and service whose next period starts within 90 days or has already started, measured by the UTC calendar date. A past start without a successor is overdue for planning. Use the engagement milestone workspace for statutory deadlines. An exact successor appears as **Next period exists**. A different overlapping period needs review in the client profile.
+Each row uses the latest supported annual source per current client and service whose next period starts within 90 days or has already started, measured by the UTC calendar date. A past start without a successor is overdue for planning. Use the engagement milestone workspace for statutory deadlines. An exact valid successor appears as **Next period exists**. A different valid overlapping period needs review in the client profile; malformed or noncanonical historical date strings do not establish a successor or overlap.
 
 The schedule requires current client-wide or firm-wide preparation grants. Prior agreed fees appear only with the existing firm-wide commercial read authorization and an unambiguous agreement linked to the exact source engagement. **Prepare next period** opens that source in the existing reviewed creation workspace. The next period requires fresh consent, continuance and professional acceptance before activation.
 
