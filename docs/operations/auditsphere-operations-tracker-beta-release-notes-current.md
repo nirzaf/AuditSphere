@@ -4,7 +4,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 ## Workspace search contrast
 
-- The global workspace-search field now uses a raised surface with readable input, label, placeholder and outline colors in the dark shell. Search behavior and authorized result handling remain unchanged.
+- The global workspace-search field now sets the native input and caret colors directly as well as its Material form-field tokens, preventing dark entered text on the dark shell. The floating label stays muted at rest and turns white on focus; palette contrast is 13.98:1 for entered text and 9.85:1 for the label. Search behavior and authorized result handling remain unchanged.
 
 ## HTTP and OpenAPI trace coverage
 

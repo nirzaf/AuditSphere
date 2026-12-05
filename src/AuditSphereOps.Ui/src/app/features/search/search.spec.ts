@@ -44,6 +44,32 @@ describe('Authorized navigation search contract', () => {
     expect(migratedHref('/app/clients/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa?returnUrl=https://example.test')).toBeNull();
     expect(migratedHref('//example.test/app')).toBeNull();
   });
+  it('keeps the search label and entered text readable on the dark shell', () => {
+    TestBed.configureTestingModule({
+      imports: [GlobalSearch],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(SessionService).current.set({
+      userId: identity,
+      firmId: identity,
+      generation: '0',
+      staff: true,
+    });
+    const fixture = TestBed.createComponent(GlobalSearch);
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('.search-field input') as HTMLInputElement;
+    const label = fixture.nativeElement.querySelector('.search-field mat-label') as HTMLElement;
+    input.value = 'Readable search query';
+    // JSDOM preserves CSS var() declarations but does not resolve custom properties.
+    expect(getComputedStyle(input).color).toBe('var(--as-shell-text, #f8fafc)');
+    expect(getComputedStyle(input).caretColor).toBe('var(--as-shell-text, #f8fafc)');
+    expect(getComputedStyle(label).color).toBe('var(--as-shell-muted, #cbd5e1)');
+    input.focus();
+    fixture.detectChanges();
+    expect(getComputedStyle(label).color).toBe('var(--as-shell-text, #f8fafc)');
+    fixture.destroy();
+  });
   it('shows a safe retry state when the search request times out', async () => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({

@@ -151,6 +151,20 @@ export function decodeSearch(value: unknown): SearchResult {
       background: var(--as-shell-raised, #1e293b);
       border-radius: var(--as-radius-control, 8px);
     }
+    .search-field input.mat-mdc-input-element {
+      color: #f8fafc;
+      color: var(--as-shell-text, #f8fafc);
+      caret-color: #f8fafc;
+      caret-color: var(--as-shell-text, #f8fafc);
+    }
+    .search-field mat-label {
+      color: #cbd5e1;
+      color: var(--as-shell-muted, #cbd5e1);
+    }
+    .search-field.mat-focused mat-label {
+      color: #f8fafc;
+      color: var(--as-shell-text, #f8fafc);
+    }
     form > button { min-height: 44px; color: var(--as-shell-text, #f8fafc); }
     .search-panel { position: absolute; inset-block-start: calc(100% + .375rem); inset-inline-end: 0;
       z-index: 100; box-sizing: border-box; width: min(42rem, calc(100vw - 2rem));
