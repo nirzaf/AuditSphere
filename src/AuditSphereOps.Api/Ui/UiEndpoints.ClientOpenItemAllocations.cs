@@ -21,7 +21,7 @@ public static partial class UiEndpoints
     static bool TryRequest(OpenItemAllocationHttpInput input, out ClientOpenItemAllocationRequest request)
     {
       request = new(input.CommandId, input.SourceKind, input.SourceItemId, input.Disposition, input.Reference, input.Reason, [], input.PreviewDigest);
-      if (input.Lines.Count is < 1 or > 100) return false;
+      if (input.Lines is null || input.Lines.Count is < 1 or > 100) return false;
       var lines = new List<ClientOpenItemAllocationLineRequest>();
       foreach (var line in input.Lines)
       {

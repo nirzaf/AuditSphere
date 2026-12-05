@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Client open-item allocation request validation
+
+- Allocation preview now rejects JSON `lines: null` as `400 request.invalid` before entering the workflow. The focused API boundary test reproduced a generic `503` before the null guard and passes after the fix. Beta verification is pending for the exact pushed source.
+
 ## Workspace search contrast
 
 - The global workspace-search field now sets the native input and caret colors directly as well as its Material form-field tokens, preventing dark entered text on the dark shell. The floating label stays muted at rest and turns white on focus; palette contrast is 13.98:1 for entered text and 9.85:1 for the label. Search behavior and authorized result handling remain unchanged.

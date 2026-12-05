@@ -193,6 +193,25 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
     malformed.Headers.Add("X-XSRF-TOKEN", token);
     Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(malformed)).StatusCode);
 
+    // A null allocation line collection is malformed input, not an unhandled server error.
+    using var nullAllocationLines = new HttpRequestMessage(HttpMethod.Post,
+      $"/api/ui/accounting/clients/{seed.ClientId}/open-item-allocations/preview")
+    {
+      Content = JsonContent.Create(new
+      {
+        commandId = Guid.NewGuid(), sourceKind = "CUSTOMER_RECEIPT", sourceItemId = Guid.NewGuid(),
+        disposition = "ALLOCATE", reference = "TEST-NULL-LINES", reason = "Boundary test",
+        lines = (object?)null, previewDigest = "", reviewed = false
+      })
+    };
+    nullAllocationLines.Headers.Add("X-XSRF-TOKEN", token);
+    using (var invalidAllocation = await client.SendAsync(nullAllocationLines))
+    {
+      Assert.Equal(HttpStatusCode.BadRequest, invalidAllocation.StatusCode);
+      using var body = JsonDocument.Parse(await invalidAllocation.Content.ReadAsStringAsync());
+      Assert.Equal("request.invalid", body.RootElement.GetProperty("code").GetString());
+    }
+
     // Missing antiforgery proof on a state-changing route is refused before any command runs.
     using var unproven = await client.PostAsJsonAsync(preview, new { });
     Assert.InRange((int)unproven.StatusCode, 400, 403);
