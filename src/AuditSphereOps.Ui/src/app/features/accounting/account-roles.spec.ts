@@ -18,6 +18,13 @@ describe('Reviewed client account roles', () => {
   it('locks an unknown proposal outcome until fresh validated history and explicit preparation', () => {
     const {c}=setup();c.propose();http.expectOne(r=>r.method==='POST').error(new ProgressEvent('lost'));expect(c.unknown()).toBe(true);c.assent.set(true);c.propose();http.expectNone(r=>r.method==='POST');c.load(0);http.expectOne(r=>r.method==='GET').flush(response);expect(c.unknown()).toBe(false);expect(c.accountId).toBe('');expect(c.assent()).toBe(false);
   });
+  it('sends the exact reviewed proposal to its client-scoped contract route', () => {
+    const {c}=setup();c.propose();
+    const request=http.expectOne(`/api/ui/accounting/clients/${client}/account-roles`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({reviewed:true,proposal:{chartVersionId:id,accountId:id,role:'AR',effectiveFrom:'2026-01-01',effectiveTo:null,reason:'Receivable control'}});
+    request.flush({id});http.expectOne(r=>r.method==='GET'&&r.url.endsWith('/account-roles')).flush(response);
+  });
   it('cancels pending commands and clears another client’s private role data', () => {
     const {f,c}=setup();c.propose();const old=http.expectOne(r=>r.method==='POST');f.componentRef.setInput('clientId',id);f.detectChanges();expect(old.cancelled).toBe(true);expect(c.workspace()).toBeNull();expect(c.selected()).toBeNull();expect(c.accountId).toBe('');expect(c.unknown()).toBe(false);
   });

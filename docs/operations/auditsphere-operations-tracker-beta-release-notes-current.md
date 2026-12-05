@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Account-role request contract coverage
+
+- The Angular account-role workspace spec now asserts the exact client-scoped proposal POST path and reviewed request body against the existing API/OpenAPI contract. This is regression coverage only; no API or runtime behavior changed. The focused account-role spec passed 5/5; the three-spec accounting trace batch passed 27/27.
+
 ## Beta transport timing and pinned tunnel client
 
 - **Measured baseline.** On exact source `54965c59b291399adc197715bded2be9b5f77424`, the 4 December beta workflow took 49s end to end and reported 44s request-to-healthy. The source resolver job took 16s; deployment took 25s; its SSH rollout step took 12s. The host-side verified no-op took 2.29s and returned an empty stage breakdown. [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/47430184859) · [Beta workflow](https://github.com/nirzaf/AuditSphere/actions/runs/47430557110)
