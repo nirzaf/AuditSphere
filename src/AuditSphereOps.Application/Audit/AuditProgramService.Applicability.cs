@@ -84,6 +84,47 @@ public static partial class AuditProgramService
       generation));
   }
 
+  internal static async Task<Dictionary<Guid, string>> EffectiveApplicabilityStatusesManyAsync(
+    IAuditSphereDbContext db, Guid firmId, IReadOnlyCollection<AuditProcedure> procedures, CancellationToken ct)
+  {
+    if (procedures.Count == 0) return [];
+    if (procedures.Any(x => x.FirmId != firmId) || procedures.Select(x => x.Id).Distinct().Count() != procedures.Count)
+      throw new InvalidOperationException("Applicability evaluation requires unique same-firm procedure rows.");
+
+    var byProcedure = procedures.ToDictionary(x => x.Id);
+    var clientIds = procedures.Select(x => x.ClientId).Distinct().ToArray();
+    var engagementIds = procedures.Select(x => x.EngagementId).Distinct().ToArray();
+    var currentIds = procedures.Where(x => x.CurrentApplicabilityDecisionId.HasValue)
+      .Select(x => x.CurrentApplicabilityDecisionId!.Value).Distinct().ToArray();
+    var currentRows = currentIds.Length == 0 ? new List<AuditProcedureApplicabilityDecision>() :
+      await db.AuditProcedureApplicabilityDecisions.AsNoTracking()
+        .Where(x => x.FirmId == firmId && currentIds.Contains(x.Id) && clientIds.Contains(x.ClientId) &&
+          engagementIds.Contains(x.EngagementId)).ToListAsync(ct);
+    var current = currentRows.Where(decision => byProcedure.TryGetValue(decision.AuditProcedureId, out var procedure) &&
+        procedure.CurrentApplicabilityDecisionId == decision.Id && procedure.ClientId == decision.ClientId &&
+        procedure.EngagementId == decision.EngagementId)
+      .ToDictionary(x => x.AuditProcedureId);
+
+    var proposalIds = current.Values.Where(x => x.ProposalDecisionId.HasValue)
+      .Select(x => x.ProposalDecisionId!.Value).Distinct().ToArray();
+    var proposalRows = proposalIds.Length == 0 ? new List<AuditProcedureApplicabilityDecision>() :
+      await db.AuditProcedureApplicabilityDecisions.AsNoTracking()
+        .Where(x => x.FirmId == firmId && proposalIds.Contains(x.Id) && clientIds.Contains(x.ClientId) &&
+          engagementIds.Contains(x.EngagementId)).ToListAsync(ct);
+    var proposals = proposalRows.ToDictionary(x => x.Id);
+
+    var generations = await db.ClientSafetyStates.AsNoTracking().Where(x => x.FirmId == firmId && clientIds.Contains(x.Id))
+      .Select(x => new { x.Id, x.InputGeneration }).ToDictionaryAsync(x => x.Id, x => x.InputGeneration, ct);
+
+    return procedures.ToDictionary(procedure => procedure.Id, procedure =>
+    {
+      var decision = current.GetValueOrDefault(procedure.Id);
+      var proposal = decision?.ProposalDecisionId is { } proposalId && proposals.TryGetValue(proposalId, out var row) &&
+        row.ClientId == procedure.ClientId && row.EngagementId == procedure.EngagementId ? row : null;
+      return EffectiveApplicabilityStatus(procedure, decision, proposal, generations.GetValueOrDefault(procedure.ClientId));
+    });
+  }
+
   private static string ApplicabilityDigest(string action, string? rationale, Guid? proposalId,
     int expectedRevision, int expectedDefinitionRevision) => Convert.ToHexString(SHA256.HashData(
       Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new

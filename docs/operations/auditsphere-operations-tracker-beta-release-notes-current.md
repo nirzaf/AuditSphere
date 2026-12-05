@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Engagement progress applicability batching
+
+- The portfolio progress query now resolves reviewed audit-procedure applicability for its bounded engagement result set, instead of reading decisions and client input generation separately for each engagement. A focused PostgreSQL regression compared the existing per-engagement helper with the batch helper across two synthetic engagement scopes and confirmed identical `NotApplicableApproved` and `Pending` results with 4 versus 3 SQL reader commands. The applicability and exact-cohort paging tests passed (2/2). This is query-count evidence only; no wall-clock latency improvement is claimed. No schema or API contract changed. Exact-source beta verification is pending.
+
 ## Client open-item allocation request validation
 
 - Allocation preview now rejects JSON `lines: null` as `400 request.invalid` before entering the workflow. The focused API boundary test reproduced a generic `503` before the null guard and passes after the fix. Beta verification is pending for the exact pushed source.

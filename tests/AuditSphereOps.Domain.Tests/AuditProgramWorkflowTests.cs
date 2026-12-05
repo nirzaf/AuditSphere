@@ -5,7 +5,9 @@ using AuditSphereOps.Domain.Security;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
+using System.Data.Common;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -675,6 +677,72 @@ public sealed class AuditProgramWorkflowTests
       $"UPDATE audit_procedure_applicability_decisions SET rationale = 'tampered' WHERE id = {proposal.Value.DecisionId}"));
   }
 
+  [Fact(DisplayName = "Applicability batching preserves current decisions across engagements with fixed database reads")]
+  public async Task ApplicabilityBatchMatchesScopedResultsAcrossEngagements()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var fixture = await PlanningSeed.CreateAsync(pg, role: "Partner");
+    var scope = fixture.Primary;
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var published = await AuditProgramTestHelpers.PublishAsync(db, scope.Actor,
+      new PublishAuditProgramRequest("2026.1", AuditProgramCatalog.SourceHash));
+    Assert.True(published.Succeeded, published.Message);
+
+    var otherEngagement = await db.Engagements.SingleAsync(x => x.Id == fixture.Other.EngagementId);
+    otherEngagement.ProfessionalWorkBlocked = false;
+    db.RoleGrants.Add(new RoleGrant
+    {
+      Id = Guid.NewGuid(), FirmId = scope.FirmId, UserId = scope.Actor.UserId, Role = "Partner",
+      ClientId = fixture.Other.ClientId, EngagementId = fixture.Other.EngagementId,
+      GrantedAt = DateTimeOffset.UtcNow, GrantedByUserId = scope.Actor.UserId
+    });
+    await db.SaveChangesAsync();
+    foreach (var engagementId in new[] { scope.EngagementId, fixture.Other.EngagementId })
+    {
+      var adopted = await AuditProgramService.AdoptAsync(db, scope.Actor,
+        new AdoptAuditProgramRequest(engagementId, published.Value!.ProgramVersionId));
+      Assert.True(adopted.Succeeded, adopted.Message);
+    }
+
+    var primaryProcedure = await db.AuditProcedures.AsNoTracking().SingleAsync(x =>
+      x.EngagementId == scope.EngagementId && x.SourceProcedureId == "AWP-08-01");
+    var otherProcedure = await db.AuditProcedures.AsNoTracking().SingleAsync(x =>
+      x.EngagementId == fixture.Other.EngagementId && x.SourceProcedureId == "AWP-08-01");
+    var proposal = await AuditProgramService.DecideApplicabilityAsync(db, scope.Actor,
+      new DecideProcedureApplicabilityRequest(primaryProcedure.Id, AuditApplicabilityActions.ProposeNotApplicable,
+        "Synthetic query batching regression fixture.", primaryProcedure.CurrentApplicabilityRevision,
+        primaryProcedure.CurrentDefinitionRevision, Guid.NewGuid()));
+    Assert.True(proposal.Succeeded, proposal.Message);
+    var reviewer = await AuditProgramTestHelpers.CreateReviewerAsync(db, scope.FirmId, scope.Actor.UserId);
+    var approved = await AuditProgramService.DecideApplicabilityAsync(db, reviewer,
+      new DecideProcedureApplicabilityRequest(primaryProcedure.Id, AuditApplicabilityActions.ApproveNotApplicable,
+        null, proposal.Value!.ApplicabilityRevision, primaryProcedure.CurrentDefinitionRevision, Guid.NewGuid(),
+        proposal.Value.DecisionId));
+    Assert.True(approved.Succeeded, approved.Message);
+
+    var procedures = await db.AuditProcedures.AsNoTracking().Where(x =>
+      x.Id == primaryProcedure.Id || x.Id == otherProcedure.Id).ToArrayAsync();
+    var referenceCounter = new ApplicabilityQueryCounter();
+    await using var reference = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(referenceCounter).Options);
+    var expectedPrimary = await AuditProgramService.EffectiveApplicabilityStatusesAsync(reference, scope.FirmId,
+      scope.ClientId, scope.EngagementId, [procedures.Single(x => x.Id == primaryProcedure.Id)], default);
+    var expectedOther = await AuditProgramService.EffectiveApplicabilityStatusesAsync(reference, scope.FirmId,
+      fixture.Other.ClientId, fixture.Other.EngagementId, [procedures.Single(x => x.Id == otherProcedure.Id)], default);
+    Assert.Equal(4, referenceCounter.Count);
+
+    var counter = new ApplicabilityQueryCounter();
+    await using var measured = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(counter).Options);
+    var batched = await AuditProgramService.EffectiveApplicabilityStatusesManyAsync(measured, scope.FirmId,
+      procedures, default);
+    Assert.Equal(expectedPrimary[primaryProcedure.Id], batched[primaryProcedure.Id]);
+    Assert.Equal(expectedOther[otherProcedure.Id], batched[otherProcedure.Id]);
+    Assert.Equal(AuditApplicabilityStatuses.NotApplicableApproved, batched[primaryProcedure.Id]);
+    Assert.Equal(AuditApplicabilityStatuses.Pending, batched[otherProcedure.Id]);
+    Assert.Equal(3, counter.Count); // current decisions, proposal decisions, and both client generations
+  }
+
   [Fact(DisplayName = "Procedure command receipts recover one exact submit and review outcome")]
   public async Task ProcedureCommand_ExactPreviewAndReceiptRecoverOriginalOutcome()
   {
@@ -828,4 +896,14 @@ public sealed class AuditProgramWorkflowTests
       $"UPDATE audit_procedure_command_receipts SET result_status = 'TAMPERED' WHERE id = {receipt.Value.Id}"));
   }
 
+  private sealed class ApplicabilityQueryCounter : DbCommandInterceptor
+  {
+    public int Count { get; private set; }
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken ct = default)
+    {
+      Count++;
+      return ValueTask.FromResult(result);
+    }
+  }
 }

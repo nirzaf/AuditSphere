@@ -192,6 +192,24 @@ public static class EngagementProgressQuery
       foreach (var (bindingId, current) in await WorkflowTaskApplicabilityQuery.EffectiveManyAsync(db, f, page, ct))
         taskApplicability.Add(bindingId, current);
     }
+    var conditionalProcedureRules = rows.Where(x =>
+        (x.Status == PracticeTimeStates.TaskCancelled || taskApplicability.GetValueOrDefault(x.Binding.Id)) &&
+        x.RequiredTask == true && !string.IsNullOrWhiteSpace(x.Condition))
+      .ToDictionary(x => x.Binding.Id, x => evidence[x.Binding.Id]
+        .Where(rule => rule.State == WorkflowEvidenceRuleStates.Required && rule.Kind == WorkflowEvidenceKinds.ReviewedProcedure)
+        .ToArray());
+    var procedureReferences = rows.Where(x => conditionalProcedureRules.ContainsKey(x.Binding.Id))
+      .SelectMany(x => conditionalProcedureRules[x.Binding.Id]
+        .Select(rule => (x.Binding.ClientId, x.Binding.EngagementId, ProcedureId: rule.SourceId ?? Guid.Empty)))
+      .ToHashSet();
+    var procedureIds = procedureReferences.Select(x => x.ProcedureId).Distinct().ToArray();
+    var procedureClientIds = procedureReferences.Select(x => x.ClientId).Distinct().ToArray();
+    var procedureEngagementIds = procedureReferences.Select(x => x.EngagementId).Distinct().ToArray();
+    List<AuditProcedure> procedureRows = procedureIds.Length == 0 ? [] : await db.AuditProcedures.AsNoTracking()
+      .Where(x => x.FirmId == f && procedureIds.Contains(x.Id) && procedureClientIds.Contains(x.ClientId) &&
+        procedureEngagementIds.Contains(x.EngagementId)).ToListAsync(ct);
+    var procedures = procedureRows.Where(x => procedureReferences.Contains((x.ClientId, x.EngagementId, x.Id))).ToArray();
+    var applicability = await AuditProgramService.EffectiveApplicabilityStatusesManyAsync(db, f, procedures, ct);
     var currentCompleted = WorkflowTaskCurrentnessQuery.ResolveCurrentCompletedBindings(
       rows.Select(row => new WorkflowTaskCompletionFact(row.Binding.Id, row.Status,
         // Follow-up task completion requires the linked PBC to be accepted or closed; recheck its current state.
@@ -262,22 +280,6 @@ public static class EngagementProgressQuery
     {
       // A task receipt never supplies professional N/A. Check required exact procedure sources for
       // reviewed open tasks too, while retaining the existing cancelled-task blocker disclosure.
-      var conditionalProcedureRules = rows.Where(x => x.Binding.EngagementId == engagement.Id &&
-          (x.Status == PracticeTimeStates.TaskCancelled || taskApplicability.GetValueOrDefault(x.Binding.Id)) &&
-          x.RequiredTask == true && !string.IsNullOrWhiteSpace(x.Condition))
-        .ToDictionary(x => x.Binding.Id, x => evidence[x.Binding.Id].Where(rule =>
-          rule.State == WorkflowEvidenceRuleStates.Required && rule.Kind == WorkflowEvidenceKinds.ReviewedProcedure).ToArray());
-      var procedureIds = conditionalProcedureRules.Values.SelectMany(rules => rules)
-        .Select(rule => rule.SourceId ?? Guid.Empty).Distinct().ToArray();
-      Dictionary<Guid, string> applicability = [];
-      if (procedureIds.Length > 0)
-      {
-        var procedures = await db.AuditProcedures.AsNoTracking().Where(x => x.FirmId == f &&
-          x.ClientId == engagement.PracticeClientId && x.EngagementId == engagement.Id && procedureIds.Contains(x.Id))
-          .ToListAsync(ct);
-        applicability = await AuditProgramService.EffectiveApplicabilityStatusesAsync(db, f,
-          engagement.PracticeClientId, engagement.Id, procedures, ct);
-      }
       var facts = rows.Where(x => x.Binding.EngagementId == engagement.Id).Select(x => new EngagementProgressStepFact(
         x.Binding.WorkTaskId, x.Title, x.Binding.Phase, x.Binding.Ordinal,
         // Rework and other non-template engagement tasks are commitments the engagement must still discharge,
