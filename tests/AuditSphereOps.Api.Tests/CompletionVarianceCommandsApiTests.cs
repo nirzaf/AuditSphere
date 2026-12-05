@@ -102,6 +102,7 @@ public sealed partial class CompletionVarianceCommandsApiTests
   }
 
   [Fact]
+  [Trait("CompletionUnit", "WU-015")]
   public async Task VariancePreparationAndIndependentReviewUseExactEngagementEvidenceAndRecoverExactOutcomes()
   {
     await using var pg = await PgTestSchema.CreateAsync();
@@ -740,8 +741,10 @@ public sealed partial class CompletionVarianceCommandsApiTests
     PgTestSchema pg, Guid clientId, Guid opportunityId, ActorContext staff, ActorContext partner)
   {
     Assert.NotEqual(staff.UserId, partner.UserId);
-    using var staffFactory = Factory(pg, await UserAsync(pg, staff.UserId));
-    using var partnerFactory = Factory(pg, await UserAsync(pg, partner.UserId));
+    // This synthetic journey submits one preview and command for each of the 62 checklist items.
+    // Keep production rate-limit behavior out of this workflow test's timing and retry path.
+    using var staffFactory = Factory(pg, await UserAsync(pg, staff.UserId), commandPermitLimit: "256");
+    using var partnerFactory = Factory(pg, await UserAsync(pg, partner.UserId), commandPermitLimit: "256");
     using var staffClient = staffFactory.CreateClient(new() { AllowAutoRedirect = false });
     using var partnerClient = partnerFactory.CreateClient(new() { AllowAutoRedirect = false });
     var staffCsrf = await SignIn(staffClient);
@@ -860,8 +863,10 @@ public sealed partial class CompletionVarianceCommandsApiTests
     return await db.Users.AsNoTracking().SingleAsync(x => x.Id == userId);
   }
 
-  private static StandaloneApiApplicationFactory Factory(PgTestSchema pg, AppUser user) =>
-    new(new Dictionary<string, string?>
+  private static StandaloneApiApplicationFactory Factory(PgTestSchema pg, AppUser user,
+    string? commandPermitLimit = null)
+  {
+    var settings = new Dictionary<string, string?>
     {
       ["ConnectionStrings:AuditSphere"] = pg.ConnectionString,
       ["DevelopmentIdentity:Enabled"] = "true",
@@ -869,7 +874,11 @@ public sealed partial class CompletionVarianceCommandsApiTests
       ["DevelopmentIdentity:TenantId"] = user.TenantId,
       ["Application:AllowSimulationAdapters"] = "true",
       ["ExternalEffects:Enabled"] = "false"
-    });
+    };
+    if (commandPermitLimit is not null)
+      settings["HttpBoundary:RateLimit:Command:PermitLimit"] = commandPermitLimit;
+    return new(settings);
+  }
 
   private static async Task<string> SignIn(HttpClient client)
   {
