@@ -2,6 +2,12 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## HTTP and OpenAPI trace coverage
+
+- The WU-003 trace now reconstructs direct Angular HTTP paths through string and template concatenation, compares verbs and paths with the emitted OpenAPI contract, and enumerates variable-selected route/action variants. The negative boundary cohort continues to cover malformed payloads, absent antiforgery proof and a denied out-of-scope command.
+- The UX matrix now records current-source corrections for invoice tax/reversal fields and the existing client-first Portfolio progress projection. It keeps proposed full-cohort waiting/review/blocked totals explicitly unimplemented.
+- This is contract-test and documentation work; no UI behavior or API schema changed. Focused and exact-source beta verification evidence is recorded with the delivery candidate.
+
 ## Account-role request contract coverage
 
 - The Angular account-role workspace spec now asserts the exact client-scoped proposal POST path and reviewed request body against the existing API/OpenAPI contract. This is regression coverage only; no API or runtime behavior changed. The focused account-role spec passed 5/5; the three-spec accounting trace batch passed 27/27.

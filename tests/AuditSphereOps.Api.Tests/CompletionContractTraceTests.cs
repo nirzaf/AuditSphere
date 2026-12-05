@@ -11,8 +11,8 @@ using AuditSphereOps.Testing;
 namespace AuditSphereOps.Api.Tests;
 
 /// <summary>
-/// WU-003: every Angular API literal resolves to a path in the emitted contract (exactly, or as the base of a
-/// path family the caller extends), and the HTTP boundary rejects malformed payloads, missing antiforgery
+/// WU-003: Angular request paths and verbs are compared with the emitted contract, including source-backed
+/// variants assembled from route parameters; the HTTP boundary rejects malformed payloads, missing antiforgery
 /// proof and out-of-scope routes without a success or server-error response.
 /// </summary>
 [Trait("CompletionUnit", "WU-003")]
@@ -57,6 +57,116 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
     output.WriteLine($"Angular API literals: {callers}; contract paths: {templates.Count}; unmatched: {unmatched.Count}");
     Assert.True(callers > 400, $"Only {callers} Angular API literals found; the trace would be vacuous.");
     Assert.True(unmatched.Count == 0, string.Join(Environment.NewLine, unmatched));
+  }
+
+  [Fact]
+  public void AngularDirectHttpCalls_UseEmittedContractOperations()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var operations = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+    foreach (var path in contract.RootElement.GetProperty("paths").EnumerateObject())
+    {
+      var normalizedPath = ContractOperationPath().Replace(path.Name, "*").TrimEnd('/');
+      if (!operations.TryGetValue(normalizedPath, out var verbs))
+        operations[normalizedPath] = verbs = new(StringComparer.OrdinalIgnoreCase);
+      foreach (var operation in path.Value.EnumerateObject())
+        if (operation.Name is "get" or "post" or "put" or "patch" or "delete") verbs.Add(operation.Name);
+    }
+
+    var checkedCalls = 0;
+    var dynamicFragments = 0;
+    var mismatches = new List<string>();
+    var app = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    foreach (var file in Directory.EnumerateFiles(app, "*.ts", SearchOption.AllDirectories).Where(f => !f.EndsWith(".spec.ts")))
+    {
+      var source = File.ReadAllText(file);
+      foreach (Match call in DirectHttpCall().Matches(source))
+      {
+        var path = DirectRequestPath(source, call);
+        // A path/path-prefix variable can represent several operations. Those values are checked
+        // explicitly by AngularDynamicRouteVariants_ResolveToEmittedContractOperations.
+        if (path.Contains("**", StringComparison.Ordinal))
+        {
+          dynamicFragments++;
+          continue;
+        }
+
+        var verb = call.Groups["verb"].Value;
+        checkedCalls++;
+        var line = source[..call.Index].Count(character => character == '\n') + 1;
+        if (!operations.TryGetValue(path, out var allowedVerbs) || !allowedVerbs.Contains(verb))
+          mismatches.Add($"{Path.GetRelativePath(root, file)}:{line} {verb.ToUpperInvariant()} {path}");
+      }
+    }
+
+    output.WriteLine($"Angular direct API calls checked: {checkedCalls}; dynamic route fragments checked separately: {dynamicFragments}; verb/path mismatches: {mismatches.Count}");
+    if (mismatches.Count > 0) output.WriteLine(string.Join(Environment.NewLine, mismatches));
+    Assert.Equal(163, checkedCalls);
+    Assert.Equal(12, dynamicFragments);
+    Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
+  }
+
+  [Fact]
+  public void AngularDynamicRouteVariants_ResolveToEmittedContractOperations()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var operations = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+    foreach (var path in contract.RootElement.GetProperty("paths").EnumerateObject())
+    {
+      var normalizedPath = ContractOperationPath().Replace(path.Name, "*").TrimEnd('/');
+      if (!operations.TryGetValue(normalizedPath, out var verbs))
+        operations[normalizedPath] = verbs = new(StringComparer.OrdinalIgnoreCase);
+      foreach (var operation in path.Value.EnumerateObject())
+        if (operation.Name is "get" or "post" or "put" or "patch" or "delete") verbs.Add(operation.Name);
+    }
+
+    var app = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    var variants = new (string File, string Verb, string Path, string SourceMarker)[]
+    {
+      ("core/workspace-context.ts", "GET", "/api/ui/accounting/packages/*", "'accounting/packages'"),
+      ("core/workspace-context.ts", "GET", "/api/ui/audit/workpapers/*", "'audit/workpapers'"),
+      ("core/workspace-context.ts", "GET", "/api/ui/audit/populations/*", "'audit/populations'"),
+      ("core/workspace-context.ts", "GET", "/api/ui/findings/*", "'findings'"),
+      ("core/workspace-context.ts", "GET", "/api/ui/reviews/*", "'reviews'"),
+      ("core/workspace-context.ts", "GET", "/api/ui/records/archives/*", "'records/archives'"),
+      ("features/accounting/sales-invoice-workflow.ts", "POST", "/api/ui/accounting/clients/*/sales-invoices/*/credit-notes", "`/sales-invoices/${p.invoice}/credit-notes`"),
+      ("features/accounting/sales-invoice-workflow.ts", "POST", "/api/ui/accounting/clients/*/sales-credit-note-reviews", "'/sales-credit-note-reviews'"),
+      ("features/accounting/account-roles.ts", "POST", "/api/ui/accounting/clients/*/account-roles", "this.command('/account-roles'"),
+      ("features/accounting/account-roles.ts", "POST", "/api/ui/accounting/clients/*/account-roles/*/review", "`/account-roles/${c.id}/review`"),
+      ("features/accounting/charts.ts", "POST", "/api/ui/accounting/clients/*/charts", "this.mutate('/charts'"),
+      ("features/accounting/charts.ts", "POST", "/api/ui/accounting/clients/*/charts/*/accounts", "'/charts/' + chart.id + '/accounts'"),
+      ("features/accounting/charts.ts", "POST", "/api/ui/accounting/clients/*/charts/*/aliases", "'/charts/' + chart.id + '/aliases'"),
+      ("features/accounting/charts.ts", "POST", "/api/ui/accounting/clients/*/charts/*/publish", "'/charts/' + p.chartId + '/publish'"),
+      ("features/accounting/counterparty-history.ts", "POST", "/api/ui/accounting/clients/*/counterparties/*/amendments", "this.command(`/amendments`"),
+      ("features/accounting/counterparty-history.ts", "POST", "/api/ui/accounting/clients/*/counterparties/*/amendments/*/review", "`/amendments/${a.id}/review`"),
+      ("features/accounting/operational-journals.ts", "POST", "/api/ui/accounting/clients/*/operational-journals/*/submit", "this.act(journal, 'submit'"),
+      ("features/accounting/operational-journals.ts", "POST", "/api/ui/accounting/clients/*/operational-journals/*/return", "this.act(journal, 'return'"),
+      ("features/commercial/documents.ts", "POST", "/api/ui/proposals/*/documents/quotation", "generate('quotation'"),
+      ("features/commercial/documents.ts", "POST", "/api/ui/proposals/*/documents/letter", "generate('letter'"),
+      ("features/commercial/documents.ts", "POST", "/api/ui/proposals/*/documents/tender", "generate('tender'"),
+      ("features/audit/records.ts", "POST", "/api/ui/records/archives/*/build", "action: 'build' | 'review'"),
+      ("features/audit/records.ts", "POST", "/api/ui/records/archives/*/review", "action: 'build' | 'review'"),
+      ("features/commercial/settings.ts", "POST", "/api/ui/commercial-settings/pricing-policy", "policyCommand('',"),
+      ("features/commercial/settings.ts", "POST", "/api/ui/commercial-settings/pricing-policy/*/submit", "policyCommand('/' + p.id + '/submit'"),
+      ("features/commercial/settings.ts", "POST", "/api/ui/commercial-settings/pricing-policy/*/approve", "policyCommand('/' + p.id + '/approve'"),
+      ("features/commercial/settings.ts", "POST", "/api/ui/commercial-settings/profile", "this.command('/profile'"),
+      ("features/commercial/settings.ts", "POST", "/api/ui/commercial-settings/rules", "this.command('/rules'"),
+      ("features/commercial/settings.ts", "POST", "/api/ui/commercial-settings/rules/*/deactivate", "'/rules/' + r.id + '/deactivate'"),
+      ("features/commercial/leads.ts", "POST", "/api/ui/leads/*/qualify", "this.command('/' + id + '/qualify'")
+    };
+
+    foreach (var variant in variants)
+    {
+      var source = File.ReadAllText(Path.Combine(app, variant.File));
+      Assert.True(source.Contains(variant.SourceMarker, StringComparison.Ordinal),
+        $"Dynamic route source marker was not found: {variant.File} contains {variant.SourceMarker}");
+      var path = ContractOperationPath().Replace(variant.Path, "*").TrimEnd('/');
+      Assert.True(operations.TryGetValue(path, out var verbs) && verbs.Contains(variant.Verb),
+        $"{variant.File} resolves {variant.Verb} {variant.Path} to no emitted OpenAPI operation.");
+    }
+    output.WriteLine($"Angular dynamic route variants checked: {variants.Length}; contract-operation mismatches: 0");
   }
 
   [Fact]
@@ -134,6 +244,83 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
     caller == "*" || template == "*" || caller == template ||
     (caller.Contains('*') && Regex.IsMatch(template, "^" + Regex.Escape(caller).Replace("\\*", ".+") + "$"));
 
+  private static string DirectRequestPath(string source, Match call)
+  {
+    var open = source.IndexOf('(', call.Index);
+    if (open < 0) return "";
+    var path = new StringBuilder();
+    var parentheses = 0;
+    var brackets = 0;
+    var braces = 0;
+    for (var i = open + 1; i < source.Length;)
+    {
+      var current = source[i];
+      if (current is '\'' or '"' or '`')
+      {
+        var quote = current;
+        i++;
+        while (i < source.Length && source[i] != quote)
+        {
+          if (source[i] == '\\' && i + 1 < source.Length)
+          {
+            path.Append(source[i + 1]);
+            i += 2;
+            continue;
+          }
+          if (quote == '`' && source.AsSpan(i).StartsWith("${", StringComparison.Ordinal))
+          {
+            var end = TemplateExpressionEnd(source, i + 2);
+            AppendDynamicPathPart(path, source[(i + 2)..end]);
+            i = end + 1;
+            continue;
+          }
+          path.Append(source[i++]);
+        }
+        if (i < source.Length) i++;
+        continue;
+      }
+      if (current == ',' && parentheses == 0 && brackets == 0 && braces == 0) break;
+      if (current == ')' && parentheses == 0 && brackets == 0 && braces == 0) break;
+      if (char.IsLetter(current) || current is '_' or '$')
+      {
+        var start = i++;
+        while (i < source.Length && (char.IsLetterOrDigit(source[i]) || source[i] is '_' or '$')) i++;
+        AppendDynamicPathPart(path, source[start..i]);
+        continue;
+      }
+      if (current == '(') parentheses++;
+      else if (current == ')') parentheses--;
+      else if (current == '[') brackets++;
+      else if (current == ']') brackets--;
+      else if (current == '{') braces++;
+      else if (current == '}') braces--;
+      i++;
+    }
+
+    return path.ToString().Split('?')[0].TrimEnd('/');
+  }
+
+  private static int TemplateExpressionEnd(string source, int start)
+  {
+    var depth = 1;
+    for (var i = start; i < source.Length; i++)
+    {
+      if (source[i] == '{') depth++;
+      else if (source[i] == '}' && --depth == 0) return i;
+    }
+    throw new InvalidOperationException("Unclosed template expression in Angular API route.");
+  }
+
+  private static void AppendDynamicPathPart(StringBuilder path, string expression)
+  {
+    if (Regex.IsMatch(expression, @"(?:^|\.)(?:endpoint|path|action|kind)$", RegexOptions.IgnoreCase))
+    {
+      while (path.Length > 0 && path[^1] == '*') path.Length--;
+      path.Append("**");
+    }
+    else if (path.Length == 0 || path[^1] != '*') path.Append('*');
+  }
+
   // `const base = '/api/…'` or `return `/api/…`` helpers name a path family the caller extends.
   private static bool IsBaseUrl(string line) => BaseHelper().IsMatch(line);
 
@@ -145,6 +332,8 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [GeneratedRegex(@"[`'""](/api/[^`'""\s]*)")] private static partial Regex ApiLiteral();
+  [GeneratedRegex("""\b(?:this\.)?(?:api|http)\s*\.\s*(?<verb>get|post|put|patch|delete)\s*(?:<[^>]+>)?\s*\(\s*(?<quote>['"\x60])(?<url>/api/[^'"\x60]*)\k<quote>""", RegexOptions.IgnoreCase)] private static partial Regex DirectHttpCall();
+  [GeneratedRegex(@"\{[^}]+\}")] private static partial Regex ContractOperationPath();
   [GeneratedRegex(@"\{[^}]+\}")] private static partial Regex PathParameter();
   [GeneratedRegex(@"\$\{[^}]*\}")] private static partial Regex Interpolation();
   [GeneratedRegex(@"(?<=[^/])\$\{[^}]*\}$")] private static partial Regex TrailingQueryInterpolation();
