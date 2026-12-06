@@ -287,6 +287,59 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [Fact]
+  public void PracticeManagementResponseDecoderPropertySets_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var ui = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    var shapes = new (string File, string Decoder, string Schema)[]
+    {
+      ("features/portfolio/portfolio-contracts.ts", "const renewalRow = obj({", "RenewalRow"),
+      ("features/portfolio/portfolio-contracts.ts", "const renewalPage = obj({", "RenewalPage"),
+      ("features/portfolio/portfolio-contracts.ts", "counts: obj({", "RenewalCounts"),
+      ("features/portfolio/deadline-centre.ts", "const calendarShape = obj({", "PortfolioDeadlinePage"),
+      ("features/portfolio/deadline-centre.ts", "items: arr(obj({", "PortfolioDeadlineRow"),
+      ("features/practice/practice-forecast.ts", "const forecastShape = obj({", "PracticeForecastPage"),
+      ("features/practice/practice-forecast.ts", "items: arr(obj({", "EngagementForecast"),
+      ("features/practice/practice-forecast.ts", "resources: arr(obj({", "ForecastResource"),
+      ("features/search/search.ts", "interface Hit {", "GlobalSearchHit"),
+      ("features/search/search.ts", "interface SearchResult {", "GlobalSearchResult"),
+      ("features/engagements/communication-register.ts", "const pageShape = obj({", "EngagementCommunicationRegisterPage"),
+      ("features/engagements/communication-register.ts", "entries: arr(obj({", "EngagementCommunicationNoteView"),
+      ("features/engagements/communication-register.ts", "eligibleStaff: arr(obj({", "CommunicationFollowUpStaff"),
+      ("features/engagements/communication-register.ts", "const receiptShape = obj({", "EngagementCommunicationNoteReceipt"),
+      ("features/audit/fieldwork-investigations.ts", "const page = obj({", "AuditInvestigationPage"),
+      ("features/audit/fieldwork-investigations.ts", "groups: arr(obj({", "AuditInvestigationGroup"),
+      ("features/audit/fieldwork-investigations.ts", "const suggestion = obj({", "AuditInvestigationItem"),
+      ("features/engagements/engagement-task-plan.ts", "const packReview = obj({", "WorkflowPbcPackReview"),
+      ("features/engagements/engagement-task-plan.ts", "items: arr(obj({", "WorkflowPbcPackReviewItem"),
+    };
+
+    foreach (var (file, decoder, schemaName) in shapes)
+    {
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {file} decoder {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    var planSource = File.ReadAllText(Path.Combine(ui, "features", "engagements", "engagement-task-plan.ts"));
+    var pbcDefinition = TypeScriptObjectDecoderProperties(planSource, "definition: obj({");
+    Assert.True(pbcDefinition.Remove("pbcDefinitionFields"), "PBC pack definition must include the shared field contract.");
+    pbcDefinition.UnionWith(TypeScriptObjectDecoderProperties(planSource, "const pbcDefinitionFields = {"));
+    var pbcSchema = schemas.GetProperty("WorkflowTemplatePbcDefinition").GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(pbcSchema.SetEquals(pbcDefinition), "WorkflowTemplatePbcDefinition and the PBC pack decoder disagree.");
+    output.WriteLine($"Practice-management response decoder property sets matched emitted OpenAPI: {shapes.Length + 1} shapes; no mismatches.");
+  }
+
+  [Fact]
   public async Task CommandBoundary_RejectsMalformedPayloadMissingProofAndOutOfScopeRoute()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("WU-003-CONTRACT-NEGATIVE");
@@ -423,7 +476,7 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
 
       if (objectDepth == 0 && parentheses == 0 && brackets == 0)
       {
-        if (current == ',')
+        if (current is ',' or ';')
         {
           expectingProperty = true;
           index++;

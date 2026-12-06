@@ -17,6 +17,10 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 - The scope workspace now decodes and displays the API-projected `accessReason` for audited read-only views instead of repeating a matching literal. The decoder requires a nonblank reason in `READ_ONLY` mode; existing capability and command guards are unchanged. Angular scope-workspace tests passed 46/46, the focused API/OpenAPI property-parity and administrator oversight response tests passed 2/2, scoped lint passed, and OpenAPI generation reported current. The source reconciliation is recorded in the proposed UX matrix; exact-source runtime health and the authenticated browser observation are verified separately from these local checks.
 
+## Practice management response decoder trace
+
+- Expanded WU-003 response-shape coverage to compare 20 Angular decoder/interface shapes across annual renewals, deadline calendar, profitability forecasts, global search, communication register, PBC pack review and fieldwork investigation suggestions with their generated OpenAPI schemas. The exact WU-003 API cohort passed 9/9 locally against the isolated PostgreSQL test database, the TRX validator confirmed all nine tests executed, and OpenAPI regeneration reported current. This adds contract regression coverage only; application behavior is unchanged. The all-screen UI action and API-only route crosswalk remains open.
+
 ## Activation commercial evidence
 
 - Added a WU-003 regression that compares the top-level property sets for eight activation response decoders with their emitted OpenAPI schemas, including nested decision, activation and blocker shapes. It also asserts that proposal and quotation revisions remain decimal strings. The focused API cohort passed 6/6, the TRX validator confirmed all six executed, and `bash scripts/contracts/verify-openapi.sh` reported the checked-in contract current. This adds contract-test coverage only, with no API, UI or schema behavior change. Exact-source verification and the automatic beta no-op/deployment result remain pending for the delivery commit.
