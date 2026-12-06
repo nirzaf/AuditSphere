@@ -5,6 +5,11 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 ## Full API regression shard memory isolation
 
 - Exact-source full verification for `0049838810a063bb6c6734d0f76a1d46f98aee55` found API shard 27 crossing its 3 GiB process-group RSS ceiling while running 16 cases across workpaper receipts, budget approval and completion variance. The API runner now keeps those fixture collections in separate processes without dropping or changing any cases. Its focused protocol suite passes 6/6; the failure evidence is in [run 47650904288](https://github.com/nirzaf/AuditSphere/actions/runs/47650904288). This is a CI reliability change only; application behavior and database state are unchanged.
+- The deployed candidate `eb54b490` then passed fast CI and Hostinger beta deployment. Exact-source full verification passed on attempt 2: 2,151 Domain, 461 API and 357 browser tests, with the full release contract successful. The rerun was limited to the first E2E shard after one initial timeout; that shard passed on retry. The process-isolated API suite's 40 subshards all exited cleanly, with a highest recorded shard RSS of 2,866.6 MiB. [Beta run 47658771109](https://github.com/nirzaf/AuditSphere/actions/runs/47658771109) · [Full verification 47659365080](https://github.com/nirzaf/AuditSphere/actions/runs/47659365080).
+
+## Portfolio progress response contract
+
+- `canonicalStage` is now required-but-nullable in the generated progress response contract, matching the Angular decoder and the field the API already serializes. `evaluationComplete` remains optional. A six-schema decoder/OpenAPI crosswalk and a PostgreSQL-backed response assertion cover the client-progress page, continuation, engagement summary and step shapes. Focused checks passed 2/2, the complete WU-003 contract trace class passed 7/7, and OpenAPI regeneration is current. This clarifies response requiredness; progress values, permissions and serialized fields are unchanged. Fast CI, beta verification and full regression remain pending for this candidate.
 
 ## Activation commercial evidence
 

@@ -212,6 +212,46 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [Fact]
+  public void ProgressResponseDecoderPropertySets_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var shapes = new (string File, string Decoder, string Schema)[]
+    {
+      ("features/portfolio/portfolio-contracts.ts", "const clientProgressFilter = obj({", "ClientProgressFilter"),
+      ("features/portfolio/portfolio-contracts.ts", "const progressRow = obj({", "PortfolioClientProgressRow"),
+      ("features/portfolio/portfolio-contracts.ts", "const progressPage = obj({", "PortfolioClientProgressPage"),
+      ("features/portfolio/portfolio-contracts.ts", "const progressDetail = obj({", "ClientProgressEngagementPage"),
+      ("features/practice/engagement-progress.ts", "const progress = obj({", "EngagementProgressView"),
+      ("features/practice/engagement-progress.ts", "const step = obj({", "EngagementProgressStepView"),
+    };
+
+    foreach (var (file, decoder, schemaName) in shapes)
+    {
+      var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    var progressRequired = schemas.GetProperty("EngagementProgressView").GetProperty("required")
+      .EnumerateArray().Select(property => property.GetString()).ToHashSet(StringComparer.Ordinal);
+    var progressDecoder = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app",
+      "features", "practice", "engagement-progress.ts"));
+    Assert.Contains("canonicalStage", progressRequired);
+    Assert.DoesNotContain("evaluationComplete", progressRequired);
+    Assert.Contains("evaluationComplete: (value, path) => value === undefined || bool(value, path)",
+      progressDecoder, StringComparison.Ordinal);
+    output.WriteLine("Six portfolio-progress decoder property sets match emitted OpenAPI; canonicalStage is required and evaluationComplete remains optional.");
+  }
+
+  [Fact]
   public async Task CommandBoundary_RejectsMalformedPayloadMissingProofAndOutOfScopeRoute()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("WU-003-CONTRACT-NEGATIVE");

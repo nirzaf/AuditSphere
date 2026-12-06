@@ -137299,7 +137299,8 @@
           "nextAction",
           "nextActionLink",
           "steps",
-          "evaluatedAtUtc"
+          "evaluatedAtUtc",
+          "canonicalStage"
         ],
         "type": "object",
         "properties": {

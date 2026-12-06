@@ -34,7 +34,7 @@ public sealed record EngagementProgressView(
   bool GateOpen, IReadOnlyList<string> Gates, string? Disclosure,
   string? ResponsibleName, string? ResponsibleRole, DateOnly? NextDueDate, string? NextAction, string? NextActionLink,
   IReadOnlyList<EngagementProgressStepView> Steps, DateTimeOffset EvaluatedAtUtc,
-  string? CanonicalStage = null, bool EvaluationComplete = true);
+  string? CanonicalStage, bool EvaluationComplete = true);
 
 public sealed record EngagementProgressList(IReadOnlyList<EngagementProgressView> Items, int Total, int Page, int PageSize);
 

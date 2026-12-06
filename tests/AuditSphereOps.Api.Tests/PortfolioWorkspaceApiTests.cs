@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using AuditSphereOps.Api.Ui;
 using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Domain.Accounting;
@@ -183,7 +184,19 @@ public sealed class PortfolioWorkspaceApiTests
       clientFirst + $"/{f.ClientId}/engagements?periodFrom=2027-01-01");
     Assert.Empty(later!.Items);
     Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(clientFirst + $"/{foreign.ClientId}/engagements")).StatusCode);
-    var firstProgress = await c.GetFromJsonAsync<EngagementProgressList>(progressPath);
+    using var progressResponse = await c.GetAsync(progressPath);
+    Assert.Equal(HttpStatusCode.OK, progressResponse.StatusCode);
+    var progressJsonText = await progressResponse.Content.ReadAsStringAsync();
+    using var progressJson = JsonDocument.Parse(progressJsonText);
+    var progressItems = progressJson.RootElement.GetProperty("items");
+    Assert.Equal(1, progressItems.GetArrayLength());
+    var progressItem = progressItems[0];
+    Assert.True(progressItem.TryGetProperty("canonicalStage", out var canonicalStage));
+    Assert.True(canonicalStage.ValueKind is JsonValueKind.Null or JsonValueKind.String);
+    Assert.True(progressItem.TryGetProperty("evaluationComplete", out var evaluationComplete));
+    Assert.True(evaluationComplete.ValueKind is JsonValueKind.True or JsonValueKind.False);
+    var firstProgress = JsonSerializer.Deserialize<EngagementProgressList>(progressJsonText,
+      new JsonSerializerOptions(JsonSerializerDefaults.Web));
     Assert.Equal((1, 0, 50), (firstProgress!.Total, firstProgress.Page, firstProgress.PageSize));
     Assert.Equal(f.EngagementId, Assert.Single(firstProgress.Items).EngagementId);
     var nextProgress = await c.GetFromJsonAsync<EngagementProgressList>(progressPath + "?page=1");
