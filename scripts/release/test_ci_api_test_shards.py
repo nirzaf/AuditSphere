@@ -70,8 +70,12 @@ class ProtocolTests(unittest.TestCase):
             {"id": "ledger", "collection": "d", "className": api + "GeneralLedgerCompletenessApiTests"},
             {"id": "migration", "collection": "e", "className": api + "GeneralLedgerCompletenessMigrationApiTests"},
             {"id": "statement", "collection": "f", "className": api + "StatementReviewApiTests"},
+            {"id": "variance", "collection": "g", "className": api + "CompletionVarianceCommandsApiTests"},
+            {"id": "budget", "collection": "h", "className": api + "BudgetApprovalReviewApiTests"},
+            {"id": "workpaper", "collection": "i", "className": api + "WorkpaperCommandReceiptApiTests"},
         ]
-        expected = [["ordinary1", "ordinary2"], ["accounting", "fixturePeer"], ["ledger"], ["migration"], ["statement"]]
+        expected = [["ordinary1", "ordinary2"], ["accounting", "fixturePeer"], ["ledger"], ["migration"],
+                    ["statement"], ["variance"], ["budget"], ["workpaper"]]
         self.assertEqual(expected, shards.partition(rows))
         self.assertEqual(expected, shards.partition(list(reversed(rows))))
         self.assertEqual(sorted(r["id"] for r in rows), sorted(x for group in expected for x in group))

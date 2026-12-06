@@ -25,14 +25,18 @@ RUNNER_GROUPS = 2
 # A four-collection shard exceeded the verified 3 GiB process-group RSS ceiling
 # on the exact full run. Keep fixture collections intact, but reduce co-location.
 MAX_COLLECTIONS = 3
-# Release verification run 46062526987 hit the RSS limit with the statement,
-# completeness, and accounting-review collections in one process. Keep their
-# complete collections separate, including the dedicated two-model migration fixture.
+# Release verification runs 46062526987 and 47650904288 hit the RSS limit in
+# co-located statement/completeness/accounting and workpaper/budget/variance
+# collections. Keep those complete collections separate, including the
+# dedicated two-model migration fixture; never split a fixture collection.
 ISOLATED_API_CLASSES = frozenset({
     "AuditSphereOps.Api.Tests.AccountingAnalysisReviewApiTests",
+    "AuditSphereOps.Api.Tests.BudgetApprovalReviewApiTests",
+    "AuditSphereOps.Api.Tests.CompletionVarianceCommandsApiTests",
     "AuditSphereOps.Api.Tests.GeneralLedgerCompletenessApiTests",
     "AuditSphereOps.Api.Tests.GeneralLedgerCompletenessMigrationApiTests",
     "AuditSphereOps.Api.Tests.StatementReviewApiTests",
+    "AuditSphereOps.Api.Tests.WorkpaperCommandReceiptApiTests",
 })
 RSS_LIMIT = 3 * 1024**3
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}

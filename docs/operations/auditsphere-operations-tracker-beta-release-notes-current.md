@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Full API regression shard memory isolation
+
+- Exact-source full verification for `0049838810a063bb6c6734d0f76a1d46f98aee55` found API shard 27 crossing its 3 GiB process-group RSS ceiling while running 16 cases across workpaper receipts, budget approval and completion variance. The API runner now keeps those fixture collections in separate processes without dropping or changing any cases. Its focused protocol suite passes 6/6; the failure evidence is in [run 47650904288](https://github.com/nirzaf/AuditSphere/actions/runs/47650904288). This is a CI reliability change only; application behavior and database state are unchanged.
+
 ## Activation commercial evidence
 
 - Added a WU-003 regression that compares the top-level property sets for eight activation response decoders with their emitted OpenAPI schemas, including nested decision, activation and blocker shapes. It also asserts that proposal and quotation revisions remain decimal strings. The focused API cohort passed 6/6, the TRX validator confirmed all six executed, and `bash scripts/contracts/verify-openapi.sh` reported the checked-in contract current. This adds contract-test coverage only, with no API, UI or schema behavior change. Exact-source verification and the automatic beta no-op/deployment result remain pending for the delivery commit.
