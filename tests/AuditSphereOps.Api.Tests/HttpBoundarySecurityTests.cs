@@ -93,6 +93,72 @@ public sealed class HttpBoundarySecurityTests
 
   [Fact]
   [Trait("CompletionUnit", "WU-015")]
+  public async Task DisabledIdentityRevokesAnExistingCookieWithoutChangingItsSessionEpoch()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("HTTP-BOUNDARY-DISABLED");
+    var f = await PbcSeed.SeedAsync(pg);
+
+    using var factory = new StandaloneApiApplicationFactory(new Dictionary<string, string?> {
+      ["ConnectionStrings:AuditSphere"] = pg.ConnectionString, ["DevelopmentIdentity:Enabled"] = "true",
+      ["DevelopmentIdentity:Subject"] = f.Staff.Subject, ["DevelopmentIdentity:TenantId"] = f.Staff.TenantId,
+      ["Application:AllowSimulationAdapters"] = "true", ["ExternalEffects:Enabled"] = "false" });
+    using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+    await client.GetAsync("/auth/sign-in");
+
+    string csrf;
+    using (var session = await client.GetAsync("/api/ui/session"))
+    {
+      Assert.Equal(HttpStatusCode.OK, session.StatusCode);
+      csrf = Uri.UnescapeDataString(session.Headers.GetValues("Set-Cookie")
+        .Single(value => value.StartsWith("XSRF-TOKEN=", StringComparison.Ordinal))
+        .Split(';')[0]["XSRF-TOKEN=".Length..]);
+    }
+    using (var workspace = await client.GetAsync("/api/ui/portfolio/workspace"))
+      Assert.Equal(HttpStatusCode.OK, workspace.StatusCode);
+
+    client.DefaultRequestHeaders.Add("X-XSRF-TOKEN", csrf);
+    using (var export = await client.PostAsJsonAsync("/api/ui/portfolio/export", new { search = "" }))
+    {
+      Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+      Assert.Equal("1", export.Headers.GetValues("X-Portfolio-Clients").Single());
+    }
+
+    long originalEpoch;
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      var user = await db.Users.SingleAsync(u => u.Id == f.Staff.Id);
+      originalEpoch = user.SessionEpoch;
+      user.Disabled = true;
+      await db.SaveChangesAsync();
+    }
+
+    await using (var proof = new AuditSphereDbContext(pg.Options))
+    {
+      var disabled = await proof.Users.AsNoTracking().SingleAsync(u => u.Id == f.Staff.Id);
+      Assert.True(disabled.Disabled);
+      Assert.Equal(originalEpoch, disabled.SessionEpoch);
+    }
+
+    foreach (var response in new[]
+      {
+        await client.GetAsync("/api/ui/session"),
+        await client.GetAsync("/api/ui/portfolio/workspace"),
+        await client.PostAsJsonAsync("/api/ui/portfolio/export", new { search = "" })
+      })
+    {
+      using (response)
+      {
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("session.unavailable", body);
+        Assert.DoesNotContain(f.ClientId.ToString("D"), body);
+        Assert.DoesNotContain("PBC TEST CLIENT", body);
+      }
+    }
+  }
+
+  [Fact]
+  [Trait("CompletionUnit", "WU-015")]
   public async Task UntrustedOriginsReceiveNoCorsAuthorization()
   {
     using var factory = new StandaloneApiApplicationFactory(new Dictionary<string, string?> {

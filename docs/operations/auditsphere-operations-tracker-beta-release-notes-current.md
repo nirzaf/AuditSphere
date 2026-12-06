@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Disabled identities invalidate existing sessions
+
+- Added `HttpBoundarySecurityTests.DisabledIdentityRevokesAnExistingCookieWithoutChangingItsSessionEpoch`: an authenticated synthetic staff cookie can read the session and portfolio and export before disablement; disabling the local identity without changing its session epoch makes those same requests return generic `401 session.unavailable` responses with no client data. The focused API test passed 1/1 against the isolated local PostgreSQL fixture with external effects disabled. The initial run used the cluster's absent default `postgres` role and failed before test execution; rerunning with the configured local `qts` test role passed. This is regression coverage only; no runtime/API/schema behavior changed.
+
 ## Account menu keyboard access
 
 - Removed the negative tab index from the account disclosure container and moved Escape handling to its component host so the profile summary stays in the normal keyboard tab sequence. The focused shell journey verifies Search → account summary, Enter to open the profile, and Escape to close and restore focus. Angular component test, build, scoped lint and the two canonical/non-canonical journey cases passed; exact-source beta verification is pending.
