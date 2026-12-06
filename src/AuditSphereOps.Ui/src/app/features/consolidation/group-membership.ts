@@ -1,11 +1,11 @@
 import { Component, computed, DestroyRef, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, CommandState } from '../../core/api';
-import { arr, bool, date, dec, DecodeRefusal, guid, int, nat, nullable, obj, oneOf, text, decimalInput } from '../../core/decode';
+import { arr, bool, date, dec, DecodeRefusal, guid, int, nat, nullable, obj, oneOf, requireReadOnlyReason, text, decimalInput } from '../../core/decode';
 import { SessionService } from '../../core/session';
 import { SHARED } from '../../core/ui';
 
-export const decodeConsolidationGroupMembership = obj({
+export const decodeConsolidationGroupMembership = requireReadOnlyReason(obj({
   groupId: guid, groupCode: text, groupName: text, groupRevision: int,
   page: nat, pageSize: nat, total: nat,
   members: arr(obj({ id: guid, clientId: guid, clientName: text, effectiveFrom: date, effectiveTo: nullable(date),
@@ -13,7 +13,8 @@ export const decodeConsolidationGroupMembership = obj({
   eligibleClients: arr(obj({ id: guid, legalName: text }), 10000),
   canAddMember: bool,
   accessMode: nullable(oneOf('READ_ONLY', 'OPERATIONAL')),
-});
+  accessReason: nullable(text),
+}));
 
 type MembershipWorkspace = ReturnType<typeof decodeConsolidationGroupMembership>;
 type MembershipRow = MembershipWorkspace['members'][number];
@@ -68,7 +69,7 @@ function sameIntent(row: MembershipRow, intent: MembershipIntent): boolean {
       @let request = submission();
       @let cmd = request.command;
       @if (workspace(); as w) {
-        @if (w.accessMode === 'READ_ONLY') { <p role="status" class="hint">Read-only — Administrator oversight. Membership changes require explicit group authority.</p> }
+        @if (w.accessMode === 'READ_ONLY') { <p role="status" class="hint">Read-only — {{ w.accessReason }} Membership changes require explicit group authority.</p> }
         <p><strong>{{ w.groupName }} <code>{{ w.groupCode }}</code></strong></p>
         <p role="status">Group revision {{ w.groupRevision }} · {{ w.total }} membership records. Effective dates and approvals remain visible as history.</p>
         <p><small>Adding a membership increments the group revision. Scope versions pin the revision they were created against; stale scopes refuse perimeter-dependent preparation, calculation and approval until a current version is created.</small></p>

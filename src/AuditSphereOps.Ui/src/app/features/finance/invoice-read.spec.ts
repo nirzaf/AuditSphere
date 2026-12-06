@@ -37,8 +37,9 @@ describe('Invoice exact read and allocation pagination', () => {
     http.expectOne(`/api/ui/finance/invoices/${id(1)}`).flush(payload); TestBed.tick(); return fixture;
   }
   it('keeps oversight amounts and lines visible without receipt or invoice command controls', () => {
-    const host = open({ ...invoice(1), canAct: false, canPostInvoice: false, accessMode: 'READ_ONLY' }).nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Read-only — Administrator oversight');
+    const host = open({ ...invoice(1), canAct: false, canPostInvoice: false, accessMode: 'READ_ONLY',
+      accessReason: 'Synthetic invoice record oversight reason' }).nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Read-only — Synthetic invoice record oversight reason');
     expect(host.textContent).toContain('Synthetic confidential line');
     expect(host.textContent).toContain('67.50');
     expect(host.querySelectorAll('form, textarea, input').length).toBe(0);

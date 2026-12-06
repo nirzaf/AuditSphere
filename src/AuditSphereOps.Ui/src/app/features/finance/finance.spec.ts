@@ -50,11 +50,15 @@ describe('Finance & Firm Ledger Contracts', () => {
       ],
       journals: [],
       accessMode: 'OPERATIONAL',
+      accessReason: null,
     };
 
     const decoded = decodeLedger(raw, 'ledger');
     expect(decoded.accessMode).toBe('OPERATIONAL');
-    expect(decodeLedger({ ...raw, accessMode: 'READ_ONLY' }, 'ledger').accessMode).toBe('READ_ONLY');
+    expect(decodeLedger({ ...raw, accessMode: 'READ_ONLY', accessReason: 'Synthetic ledger oversight reason' }, 'ledger').accessReason)
+      .toBe('Synthetic ledger oversight reason');
+    expect(() => decodeLedger({ ...raw, accessMode: 'READ_ONLY' }, 'ledger')).toThrow();
+    expect(() => decodeLedger({ ...raw, accessMode: 'READ_ONLY', accessReason: ' ' }, 'ledger')).toThrow();
     expect(() => decodeLedger({ ...raw, accessMode: 'ADMIN_WRITE' }, 'ledger')).toThrow();
     expect(decoded.canClosePeriod).toBe(true);
     expect(decoded.canCreateJournals).toBe(true);
@@ -121,6 +125,9 @@ describe('Finance & Firm Ledger Contracts', () => {
     expect(decoded.canApproveInvoice).toBe(false);
     expect(decoded.canPostInvoice).toBe(true);
     expect(decoded.canSendInvoice).toBe(true);
+    expect(decodeInvoice({ ...raw, accessMode: 'READ_ONLY', accessReason: 'Synthetic invoice oversight reason' }, 'invoice').accessReason)
+      .toBe('Synthetic invoice oversight reason');
+    expect(() => decodeInvoice({ ...raw, accessMode: 'READ_ONLY' }, 'invoice')).toThrow();
   });
 
   it('decodes exact firm receivables balances, date-only ageing, and currency subtotals', () => {

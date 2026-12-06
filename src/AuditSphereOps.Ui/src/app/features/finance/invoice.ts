@@ -3,7 +3,7 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, routeGuid } from '../../core/api';
-import { arr, bool, date, dec, guid, instant, nat, nullable, obj, oneOf, text } from '../../core/decode';
+import { arr, bool, date, dec, guid, instant, nat, nullable, obj, oneOf, requireReadOnlyReason, text } from '../../core/decode';
 import { SessionService } from '../../core/session';
 import { SHARED } from '../../core/ui';
 
@@ -33,8 +33,9 @@ const decodeInvoiceLine: typeof invoiceLine = (value, path) => {
   return line;
 };
 
-export const decodeInvoice = obj({
+export const decodeInvoice = requireReadOnlyReason(obj({
   accessMode: nullable(oneOf('READ_ONLY', 'OPERATIONAL')),
+  accessReason: nullable(text),
   id: guid, billingAccountId: guid, invoiceNumber: text, currency: nullable(text), subtotal: dec, tax: dec, total: dec, revision: nat, status: text,
   createdAt: instant, postedAt: nullable(instant), outstanding: dec, credited: dec, allocated: dec, canAct: bool,
   lines: arr(decodeInvoiceLine, 5000),
@@ -58,7 +59,7 @@ export const decodeInvoice = obj({
   canApproveInvoice: bool,
   canPostInvoice: bool,
   canSendInvoice: bool,
-});
+}));
 
 const decodeBillingCommandReceipt = obj({
   requestId: guid, action: text, requestHash: text, createdAt: instant,
@@ -74,7 +75,7 @@ type PendingBillingCommand = { requestId: string; url: string; body: Record<stri
     <audit-page-header title="Practice invoice" eyebrow="Practice billing" description="Client invoice record, line items, receipts and credit notes under firm finance controls." />
     <audit-state [loading]="invoice.loading()" [error]="invoice.error()" label="invoice" />
     @if (invoice.data(); as i) {
-      @if (i.accessMode === 'READ_ONLY') { <p role="status">Read-only — Administrator oversight. Receipt, credit, terms and invoice operations require their own finance authority.</p> }
+      @if (i.accessMode === 'READ_ONLY') { <p role="status">Read-only — {{ i.accessReason }} Receipt, credit, terms and invoice operations require their own finance authority.</p> }
       <p role="status" class="amount-strip">{{ i.currency ?? 'Billing account currency' }} · Invoice total {{ i.total | money: 'exact' }} · credited {{ i.credited | money: 'exact' }} · allocated {{ i.allocated | money: 'exact' }} · balance outstanding {{ i.outstanding | money: 'exact' }}</p>
       <nav class="invoice-sections" aria-label="Invoice sections">
         @for (section of sections(i.canAct); track section.id) {

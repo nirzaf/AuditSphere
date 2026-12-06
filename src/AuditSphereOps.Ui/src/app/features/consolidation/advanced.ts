@@ -4,16 +4,17 @@ import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, CommandState, routeGuid } from '../../core/api';
 import { Drafts } from '../../core/drafts';
-import { arr, bool, dec, guid, instant, int, nat, nullable, obj, oneOf, text } from '../../core/decode';
+import { arr, bool, dec, guid, instant, int, nat, nullable, obj, oneOf, requireReadOnlyReason, text } from '../../core/decode';
 import { SHARED } from '../../core/ui';
 
-export const decodeAdvanced = obj({
+export const decodeAdvanced = requireReadOnlyReason(obj({
   accessMode: nullable(oneOf('READ_ONLY', 'OPERATIONAL')),
+  accessReason: nullable(text),
   scope: obj({ id: guid, groupName: text, version: int, groupRevision: int, method: text, reportingCurrency: text, status: text, approvedComponentCount: nat, approvedReviewedJournalCount: nat }),
   schedules: arr(obj({ id: guid, status: text, createdByUserId: guid, approvedByUserId: nullable(guid), createdAt: instant, approvedAt: nullable(instant), inputDigest: text }), 500),
   executions: arr(obj({ id: guid, status: text, createdByUserId: guid, approvedByUserId: nullable(guid), createdAt: instant, approvedAt: nullable(instant),
     comparativeSignedTotal: dec, currentSignedTotal: dec, outputDigest: text }), 500),
-  canPrepare: bool, canReview: bool, suggestedSourceManifestJson: text });
+  canPrepare: bool, canReview: bool, suggestedSourceManifestJson: text }));
 
 @Component({
   selector: 'audit-advanced-consolidation',
@@ -23,7 +24,7 @@ export const decodeAdvanced = obj({
     <audit-page-header title="Advanced consolidation workflow" eyebrow="Group accounting" description="Exact approved group perimeter, schedule inputs, and consolidation execution state for this scope." />
     <audit-state [loading]="ws.loading()" [error]="ws.error()" label="the advanced consolidation workflow" />
     @if (workspace(); as w) {
-      @if (w.accessMode === 'READ_ONLY') { <p role="status" class="hint">Read-only — Administrator oversight. Schedule preparation, execution and review require explicit group authority.</p> }
+      @if (w.accessMode === 'READ_ONLY') { <p role="status" class="hint">Read-only — {{ w.accessReason }} Schedule preparation, execution and review require explicit group authority.</p> }
       <p class="actions"><a routerLink="/app/consolidation">Group workspace</a><audit-status [value]="w.scope.status" /></p>
       <p role="status">{{ w.schedules.length }} schedules · {{ approvedSchedules(w) }} approved · {{ w.executions.length }} executions</p>
       <section class="panel" aria-labelledby="scope-heading"><h2 id="scope-heading">{{ w.scope.groupName }} · v{{ w.scope.version }}</h2>

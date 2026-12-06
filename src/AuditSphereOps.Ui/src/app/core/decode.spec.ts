@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arr, dec, decimalInput, decode, guid, instant, money, nullable, obj, oneOf, percent, str } from './decode';
+import { arr, dec, decimalInput, decode, guid, instant, money, nullable, obj, oneOf, percent, requireReadOnlyReason, str } from './decode';
 
 describe('decoder kit', () => {
   const row = obj({ id: guid, amount: dec, status: oneOf('DRAFT', 'POSTED'), note: nullable(str(10)) });
@@ -11,6 +11,17 @@ describe('decoder kit', () => {
     expect(() => decode(row, { id: '11111111-1111-4111-8111-111111111111', amount: 12.34, status: 'DRAFT', note: null })).toThrow();
     expect(() => decode(row, { id: '11111111-1111-4111-8111-111111111111', amount: '1', status: 'OTHER', note: null })).toThrow();
     expect(() => decode(arr(dec, 1), ['1', '2'])).toThrow();
+  });
+  it('requires a nonblank server explanation for read-only workspace access', () => {
+    const workspace = requireReadOnlyReason(obj({
+      accessMode: nullable(oneOf('READ_ONLY', 'OPERATIONAL')),
+      accessReason: nullable(str()),
+    }));
+    expect(decode(workspace, { accessMode: 'READ_ONLY', accessReason: 'Scoped oversight' }).accessReason).toBe('Scoped oversight');
+    expect(decode(workspace, { accessMode: 'OPERATIONAL', accessReason: null }).accessReason).toBeNull();
+    expect(decode(workspace, { accessMode: null, accessReason: null }).accessMode).toBeNull();
+    expect(() => decode(workspace, { accessMode: 'READ_ONLY', accessReason: null })).toThrow();
+    expect(() => decode(workspace, { accessMode: 'READ_ONLY', accessReason: '  ' })).toThrow();
   });
   it('formats exact decimals without floating point', () => {
     expect(money('12345678901234567890.125')).toBe('12,345,678,901,234,567,890.13');

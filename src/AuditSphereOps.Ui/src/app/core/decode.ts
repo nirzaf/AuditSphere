@@ -36,6 +36,16 @@ export function oneOf<const T extends string>(...values: T[]): Decoder<T> {
 export function nullable<T>(d: Decoder<T>): Decoder<T | null> {
   return (v, p) => (v === null || v === undefined ? null : d(v, p));
 }
+/** Requires the server-projected explanation whenever a workspace is explicitly read-only. */
+export function requireReadOnlyReason<T extends { accessMode: string | null; accessReason: string | null }>(decoder: Decoder<T>): Decoder<T> {
+  return (value, path) => {
+    const decoded = decoder(value, path);
+    if (decoded.accessMode === 'READ_ONLY' && !decoded.accessReason?.trim()) {
+      fail(path ? `${path}.accessReason` : 'accessReason', 'non-empty read-only reason');
+    }
+    return decoded;
+  };
+}
 export function arr<T>(d: Decoder<T>, max = 5000): Decoder<T[]> {
   return (v, p) => {
     if (!Array.isArray(v) || v.length > max) fail(p, `list of at most ${max}`);

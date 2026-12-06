@@ -2,6 +2,11 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Server-projected read-only explanations
+
+- Consolidation schedule, membership and ownership workspaces, plus firm books, ledger and invoice views, now display the API-projected reason for read-only access. Their decoders reject a `READ_ONLY` response with a missing or blank reason. Operational access and existing capability guards are unchanged. Focused Angular verification passed 67/67, the OpenAPI decoder-shape crosswalk passed 1/1, scoped source lint and the production Angular build passed. The exact-source beta run and runtime receipt are recorded by the release workflow.
+- **Critical-path assessment.** The comparable prior master fast-CI run [47695497180](https://github.com/nirzaf/AuditSphere/actions/runs/47695497180) took 27m17s end to end. .NET Release outputs took 24m32s, while Angular took 3m24s in parallel and the final .NET gate took 2m22s. Exact-source image processing [47698379758](https://github.com/nirzaf/AuditSphere/actions/runs/47698379758) took 40s. The .NET outputs stage remains the measured bottleneck; this decoder and notice change does not justify changing build topology or duplicating CI work, so no release-pipeline optimization was applied in this slice and no speedup is claimed.
+
 ## Full API regression shard memory isolation
 
 - Exact-source full verification for `0049838810a063bb6c6734d0f76a1d46f98aee55` found API shard 27 crossing its 3 GiB process-group RSS ceiling while running 16 cases across workpaper receipts, budget approval and completion variance. The API runner now keeps those fixture collections in separate processes without dropping or changing any cases. Its focused protocol suite passes 6/6; the failure evidence is in [run 47650904288](https://github.com/nirzaf/AuditSphere/actions/runs/47650904288). This is a CI reliability change only; application behavior and database state are unchanged.

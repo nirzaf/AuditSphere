@@ -11,7 +11,7 @@ const parentId = '33333333-3333-4333-8333-333333333333';
 const childId = '44444444-4444-4444-8444-444444444444';
 const edgeId = '55555555-5555-4555-8555-555555555555';
 function payload() {
-  return { scopeId, groupId, groupName: 'Synthetic group', scopeVersion: 1, groupRevision: 7, currentGroupRevision: 7,
+  return { accessMode: 'OPERATIONAL', accessReason: null, scopeId, groupId, groupName: 'Synthetic group', scopeVersion: 1, groupRevision: 7, currentGroupRevision: 7,
     scopeStatus: 'DRAFT', scopeMethod: 'RESTRICTED', canAddOwnership: true, page: 0, pageSize: 25, total: 0, interests: [],
     eligibleMembers: [{ clientId: parentId, legalName: 'Synthetic parent', membershipWindows: [
       { effectiveFrom: '2026-01-01', effectiveTo: null }] },
@@ -63,6 +63,25 @@ describe('consolidation ownership evidence', () => {
     fixture.detectChanges();
     expect(document.activeElement).toBe(heading);
     expect(host.textContent).toContain('Page 2');
+    expect(api.command).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('shows the projected read-only reason and hides ownership entry controls', () => {
+    const reason = 'Synthetic group ownership is under administrator review';
+    const readonly = decodeOwnershipWorkspace({ ...payload(), accessMode: 'READ_ONLY', accessReason: reason,
+      canAddOwnership: false, eligibleMembers: [] });
+    const resource = { data: signal(readonly), loading: signal(false), error: signal(''), reload: vi.fn() };
+    const api = { resource: vi.fn(() => resource), command: vi.fn(), get: vi.fn() };
+    TestBed.configureTestingModule({ imports: [ConsolidationOwnership], providers: [
+      { provide: Api, useValue: api }, { provide: SessionService, useValue: { invalidation: signal(0) } },
+    ] });
+    const fixture = TestBed.createComponent(ConsolidationOwnership);
+    fixture.componentRef.setInput('scopeId', scopeId);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain(reason);
+    expect(host.querySelector('form')).toBeNull();
     expect(api.command).not.toHaveBeenCalled();
     fixture.destroy();
   });

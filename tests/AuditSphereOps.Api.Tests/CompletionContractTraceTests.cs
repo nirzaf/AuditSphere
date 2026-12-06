@@ -287,6 +287,49 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [Fact]
+  public void ReadOnlyAccessReasonDecoderShapes_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var ui = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    var shapes = new (string File, string Decoder, string Schema, string ViewModel)[]
+    {
+      ("features/consolidation/advanced.ts", "export const decodeAdvanced = requireReadOnlyReason(obj({", "AdvancedConsolidationWorkspace", "w"),
+      ("features/consolidation/group-membership.ts", "export const decodeConsolidationGroupMembership = requireReadOnlyReason(obj({", "ConsolidationGroupMembershipWorkspace", "w"),
+      ("features/consolidation/ownership.ts", "const ownershipShape = requireReadOnlyReason(obj({", "ConsolidationOwnershipWorkspace", "w"),
+      ("features/finance/books.ts", "export const decodeBooks = requireReadOnlyReason(obj({", "FirmBooksWorkspace", "b"),
+      ("features/finance/ledger.ts", "export const decodeLedger = requireReadOnlyReason(obj({", "FinanceWorkspaceResponse", "l"),
+      ("features/finance/invoice.ts", "export const decodeInvoice = requireReadOnlyReason(obj({", "FinanceInvoiceWorkspaceResponse", "i"),
+      ("features/finance/invoices.ts", "const page = requireReadOnlyReason(obj({", "BillingWorkbenchPage", "v")
+    };
+
+    foreach (var (file, decoder, schemaName, viewModel) in shapes)
+    {
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schema = schemas.GetProperty(schemaName);
+      var schemaProperties = schema.GetProperty("properties");
+      var expectedProperties = schemaProperties.EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = expectedProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(expectedProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+      Assert.DoesNotContain("accessReason", schema.GetProperty("required").EnumerateArray()
+        .Select(property => property.GetString()));
+      var reasonTypes = schemaProperties.GetProperty("accessReason").GetProperty("type").EnumerateArray()
+        .Select(type => type.GetString()).ToHashSet(StringComparer.Ordinal);
+      Assert.Contains("string", reasonTypes);
+      Assert.Contains("null", reasonTypes);
+      Assert.Contains("accessReason: nullable(text)", source, StringComparison.Ordinal);
+      Assert.Contains($"{{{{ {viewModel}.accessReason }}}}", source, StringComparison.Ordinal);
+    }
+
+    output.WriteLine("Seven consolidation and finance READ_ONLY decoders match OpenAPI and render the projected access reason.");
+  }
+
+  [Fact]
   public void PracticeManagementResponseDecoderPropertySets_MatchEmittedOpenApi()
   {
     var root = RepositoryRoot();
