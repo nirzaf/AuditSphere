@@ -32,7 +32,7 @@ Each screen lists the existing Angular route and component, the API endpoints it
 | # | Screen | Route | Angular component | Primary API | Class |
 |---|---|---|---|---|---|
 | 01 | Engagement workspace | `app/engagements/:id` | `features/engagements/engagement.ts` · `EngagementDetail` | `GET /api/ui/engagements/{id}` · `/lifecycle` | R · C · P |
-| 02 | Engagement activation | `app/engagements/:id/activation` | `features/engagements/activation.ts` · `EngagementActivationReview` | `GET …/activation-review` · `POST …/activate` | R · P |
+| 02 | Engagement activation | `app/engagements/:id/activation` | `features/engagements/activation.ts` · `EngagementActivationReview` | `GET …/activation-review` · `POST …/activation-review/preview` · `POST …/activation-review` · `GET …/activation-review/receipts/{requestId}` | R · P |
 | 03 | My work | `app/work` | `features/practice/work-queue.ts` · `WorkflowWorkQueue` | `GET /api/ui/work/tasks` · `/work/reviews` | R |
 | 04 | Audit programme library | `app/audit/library` | `features/audit/library.ts` · `AuditProgramLibrary` | `GET /api/ui/audit/library` | R |
 | 05 | Workpaper | `app/audit/workpapers/:id` | `features/audit/workpaper.ts` · `WorkpaperEditor` | `GET /api/ui/audit/workpapers/{id}` | R · C |
@@ -79,17 +79,20 @@ All API paths below are relative to `/api/ui`.
 ## 02 · Engagement activation — R · P
 
 - **Route / component:** `app/engagements/:id/activation` → `features/engagements/activation.ts` (`EngagementActivationReview`) and `activation-contracts.ts`.
-- **Endpoints:** `GET /engagements/{id}/activation-review`, `POST /engagements/{id}/activate`.
+- **Current workspace endpoints:**
+  - `GET /engagements/{id}/activation-review` reads `EngagementActivationState` directly.
+  - `POST /engagements/{id}/activation-review/preview` accepts the request ID and current review basis and returns `EngagementActivationPreview` in the UI value envelope.
+  - `POST /engagements/{id}/activation-review` executes the exact reviewed request, including `expectedRequestHash`, and returns `EngagementActivationReceipt` in the UI value envelope.
+  - `GET /engagements/{id}/activation-review/receipts/{requestId}?requestHash=…` reads `EngagementActivationLookup` for recovery.
+- **Separate registered API route:** `POST /engagements/{id}/activate` remains in `UiEndpoints.cs` and the emitted OpenAPI contract, but the Angular workspace has no caller for it. It invokes `EngagementLifecycleService.ActivateAsync`, which requires Partner authority and rechecks current unconditional acceptance, holds, the linked approved offer and fully paid/allocated 50% advance. It is a distinct direct lifecycle operation; it does not replace the workspace's preview, explicit assent, request identity and receipt flow. Existing API coverage checks its antiforgery boundary.
 - **Server fields behind the design** (`EngagementActivationState`):
   - `Eligible`, `Blockers[]`, `ActiveHolds`, `Decision`, `ReviewBasis`.
   - `Activation` (`RetainedActivationView`).
   - `Commercial` (`ActivationCommercialView`: quotation version and revision, approval IDs, dispatch ID, offer SHA-256, response ID, accepted time).
   - Preview: `EngagementActivationPreview.RequestHash`.
-- **Actions and flags:** activation is enabled by `Eligible` plus an empty `Blockers` list; the server re-checks both keys and the advance at commit.
-- **Remaining UI changes:**
-  - The Angular decoder does not yet read `Commercial`. Add it to `activation-contracts.ts` so the Key 1 card shows real quotation and dispatch identities.
-  - For an already active engagement, show `RetainedActivationView` and no activation button.
-  - **P:** the Key 2 and advance cards need explicit current risk-approval and net-advance fields if the server does not already expose them through `Blockers`. Until then, show the blocker list.
+- **Current action behavior:** the UI offers activation only from the server's eligible, unblocked draft state. It previews the exact review basis, requires explicit assent, then executes with the preview hash. The server rechecks current Partner authority, acceptance and commercial/advance gates; the UI retains the exact receipt identity for recovery.
+- **Current projection:** `activation-contracts.ts` decodes nullable commercial identity (proposal and quotation revisions, approval IDs, dispatch, offer hash, response and accepted-at) and retained activation evidence. `activation.html` exposes those identities in a keyboard-operable disclosure.
+- **Projection boundary:** the current DTO does not return separate risk-approval detail or net-advance amounts. Keep the exact blocker guidance; do not derive or fabricate those values in Angular. Do not show an activation action for an already active engagement.
 
 ## 03 · My work — R
 
@@ -374,7 +377,7 @@ All API paths below are relative to `/api/ui`.
 | ID | Screen | Needed | Related gap |
 |---|---|---|---|
 | P-01 | 01 | Manager-review handover command, or explicit confirmation that readiness is display-only | — |
-| P-02 | 02 | Decode `ActivationCommercialView`; expose current risk-approval and net-advance fields if not already in blockers | AUD-WF-01 |
+| P-02 | 02 | Add risk-approval or net-advance detail only if a reviewed server contract supplies those exact fields; never derive them in Angular | AUD-WF-01 |
 | P-03 | 07 | Tax fields on invoices before any tax display; evidenced invoice dispatch | AUD-WF-03 |
 | P-04 | 09 | Component-currentness field; group financial package route | AUD-FIN-08, AUD-FIN-11 |
 | P-05 | 13 | Server-provided upload-policy field per workflow | — |
