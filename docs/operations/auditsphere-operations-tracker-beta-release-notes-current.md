@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Beta capacity refusal diagnostics (unreleased)
+
+- The CI wrapper identifies the exact existing beta capacity refusal and points to the [release runbook](../release-runbook.md). It preserves the original failure status, under-lock disk guard, transport retry rules and receipt requirements. No rollout or host change is part of this candidate. The prior symptom is documented in [image run 47604139170](https://github.com/nirzaf/AuditSphere/actions/runs/47604139170).
+
 ## Full API regression shard memory isolation
 
 - Exact-source full verification for `0049838810a063bb6c6734d0f76a1d46f98aee55` found API shard 27 crossing its 3 GiB process-group RSS ceiling while running 16 cases across workpaper receipts, budget approval and completion variance. The API runner now keeps those fixture collections in separate processes without dropping or changing any cases. Its focused protocol suite passes 6/6; the failure evidence is in [run 47650904288](https://github.com/nirzaf/AuditSphere/actions/runs/47650904288). This is a CI reliability change only; application behavior and database state are unchanged.
