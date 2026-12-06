@@ -170,6 +170,48 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [Fact]
+  public void ActivationResponseDecoderPropertySets_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var decoderPath = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "engagements", "activation-contracts.ts");
+    var decoderSource = File.ReadAllText(decoderPath);
+    var shapes = new (string Decoder, string Schema)[]
+    {
+      ("const decision = obj({", "ActivationDecisionView"),
+      ("const state = obj({", "EngagementActivationState"),
+      ("const commercial = obj({", "ActivationCommercialView"),
+      ("activation: nullable(obj({", "RetainedActivationView"),
+      ("blockers: arr(obj({", "ActivationBlocker"),
+      ("export const decodeActivationPreview = obj({", "EngagementActivationPreview"),
+      ("const receipt = obj({", "EngagementActivationReceipt"),
+      ("const lookup = obj({", "EngagementActivationLookup")
+    };
+
+    foreach (var (decoder, schemaName) in shapes)
+    {
+      var decoderProperties = TypeScriptObjectDecoderProperties(decoderSource, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    var commercialProperties = schemas.GetProperty("ActivationCommercialView").GetProperty("properties");
+    foreach (var revision in new[] { "proposalRevision", "quotationRevision" })
+    {
+      Assert.Equal("string", commercialProperties.GetProperty(revision).GetProperty("type").GetString());
+      Assert.Contains($"{revision}: generation", decoderSource, StringComparison.Ordinal);
+    }
+
+    output.WriteLine("Eight activation decoder property sets match emitted OpenAPI; proposal and quotation revisions remain decimal strings.");
+  }
+
+  [Fact]
   public async Task CommandBoundary_RejectsMalformedPayloadMissingProofAndOutOfScopeRoute()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("WU-003-CONTRACT-NEGATIVE");
@@ -262,6 +304,88 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   private static bool SegmentMatches(string caller, string template) =>
     caller == "*" || template == "*" || caller == template ||
     (caller.Contains('*') && Regex.IsMatch(template, "^" + Regex.Escape(caller).Replace("\\*", ".+") + "$"));
+
+  private static HashSet<string> TypeScriptObjectDecoderProperties(string source, string declaration)
+  {
+    var declarationStart = source.IndexOf(declaration, StringComparison.Ordinal);
+    Assert.True(declarationStart >= 0, $"TypeScript decoder declaration was not found: {declaration}");
+    var openBrace = source.IndexOf('{', declarationStart + declaration.Length - 1);
+    Assert.True(openBrace >= 0, $"TypeScript decoder object was not found: {declaration}");
+    var properties = new HashSet<string>(StringComparer.Ordinal);
+    var objectDepth = 0;
+    var parentheses = 0;
+    var brackets = 0;
+    var expectingProperty = true;
+    for (var index = openBrace + 1; index < source.Length;)
+    {
+      var current = source[index];
+      if (current is '\'' or '"' or '`')
+      {
+        var quote = current;
+        index++;
+        while (index < source.Length && source[index] != quote)
+        {
+          if (source[index] == '\\' && index + 1 < source.Length) index += 2;
+          else index++;
+        }
+        if (index < source.Length) index++;
+        continue;
+      }
+
+      if (current == '/' && index + 1 < source.Length && source[index + 1] == '/')
+      {
+        index += 2;
+        while (index < source.Length && source[index] is not '\r' and not '\n') index++;
+        continue;
+      }
+      if (current == '/' && index + 1 < source.Length && source[index + 1] == '*')
+      {
+        index += 2;
+        while (index + 1 < source.Length && !(source[index] == '*' && source[index + 1] == '/')) index++;
+        index = Math.Min(index + 2, source.Length);
+        continue;
+      }
+
+      if (objectDepth == 0 && parentheses == 0 && brackets == 0)
+      {
+        if (current == ',')
+        {
+          expectingProperty = true;
+          index++;
+          continue;
+        }
+        if (current == '}') return properties;
+        if (expectingProperty && (char.IsLetter(current) || current is '_' or '$'))
+        {
+          var start = index++;
+          while (index < source.Length && (char.IsLetterOrDigit(source[index]) || source[index] is '_' or '$')) index++;
+          var end = index;
+          while (index < source.Length && char.IsWhiteSpace(source[index])) index++;
+          if (index < source.Length && source[index] == ':')
+          {
+            properties.Add(source[start..end]);
+            expectingProperty = false;
+            continue;
+          }
+          if (index < source.Length && source[index] is ',' or '}')
+          {
+            properties.Add(source[start..end]);
+            continue;
+          }
+          continue;
+        }
+      }
+
+      if (current == '{') objectDepth++;
+      else if (current == '}' && objectDepth > 0) objectDepth--;
+      else if (current == '(') parentheses++;
+      else if (current == ')' && parentheses > 0) parentheses--;
+      else if (current == '[') brackets++;
+      else if (current == ']' && brackets > 0) brackets--;
+      index++;
+    }
+    throw new InvalidOperationException($"TypeScript decoder object was not closed: {declaration}");
+  }
 
   private static string DirectRequestPath(string source, Match call)
   {
