@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, inject, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, effect, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SessionService } from './session';
 
@@ -7,7 +7,7 @@ import { SessionService } from './session';
   imports: [RouterLink],
   template: `
     @if (session.current(); as account) {
-      <details #panel tabindex="-1" (keydown.escape)="close($event)">
+      <details #panel>
         <summary aria-label="Your account and profile">
           <span class="avatar" aria-hidden="true">{{ (account.displayName || account.email || '?').slice(0, 1).toUpperCase() }}</span>
           <span class="identity"><span class="name">{{ account.displayName || account.email || 'Your account' }}</span>
@@ -74,6 +74,7 @@ export class UserAccount {
     const panel = this.panel()?.nativeElement;
     if (panel) panel.open = false;
   }
+  @HostListener('keydown.escape', ['$event'])
   close(event: Event): void {
     const panel = this.panel()?.nativeElement;
     if (!panel?.open) return;

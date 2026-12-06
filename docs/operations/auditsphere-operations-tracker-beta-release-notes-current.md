@@ -2,6 +2,11 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Account menu keyboard access
+
+- Removed the negative tab index from the account disclosure container and moved Escape handling to its component host so the profile summary stays in the normal keyboard tab sequence. The focused shell journey verifies Search → account summary, Enter to open the profile, and Escape to close and restore focus. Angular component test, build, scoped lint and the two canonical/non-canonical journey cases passed; exact-source beta verification is pending.
+- **Release timing assessment.** Comparable source `d3abb080` fast CI run [47596354808](https://github.com/nirzaf/AuditSphere/actions/runs/47596354808) took 1h31m35s wall-clock; .NET Release outputs took 27m26s and Angular took 4m22s. Exact-source image run [47604139170](https://github.com/nirzaf/AuditSphere/actions/runs/47604139170) completed image preparation and manifest in 2m11s, but deployment preflight stopped on insufficient free capacity. This small UI fix does not justify a CI topology change; the next exact-source run will determine its actual critical path.
+
 ## Exact sampling receipt verification
 
 - The sampling workspace now validates a successful write receipt against the reviewed preview's digest, selected/population counts and coverage at persisted precision before clearing the preview or opening the persisted selection. A malformed or unknown outcome refreshes the read-only workspace and retains the unchanged, idempotent preview for reconciliation. The focused fieldwork spec passed 45 tests; beta verification is pending for the pushed candidate.

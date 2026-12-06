@@ -25,6 +25,16 @@ public sealed class AngularShellNavigationJourneyTests
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(prefix+"/app"));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading,new(){Name="Portfolio",Exact=true})).ToBeVisibleAsync();
     await Assertions.Expect(page.Locator("aside:has(> audit-workspace-navigation)")).ToBeHiddenAsync();
+    var searchButton = page.GetByRole(AriaRole.Button, new() { Name = "Search", Exact = true });
+    var accountMenu = page.Locator("audit-user-account summary[aria-label='Your account and profile']");
+    await Assertions.Expect(searchButton).ToBeVisibleAsync();
+    await searchButton.FocusAsync();
+    await page.Keyboard.PressAsync("Tab");
+    await Assertions.Expect(accountMenu).ToBeFocusedAsync();
+    await page.Keyboard.PressAsync("Enter");
+    await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Your profile", Exact = true })).ToBeVisibleAsync();
+    await page.Keyboard.PressAsync("Escape");
+    await Assertions.Expect(accountMenu).ToBeFocusedAsync();
     var menu = page.GetByRole(AriaRole.Button,new(){Name="Open navigation",Exact=true});
     await menu.FocusAsync(); await menu.PressAsync("Enter");
     var dialog = page.GetByRole(AriaRole.Dialog,new(){Name="Workspace navigation",Exact=true});
