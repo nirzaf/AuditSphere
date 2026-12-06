@@ -32,6 +32,15 @@ function flushControlReconciliation(http: HttpTestingController, clientId = clie
     openingDetailStatus: 'NO_APPROVED_OPENING', unlinkedOpenItemCount: 0, accounts: [], reconciled: true
   });
 }
+function controlReconciliation(clientId = client, periodId = period, asOfDate = new Date().toISOString().slice(0, 10), overrides: Record<string, unknown> = {}) {
+  return {
+    clientId, periodId, periodCode: periodId === alternatePeriod ? 'ALT-26' : 'FY26', currency: 'QAR', asOfDate,
+    ledgerBasis: 'POSTED_NATIVE_CLIENT_JOURNALS_TO_AS_OF_DATE',
+    allocationBasis: 'CURRENT_APPROVED_ALLOCATIONS_NO_SEPARATE_EFFECTIVE_DATE',
+    openingDetailStatus: 'NO_APPROVED_OPENING', unlinkedOpenItemCount: 0, accounts: [], reconciled: true,
+    ...overrides
+  };
+}
 function retainedPreview() {
   return { submissionId, digest: 'b'.repeat(64), disposition: 'ALLOCATE', sourceKind: 'SALES_RECEIPT', sourceItemId: sourceId,
     counterpartyId: partyId, currency: 'QAR', sourceOriginalAmount: '150.000000', sourceAvailableAmount: '100.000000',
@@ -169,6 +178,36 @@ describe('client open-item control reconciliation', () => {
     http.expectOne(request => request.url.endsWith('/open-item-allocation-submissions')).flush([]);
     http.verify();
     fixture.destroy();
+  });
+
+  it.each([
+    ['a foreign client identity', { clientId: otherClient }],
+    ['a malformed exact balance', { accounts: [{ role: 'AR', accountId: targetId, accountCode: '1100', accountName: 'Trade receivables',
+      ledgerBalance: 'not-a-decimal', openItemBalance: '0.000000', difference: 'not-a-decimal', openItemCount: 0, status: 'UNRECONCILED' }], reconciled: false }]
+  ])('does not present a reconciliation with %s', async (_reason, override) => {
+    TestBed.configureTestingModule({ imports: [OpenItemAllocations], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(OpenItemAllocations);
+    const component = fixture.componentInstance;
+    component.asOfDate = '2026-02-01';
+    fixture.componentRef.setInput('clientId', client);
+    fixture.componentRef.setInput('periods', reportingPeriods);
+    fixture.detectChanges();
+
+    http.expectOne(request => request.url.endsWith('/open-item-balances')).flush([]);
+    http.expectOne(request => request.url.endsWith('/manual-settlement-options')).flush({ periods: [], counterparties: [], cashAccounts: [] });
+    http.expectOne(request => request.url.endsWith('/open-item-control-reconciliation')).flush(
+      controlReconciliation(client, period, '2026-02-01', override));
+    http.expectOne(request => request.url.endsWith('/open-item-allocation-submissions')).flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.reconciliation()).toBeNull();
+    expect(component.error()).toContain('could not be validated');
+    expect(fixture.nativeElement.textContent).not.toContain('AR/AP balances reconcile.');
+    http.verify();
+    fixture.destroy();
+    TestBed.resetTestingModule();
   });
 
   it('keeps pending reviews disabled and shows support guidance when retained evidence fails integrity validation', async () => {

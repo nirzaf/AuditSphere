@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Subscription, timeout } from 'rxjs';
 import { guidPattern } from '../../core/contracts';
+import { arr, bool, date, decode, dec, guid, nat, obj, oneOf, text } from '../../core/decode';
 import { SessionService } from '../../core/session';
 
 interface OpenItem {
@@ -34,8 +35,20 @@ interface SettlementPreview { digest: string; intentHash: string; sourceKind: st
 interface SettlementRecoveryRef { commandId: string; clientId: string; actorUserId: string; previewDigest: string; intentHash: string; journalId?: string }
 interface SettlementLookup { found: boolean; clientId: string; actorUserId: string; commandId: string; intentHash: string | null;
   receipt: { commandId: string; journalId: string; outcome: string } | null }
-interface ReconciliationRow { role: string; accountId: string; accountCode: string; accountName: string; ledgerBalance: string; openItemBalance: string; difference: string; openItemCount: number; status: string }
-interface Reconciliation { clientId: string; periodId: string; periodCode: string; currency: string; asOfDate: string; ledgerBasis: string; allocationBasis: string; openingDetailStatus: string; unlinkedOpenItemCount: number; accounts: ReconciliationRow[]; reconciled: boolean }
+interface ReconciliationRow { role: 'AR' | 'AP'; accountId: string; accountCode: string; accountName: string; ledgerBalance: string; openItemBalance: string; difference: string; openItemCount: number; status: 'RECONCILED' | 'UNRECONCILED' }
+interface Reconciliation { clientId: string; periodId: string; periodCode: string; currency: string; asOfDate: string; ledgerBasis: 'POSTED_NATIVE_CLIENT_JOURNALS_TO_AS_OF_DATE'; allocationBasis: 'CURRENT_APPROVED_ALLOCATIONS_NO_SEPARATE_EFFECTIVE_DATE'; openingDetailStatus: 'NO_APPROVED_OPENING' | 'REVIEWED_OPENING_DETAIL_INCLUDED' | 'AGGREGATE_OPENING_DETAIL_NOT_INCLUDED'; unlinkedOpenItemCount: number; accounts: ReconciliationRow[]; reconciled: boolean }
+const reconciliationRowShape = obj({
+  role: oneOf('AR', 'AP'), accountId: guid, accountCode: text, accountName: text,
+  ledgerBalance: dec, openItemBalance: dec, difference: dec, openItemCount: nat,
+  status: oneOf('RECONCILED', 'UNRECONCILED')
+});
+const reconciliationShape = obj({
+  clientId: guid, periodId: guid, periodCode: text, currency: text, asOfDate: date,
+  ledgerBasis: oneOf('POSTED_NATIVE_CLIENT_JOURNALS_TO_AS_OF_DATE'),
+  allocationBasis: oneOf('CURRENT_APPROVED_ALLOCATIONS_NO_SEPARATE_EFFECTIVE_DATE'),
+  openingDetailStatus: oneOf('NO_APPROVED_OPENING', 'REVIEWED_OPENING_DETAIL_INCLUDED', 'AGGREGATE_OPENING_DETAIL_NOT_INCLUDED'),
+  unlinkedOpenItemCount: nat, accounts: arr(reconciliationRowShape), reconciled: bool
+});
 const decimal = /^(?:0|[1-9]\d{0,12})(?:\.\d{1,6})?$/;
 const allocationSources = ['SALES_CREDIT', 'PURCHASE_CREDIT', 'SALES_RECEIPT', 'SUPPLIER_PAYMENT'];
 const allocationTargets = ['SALES_INVOICE', 'PURCHASE_INVOICE', 'OPENING_AR_INVOICE', 'OPENING_AP_INVOICE'];
@@ -89,6 +102,20 @@ function decodeAllocationPreview(value: unknown, requireSubmission: boolean): Pr
 function micros(value: string): string {
   const [whole, fraction = ''] = value.split('.');
   return `${whole}${fraction.padEnd(6, '0')}`;
+}
+function decodeReconciliation(value: unknown, expected: { clientId: string; periodId: string; periodCode: string; currency: string; asOfDate: string }): Reconciliation {
+  const report = decode(reconciliationShape, value);
+  const accountKeys = report.accounts.map(row => `${row.role}:${row.accountId.toLowerCase()}`);
+  const accountsReconciled = report.accounts.every(row => {
+    const zeroDifference = /^-?0(?:\.0+)?$/.test(row.difference);
+    return row.status === (zeroDifference ? 'RECONCILED' : 'UNRECONCILED');
+  });
+  if (report.clientId.toLowerCase() !== expected.clientId.toLowerCase() || report.periodId.toLowerCase() !== expected.periodId.toLowerCase() ||
+    report.periodCode !== expected.periodCode || report.currency !== expected.currency || !/^[A-Z]{3}$/.test(report.currency) ||
+    report.asOfDate !== expected.asOfDate || new Set(accountKeys).size !== accountKeys.length || !accountsReconciled ||
+    report.reconciled !== (report.unlinkedOpenItemCount === 0 && report.accounts.every(row => row.status === 'RECONCILED')))
+    throw new Error('Reconciliation identity or summary is inconsistent');
+  return report;
 }
 function normalizedAmount(value: string): string {
   const [whole, fraction = ''] = value.split('.');
@@ -671,8 +698,19 @@ export class OpenItemAllocations {
   private reportingContextKey(): string { return `${this.currentScopeKey()}|${this.reportingPeriodId}|${this.asOfDate}`; }
   private loadReconciliation(client: string, periodId: string, asOfDate: string, context: string): void {
     const request = ++this.reconciliationRequest;
-    this.http.get<Reconciliation>(`/api/ui/accounting/clients/${client}/open-item-control-reconciliation`, { params: { periodId, asOf: asOfDate } }).pipe(timeout(15000)).subscribe({
-      next: value => { if (request === this.reconciliationRequest && context === this.reportingContextKey()) this.reconciliation.set(value); },
+    const period = this.periods().find(value => value.id === periodId);
+    this.reconciliation.set(null);
+    this.http.get<unknown>(`/api/ui/accounting/clients/${client}/open-item-control-reconciliation`, { params: { periodId, asOf: asOfDate } }).pipe(timeout(15000)).subscribe({
+      next: value => {
+        if (request !== this.reconciliationRequest || context !== this.reportingContextKey()) return;
+        try {
+          if (!period) throw new Error('Selected reporting period is unavailable');
+          this.reconciliation.set(decodeReconciliation(value, { clientId: client, periodId, periodCode: period.code, currency: period.currency, asOfDate }));
+        } catch {
+          this.reconciliation.set(null);
+          this.error.set('The AR/AP control reconciliation could not be validated. Refresh before using it.');
+        }
+      },
       error: () => { if (request === this.reconciliationRequest && context === this.reportingContextKey()) this.reconciliation.set(null); }
     });
   }

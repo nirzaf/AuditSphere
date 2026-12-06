@@ -383,6 +383,34 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [Fact]
+  public void OpenItemControlReconciliationDecoderPropertySets_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "accounting", "open-item-allocations.ts"));
+    var shapes = new (string Decoder, string Schema)[]
+    {
+      ("const reconciliationRowShape = obj({", "ClientOpenItemControlReconciliationRow"),
+      ("const reconciliationShape = obj({", "ClientOpenItemControlReconciliationView")
+    };
+
+    foreach (var (decoder, schemaName) in shapes)
+    {
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    output.WriteLine("Client open-item reconciliation row and report decoders match emitted OpenAPI property sets.");
+  }
+
+  [Fact]
   public async Task CommandBoundary_RejectsMalformedPayloadMissingProofAndOutOfScopeRoute()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("WU-003-CONTRACT-NEGATIVE");
