@@ -21,6 +21,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 ## Exact sampling receipt verification
 
 - The sampling workspace now validates a successful write receipt against the reviewed preview's digest, selected/population counts and coverage at persisted precision before clearing the preview or opening the persisted selection. A malformed or unknown outcome refreshes the read-only workspace and retains the unchanged, idempotent preview for reconciliation. The focused fieldwork spec passed 45 tests; beta verification is pending for the pushed candidate.
+- **Six-place coverage correction.** The first receipt comparison normalized coverage to four decimal places even though the sampling calculator and persisted PostgreSQL column use six (`numeric(19,6)`). A synthetic persisted receipt such as `29.047619` was therefore rejected after a successful write. The decoder now applies the persisted six-place scale with midpoint-to-even rounding while retaining the digest and count checks. `fieldwork.spec.ts` passed 45/45; the Angular production build passed; the isolated `SeniorUploadsDrillsSamplesIndexesAndInsertsAStep` browser journey passed 1/1 twice. No API or database change was made. Exact-source CI and beta verification are pending for this correction.
 
 ## Engagement progress applicability batching
 

@@ -167,11 +167,23 @@ public sealed class FieldworkConnectionsJourneyTests
     var samplingRationale = page.Locator("input[name='sr']");
     await samplingRationale.FillAsync("MUS over the sales listing");
     await samplingRationale.PressAsync("Tab");
+    var previewResponseTask = page.WaitForResponseAsync(response =>
+      response.Request.Method == "POST" && response.Url.EndsWith("/sampling/preview", StringComparison.Ordinal));
     await page.GetByRole(AriaRole.Button, new() { Name = "Preview selection", Exact = true }).ClickAsync();
+    var previewResponse = await previewResponseTask;
+    var previewResponseBody = await previewResponse.TextAsync();
     var preview = page.GetByRole(AriaRole.Region, new() { Name = "Exact selection preview", Exact = true });
     await Assertions.Expect(preview).ToContainTextAsync("of 20 rows selected");
+    var samplingResponseTask = page.WaitForResponseAsync(response =>
+      response.Request.Method == "POST" && response.Url.EndsWith("/fieldwork/sampling", StringComparison.Ordinal));
     await preview.GetByRole(AriaRole.Button, new() { Name = "Record this exact sample", Exact = true }).ClickAsync();
-    await Assertions.Expect(page.Locator(".command-result").Last).ToContainTextAsync("of 20 selected rows");
+    var samplingResponse = await samplingResponseTask;
+    var samplingResponseBody = await samplingResponse.TextAsync();
+    var samplingRequestBody = samplingResponse.Request.PostData;
+    var samplingResultText = await page.Locator(".command-result").Last.InnerTextAsync();
+    Assert.True(samplingResponse.Ok, $"Sampling POST returned HTTP {samplingResponse.Status}: {samplingResponseBody}");
+    Assert.True(samplingResultText.Contains("of 20 selected rows", StringComparison.Ordinal),
+      $"Unexpected sampling command result '{samplingResultText}'. Preview: {previewResponseBody}; request: {samplingRequestBody}; receipt: {samplingResponseBody}");
     await Assertions.Expect(page.Locator("[aria-label='Sampling calculation log']")).ToContainTextAsync("Matches");
 
     await page.Locator("select[name='sm']").SelectOptionAsync("SYSTEMATIC");

@@ -217,11 +217,12 @@ describe('Audit Fieldwork Contracts', () => {
       selectedCount: 7, selectedAbsoluteTotal: '700.00', coveragePercent: '70.000049', seed: null, interval: '100.00',
       keyItemThreshold: null, items: [], strata: null,
     } }, 'preview');
-    const receipt = { selectedCount: 7, populationCount: 10, coveragePercent: '70.0000', selectionId: id3, previewDigest: hash64 };
+    const receipt = { selectedCount: 7, populationCount: 10, coveragePercent: '70.000049', selectionId: id3, previewDigest: hash64 };
     expect(decodeSamplingRunCreatedForPreview(receipt, preview)).toEqual(receipt);
     expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, previewDigest: 'e'.repeat(64) }, preview)).toThrow();
     expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, selectedCount: 6 }, preview)).toThrow();
-    expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, coveragePercent: '70.0001' }, preview)).toThrow();
+    expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, coveragePercent: '70.0000' }, preview)).toThrow();
+    expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, coveragePercent: '70.000050' }, preview)).toThrow();
     expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, selectionId: 'not-an-id' }, preview)).toThrow();
   });
 

@@ -119,15 +119,20 @@ export const decodeProcedureCommandReceipt = obj({ id: guid, procedureId: guid, 
 export const decodeProcedureCommandLookup = obj({ found: bool, receipt: nullable(decodeProcedureCommandReceipt) });
 export type Fieldwork = ReturnType<typeof decodeFieldwork>;
 export type SamplingPreview = ReturnType<typeof samplingPreviewDecoder>;
-// Sampling previews carry six fractional places; the persisted coverage column is numeric(9,4).
+// Sampling previews and the persisted numeric(19,6) coverage column use six decimal places.
 function persistedSamplingCoverage(value: string): string {
   const negative = value.startsWith('-');
   const [whole, fraction = ''] = (negative ? value.slice(1) : value).split('.');
-  let scaled = BigInt(whole) * 10000n + BigInt(fraction.slice(0, 4).padEnd(4, '0') || '0');
-  if (fraction[4] && fraction[4] >= '5') scaled++;
+  const scale = 1000000n;
+  let scaled = BigInt(whole) * scale + BigInt(fraction.slice(0, 6).padEnd(6, '0') || '0');
+  const discarded = fraction.slice(6);
+  const firstDiscarded = discarded[0] ?? '0';
+  const roundUp = firstDiscarded > '5' || (firstDiscarded === '5' &&
+    (/[1-9]/.test(discarded.slice(1)) || scaled % 2n !== 0n));
+  if (roundUp) scaled++;
   const zero = scaled === 0n;
-  const decimals = (scaled % 10000n).toString().padStart(4, '0').replace(/0+$/, '');
-  return `${negative && !zero ? '-' : ''}${scaled / 10000n}${decimals ? `.${decimals}` : ''}`;
+  const decimals = (scaled % scale).toString().padStart(6, '0').replace(/0+$/, '');
+  return `${negative && !zero ? '-' : ''}${scaled / scale}${decimals ? `.${decimals}` : ''}`;
 }
 function canonicalSamplingCoverage(value: string): string {
   const negative = value.startsWith('-');
