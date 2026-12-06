@@ -28,6 +28,18 @@ const decision = obj({
   generation,
   decidedAt: nullable(timestamp),
 });
+const commercial = obj({
+  feeAgreementId: guid,
+  proposalId: guid,
+  proposalRevision: generation,
+  quotationVersionId: guid,
+  quotationRevision: generation,
+  quotationApprovalIds: arr(guid),
+  dispatchId: guid,
+  offerSha256: sha256,
+  responseId: guid,
+  acceptedAt: timestamp,
+});
 const state = obj({
   engagementId: guid,
   clientId: guid,
@@ -42,6 +54,7 @@ const state = obj({
   decision: nullable(decision),
   activation: nullable(obj({ id: guid, acceptanceDecisionId: guid, acceptancePath: oneOf('NEW_CLIENT', 'CONTINUANCE'),
     clientGeneration: generation, activatedAt: timestamp })),
+  commercial: nullable(commercial),
   activeHolds: nat,
   eligible: bool,
   reviewBasis: sha256,

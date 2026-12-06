@@ -16,6 +16,18 @@ const id = '11111111-1111-4111-8111-111111111111',
 const basis = 'a'.repeat(64),
   hash = 'b'.repeat(64),
   url = '/api/ui/engagements/' + id + '/activation-review';
+const commercial = {
+  feeAgreementId: '33333333-3333-4333-8333-333333333333',
+  proposalId: '44444444-4444-4444-8444-444444444444',
+  proposalRevision: '9007199254740993',
+  quotationVersionId: '55555555-5555-4555-8555-555555555555',
+  quotationRevision: '9007199254740994',
+  quotationApprovalIds: ['66666666-6666-4666-8666-666666666666'],
+  dispatchId: '77777777-7777-4777-8777-777777777777',
+  offerSha256: 'c'.repeat(64),
+  responseId: '88888888-8888-4888-8888-888888888888',
+  acceptedAt: '2026-10-03T12:32:00Z',
+};
 const state = {
   engagementId: id,
   clientId: other,
@@ -28,6 +40,7 @@ const state = {
   engagementGeneration: '9007199254740993',
   clientGeneration: '9007199254740993',
   activation: null,
+  commercial,
   decision: {
     id: other,
     decision: 'Accepted',
@@ -60,15 +73,16 @@ function receipt(requestId: string) {
 
 describe('Activation projection contracts', () => {
   it('preserves exact revisions and accepts only consistent eligibility and receipt identities', () => {
-    expect(
-      decodeActivationState({ ...state, privateDetails: 'PRIVATE' }).engagementGeneration,
-    ).toBe('9007199254740993');
-    expect(decodeActivationState({ ...state, privateDetails: 'PRIVATE' })).not.toHaveProperty(
-      'privateDetails',
-    );
+    const decoded = decodeActivationState({ ...state, privateDetails: 'PRIVATE' });
+    expect(decoded.engagementGeneration).toBe('9007199254740993');
+    expect(decoded.commercial?.proposalRevision).toBe('9007199254740993');
+    expect(decoded.commercial?.quotationRevision).toBe('9007199254740994');
+    expect(decoded.commercial?.quotationApprovalIds).toEqual(commercial.quotationApprovalIds);
+    expect(decoded).not.toHaveProperty('privateDetails');
     for (const value of [
       { ...state, engagementGeneration: 9007199254740993 },
       { ...state, engagementGeneration: '9223372036854775808' },
+      { ...state, commercial: { ...commercial, offerSha256: 'not-a-hash' } },
       { ...state, activeHolds: 1 },
       { ...state, status: 'Active' },
       { ...state, decision: { ...state.decision, decision: 'AcceptedWithConditions' } },
@@ -202,6 +216,17 @@ describe('Native Partner activation review and request recovery', () => {
     expect(c.returnParams).toEqual({ holdPage: 2, holdPageSize: 25 });
     expect(f.nativeElement.textContent).toContain('9007199254740993');
     expect(f.nativeElement.textContent).toContain('2026-10-03 12:30 UTC');
+    const commercialBasis = f.nativeElement.querySelector('[aria-label="Accepted commercial offer"]');
+    expect(commercialBasis.textContent).toContain('Approved quotation revision');
+    expect(commercialBasis.textContent).toContain('2026-10-03 12:32 UTC');
+    const evidence = commercialBasis.querySelector('details') as HTMLDetailsElement;
+    expect(evidence.open).toBe(false);
+    evidence.open = true;
+    f.detectChanges();
+    expect(commercialBasis.textContent).toContain(commercial.offerSha256);
+    expect(commercialBasis.textContent).toContain(commercial.dispatchId);
+    expect(commercialBasis.textContent).toContain(commercial.responseId);
+    TestBed.inject(HttpTestingController).expectNone((r) => r.method === 'POST');
     await preview(c);
     await c.execute();
     TestBed.inject(HttpTestingController).expectNone(url);

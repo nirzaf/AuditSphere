@@ -62,6 +62,47 @@
       </dl>
     </section>
   }
+  @if (context.commercial; as commercial) {
+    <section aria-label="Accepted commercial offer">
+      <h2>Accepted commercial offer</h2>
+      <p>The current activation basis links the client's accepted response to this proposal and quotation.</p>
+      <dl>
+        <dt>Proposal revision</dt>
+        <dd>{{ commercial.proposalRevision }}</dd>
+        <dt>Approved quotation revision</dt>
+        <dd>{{ commercial.quotationRevision }}</dd>
+        <dt>Client accepted (UTC)</dt>
+        <dd>{{ utcTime(commercial.acceptedAt) }}</dd>
+      </dl>
+      <details>
+        <summary>Review commercial evidence identities</summary>
+        <dl>
+          <dt>Fee agreement ID</dt>
+          <dd><code>{{ commercial.feeAgreementId }}</code></dd>
+          <dt>Proposal ID</dt>
+          <dd><code>{{ commercial.proposalId }}</code></dd>
+          <dt>Quotation version ID</dt>
+          <dd><code>{{ commercial.quotationVersionId }}</code></dd>
+          <dt>Quotation approval IDs</dt>
+          <dd>
+            @if (commercial.quotationApprovalIds.length) {
+              @for (approvalId of commercial.quotationApprovalIds; track approvalId) {
+                <code>{{ approvalId }}</code>
+              }
+            } @else {
+              <span>No approval identities were returned.</span>
+            }
+          </dd>
+          <dt>Dispatch record ID</dt>
+          <dd><code>{{ commercial.dispatchId }}</code></dd>
+          <dt>Offer SHA-256</dt>
+          <dd><code>{{ commercial.offerSha256 }}</code></dd>
+          <dt>Client response ID</dt>
+          <dd><code>{{ commercial.responseId }}</code></dd>
+        </dl>
+      </details>
+    </section>
+  }
   @if (context.blockers.length) {
     <section role="status">
       <h2>
