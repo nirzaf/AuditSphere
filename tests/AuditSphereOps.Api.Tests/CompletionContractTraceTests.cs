@@ -252,6 +252,41 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [Fact]
+  public void ConsolidationScopeWorkspaceDecoderPropertySets_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var decoderSource = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app",
+      "features", "consolidation", "scope-contracts.ts"));
+    var shapes = new (string Decoder, string Schema)[]
+    {
+      ("const decodeConsolidationComponentShape = obj({", "ConsolidationComponentDto"),
+      ("const decodeScopeWorkspaceShape = obj({", "ConsolidationScopeWorkspaceDto")
+    };
+
+    foreach (var (decoder, schemaName) in shapes)
+    {
+      var decoderProperties = TypeScriptObjectDecoderProperties(decoderSource, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    var workspaceSchema = schemas.GetProperty("ConsolidationScopeWorkspaceDto");
+    Assert.DoesNotContain("accessReason", workspaceSchema.GetProperty("required").EnumerateArray()
+      .Select(property => property.GetString()));
+    Assert.Contains("null", workspaceSchema.GetProperty("properties").GetProperty("accessReason")
+      .GetProperty("type").EnumerateArray().Select(type => type.GetString()));
+    Assert.Contains("accessReason: nullable(text)", decoderSource, StringComparison.Ordinal);
+    output.WriteLine("Consolidation component and scope-workspace decoder property sets match emitted OpenAPI; accessReason remains optional and nullable.");
+  }
+
+  [Fact]
   public async Task CommandBoundary_RejectsMalformedPayloadMissingProofAndOutOfScopeRoute()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("WU-003-CONTRACT-NEGATIVE");

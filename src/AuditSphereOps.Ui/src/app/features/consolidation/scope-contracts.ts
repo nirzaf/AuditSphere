@@ -292,6 +292,7 @@ const decodePaging = obj({ totalCount: nat, page: int, pageSize: int });
 
 const decodeScopeWorkspaceShape = obj({
   accessMode: nullable(oneOf('READ_ONLY', 'OPERATIONAL')),
+  accessReason: nullable(text),
   scope: decodeScopeSummary,
   canPrepare: bool,
   canReview: bool,
@@ -320,6 +321,8 @@ export const decodeScopeWorkspace = (value: unknown, path: string) => {
   }
   const workspace = decodeScopeWorkspaceShape(value, path);
   const components = [...workspace.components, ...(workspace.resolvedComponent ? [workspace.resolvedComponent] : [])];
+  if (workspace.accessMode === 'READ_ONLY' && !workspace.accessReason?.trim())
+    throw new Error(`${path || 'response'}: oversight read-only mode is missing its reason`);
   if (workspace.accessMode === 'READ_ONLY' && (workspace.canPrepare || workspace.canReview || workspace.canApproveScope ||
       workspace.canIssueDeliverable || workspace.canArchiveDeliverable || components.some(component => component.canApprove)))
     throw new Error(`${path || 'response'}: oversight cannot grant operational capabilities`);

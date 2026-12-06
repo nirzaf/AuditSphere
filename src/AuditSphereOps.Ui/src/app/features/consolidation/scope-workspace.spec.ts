@@ -277,13 +277,14 @@ describe('Consolidation Scope Workspace Contracts', () => {
   }
 
   it('renders oversight as read-only and never requests action-only match options or dispatches approval', async () => {
-    const raw = workspacePayload({ accessMode: 'READ_ONLY', canPrepare: false, canReview: false,
+    const accessReason = 'Synthetic administrator oversight reason';
+    const raw = workspacePayload({ accessMode: 'READ_ONLY', accessReason, canPrepare: false, canReview: false,
       canApproveScope: false, scopeApprovalBlocker: 'Current consolidation reviewer authorization is required.' });
     raw.scope.status = 'DRAFT';
     workspaceData.set(decodeScopeWorkspace(raw, 'root'));
     const fixture = TestBed.createComponent(ConsolidationScopeWorkspace);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Read-only — Administrator oversight');
+    expect(fixture.nativeElement.textContent).toContain(`Read-only — ${accessReason}`);
     expect((api.resource.mock.calls[2][0] as () => string | null)()).toBeNull();
     const labels = [...fixture.nativeElement.querySelectorAll('button')].map((button: any) => button.textContent.trim());
     expect(labels).not.toContain('Approve perimeter');
@@ -291,6 +292,7 @@ describe('Consolidation Scope Workspace Contracts', () => {
     await fixture.componentInstance.approveScope(id1);
     expect(api.command).not.toHaveBeenCalled();
     expect(() => decodeScopeWorkspace({ ...raw, canPrepare: true }, 'root')).toThrow('oversight cannot grant operational capabilities');
+    expect(() => decodeScopeWorkspace({ ...raw, accessReason: null }, 'root')).toThrow('oversight read-only mode is missing its reason');
   });
 
   it('dispatches exact build, issue and archive intents with pinned revisions and SHA-256', async () => {
