@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Subscription, timeout } from 'rxjs';
 import { guidPattern } from '../../core/contracts';
-import { arr, bool, date, decode, dec, guid, nat, obj, oneOf, text } from '../../core/decode';
+import { arr, bool, date, decode, dec, guid, nat, obj, oneOf, str, text } from '../../core/decode';
 import { SessionService } from '../../core/session';
 
 interface OpenItem {
@@ -30,7 +30,8 @@ interface AllocationCommandReceipt { kind: AllocationRecoveryKind; clientId: str
   outcome: string; previewDigest: string; intentHash: string; sourceKind: string; sourceItemId: string; disposition: string; reference: string; reason: string;
   lines: TargetLine[]; decision: string | null; decisionReason: string | null }
 interface AllocationCommandLookup { found: boolean; receipt: AllocationCommandReceipt | null }
-interface SettlementOptions { periods: { id: string; code: string; startDate: string; endDate: string; currency: string }[]; counterparties: { id: string; role: string; displayName: string }[]; cashAccounts: { accountCode: string; accountName: string }[] }
+type SettlementKind = 'SALES_RECEIPT' | 'SUPPLIER_PAYMENT';
+interface SettlementOptions { periods: { id: string; code: string; startDate: string; endDate: string; currency: string }[]; counterparties: { id: string; role: 'CUSTOMER' | 'SUPPLIER' | 'BOTH'; displayName: string }[]; cashAccounts: { accountCode: string; accountName: string }[] }
 interface SettlementPreview { digest: string; intentHash: string; sourceKind: string; amount: string; currency: string; controlAccountCode: string; cashAccountCode: string; reference: string; evidenceReference: string }
 interface SettlementRecoveryRef { commandId: string; clientId: string; actorUserId: string; previewDigest: string; intentHash: string; journalId?: string }
 interface SettlementLookup { found: boolean; clientId: string; actorUserId: string; commandId: string; intentHash: string | null;
@@ -48,6 +49,12 @@ const reconciliationShape = obj({
   allocationBasis: oneOf('CURRENT_APPROVED_ALLOCATIONS_NO_SEPARATE_EFFECTIVE_DATE'),
   openingDetailStatus: oneOf('NO_APPROVED_OPENING', 'REVIEWED_OPENING_DETAIL_INCLUDED', 'AGGREGATE_OPENING_DETAIL_NOT_INCLUDED'),
   unlinkedOpenItemCount: nat, accounts: arr(reconciliationRowShape), reconciled: bool
+});
+const settlementPeriodOptionShape = obj({ id: guid, code: str(50), startDate: date, endDate: date, currency: str(3) });
+const settlementCounterpartyOptionShape = obj({ id: guid, role: oneOf('CUSTOMER', 'SUPPLIER', 'BOTH'), displayName: str(300) });
+const settlementCashAccountOptionShape = obj({ accountCode: str(100), accountName: str(300) });
+const settlementOptionsShape = obj({
+  periods: arr(settlementPeriodOptionShape), counterparties: arr(settlementCounterpartyOptionShape), cashAccounts: arr(settlementCashAccountOptionShape)
 });
 const decimal = /^(?:0|[1-9]\d{0,12})(?:\.\d{1,6})?$/;
 const allocationSources = ['SALES_CREDIT', 'PURCHASE_CREDIT', 'SALES_RECEIPT', 'SUPPLIER_PAYMENT'];
@@ -116,6 +123,30 @@ function decodeReconciliation(value: unknown, expected: { clientId: string; peri
     report.reconciled !== (report.unlinkedOpenItemCount === 0 && report.accounts.every(row => row.status === 'RECONCILED')))
     throw new Error('Reconciliation identity or summary is inconsistent');
   return report;
+}
+function isCanonicalDateOnly(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  if (year < 1 || year > 9999 || month < 1 || month > 12) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day >= 1 && day <= days[month - 1];
+}
+function decodeSettlementOptions(value: unknown, postingDate: string, sourceKind: SettlementKind): SettlementOptions {
+  const options = decode(settlementOptionsShape, value);
+  const periodIds = options.periods.map(period => period.id.toLowerCase());
+  const partyIds = options.counterparties.map(party => party.id.toLowerCase());
+  const accountCodes = options.cashAccounts.map(account => account.accountCode);
+  const expectedRole = sourceKind === 'SALES_RECEIPT' ? 'CUSTOMER' : 'SUPPLIER';
+  if (!isCanonicalDateOnly(postingDate) ||
+    new Set(periodIds).size !== periodIds.length || new Set(partyIds).size !== partyIds.length || new Set(accountCodes).size !== accountCodes.length ||
+    options.periods.some(period => !period.code.trim() || !/^[A-Z]{3}$/.test(period.currency) ||
+      !isCanonicalDateOnly(period.startDate) || !isCanonicalDateOnly(period.endDate) ||
+      period.startDate > period.endDate || postingDate < period.startDate || postingDate > period.endDate) ||
+    options.counterparties.some(party => !party.displayName.trim() || (party.role !== expectedRole && party.role !== 'BOTH')) ||
+    options.cashAccounts.some(account => !account.accountCode.trim() || !account.accountName.trim()))
+    throw new Error('Settlement options do not match the requested posting context');
+  return options;
 }
 function normalizedAmount(value: string): string {
   const [whole, fraction = ''] = value.split('.');
@@ -353,7 +384,7 @@ export class OpenItemAllocations {
   readonly settlementRecoveryStorageUnavailable = signal(false);
   asOfDate = new Date().toISOString().slice(0, 10); reportingPeriodId = ''; sourceId = ''; targetId = ''; amount = ''; reference = ''; reason = ''; reviewed = false;
   previewIntent: AllocationIntent | null = null;
-  settlementKind = 'SALES_RECEIPT'; settlementDate = new Date().toISOString().slice(0, 10); settlementPeriodId = ''; settlementPartyId = ''; settlementCashCode = '';
+  settlementKind: SettlementKind = 'SALES_RECEIPT'; settlementDate = new Date().toISOString().slice(0, 10); settlementPeriodId = ''; settlementPartyId = ''; settlementCashCode = '';
   settlementAmount = ''; settlementReference = ''; settlementEvidence = ''; settlementNumber = ''; settlementDescription = ''; settlementReviewed = false;
   private settlementCommandId = crypto.randomUUID();
   readonly reviewReason: Record<string, string> = {};
@@ -364,14 +395,15 @@ export class OpenItemAllocations {
   readonly recoveryNotFound = signal<Record<string, boolean>>({});
   readonly recoveryStorageUnavailable = signal(false);
   private readonly http = inject(HttpClient); private readonly destroyRef = inject(DestroyRef); private readonly session = inject(SessionService); private operation?: Subscription;
-  private balanceRequest = 0; private reconciliationRequest = 0; private pendingRequest = 0; private allocationRequest = 0; private reviewRequest = 0; private historyRequest = 0; private historyOperation?: Subscription; private historyScope = '';
+  private balanceRequest = 0; private reconciliationRequest = 0; private pendingRequest = 0; private allocationRequest = 0; private reviewRequest = 0; private historyRequest = 0; private settlementOptionsRequest = 0; private historyOperation?: Subscription; private historyScope = '';
   private previewContext = ''; private makerAssentKey = '';
   private settlementPreviewRequest = '';
   private readonly inMemorySubmitBodies = new Map<string, Record<string, unknown>>();
   constructor() {
     effect(() => { const client = this.clientId(); this.session.current(); this.session.invalidation();
-      if (client) untracked(() => { this.resetAllocationScope(); this.loadRecoveryReferences(); this.loadSettlementRecoveryReferences(); this.balances.set([]); this.reconciliation.set(null); this.load(); this.loadSettlementOptions(); }); });
-    this.destroyRef.onDestroy(() => { this.operation?.unsubscribe(); this.historyOperation?.unsubscribe(); });
+      if (client) untracked(() => { this.resetAllocationScope(); this.loadRecoveryReferences(); this.loadSettlementRecoveryReferences(); this.balances.set([]); this.reconciliation.set(null); this.load(); this.loadSettlementOptions(); });
+      else untracked(() => this.loadSettlementOptions()); });
+    this.destroyRef.onDestroy(() => { this.operation?.unsubscribe(); this.historyOperation?.unsubscribe(); this.settlementOptionsRequest++; });
   }
   currentScopeKey(): string {
     const actor = this.session.current();
@@ -744,10 +776,27 @@ export class OpenItemAllocations {
     });
   }
   loadSettlementOptions(): void {
-    const client = this.clientId(); if (!guidPattern.test(client) || !/^\d{4}-\d{2}-\d{2}$/.test(this.settlementDate)) return;
-    this.http.get<SettlementOptions>(`/api/ui/accounting/clients/${client}/manual-settlement-options`, { params: { postingDate: this.settlementDate, sourceKind: this.settlementKind } }).pipe(timeout(15000)).subscribe({
-      next: options => { this.settlementOptions.set(options); if (!options.periods.some(x => x.id === this.settlementPeriodId)) this.settlementPeriodId = options.periods[0]?.id ?? ''; if (!options.counterparties.some(x => x.id === this.settlementPartyId)) this.settlementPartyId = ''; if (!options.cashAccounts.some(x => x.accountCode === this.settlementCashCode)) this.settlementCashCode = options.cashAccounts[0]?.accountCode ?? ''; },
-      error: () => { this.settlementOptions.set(null); this.error.set('Manual settlement options could not be loaded for this client and date.'); }
+    const request = ++this.settlementOptionsRequest;
+    const client = this.clientId(); const postingDate = this.settlementDate; const sourceKind = this.settlementKind;
+    this.settlementOptions.set(null); this.settlementPeriodId = ''; this.settlementPartyId = ''; this.settlementCashCode = '';
+    if (!guidPattern.test(client) || !isCanonicalDateOnly(postingDate) || !['SALES_RECEIPT', 'SUPPLIER_PAYMENT'].includes(sourceKind)) return;
+    const context = this.currentScopeKey();
+    const isCurrent = () => request === this.settlementOptionsRequest && !this.destroyRef.destroyed && context === this.currentScopeKey() &&
+      client === this.clientId() && postingDate === this.settlementDate && sourceKind === this.settlementKind;
+    this.http.get<unknown>(`/api/ui/accounting/clients/${client}/manual-settlement-options`, { params: { postingDate, sourceKind } }).pipe(timeout(15000)).subscribe({
+      next: value => {
+        if (!isCurrent()) return;
+        try {
+          const options = decodeSettlementOptions(value, postingDate, sourceKind);
+          this.settlementOptions.set(options);
+          if (!options.periods.some(x => x.id === this.settlementPeriodId)) this.settlementPeriodId = options.periods[0]?.id ?? '';
+          if (!options.counterparties.some(x => x.id === this.settlementPartyId)) this.settlementPartyId = '';
+          if (!options.cashAccounts.some(x => x.accountCode === this.settlementCashCode)) this.settlementCashCode = options.cashAccounts[0]?.accountCode ?? '';
+        } catch {
+          this.settlementOptions.set(null); this.error.set('Manual settlement options could not be validated for this client and date.');
+        }
+      },
+      error: () => { if (isCurrent()) { this.settlementOptions.set(null); this.error.set('Manual settlement options could not be loaded for this client and date.'); } }
     });
   }
   settlementValid(): boolean { return !!this.settlementPeriodId && !!this.settlementPartyId && !!this.settlementCashCode && decimal.test(this.settlementAmount) && Number(this.settlementAmount) > 0 && !!this.settlementReference.trim() && !!this.settlementEvidence.trim() && !!this.settlementNumber.trim() && !!this.settlementDescription.trim(); }

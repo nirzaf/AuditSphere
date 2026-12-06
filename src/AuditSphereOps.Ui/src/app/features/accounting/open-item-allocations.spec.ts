@@ -41,6 +41,13 @@ function controlReconciliation(clientId = client, periodId = period, asOfDate = 
     ...overrides
   };
 }
+function manualSettlementOptions(role = 'CUSTOMER') {
+  return {
+    periods: [{ id: period, code: 'FY26', startDate: '2026-01-01', endDate: '2026-12-31', currency: 'QAR' }],
+    counterparties: [{ id: partyId, role, displayName: 'Synthetic customer' }],
+    cashAccounts: [{ accountCode: '1000', accountName: 'Synthetic cash account' }]
+  };
+}
 function retainedPreview() {
   return { submissionId, digest: 'b'.repeat(64), disposition: 'ALLOCATE', sourceKind: 'SALES_RECEIPT', sourceItemId: sourceId,
     counterpartyId: partyId, currency: 'QAR', sourceOriginalAmount: '150.000000', sourceAvailableAmount: '100.000000',
@@ -245,6 +252,75 @@ describe('client open-item control reconciliation', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Pending allocations for independent review');
     const buttons = fixture.nativeElement.querySelectorAll('button') as HTMLButtonElement[];
     expect(Array.from(buttons).some(button => button.textContent?.includes('Approve this exact allocation'))).toBe(false);
+    http.verify();
+    fixture.destroy();
+    TestBed.resetTestingModule();
+  });
+});
+
+describe('manual settlement option response decoding', () => {
+  function createWorkspace() {
+    TestBed.configureTestingModule({ imports: [OpenItemAllocations], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(OpenItemAllocations);
+    const component = fixture.componentInstance;
+    component.asOfDate = '2026-02-01'; component.reportingPeriodId = period; component.settlementDate = '2026-02-01';
+    fixture.componentRef.setInput('clientId', client);
+    fixture.componentRef.setInput('periods', reportingPeriods);
+    fixture.detectChanges();
+    return { fixture, component, http };
+  }
+
+  function flushDependentReads(http: HttpTestingController) {
+    http.expectOne(request => request.url.endsWith('/open-item-balances')).flush([]);
+    flushControlReconciliation(http, client, period, '2026-02-01');
+    http.expectOne(request => request.url.endsWith('/open-item-allocation-submissions')).flush([]);
+  }
+
+  it('rejects options that do not match the requested settlement role', async () => {
+    const { fixture, component, http } = createWorkspace();
+    http.expectOne(request => request.url.endsWith('/manual-settlement-options')).flush(manualSettlementOptions('SUPPLIER'));
+    flushDependentReads(http);
+    await fixture.whenStable();
+
+    expect(component.settlementOptions()).toBeNull();
+    expect(component.error()).toContain('could not be validated');
+    expect(component.settlementPartyId).toBe('');
+    http.verify();
+    fixture.destroy();
+    TestBed.resetTestingModule();
+  });
+
+  it('rejects a period with an impossible calendar date', async () => {
+    const { fixture, component, http } = createWorkspace();
+    const options = manualSettlementOptions();
+    options.periods[0].startDate = '2026-02-30';
+    http.expectOne(request => request.url.endsWith('/manual-settlement-options')).flush(options);
+    flushDependentReads(http);
+    await fixture.whenStable();
+
+    expect(component.settlementOptions()).toBeNull();
+    expect(component.error()).toContain('could not be validated');
+    http.verify();
+    fixture.destroy();
+    TestBed.resetTestingModule();
+  });
+
+  it('ignores a delayed response after the requested settlement kind changes', async () => {
+    const { fixture, component, http } = createWorkspace();
+    const first = http.expectOne(request => request.url.endsWith('/manual-settlement-options') && request.params.get('sourceKind') === 'SALES_RECEIPT');
+    component.settlementKind = 'SUPPLIER_PAYMENT';
+    component.loadSettlementOptions();
+    const current = http.expectOne(request => request.url.endsWith('/manual-settlement-options') && request.params.get('sourceKind') === 'SUPPLIER_PAYMENT');
+    current.flush(manualSettlementOptions('SUPPLIER'));
+    first.flush(manualSettlementOptions('CUSTOMER'));
+    flushDependentReads(http);
+    await fixture.whenStable();
+
+    expect(component.settlementOptions()?.counterparties.map(party => party.role)).toEqual(['SUPPLIER']);
+    expect(component.settlementPartyId).toBe('');
+    fixture.componentRef.setInput('clientId', ''); fixture.detectChanges();
+    expect(component.settlementOptions()).toBeNull();
     http.verify();
     fixture.destroy();
     TestBed.resetTestingModule();
