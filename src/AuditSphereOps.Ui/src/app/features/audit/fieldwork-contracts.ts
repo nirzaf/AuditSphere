@@ -1,4 +1,4 @@
-import { arr, bool, date, dec, DecodeError, Decoder, guid, instant, int, nat, nullable, obj, oneOf, sha256, text } from '../../core/decode';
+import { arr, bool, date, dec, DecodeError, Decoder, decode, guid, instant, int, nat, nullable, obj, oneOf, sha256, text } from '../../core/decode';
 
 export type TailorProcedureCommand = {
   title: string;
@@ -94,6 +94,7 @@ export const samplingPreviewDecoder = obj({ previewDigest: text, sourceDigest: t
   keyItemThreshold: nullable(dec), items: arr(obj({ stableRowId: text, signedAmount: dec, absoluteAmount: dec, inclusionReason: text,
     cumulativeAbsoluteAmount: dec }), 100000),
   strata: nullable(arr(obj({ stratumKey: text, populationCount: nat, slots: nat, selectedCount: nat }), 10000)) }) });
+export const samplingRunCreatedDecoder = obj({ selectedCount: nat, populationCount: nat, coveragePercent: dec, selectionId: guid, previewDigest: sha256 });
 export const decodeProcedureReview = obj({ procedureId: guid,
   currentResult: nullable(obj({ id: guid, revision: nat, workPerformed: text, conclusion: nullable(text),
     submittedEvidenceJson: nullable(text), evidenceDigest: nullable(text), evidenceReferencesJson: nullable(text) })),
@@ -118,6 +119,32 @@ export const decodeProcedureCommandReceipt = obj({ id: guid, procedureId: guid, 
 export const decodeProcedureCommandLookup = obj({ found: bool, receipt: nullable(decodeProcedureCommandReceipt) });
 export type Fieldwork = ReturnType<typeof decodeFieldwork>;
 export type SamplingPreview = ReturnType<typeof samplingPreviewDecoder>;
+// Sampling previews carry six fractional places; the persisted coverage column is numeric(9,4).
+function persistedSamplingCoverage(value: string): string {
+  const negative = value.startsWith('-');
+  const [whole, fraction = ''] = (negative ? value.slice(1) : value).split('.');
+  let scaled = BigInt(whole) * 10000n + BigInt(fraction.slice(0, 4).padEnd(4, '0') || '0');
+  if (fraction[4] && fraction[4] >= '5') scaled++;
+  const zero = scaled === 0n;
+  const decimals = (scaled % 10000n).toString().padStart(4, '0').replace(/0+$/, '');
+  return `${negative && !zero ? '-' : ''}${scaled / 10000n}${decimals ? `.${decimals}` : ''}`;
+}
+function canonicalSamplingCoverage(value: string): string {
+  const negative = value.startsWith('-');
+  const [whole, fraction = ''] = (negative ? value.slice(1) : value).split('.');
+  const integer = whole.replace(/^0+(?=\d)/, '');
+  const decimals = fraction.replace(/0+$/, '');
+  const zero = integer === '0' && !decimals;
+  return `${negative && !zero ? '-' : ''}${integer}${decimals ? `.${decimals}` : ''}`;
+}
+export function decodeSamplingRunCreatedForPreview(raw: unknown, preview: SamplingPreview) {
+  const receipt = decode(samplingRunCreatedDecoder, raw);
+  if (receipt.previewDigest !== preview.previewDigest || receipt.selectedCount !== preview.outcome.selectedCount ||
+      receipt.populationCount !== preview.outcome.populationCount ||
+      canonicalSamplingCoverage(receipt.coveragePercent) !== persistedSamplingCoverage(preview.outcome.coveragePercent))
+    throw new DecodeError('Sampling receipt did not match the reviewed preview.');
+  return receipt;
+}
 export const decodeSampleSet = obj({ selectionId: guid, procedureId: guid, method: text, rationale: text, status: text,
   selectedCount: nat, selectedSignedTotal: dec, inputGeneration: nat, testedCount: nat, exceptionCount: nat, cutOffRecordedCount: nat,
   subsequentMatchedCount: nat, totalCount: nat, page: nat, pageSize: nat,

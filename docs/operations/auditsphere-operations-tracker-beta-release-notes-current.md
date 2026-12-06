@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Exact sampling receipt verification
+
+- The sampling workspace now validates a successful write receipt against the reviewed preview's digest, selected/population counts and coverage at persisted precision before clearing the preview or opening the persisted selection. A malformed or unknown outcome refreshes the read-only workspace and retains the unchanged, idempotent preview for reconciliation. The focused fieldwork spec passed 45 tests; beta verification is pending for the pushed candidate.
+
 ## Engagement progress applicability batching
 
 - The portfolio progress query now resolves reviewed audit-procedure applicability for its bounded engagement result set, instead of reading decisions and client input generation separately for each engagement. A focused PostgreSQL regression compared the existing per-engagement helper with the batch helper across two synthetic engagement scopes and confirmed identical `NotApplicableApproved` and `Pending` results with 4 versus 3 SQL reader commands. The applicability and exact-cohort paging tests passed (2/2). This is query-count evidence only; no wall-clock latency improvement is claimed. No schema or API contract changed. Exact-source beta verification is pending.

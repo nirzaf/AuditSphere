@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { Api, CommandState, type Resource } from '../../core/api';
 import { decimalInput, decode } from '../../core/decode';
-import { type Fieldwork, decodeSampleSet, samplingPreviewDecoder, type SampleEvidenceDraft, type SampleItem, type SampleSet, type SampleTestDraft, type SamplingPreview } from './fieldwork-contracts';
+import { type Fieldwork, decodeSampleSet, decodeSamplingRunCreatedForPreview, samplingPreviewDecoder, type SampleEvidenceDraft, type SampleItem, type SampleSet, type SampleTestDraft, type SamplingPreview } from './fieldwork-contracts';
 import type { FieldworkCommandAcquire } from './fieldwork-command-context';
 
 export class FieldworkSamplingState {
@@ -184,21 +184,29 @@ export class FieldworkSamplingState {
     this.cmd.failed.set(false);
     this.cmd.message.set('');
     try {
-      const result = await this.api.command<{ selectedCount: number; populationCount: number; coveragePercent: string; selectionId: string }>(
+      const result = await this.api.command<unknown>(
         this.base() + '/sampling', { ...input, expectedPreviewDigest: preview.previewDigest });
       if (!current()) return;
       if (result.ok) {
-        this.cmd.message.set(`Recorded ${result.value.selectedCount} of ${result.value.populationCount} selected rows. The persisted selection is awaiting independent review.`);
+        const receipt = decodeSamplingRunCreatedForPreview(result.value, preview);
+        this.cmd.message.set(`Recorded ${receipt.selectedCount} of ${receipt.populationCount} selected rows. The persisted selection is awaiting independent review.`);
         this.samplingPreview.set(null);
         this.previewInputFingerprint = '';
         this.sampleSet.set(null);
         this.ws.reload();
-        await this.openSampleSet(result.value.selectionId);
+        await this.openSampleSet(receipt.selectionId);
       } else {
         this.cmd.failed.set(true);
         this.cmd.message.set(result.unknown
           ? `${result.message} Repeating the unchanged preview is idempotent.` : result.message);
+        if (result.unknown) this.ws.reload();
         if (result.code === 'generation.stale') this.samplingPreview.set(null);
+      }
+    } catch {
+      if (current()) {
+        this.cmd.failed.set(true);
+        this.cmd.message.set('The sampling response could not be verified. Refresh the workspace, then retry only this unchanged preview; its digest makes the request idempotent. The reviewed preview is retained.');
+        this.ws.reload();
       }
     } finally {
       release();

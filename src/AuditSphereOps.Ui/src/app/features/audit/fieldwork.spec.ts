@@ -12,7 +12,7 @@ import { AuditFieldwork } from './fieldwork';
 import { decodeInvestigations } from './fieldwork-investigations';
 import { FieldworkProcedureState } from './fieldwork-procedure-state';
 import { FieldworkSourceIntakeState } from './fieldwork-source-intake-state';
-import { decodeAreaSummary } from './fieldwork-contracts';
+import { decodeAreaSummary, decodeSamplingRunCreatedForPreview, samplingPreviewDecoder } from './fieldwork-contracts';
 import { decodeBankReconciliationCommandLookup, decodeBankReconciliationCommandPreview, decodeBankReconciliationCommandReceipt,
   decodeBankReconciliationCommandState, decodeBankReconciliationDetail, decodeBankReconciliationPage, decodeFieldwork,
   decodeProcedureCommandLookup, decodeProcedureCommandPreview, decodeProcedureCommandReceipt, decodeProcedureCommandState,
@@ -209,6 +209,20 @@ describe('Audit Fieldwork Contracts', () => {
     expect(decoded.items[0].canReviewTest).toBe(true);
     expect(decoded.items[0].cutOffRevision).toBe(2);
     expect(decoded.items[0].subsequentRevision).toBe(0);
+  });
+
+  it('accepts only a sampling receipt bound to the reviewed preview and exact persisted coverage value', () => {
+    const preview = samplingPreviewDecoder({ previewDigest: hash64, sourceDigest: 'a'.repeat(64), outcome: {
+      method: 'MUS', populationCount: 10, populationSignedTotal: '1000.00', populationAbsoluteTotal: '1000.00',
+      selectedCount: 7, selectedAbsoluteTotal: '700.00', coveragePercent: '70.000049', seed: null, interval: '100.00',
+      keyItemThreshold: null, items: [], strata: null,
+    } }, 'preview');
+    const receipt = { selectedCount: 7, populationCount: 10, coveragePercent: '70.0000', selectionId: id3, previewDigest: hash64 };
+    expect(decodeSamplingRunCreatedForPreview(receipt, preview)).toEqual(receipt);
+    expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, previewDigest: 'e'.repeat(64) }, preview)).toThrow();
+    expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, selectedCount: 6 }, preview)).toThrow();
+    expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, coveragePercent: '70.0001' }, preview)).toThrow();
+    expect(() => decodeSamplingRunCreatedForPreview({ ...receipt, selectionId: 'not-an-id' }, preview)).toThrow();
   });
 
   it('decodes a valid procedure review payload', () => {
@@ -723,13 +737,14 @@ describe('Audit fieldwork decimal inputs (T005)', () => {
   function open() {
     const workspace = signal({ engagementId: id1, canManageFieldwork: true, canViewReviewNotes: true, aggregate: null,
       risks: [], procedures: [{ id: id2, riskId: null }] });
-    const api = { resource: vi.fn(() => ({ data: workspace, loading: signal(false), error: signal(''), reload: vi.fn() })),
+    const reload = vi.fn();
+    const api = { resource: vi.fn(() => ({ data: workspace, loading: signal(false), error: signal(''), reload })),
       command: vi.fn(), get: vi.fn() };
     TestBed.configureTestingModule({ providers: [{ provide: Api, useValue: api },
       { provide: SessionService, useValue: { current: signal({ userId: id1, firmId: id1, generation: '1', staff: true }), invalidation: signal(0) } },
       { provide: TabDrafts, useValue: { readPendingRequest: () => ({ state: 'absent' }), readPendingSubmission: () => ({ state: 'absent' }) } }, { provide: Router, useValue: { events: new Subject() } },
       { provide: ActivatedRoute, useValue: { paramMap: new BehaviorSubject(convertToParamMap({ id: id1 })) } }] });
-    const page = TestBed.runInInjectionContext(() => new AuditFieldwork()); TestBed.tick(); return { page, api };
+    const page = TestBed.runInInjectionContext(() => new AuditFieldwork()); TestBed.tick(); return { page, api, reload };
   }
   function sampleData() {
     return decodeSampleSet({ selectionId: id1, procedureId: id2, method: 'MUS', rationale: 'Approved sample plan.', status: 'REVIEWED',
@@ -863,6 +878,36 @@ describe('Audit fieldwork decimal inputs (T005)', () => {
     completePreview({ ok: true, value: preview('MUS', '12.345678', null) });
     await pendingPreview;
     expect(page.sampling.samplingPreview()).toBeNull();
+  });
+
+  it('keeps the exact reviewed preview recoverable when a successful sampling receipt is malformed', async () => {
+    const { page, api, reload } = open();
+    const preview = { previewDigest: hash64, sourceDigest: 'a'.repeat(64), outcome: {
+      method: 'MUS', populationCount: 10, populationSignedTotal: '1000.00', populationAbsoluteTotal: '1000.00',
+      selectedCount: 7, selectedAbsoluteTotal: '700.00', coveragePercent: '70.000000', seed: null, interval: '100.00',
+      keyItemThreshold: null, items: [{ stableRowId: 'ROW-007', signedAmount: '100.00', absoluteAmount: '100.00',
+        inclusionReason: 'Systematic interval', cumulativeAbsoluteAmount: '700.00' }], strata: null,
+    } };
+    Object.assign(page.sampling.s, { procedure: id2, schedule: id3, method: 'MUS', interval: '100', rationale: 'Reviewed plan.' });
+    api.command.mockResolvedValueOnce({ ok: true, value: preview });
+    await page.sampling.sample();
+    expect(page.sampling.previewMatchesInputs()).toBe(true);
+
+    api.command.mockResolvedValueOnce({ ok: true, value: { selectedCount: 6, populationCount: 10, coveragePercent: '70.000000',
+      selectionId: id4, previewDigest: hash64 } });
+    await page.sampling.recordSampling();
+    expect(page.sampling.samplingPreview()?.previewDigest).toBe(hash64);
+    expect(page.sampling.previewMatchesInputs()).toBe(true);
+    expect(page.cmd.failed()).toBe(true);
+    expect(page.cmd.message()).toContain('retry only this unchanged preview');
+    expect(reload).toHaveBeenCalled();
+
+    api.command.mockResolvedValueOnce({ ok: true, value: { selectedCount: 7, populationCount: 10, coveragePercent: '70.000000',
+      selectionId: id4, previewDigest: hash64 } });
+    await page.sampling.recordSampling();
+    expect(api.command.mock.calls[2][1]).toMatchObject({ expectedPreviewDigest: hash64 });
+    expect(page.sampling.samplingPreview()).toBeNull();
+    expect(page.cmd.message()).toContain('Recorded 7 of 10 selected rows');
   });
 });
 
