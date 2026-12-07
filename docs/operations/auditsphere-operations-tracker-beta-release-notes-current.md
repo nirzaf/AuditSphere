@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Deadline-centre response-shape coverage
+
+- Added a regression for the deadline centre's task and approval cards: each verifies its exact eight-field UI projection is a subset of the emitted `WorkflowTaskQueueRow` or `ProcedureReviewInboxRow` contract. This preserves intentional partial rendering while catching drift. The focused WU-003 API cohort passed 12/12, the TRX verifier confirmed all tests executed, and OpenAPI regeneration reported current. No runtime behavior or database schema changed; the broader screen/action decoder crosswalk remains open.
+
 ## Exact PBC revision transport
 
 - PBC request, upload and acceptance revisions now cross the API/UI boundary as canonical decimal strings, preserving exact signed-64-bit identities beyond JavaScript's safe-integer range. Reviewer state commands accept canonical positive revision strings and keep the existing assigned-reviewer and provider-verified source checks. The focused Angular contract spec passed 2/2; the isolated PostgreSQL 19 API review/receipt scenario passed 1/1; scoped ESLint, the Angular production build and OpenAPI drift verification passed.

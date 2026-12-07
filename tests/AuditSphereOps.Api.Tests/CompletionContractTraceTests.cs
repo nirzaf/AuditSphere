@@ -372,6 +372,26 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
         $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
     }
 
+    var partialProjections = new (string File, string Decoder, string Schema, string[] ExpectedProperties)[]
+    {
+      ("features/portfolio/deadline-centre.ts", "tasks: arr(obj({", "WorkflowTaskQueueRow",
+        ["taskId", "engagementId", "clientName", "engagementServiceRoute", "engagementPeriod", "title", "assigneeDisplayName", "dueDate"]),
+      ("features/portfolio/deadline-centre.ts", "reviews: arr(obj({", "ProcedureReviewInboxRow",
+        ["resultId", "engagementId", "clientName", "serviceRoute", "engagementPeriod", "procedureTitle", "preparedByDisplayName", "submittedAt"]),
+    };
+    foreach (var (file, decoder, schemaName, expectedProperties) in partialProjections)
+    {
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var absentFromSchema = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(expectedProperties.ToHashSet(StringComparer.Ordinal).SetEquals(decoderProperties),
+        $"{file} projection {decoder} no longer matches its reviewed UI field set.");
+      Assert.True(absentFromSchema.Length == 0,
+        $"{file} projection {decoder} uses fields absent from {schemaName}: [{string.Join(", ", absentFromSchema)}].");
+    }
+
     var planSource = File.ReadAllText(Path.Combine(ui, "features", "engagements", "engagement-task-plan.ts"));
     var pbcDefinition = TypeScriptObjectDecoderProperties(planSource, "definition: obj({");
     Assert.True(pbcDefinition.Remove("pbcDefinitionFields"), "PBC pack definition must include the shared field contract.");
@@ -379,7 +399,7 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
     var pbcSchema = schemas.GetProperty("WorkflowTemplatePbcDefinition").GetProperty("properties")
       .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
     Assert.True(pbcSchema.SetEquals(pbcDefinition), "WorkflowTemplatePbcDefinition and the PBC pack decoder disagree.");
-    output.WriteLine($"Practice-management response decoder property sets matched emitted OpenAPI: {shapes.Length + 1} shapes; no mismatches.");
+    output.WriteLine($"Practice-management decoders matched emitted OpenAPI: {shapes.Length + 1} exact shapes and {partialProjections.Length} exact UI subsets; no mismatches.");
   }
 
   [Fact]
