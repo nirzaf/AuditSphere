@@ -35,6 +35,7 @@ ISOLATED_API_CLASSES = frozenset({
     "AuditSphereOps.Api.Tests.CompletionVarianceCommandsApiTests",
     "AuditSphereOps.Api.Tests.GeneralLedgerCompletenessApiTests",
     "AuditSphereOps.Api.Tests.GeneralLedgerCompletenessMigrationApiTests",
+    "AuditSphereOps.Api.Tests.PbcHttpTests",
     "AuditSphereOps.Api.Tests.StatementReviewApiTests",
     "AuditSphereOps.Api.Tests.WorkpaperCommandReceiptApiTests",
 })
