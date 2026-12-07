@@ -445,6 +445,57 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [Fact]
+  public void WorkflowPbcPackCommandPayloadProperties_MatchEmittedOpenApiRequestSchemas()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var paths = contract.RootElement.GetProperty("paths");
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "engagements", "engagement-task-plan.ts"));
+
+    var previewPath = "/api/ui/engagements/{engagementId}/task-plan/pbc-pack/preview";
+    var previewSchema = "WorkflowPlanPbcPackPreviewInput";
+    var previewRef = paths.GetProperty(previewPath).GetProperty("post").GetProperty("requestBody")
+      .GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString();
+    Assert.Equal($"#/components/schemas/{previewSchema}", previewRef);
+
+    var previewPayload = TypeScriptObjectDecoderProperties(source,
+      "this.api.command<unknown>(this.planUrl('pbc-pack/preview'), {");
+    var previewProperties = schemas.GetProperty(previewSchema).GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(previewProperties.SetEquals(previewPayload),
+      $"{previewPath} request {previewSchema} and Angular preview payload disagree. Contract: [{string.Join(", ", previewProperties.Order(StringComparer.Ordinal))}]; " +
+      $"caller: [{string.Join(", ", previewPayload.Order(StringComparer.Ordinal))}].");
+
+    var draftPath = "/api/ui/engagements/{engagementId}/task-plan/pbc-drafts";
+    var draftSchema = "WorkflowPlanPbcDraftsInput";
+    var draftRef = paths.GetProperty(draftPath).GetProperty("post").GetProperty("requestBody")
+      .GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString();
+    Assert.Equal($"#/components/schemas/{draftSchema}", draftRef);
+
+    var draftPayload = TypeScriptObjectDecoderProperties(source,
+      "this.api.command<unknown>(this.planUrl('pbc-drafts'), {");
+    var draftProperties = schemas.GetProperty(draftSchema).GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.Contains("pack", draftProperties);
+    Assert.DoesNotContain("pack", schemas.GetProperty(draftSchema).GetProperty("required")
+      .EnumerateArray().Select(property => property.GetString()));
+    draftProperties.Remove("pack");
+    Assert.True(draftProperties.SetEquals(draftPayload),
+      $"{draftPath} base payload and {draftSchema} disagree. Contract without conditional pack: [{string.Join(", ", draftProperties.Order(StringComparer.Ordinal))}]; " +
+      $"caller: [{string.Join(", ", draftPayload.Order(StringComparer.Ordinal))}].");
+    Assert.Contains("...(pack ? { pack: pack.selection } : {})", source, StringComparison.Ordinal);
+
+    var selectionProperties = TypeScriptObjectDecoderProperties(source,
+      "private readonly packSelection = computed<PackSelection>(() => ({");
+    var selectionSchemaProperties = schemas.GetProperty("WorkflowPbcPackSelection").GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(selectionSchemaProperties.SetEquals(selectionProperties),
+      "The selected PBC pack payload and WorkflowPbcPackSelection disagree.");
+    output.WriteLine("PBC pack preview, conditional draft submission and pack selection match their emitted OpenAPI request schemas.");
+  }
+
+  [Fact]
   public void OpenItemControlReconciliationDecoderPropertySets_MatchEmittedOpenApi()
   {
     var root = RepositoryRoot();
