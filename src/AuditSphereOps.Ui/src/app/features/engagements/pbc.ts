@@ -3,17 +3,27 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, CommandState, routeGuid } from '../../core/api';
-import { arr, bool, guid, instant, nat, nullable, obj, text } from '../../core/decode';
+import { arr, bool, DecodeError, Decoder, guid, instant, nat, nullable, obj, text } from '../../core/decode';
 import { SHARED } from '../../core/ui';
 
+const maxRevision = '9223372036854775807';
+const int64Revision = (allowZero: boolean): Decoder<string> => (value, path) => {
+  if (typeof value !== 'string' || !/^(?:0|[1-9]\d{0,18})$/.test(value) ||
+      (!allowZero && value === '0') || (value.length === maxRevision.length && value > maxRevision)) {
+    throw new DecodeError(`${path || 'response'}: expected ${allowZero ? 'non-negative' : 'positive'} int64 revision string`);
+  }
+  return value;
+};
+const revision = int64Revision(false);
+const sourceRevision = int64Revision(true);
 const person = obj({ id: guid, name: text, email: nullable(text) });
 export const decodePbcInbox = obj({ engagementId: guid, serviceRoute: text, periodStart: text, periodEnd: text,
-  requests: arr(obj({ id: guid, area: text, objective: text, dueDate: text, state: text, revision: nat,
-    intents: arr(obj({ id: guid, fileName: text, requestRevision: nat, revision: nat, receivedByteCount: nat, declaredByteCount: nat,
+  requests: arr(obj({ id: guid, area: text, objective: text, dueDate: text, state: text, revision,
+    intents: arr(obj({ id: guid, fileName: text, requestRevision: sourceRevision, revision, receivedByteCount: nat, declaredByteCount: nat,
       state: text, transferState: nullable(text), declaredSha256Hex: text, contentSha256Hex: nullable(text), providerIdentity: nullable(text),
       providerReceiptDigest: nullable(text), providerRegisteredAt: nullable(instant) }), 1000),
     timeline: arr(obj({ at: instant, label: text, body: text }), 5000), canRequestMore: bool, canStartReview: bool, canAccept: bool,
-    acceptance: nullable(obj({ uploadIntentId: guid, fileName: text, sourceRequestRevision: nat, uploadIntentRevision: nat, byteCount: nat,
+    acceptance: nullable(obj({ uploadIntentId: guid, fileName: text, sourceRequestRevision: sourceRevision, uploadIntentRevision: revision, byteCount: nat,
       contentSha256Hex: text, providerIdentity: text, providerReceiptDigest: text, reviewerUserId: guid, acceptedAt: instant, sourceDigest: text })) }), 2000),
   clientOwners: arr(person, 500), reviewers: arr(person, 500) });
 
@@ -148,9 +158,9 @@ export class PbcInbox {
     const source = this.reviewSource(r);
     if (source) this.changeState(r.id, r.revision, 'ACCEPTED', source);
   }
-  changeState(requestId: string, revision: number, state: string, source?: NonNullable<ReturnType<PbcInbox['reviewSource']>>): void {
+  changeState(requestId: string, revision: string, state: string, source?: NonNullable<ReturnType<PbcInbox['reviewSource']>>): void {
     void this.cmd.run(`/api/ui/pbc-requests/${requestId}/state`, {
-      state, expectedRevision: String(revision), clarificationReason: null,
+      state, expectedRevision: revision, clarificationReason: null,
       reviewedUploadIntentId: source?.id ?? null, reviewedUploadRevision: source?.revision ?? null,
       reviewedContentSha256Hex: source?.contentSha256Hex ?? null,
     }, state === 'ACCEPTED' ? 'The exact provider-verified submission version was accepted.' : 'PBC review state updated.')

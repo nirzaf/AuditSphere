@@ -20,13 +20,13 @@ describe('PBC Request Inbox Contracts', () => {
           objective: 'Provide bank confirmation authorities and year-end statements.',
           dueDate: '2026-10-15',
           state: 'OPEN',
-          revision: 1,
+          revision: '9007199254740993',
           intents: [
             {
               id: id3,
               fileName: 'qnb_bank_statement.pdf',
-              requestRevision: 1,
-              revision: 3,
+              requestRevision: '9007199254740992',
+              revision: '9007199254740995',
               receivedByteCount: 524288,
               declaredByteCount: 524288,
               state: 'RECEIVED',
@@ -73,10 +73,19 @@ describe('PBC Request Inbox Contracts', () => {
     expect(decoded.requests[0].area).toBe('Cash and Bank');
     expect(decoded.requests[0].intents.length).toBe(1);
     expect(decoded.requests[0].intents[0].state).toBe('RECEIVED');
-    expect(decoded.requests[0].intents[0].requestRevision).toBe(1);
+    expect(decoded.requests[0].revision).toBe('9007199254740993');
+    expect(decoded.requests[0].intents[0].requestRevision).toBe('9007199254740992');
+    expect(decoded.requests[0].intents[0].revision).toBe('9007199254740995');
     expect(decoded.requests[0].intents[0].contentSha256Hex).toBe(hash64);
     expect(decoded.clientOwners[0].name).toBe('Jane Client');
     expect(decoded.reviewers[0].name).toBe('Audit Senior');
+
+    const numericRevision = JSON.parse(JSON.stringify(raw)) as { requests: Array<{ revision: unknown }> };
+    numericRevision.requests[0].revision = 9007199254740992;
+    expect(() => decodePbcInbox(numericRevision, 'pbcInbox')).toThrow();
+    const overflowRevision = JSON.parse(JSON.stringify(raw)) as { requests: Array<{ revision: unknown }> };
+    overflowRevision.requests[0].revision = '9223372036854775808';
+    expect(() => decodePbcInbox(overflowRevision, 'pbcInbox')).toThrow();
   });
 
   it('rejects invalid PBC payloads', () => {

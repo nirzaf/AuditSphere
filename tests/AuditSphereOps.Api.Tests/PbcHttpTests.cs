@@ -76,6 +76,118 @@ public sealed class PbcHttpTests
     Assert.DoesNotContain("local release-boundary fixture", await refused.Content.ReadAsStringAsync());
   }
 
+  [Fact]
+  [Trait("CaseId", "PBC-REVISION-EXACT-01")]
+  public async Task InboxAndReviewerCommandsPreserveInt64RevisionsBeyondJavaScriptSafeInteger()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("PBC-REVISION-EXACT-01");
+    var transfer = await PbcSeed.CreateTransferHarnessAsync(pg);
+    try
+    {
+      Assert.True(await transfer.Worker.ProcessNextAsync());
+
+      const long requestRevision = 9_007_199_254_740_993;
+      const long sourceRequestRevision = 9_007_199_254_740_992;
+      long uploadRevision;
+      await using (var seed = new AuditSphereDbContext(pg.Options))
+      {
+        var request = await seed.PbcRequests.SingleAsync(x => x.Id == transfer.RequestId);
+        var upload = await seed.PbcUploadIntents.SingleAsync(x => x.Id == transfer.Staged.UploadIntentId);
+        request.Revision = requestRevision;
+        upload.RequestRevision = sourceRequestRevision;
+        uploadRevision = upload.Revision;
+        await seed.SaveChangesAsync();
+      }
+
+      using var ownedRoot = new OwnedApiRoot();
+      using var factory = CreateFactory(pg.ConnectionString, transfer.Fixture.Reviewer, ownedRoot.Path);
+      using var client = await SignInAsync(factory, transfer.Fixture.Reviewer);
+      using (var inbox = await client.GetAsync($"/api/ui/engagements/{transfer.Fixture.EngagementId:D}/pbc"))
+      {
+        Assert.Equal(HttpStatusCode.OK, inbox.StatusCode);
+        using var payload = JsonDocument.Parse(await inbox.Content.ReadAsStringAsync());
+        var request = payload.RootElement.GetProperty("requests").EnumerateArray()
+          .Single(x => x.GetProperty("id").GetGuid() == transfer.RequestId);
+        Assert.Equal(PbcStates.Received, request.GetProperty("state").GetString());
+        Assert.Equal(requestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          request.GetProperty("revision").GetString());
+        var upload = request.GetProperty("intents").EnumerateArray()
+          .Single(x => x.GetProperty("id").GetGuid() == transfer.Staged.UploadIntentId);
+        Assert.Equal("COMPLETED", upload.GetProperty("transferState").GetString());
+        Assert.Equal(sourceRequestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          upload.GetProperty("requestRevision").GetString());
+        Assert.Equal(uploadRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          upload.GetProperty("revision").GetString());
+      }
+
+      var stateUrl = $"/api/ui/pbc-requests/{transfer.RequestId:D}/state";
+      using (var numericRevision = await client.PostAsJsonAsync(stateUrl, new
+      {
+        state = PbcStates.UnderReview,
+        expectedRevision = requestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        clarificationReason = (string?)null,
+        reviewedUploadIntentId = (Guid?)null,
+        reviewedUploadRevision = uploadRevision,
+        reviewedContentSha256Hex = (string?)null
+      }))
+        Assert.Equal(HttpStatusCode.BadRequest, numericRevision.StatusCode);
+
+      using (var beginReview = await client.PostAsJsonAsync(stateUrl, new
+      {
+        state = PbcStates.UnderReview,
+        expectedRevision = requestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        clarificationReason = (string?)null,
+        reviewedUploadIntentId = (Guid?)null,
+        reviewedUploadRevision = (string?)null,
+        reviewedContentSha256Hex = (string?)null
+      }))
+        Assert.True(beginReview.StatusCode == HttpStatusCode.OK,
+          $"Begin review returned {(int)beginReview.StatusCode}: {await beginReview.Content.ReadAsStringAsync()}");
+
+      using (var largeButDifferentUploadRevision = await client.PostAsJsonAsync(stateUrl, new
+      {
+        state = PbcStates.Accepted,
+        expectedRevision = (requestRevision + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        clarificationReason = (string?)null,
+        reviewedUploadIntentId = transfer.Staged.UploadIntentId,
+        reviewedUploadRevision = "9007199254740995",
+        reviewedContentSha256Hex = transfer.Staged.DeclaredSha256Hex
+      }))
+        Assert.Contains("pbc.acceptance-source-changed", await largeButDifferentUploadRevision.Content.ReadAsStringAsync());
+
+      using (var accept = await client.PostAsJsonAsync(stateUrl, new
+      {
+        state = PbcStates.Accepted,
+        expectedRevision = (requestRevision + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        clarificationReason = (string?)null,
+        reviewedUploadIntentId = transfer.Staged.UploadIntentId,
+        reviewedUploadRevision = uploadRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        reviewedContentSha256Hex = transfer.Staged.DeclaredSha256Hex
+      }))
+        Assert.True(accept.StatusCode == HttpStatusCode.OK,
+          $"Accept returned {(int)accept.StatusCode}: {await accept.Content.ReadAsStringAsync()}");
+
+      using (var inbox = await client.GetAsync($"/api/ui/engagements/{transfer.Fixture.EngagementId:D}/pbc"))
+      {
+        Assert.Equal(HttpStatusCode.OK, inbox.StatusCode);
+        using var payload = JsonDocument.Parse(await inbox.Content.ReadAsStringAsync());
+        var request = payload.RootElement.GetProperty("requests").EnumerateArray()
+          .Single(x => x.GetProperty("id").GetGuid() == transfer.RequestId);
+        Assert.Equal((requestRevision + 2).ToString(System.Globalization.CultureInfo.InvariantCulture),
+          request.GetProperty("revision").GetString());
+        var acceptance = request.GetProperty("acceptance");
+        Assert.Equal(sourceRequestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          acceptance.GetProperty("sourceRequestRevision").GetString());
+        Assert.Equal(uploadRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          acceptance.GetProperty("uploadIntentRevision").GetString());
+      }
+    }
+    finally
+    {
+      PbcSeed.DeleteDirectory(transfer.Staged.StagingRoot);
+    }
+  }
+
   private sealed class LocalDownloadReadBarrier(Func<Task> change) : DbCommandInterceptor
   {
     public bool Enabled { get; set; }

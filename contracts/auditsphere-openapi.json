@@ -154201,20 +154201,10 @@
             "type": "string"
           },
           "sourceRequestRevision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
+            "type": "string"
           },
           "uploadIntentRevision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
+            "type": "string"
           },
           "byteCount": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -154456,20 +154446,10 @@
             "type": "string"
           },
           "requestRevision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
+            "type": "string"
           },
           "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
+            "type": "string"
           },
           "receivedByteCount": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -154750,12 +154730,7 @@
             "type": "string"
           },
           "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
+            "type": "string"
           },
           "intents": {
             "type": "array",
@@ -154821,13 +154796,10 @@
             "format": "uuid"
           },
           "reviewedUploadRevision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
               "string"
-            ],
-            "format": "int64"
+            ]
           },
           "reviewedContentSha256Hex": {
             "type": [

@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Exact PBC revision transport
+
+- PBC request, upload and acceptance revisions now cross the API/UI boundary as canonical decimal strings, preserving exact signed-64-bit identities beyond JavaScript's safe-integer range. Reviewer state commands accept canonical positive revision strings and keep the existing assigned-reviewer and provider-verified source checks. The focused Angular contract spec passed 2/2; the isolated PostgreSQL 19 API review/receipt scenario passed 1/1; scoped ESLint, the Angular production build and OpenAPI drift verification passed.
+
 ## Purchase invoice response basis validation
 
 - Client purchase invoice history, posting previews and independent-review previews now fail closed when response fields or record identities do not match the selected draft/submission. Late posting-preview responses are cancelled when the draft or payable role changes; the exact preview digest and existing server-side decision controls remain authoritative. Focused Angular verification passed 14/14, production-file ESLint passed, and `git diff --check` passed.
