@@ -409,6 +409,42 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [Fact]
+  public void PbcCommandPayloadProperties_MatchEmittedOpenApiRequestSchemas()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var paths = contract.RootElement.GetProperty("paths");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "engagements", "pbc.ts"));
+    var commands = new (string Caller, string Path, string Schema)[]
+    {
+      ("this.cmd.run(`/api/ui/engagements/${this.id()}/pbc`, {", "/api/ui/engagements/{id}/pbc", "PbcCreateInput"),
+      ("this.cmd.run(`/api/ui/pbc-requests/${requestId}/more-files`, {", "/api/ui/pbc-requests/{id}/more-files", "PbcMoreInput"),
+      ("this.cmd.run(`/api/ui/pbc-requests/${requestId}/state`, {", "/api/ui/pbc-requests/{id}/state", "PbcStateInput"),
+      ("this.cmd.run(`/api/ui/pbc-uploads/${intentId}/complete`, {", "/api/ui/pbc-uploads/{id}/complete", "PbcCompleteInput")
+    };
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+
+    foreach (var (caller, path, schemaName) in commands)
+    {
+      var operation = paths.GetProperty(path).GetProperty("post");
+      var schemaRef = operation.GetProperty("requestBody").GetProperty("content").GetProperty("application/json")
+        .GetProperty("schema").GetProperty("$ref").GetString();
+      Assert.Equal($"#/components/schemas/{schemaName}", schemaRef);
+
+      var callerProperties = TypeScriptObjectDecoderProperties(source, caller);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(callerProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = callerProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{path} request {schemaName} and Angular payload {caller} disagree. Missing properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    output.WriteLine($"Four PBC Angular command payloads map to their emitted OpenAPI request schemas with exact property sets; no mismatches.");
+  }
+
+  [Fact]
   public void OpenItemControlReconciliationDecoderPropertySets_MatchEmittedOpenApi()
   {
     var root = RepositoryRoot();
