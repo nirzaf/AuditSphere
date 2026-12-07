@@ -341,6 +341,12 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
       ("features/portfolio/portfolio-contracts.ts", "const renewalRow = obj({", "RenewalRow"),
       ("features/portfolio/portfolio-contracts.ts", "const renewalPage = obj({", "RenewalPage"),
       ("features/portfolio/portfolio-contracts.ts", "counts: obj({", "RenewalCounts"),
+      ("features/engagements/pbc.ts", "export const decodePbcInbox = obj({", "PbcInboxWorkspace"),
+      ("features/engagements/pbc.ts", "requests: arr(obj({", "PbcRequestRow"),
+      ("features/engagements/pbc.ts", "intents: arr(obj({", "PbcIntentRow"),
+      ("features/engagements/pbc.ts", "timeline: arr(obj({", "PbcTimelineItem"),
+      ("features/engagements/pbc.ts", "acceptance: nullable(obj({", "PbcAcceptanceRow"),
+      ("features/engagements/pbc.ts", "const person = obj({", "PbcPerson"),
       ("features/portfolio/deadline-centre.ts", "const calendarShape = obj({", "PortfolioDeadlinePage"),
       ("features/portfolio/deadline-centre.ts", "items: arr(obj({", "PortfolioDeadlineRow"),
       ("features/practice/practice-forecast.ts", "const forecastShape = obj({", "PracticeForecastPage"),
@@ -399,7 +405,7 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
     var pbcSchema = schemas.GetProperty("WorkflowTemplatePbcDefinition").GetProperty("properties")
       .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
     Assert.True(pbcSchema.SetEquals(pbcDefinition), "WorkflowTemplatePbcDefinition and the PBC pack decoder disagree.");
-    output.WriteLine($"Practice-management decoders matched emitted OpenAPI: {shapes.Length + 1} exact shapes and {partialProjections.Length} exact UI subsets; no mismatches.");
+    output.WriteLine($"Practice-management decoders matched emitted OpenAPI: {shapes.Length + 1} exact shapes, including the six-shape PBC inbox, and {partialProjections.Length} exact UI subsets; no mismatches.");
   }
 
   [Fact]
