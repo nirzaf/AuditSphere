@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Settlement recovery intent fence
+
+- Added a focused Angular regression proving that a retained draft with a mismatched intent hash cannot clear the original settlement fence or trigger a new preview. The current runtime checks already fail closed; this change strengthens regression coverage without changing settlement behavior.
+
 ## Server-projected read-only explanations
 
 - Consolidation schedule, membership and ownership workspaces, plus firm books, ledger and invoice views, now display the API-projected reason for read-only access. Their decoders reject a `READ_ONLY` response with a missing or blank reason. Operational access and existing capability guards are unchanged. Focused Angular verification passed 67/67, the OpenAPI decoder-shape crosswalk passed 1/1, scoped source lint and the production Angular build passed. The exact-source beta run and runtime receipt are recorded by the release workflow.

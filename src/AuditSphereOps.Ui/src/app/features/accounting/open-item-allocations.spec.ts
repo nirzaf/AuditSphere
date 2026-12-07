@@ -540,6 +540,41 @@ describe('client open-item allocation manifest assent', () => {
 });
 
 describe('manual settlement draft recovery', () => {
+  it('keeps the original intent fenced when the retained receipt hash does not match', async () => {
+    sessionStorage.clear();
+    const commandId = 'aaaaaaaa-0000-4000-8000-000000000001';
+    const journalId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const ref = { commandId, clientId: client, actorUserId: reviewerId, previewDigest: 'a'.repeat(64), intentHash: 'b'.repeat(64) };
+    sessionStorage.setItem('auditsphere:manual-settlement-recovery:v1', JSON.stringify([ref]));
+    TestBed.configureTestingModule({ imports: [OpenItemAllocations], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(SessionService).current.set({ userId: reviewerId, firmId: client, generation: '9', staff: true });
+    const fixture = TestBed.createComponent(OpenItemAllocations);
+    fixture.componentRef.setInput('clientId', client);
+    fixture.componentRef.setInput('periods', reportingPeriods);
+    await fixture.whenStable();
+
+    http.expectOne('/api/ui/accounting/clients/' + client + '/manual-settlement-requests/' + commandId).flush({
+      found: true, clientId: client, actorUserId: reviewerId, commandId, intentHash: 'c'.repeat(64),
+      receipt: { commandId, journalId, outcome: 'DRAFT' }
+    });
+    http.expectOne(request => request.url.endsWith('/open-item-balances')).flush([]);
+    flushControlReconciliation(http);
+    http.expectOne(request => request.url.endsWith('/manual-settlement-options')).flush(manualSettlementOptions());
+    http.expectOne('/api/ui/accounting/clients/' + client + '/open-item-allocation-submissions').flush([]);
+    await fixture.whenStable();
+
+    const component = fixture.componentInstance;
+    expect(component.settlementRecoveryMatched()[commandId]).toBe(false);
+    expect(component.hasUnresolvedSettlement()).toBe(true);
+    expect(component.settlementRecoveries()).toEqual([ref]);
+    expect(JSON.parse(sessionStorage.getItem('auditsphere:manual-settlement-recovery:v1')!)).toEqual([ref]);
+    component.previewSettlement();
+    http.expectNone(request => request.method === 'POST' && request.url.endsWith('/manual-settlements/preview'));
+    fixture.destroy();
+    http.verify();
+  });
+
   it('recovers an unknown creation after reload, fences edits, and acknowledges only the exact actor/client/hash draft', async () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ imports: [OpenItemAllocations], providers: [provideHttpClient(), provideHttpClientTesting()] });
