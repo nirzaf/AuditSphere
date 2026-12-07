@@ -166,7 +166,7 @@ export function decodeSearch(value: unknown): SearchResult {
       color: var(--as-shell-text, #f8fafc);
     }
     form > button { min-height: 44px; color: var(--as-shell-text, #f8fafc); }
-    .search-panel { position: absolute; inset-block-start: calc(100% + .375rem); inset-inline-end: 0;
+    .search-panel { position: absolute; inset-block-start: calc(100% + .375rem); inset-inline-start: 0;
       z-index: 100; box-sizing: border-box; width: min(42rem, calc(100vw - 2rem));
       max-height: min(65vh, 34rem); overflow: auto; padding: .75rem 1rem;
       border: 1px solid var(--as-line, #d8e1eb); border-radius: .625rem;

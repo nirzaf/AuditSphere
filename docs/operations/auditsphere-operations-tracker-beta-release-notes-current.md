@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Workspace search readability
+
+- Global search text, label and caret remain legible on the navy shell; the results panel now aligns to the field's inline start so it stays in view at the tested 1094px desktop viewport. Search routes, authorization and API behavior are unchanged.
+
 ## API regression shard resource isolation
 
 - Exact full-verification run [47810473057](https://github.com/nirzaf/AuditSphere/actions/runs/47810473057) reached API shard 026's enforced 3 GiB process-group limit while co-locating `AdjustmentPlanCommandApiTests`, `CompletionPortfolioProjectionTests` and `PbcHttpTests`; other API shards and all Domain, Angular and Playwright shards passed. Local focused runs passed `PbcHttpTests` 12/12 at 1.42 GB peak resident memory and the other two classes 7/7 together at 2.91 GB. The shard planner now gives `PbcHttpTests` its own process while preserving every test and the existing two-runner layout. No application/API behavior or database schema changed. Exact-source CI and beta verification determine whether the resource fix resolves the runner failure.
