@@ -191,10 +191,29 @@ const workflowTaskDecoder = obj({
 });
 const workflowTasksDecoder = obj({ engagementId: guid, tasks: arr(workflowTaskDecoder, 500), truncated: bool });
 
+const workflowTaskMappingOptionsDecoder = obj({
+  engagementId: guid,
+  mappingVersionId: nullable(guid),
+  fsliCodes: arr(str(100), 5000),
+  truncated: bool,
+});
+
 export function decodeEngagementWorkflowTasks(value: unknown) {
   return decode(workflowTasksDecoder, value);
 }
 export type EngagementWorkflowTask = ReturnType<typeof decodeEngagementWorkflowTasks>['tasks'][number];
+
+export function decodeWorkflowTaskMappingOptions(value: unknown) {
+  const options = decode(workflowTaskMappingOptionsDecoder, value);
+  if (new Set(options.fsliCodes).size !== options.fsliCodes.length ||
+      options.fsliCodes.some((code) => !code.trim()) ||
+      (options.mappingVersionId === null && (options.fsliCodes.length > 0 || options.truncated)) ||
+      (options.truncated && options.fsliCodes.length > 0)) {
+    throw new Error('Invalid current mapping options');
+  }
+  return options;
+}
+export type WorkflowTaskMappingOptions = ReturnType<typeof decodeWorkflowTaskMappingOptions>;
 
 export interface PhaseChecklist {
   index: number;

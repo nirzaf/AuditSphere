@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Optional FSLI attribution for manual workflow tasks
+
+- Manual workflow task creation can optionally select an FSLI destination from the exact engagement's latest approved mapping. The request retains that mapping identity for safe retry, and the server revalidates it at task creation; the mapping read is on demand, and task creation remains available without attribution. Focused Angular tests (33), the isolated API regression (1), production UI build, scoped lint and generated OpenAPI verification passed. The automatic exact-source beta workflow will record deployment/health evidence; no financial or professional decision was made.
+
 ## Workspace search readability
 
 - Global search text, label and caret remain legible on the navy shell; the results panel now aligns to the field's inline start so it stays in view at the tested 1094px desktop viewport. Search routes, authorization and API behavior are unchanged.
