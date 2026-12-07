@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Purchase invoice response basis validation
+
+- Client purchase invoice history, posting previews and independent-review previews now fail closed when response fields or record identities do not match the selected draft/submission. Late posting-preview responses are cancelled when the draft or payable role changes; the exact preview digest and existing server-side decision controls remain authoritative. Focused Angular verification passed 14/14, production-file ESLint passed, and `git diff --check` passed.
+
 ## Renewal access recovery clarity
 
 - Annual renewal authorization denials now appear as a neutral status without a retry action. Retry is offered for temporary read failures; server authorization and renewal data scope are unchanged. The focused portfolio workspace spec passed 22/22, changed-source ESLint passed, and the Angular production build passed.

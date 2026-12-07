@@ -12,6 +12,8 @@ const period = '55555555-5555-4555-8555-555555555555';
 const account = '66666666-6666-4666-8666-666666666666';
 const receipt = '77777777-7777-4777-8777-777777777777';
 const submission = '88888888-8888-4888-8888-888888888888';
+const secondSubmission = '99999999-9999-4999-8999-999999999999';
+const mandate = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab';
 const base = `/api/ui/accounting/clients/${client}`;
 const otherClient = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const supplier26 = '00000026-0000-4000-8000-000000000026';
@@ -28,7 +30,7 @@ function savedDraft(revision: string, evidenceReference: string) {
     supplierId: supplier, voucherReference: 'PV-001', supplierInvoiceReference: 'SUP-001', revision,
     snapshotHash: 'a'.repeat(64), createdByUserId: actor, state: 'DRAFT',
     snapshot: {
-      version: 'client-purchase-invoice-v1', profileId: account, chartVersionId: account, supplierId: supplier, supplierName: 'Supplier Ltd',
+      version: 'client-purchase-invoice-v1', engineVersion: 'invoice-calculator-v1', profileId: account, profileRevision: '1', chartVersionId: account, supplierId: supplier, supplierName: 'Supplier Ltd',
       voucherReference: 'PV-001', supplierInvoiceReference: 'SUP-001', normalizedSupplierReference: 'SUP001', currency: 'QAR',
       receiptDate: '2026-01-20', documentDate: '2026-01-10', accountingDate: '2026-01-20', supplyDate: '2026-01-10', dueDate: '2026-02-10',
       policy: { currency: 'QAR', decimalPlaces: 2, midpointRule: 'AWAY_FROM_ZERO', residualTreatment: 'REJECT', maximumResidualMinorUnits: 0, roundingAccountCode: '' },
@@ -46,6 +48,50 @@ function page(state: 'DRAFT' | 'RETURNED', revision: string) {
 function supplierRecord(id: string, clientId = client) { return { ...supplierRow, id, clientId, displayName: `Supplier ${id.slice(0, 8)}` }; }
 function supplierList(clientId: string, pageNumber: number, total: number, rows: ReturnType<typeof supplierRecord>[]) {
   return { clientId, role: 'SUPPLIER', page: pageNumber, pageSize: 25, total, bookkeepingActive: true, counterparties: rows };
+}
+function purchaseManifest(draft = savedDraft('1', 'Supplier evidence'), payableRoleId = account) {
+  const snapshot = draft.snapshot;
+  return {
+    version: 'client-purchase-submission-v1', invoiceId: draft.invoiceId, draftId: draft.id, draftHash: draft.snapshotHash,
+    supplierId: draft.supplierId, supplierInvoiceReference: snapshot.supplierInvoiceReference,
+    normalizedSupplierReference: snapshot.normalizedSupplierReference, voucherReference: snapshot.voucherReference,
+    currency: snapshot.currency, profileId: snapshot.profileId, profileRevision: snapshot.profileRevision,
+    payableRoleId, payableAccountId: account, periodId: draft.periodId,
+    accountingDate: snapshot.accountingDate, supplyDate: snapshot.supplyDate, documentDate: snapshot.documentDate,
+    receiptDate: snapshot.receiptDate, dueDate: snapshot.dueDate, mandateId: mandate, mandateGeneration: '1',
+    lateArrival: snapshot.lateArrival, possibleDuplicateCount: 0,
+    statedNet: snapshot.statedNet, statedTax: snapshot.statedTax, statedGross: snapshot.statedGross,
+    sourceReceiptId: snapshot.sourceReceiptId, sourceReceiptHash: snapshot.sourceReceiptHash,
+    evidenceReference: snapshot.evidenceReference,
+    lines: [
+      { lineNumber: 1, accountId: account, accountCode: '6000', accountName: 'Office expense', description: 'Supplier invoice purchase', debit: '100.000000', credit: '0.000000' },
+      { lineNumber: 2, accountId: account, accountCode: '2100', accountName: 'Accounts payable', description: 'Supplier payable', debit: '0.000000', credit: '100.000000' }
+    ]
+  };
+}
+function purchasePreview(draft = savedDraft('1', 'Supplier evidence'), overrides: Record<string, unknown> = {}) {
+  return {
+    invoiceId: draft.invoiceId, revision: draft.revision, currency: draft.snapshot.currency,
+    net: draft.snapshot.net, tax: draft.snapshot.tax, gross: draft.snapshot.gross, digest: 'c'.repeat(64),
+    lateArrival: draft.snapshot.lateArrival, duplicateWarnings: [], manifest: purchaseManifest(draft), ...overrides
+  };
+}
+function invoiceRow(overrides: Record<string, unknown> = {}) {
+  return {
+    invoiceId: invoice, supplierId: supplier, supplierInvoiceReference: 'SUP-001', voucherReference: 'PV-001',
+    state: 'SUBMITTED', currency: 'QAR', gross: '100.000000', dueDate: '2026-02-10', receiptDate: '2026-01-20',
+    lateArrival: true, duplicateWarning: false, submissionId: submission, journalId: account, makerId: actor,
+    decision: null, decisionReason: null, duplicateResolutionReason: null, openItemCreated: false, ...overrides
+  };
+}
+function purchaseReview(row = invoiceRow(), overrides: Record<string, unknown> = {}) {
+  return {
+    invoiceId: row.invoiceId, submissionId: row.submissionId, journalId: row.journalId, journalRevision: '2',
+    digest: 'd'.repeat(64), canPost: true, postingBlock: null, duplicateWarning: false,
+    reviewContextJson: JSON.stringify({ Version: 'client-purchase-review-v1', FirmId: client, ClientId: client, ActorId: actor,
+      Id: row.submissionId, JournalId: row.journalId, JournalStatus: 'SUBMITTED' }),
+    manifest: purchaseManifest(), ...overrides
+  };
 }
 
 describe('Client purchase draft lifecycle', () => {
@@ -230,11 +276,14 @@ describe('Client purchase draft lifecycle', () => {
 
   it('retains the submit command identity and acknowledges only its exact recovered submission', async () => {
     const fixture = open(), c = fixture.componentInstance;
-    c.draft.set(savedDraft('1', 'Supplier evidence') as never);
-    c.preview.set({ invoiceId: invoice, revision: '1', currency: 'QAR', net: '100.000000', tax: '0.000000', gross: '100.000000', digest: 'd'.repeat(64), lateArrival: false, duplicateWarnings: [], manifest: { lines: [] } });
-    (c as unknown as { previewRequest: Record<string, unknown> | null }).previewRequest = { commandId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', expectedDraftRevision: '1', payableRoleId: account, previewDigest: '' };
+    const draft = savedDraft('1', 'Supplier evidence');
+    c.draft.set(draft); c.supplierId = supplier; c.apRoleId = account.toUpperCase();
+    c.previewDraft();
+    http.expectOne(`${base}/purchase-invoices/${invoice}/preview`).flush(purchasePreview(draft));
     c.submitAssent.set(true); c.submit();
     const send = http.expectOne(`${base}/purchase-invoices/${invoice}/submit`), exactBody = send.request.body;
+    expect(exactBody.previewDigest).toBe('c'.repeat(64));
+    expect(exactBody.payableRoleId).toBe(account.toUpperCase());
     expect(c.pendingSubmit()?.body['commandId']).toBe(exactBody.commandId);
     send.error(new ProgressEvent('network failure'));
     c.reconcilePendingOutcome();
@@ -253,12 +302,15 @@ describe('Client purchase draft lifecycle', () => {
 
   it('acknowledges a lost RETURN decision from its retained review outcome', () => {
     const fixture = open(), c = fixture.componentInstance;
-    c.activeReview.set({ invoiceId: invoice, submissionId: submission, journalId: account, journalRevision: '2', digest: 'e'.repeat(64), canPost: true,
-      postingBlock: null, duplicateWarning: false, manifest: { supplierInvoiceReference: 'SUP-001', voucherReference: 'PV-001', lateArrival: false, duplicateWarnings: [], lines: [] } });
+    const row = invoiceRow();
+    c.rows.set([row]);
+    c.reviewPreview(row);
+    http.expectOne(`${base}/purchase-invoice-submissions/${submission}/preview`).flush(purchaseReview(row));
+    expect(c.activeReview()?.submissionId).toBe(submission);
     c.reviewReason = 'Please correct the expense coding.';
-    c.review({ invoiceId: invoice, supplierId: supplier, supplierInvoiceReference: 'SUP-001', voucherReference: 'PV-001', state: 'SUBMITTED', currency: 'QAR', gross: '100.000000', dueDate: '2026-02-10', receiptDate: '2026-01-20', lateArrival: false,
-      duplicateWarning: false, submissionId: submission, journalId: account, makerId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', decision: null, decisionReason: null, duplicateResolutionReason: null, openItemCreated: false }, 'RETURN');
+    c.review(row, 'RETURN');
     const send = http.expectOne(`${base}/purchase-invoice-reviews`), commandId = send.request.body.commandId;
+    expect(send.request.body.previewDigest).toBe('d'.repeat(64));
     send.error(new ProgressEvent('network failure'));
     http.expectOne(`${base}/purchase-invoice-requests/${commandId}?kind=REVIEW`).flush({ commandId, kind: 'REVIEW', actorUserId: actor,
       intentHash: 'f'.repeat(64), outcome: 'RETURNED', invoiceId: invoice, draftId: null, submissionId: submission, decisionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -278,7 +330,7 @@ describe('Client purchase draft lifecycle', () => {
     c.loadSuppliers(1);
     http.expectOne(`${base}/counterparties?role=SUPPLIER&page=1&pageSize=25`).flush(supplierList(client, 1, 26, [supplierRecord(supplier26)]));
     c.selectSupplier(supplier26);
-    c.preview.set({ invoiceId: invoice, revision: '1', currency: 'QAR', net: '10.000000', tax: '0.000000', gross: '10.000000', digest: 'a'.repeat(64), lateArrival: false, duplicateWarnings: [], manifest: { lines: [] } });
+    c.preview.set(purchasePreview());
     c.submitAssent.set(true);
     c.loadSuppliers(0);
     http.expectOne(`${base}/counterparties?role=SUPPLIER&page=0&pageSize=25`).flush(supplierList(client, 0, 26, firstPage));
@@ -292,7 +344,7 @@ describe('Client purchase draft lifecycle', () => {
   it('clears the selected supplier, preview and assent when the client changes', () => {
     const fixture = open(26, [supplierRecord(supplier)]), c = fixture.componentInstance;
     c.selectSupplier(supplier); c.submitAssent.set(true);
-    c.preview.set({ invoiceId: invoice, revision: '1', currency: 'QAR', net: '10.000000', tax: '0.000000', gross: '10.000000', digest: 'a'.repeat(64), lateArrival: false, duplicateWarnings: [], manifest: { lines: [] } });
+    c.preview.set(purchasePreview());
     c.recoveryNotice.set('Previous client recovery outcome');
     fixture.componentRef.setInput('clientId', otherClient); fixture.detectChanges();
     expect(c.supplierId).toBe(''); expect(c.selectedSupplier()).toBeNull(); expect(c.preview()).toBeNull(); expect(c.submitAssent()).toBe(false); expect(c.recoveryNotice()).toBe('');
@@ -312,6 +364,57 @@ describe('Client purchase draft lifecycle', () => {
     expect(obsolete.cancelled).toBe(true);
     latest.flush(supplierList(client, 0, 1, [supplierRecord(supplier)]));
     expect(c.supplierPage()).toBe(0); expect(c.supplierTotal()).toBe(1); expect(c.suppliers()?.map(item => item.id)).toEqual([supplier]);
+    fixture.destroy();
+  });
+  it('cancels a posting preview when the captured draft basis changes before the response', () => {
+    const fixture = open(), c = fixture.componentInstance;
+    c.draft.set(savedDraft('1', 'Supplier evidence')); c.supplierId = supplier; c.apRoleId = account;
+    c.previewDraft();
+    const pending = http.expectOne(`${base}/purchase-invoices/${invoice}/preview`);
+    expect(c.busy()).toBe(true);
+    c.draftChanged();
+    expect(pending.cancelled).toBe(true);
+    expect(c.busy()).toBe(false);
+    expect(c.preview()).toBeNull();
+    c.submitAssent.set(true); c.submit();
+    http.expectNone(`${base}/purchase-invoices/${invoice}/submit`);
+    fixture.destroy();
+  });
+  it('rejects a posting preview whose manifest belongs to another AP role', () => {
+    const fixture = open(), c = fixture.componentInstance, draft = savedDraft('1', 'Supplier evidence');
+    c.draft.set(draft); c.supplierId = supplier; c.apRoleId = account; c.previewDraft();
+    http.expectOne(`${base}/purchase-invoices/${invoice}/preview`).flush(purchasePreview(draft, {
+      manifest: { ...purchaseManifest(draft), payableRoleId: mandate }
+    }));
+    expect(c.preview()).toBeNull();
+    expect(c.error()).toContain('could not be validated');
+    c.submitAssent.set(true); c.submit();
+    http.expectNone(`${base}/purchase-invoices/${invoice}/submit`);
+    fixture.destroy();
+  });
+  it('accepts distinct submission history for one invoice and rejects inconsistent decisions', () => {
+    const fixture = open(), c = fixture.componentInstance;
+    c.refresh();
+    http.expectOne(`${base}/purchase-invoices`).flush([
+      invoiceRow({ state: 'RETURNED', decision: 'RETURN', decisionReason: 'Correct coding.' }),
+      invoiceRow({ submissionId: secondSubmission })
+    ]);
+    expect(c.rows().map(row => row.submissionId)).toEqual([submission, secondSubmission]);
+    expect(c.rows().map(row => row.invoiceId)).toEqual([invoice, invoice]);
+    c.refresh();
+    http.expectOne(`${base}/purchase-invoices`).flush([invoiceRow({ state: 'POSTED', decision: null })]);
+    expect(c.rows()).toEqual([]);
+    expect(c.error()).toContain('could not be validated');
+    fixture.destroy();
+  });
+  it('rejects a review preview for a different submission before allowing a decision', () => {
+    const fixture = open(), c = fixture.componentInstance, row = invoiceRow();
+    c.rows.set([row]); c.reviewPreview(row);
+    http.expectOne(`${base}/purchase-invoice-submissions/${submission}/preview`).flush(purchaseReview(row, { submissionId: secondSubmission }));
+    expect(c.activeReview()).toBeNull();
+    expect(c.error()).toContain('could not be validated');
+    c.review(row, 'RETURN');
+    http.expectNone(`${base}/purchase-invoice-reviews`);
     fixture.destroy();
   });
   it('retains the selected supplier after a failed read but blocks preparation until current active authority is verified', () => {
