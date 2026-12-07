@@ -48,6 +48,29 @@ function manualSettlementOptions(role = 'CUSTOMER') {
     cashAccounts: [{ accountCode: '1000', accountName: 'Synthetic cash account' }]
   };
 }
+function manualSettlementPreview(overrides: Record<string, unknown> = {}) {
+  return {
+    clientId: client, periodId: period, counterpartyId: partyId, sourceKind: 'SALES_RECEIPT', currency: 'QAR',
+    amount: '42.125000', controlAccountCode: '1100', cashAccountCode: '1000', reference: 'EXT-RECEIPT-42',
+    evidenceReference: 'private evidence reference', digest: 'a'.repeat(64), ...overrides
+  };
+}
+function createSettlementWorkspace() {
+  TestBed.configureTestingModule({ imports: [OpenItemAllocations], providers: [provideHttpClient(), provideHttpClientTesting()] });
+  const http = TestBed.inject(HttpTestingController);
+  const fixture = TestBed.createComponent(OpenItemAllocations);
+  const component = fixture.componentInstance;
+  component.asOfDate = '2026-02-01'; component.reportingPeriodId = period; component.settlementDate = '2026-02-01';
+  fixture.componentRef.setInput('clientId', client);
+  fixture.componentRef.setInput('periods', reportingPeriods);
+  fixture.detectChanges();
+  return { fixture, component, http };
+}
+function flushSettlementDependentReads(http: HttpTestingController) {
+  http.expectOne(request => request.url.endsWith('/open-item-balances')).flush([]);
+  flushControlReconciliation(http, client, period, '2026-02-01');
+  http.expectOne(request => request.url.endsWith('/open-item-allocation-submissions')).flush([]);
+}
 function retainedPreview() {
   return { submissionId, digest: 'b'.repeat(64), disposition: 'ALLOCATE', sourceKind: 'SALES_RECEIPT', sourceItemId: sourceId,
     counterpartyId: partyId, currency: 'QAR', sourceOriginalAmount: '150.000000', sourceAvailableAmount: '100.000000',
@@ -259,28 +282,10 @@ describe('client open-item control reconciliation', () => {
 });
 
 describe('manual settlement option response decoding', () => {
-  function createWorkspace() {
-    TestBed.configureTestingModule({ imports: [OpenItemAllocations], providers: [provideHttpClient(), provideHttpClientTesting()] });
-    const http = TestBed.inject(HttpTestingController);
-    const fixture = TestBed.createComponent(OpenItemAllocations);
-    const component = fixture.componentInstance;
-    component.asOfDate = '2026-02-01'; component.reportingPeriodId = period; component.settlementDate = '2026-02-01';
-    fixture.componentRef.setInput('clientId', client);
-    fixture.componentRef.setInput('periods', reportingPeriods);
-    fixture.detectChanges();
-    return { fixture, component, http };
-  }
-
-  function flushDependentReads(http: HttpTestingController) {
-    http.expectOne(request => request.url.endsWith('/open-item-balances')).flush([]);
-    flushControlReconciliation(http, client, period, '2026-02-01');
-    http.expectOne(request => request.url.endsWith('/open-item-allocation-submissions')).flush([]);
-  }
-
   it('rejects options that do not match the requested settlement role', async () => {
-    const { fixture, component, http } = createWorkspace();
+    const { fixture, component, http } = createSettlementWorkspace();
     http.expectOne(request => request.url.endsWith('/manual-settlement-options')).flush(manualSettlementOptions('SUPPLIER'));
-    flushDependentReads(http);
+    flushSettlementDependentReads(http);
     await fixture.whenStable();
 
     expect(component.settlementOptions()).toBeNull();
@@ -292,11 +297,11 @@ describe('manual settlement option response decoding', () => {
   });
 
   it('rejects a period with an impossible calendar date', async () => {
-    const { fixture, component, http } = createWorkspace();
+    const { fixture, component, http } = createSettlementWorkspace();
     const options = manualSettlementOptions();
     options.periods[0].startDate = '2026-02-30';
     http.expectOne(request => request.url.endsWith('/manual-settlement-options')).flush(options);
-    flushDependentReads(http);
+    flushSettlementDependentReads(http);
     await fixture.whenStable();
 
     expect(component.settlementOptions()).toBeNull();
@@ -307,14 +312,14 @@ describe('manual settlement option response decoding', () => {
   });
 
   it('ignores a delayed response after the requested settlement kind changes', async () => {
-    const { fixture, component, http } = createWorkspace();
+    const { fixture, component, http } = createSettlementWorkspace();
     const first = http.expectOne(request => request.url.endsWith('/manual-settlement-options') && request.params.get('sourceKind') === 'SALES_RECEIPT');
     component.settlementKind = 'SUPPLIER_PAYMENT';
     component.loadSettlementOptions();
     const current = http.expectOne(request => request.url.endsWith('/manual-settlement-options') && request.params.get('sourceKind') === 'SUPPLIER_PAYMENT');
     current.flush(manualSettlementOptions('SUPPLIER'));
     first.flush(manualSettlementOptions('CUSTOMER'));
-    flushDependentReads(http);
+    flushSettlementDependentReads(http);
     await fixture.whenStable();
 
     expect(component.settlementOptions()?.counterparties.map(party => party.role)).toEqual(['SUPPLIER']);
@@ -324,6 +329,60 @@ describe('manual settlement option response decoding', () => {
     http.verify();
     fixture.destroy();
     TestBed.resetTestingModule();
+  });
+});
+
+describe('manual settlement preview intent verification', () => {
+  async function readySettlementWorkspace() {
+    const context = createSettlementWorkspace();
+    context.http.expectOne(request => request.url.endsWith('/manual-settlement-options')).flush(manualSettlementOptions());
+    flushSettlementDependentReads(context.http);
+    await context.fixture.whenStable();
+    context.component.settlementPeriodId = period; context.component.settlementPartyId = partyId; context.component.settlementCashCode = '1000';
+    context.component.settlementAmount = '42.125'; context.component.settlementReference = 'EXT-RECEIPT-42';
+    context.component.settlementEvidence = 'private evidence reference'; context.component.settlementNumber = 'RCT-42';
+    context.component.settlementDescription = 'Customer funds already received'; context.component.settlementReviewed = true;
+    return context;
+  }
+
+  it('rejects preview echoes that differ from the exact client settlement intent before draft creation', async () => {
+    const mismatches: [string, Record<string, unknown>][] = [
+      ['client', { clientId: otherClient }], ['period', { periodId: alternatePeriod }], ['counterparty', { counterpartyId: nextReviewerId }],
+      ['source kind', { sourceKind: 'SUPPLIER_PAYMENT' }], ['currency', { currency: 'USD' }], ['amount', { amount: '42.125001' }],
+      ['cash account', { cashAccountCode: '1001' }], ['reference', { reference: 'OTHER-RECEIPT' }],
+      ['evidence reference', { evidenceReference: 'different evidence' }], ['digest', { digest: 'invalid' }]
+    ];
+    for (const [field, mismatch] of mismatches) {
+      const { fixture, component, http } = await readySettlementWorkspace();
+      component.previewSettlement();
+      const request = http.expectOne({ method: 'POST', url: `/api/ui/accounting/clients/${client}/manual-settlements/preview` });
+      request.flush(manualSettlementPreview(mismatch), { headers: { 'X-AuditSphere-Intent-Hash': 'c'.repeat(64) } });
+      await fixture.whenStable();
+
+      expect(component.settlementPreview(), `Preview echo mismatch accepted: ${field}`).toBeNull();
+      expect(component.error(), `Preview echo error missing: ${field}`).toContain('did not match the current intent');
+      component.createSettlement();
+      http.expectNone({ method: 'POST', url: `/api/ui/accounting/clients/${client}/manual-settlements` });
+      http.verify();
+      fixture.destroy(); TestBed.resetTestingModule();
+    }
+  });
+
+  it('discards a delayed preview when the settlement form changes while it is being prepared', async () => {
+    const { fixture, component, http } = await readySettlementWorkspace();
+    component.previewSettlement();
+    const request = http.expectOne({ method: 'POST', url: `/api/ui/accounting/clients/${client}/manual-settlements/preview` });
+    component.settlementAmount = '42.126'; component.settlementChanged();
+    request.flush(manualSettlementPreview(), { headers: { 'X-AuditSphere-Intent-Hash': 'c'.repeat(64) } });
+    await fixture.whenStable();
+
+    expect(component.settlementPreview()).toBeNull();
+    expect(component.error()).toContain('inputs changed');
+    expect(component.busy()).toBe(false);
+    component.createSettlement();
+    http.expectNone({ method: 'POST', url: `/api/ui/accounting/clients/${client}/manual-settlements` });
+    http.verify();
+    fixture.destroy(); TestBed.resetTestingModule();
   });
 });
 
@@ -494,7 +553,7 @@ describe('manual settlement draft recovery', () => {
     await fixture.whenStable();
     http.expectOne(request => request.url.endsWith('/open-item-balances')).flush([]);
     flushControlReconciliation(http);
-    http.expectOne(request => request.url.endsWith('/manual-settlement-options')).flush({ periods: [], counterparties: [], cashAccounts: [] });
+    http.expectOne(request => request.url.endsWith('/manual-settlement-options')).flush(manualSettlementOptions());
     http.expectOne('/api/ui/accounting/clients/' + client + '/open-item-allocation-submissions').flush([]);
     await fixture.whenStable();
 
@@ -506,8 +565,7 @@ describe('manual settlement draft recovery', () => {
     const previewRequest = http.expectOne({ method: 'POST', url: '/api/ui/accounting/clients/' + client + '/manual-settlements/preview' });
     const commandId = previewRequest.request.body.commandId as string;
     const digest = 'a'.repeat(64), intentHash = 'c'.repeat(64), journalId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
-    previewRequest.flush({ digest, sourceKind: 'SALES_RECEIPT', amount: '42.125000', currency: 'QAR', controlAccountCode: '1100',
-      cashAccountCode: '1000', reference: 'EXT-RECEIPT-42', evidenceReference: 'private evidence reference' },
+    previewRequest.flush({ ...manualSettlementPreview(), digest },
       { headers: { 'X-AuditSphere-Intent-Hash': intentHash } });
     await fixture.whenStable();
     first.createSettlement();

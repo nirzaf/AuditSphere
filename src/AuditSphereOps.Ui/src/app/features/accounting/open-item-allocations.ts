@@ -32,7 +32,8 @@ interface AllocationCommandReceipt { kind: AllocationRecoveryKind; clientId: str
 interface AllocationCommandLookup { found: boolean; receipt: AllocationCommandReceipt | null }
 type SettlementKind = 'SALES_RECEIPT' | 'SUPPLIER_PAYMENT';
 interface SettlementOptions { periods: { id: string; code: string; startDate: string; endDate: string; currency: string }[]; counterparties: { id: string; role: 'CUSTOMER' | 'SUPPLIER' | 'BOTH'; displayName: string }[]; cashAccounts: { accountCode: string; accountName: string }[] }
-interface SettlementPreview { digest: string; intentHash: string; sourceKind: string; amount: string; currency: string; controlAccountCode: string; cashAccountCode: string; reference: string; evidenceReference: string }
+interface SettlementPreview { clientId: string; periodId: string; counterpartyId: string; digest: string; intentHash: string; sourceKind: SettlementKind; amount: string; currency: string; controlAccountCode: string; cashAccountCode: string; reference: string; evidenceReference: string }
+interface SettlementPreviewIntent { clientId: string; periodId: string; counterpartyId: string; sourceKind: SettlementKind; amount: string; currency: string; cashAccountCode: string; reference: string; evidenceReference: string }
 interface SettlementRecoveryRef { commandId: string; clientId: string; actorUserId: string; previewDigest: string; intentHash: string; journalId?: string }
 interface SettlementLookup { found: boolean; clientId: string; actorUserId: string; commandId: string; intentHash: string | null;
   receipt: { commandId: string; journalId: string; outcome: string } | null }
@@ -55,6 +56,10 @@ const settlementCounterpartyOptionShape = obj({ id: guid, role: oneOf('CUSTOMER'
 const settlementCashAccountOptionShape = obj({ accountCode: str(100), accountName: str(300) });
 const settlementOptionsShape = obj({
   periods: arr(settlementPeriodOptionShape), counterparties: arr(settlementCounterpartyOptionShape), cashAccounts: arr(settlementCashAccountOptionShape)
+});
+const settlementPreviewShape = obj({
+  clientId: guid, periodId: guid, counterpartyId: guid, sourceKind: oneOf('SALES_RECEIPT', 'SUPPLIER_PAYMENT'), currency: str(3),
+  amount: str(32), controlAccountCode: str(100), cashAccountCode: str(100), reference: str(200), evidenceReference: str(1000), digest: str(64)
 });
 const decimal = /^(?:0|[1-9]\d{0,12})(?:\.\d{1,6})?$/;
 const allocationSources = ['SALES_CREDIT', 'PURCHASE_CREDIT', 'SALES_RECEIPT', 'SUPPLIER_PAYMENT'];
@@ -147,6 +152,19 @@ function decodeSettlementOptions(value: unknown, postingDate: string, sourceKind
     options.cashAccounts.some(account => !account.accountCode.trim() || !account.accountName.trim()))
     throw new Error('Settlement options do not match the requested posting context');
   return options;
+}
+function decodeSettlementPreview(value: unknown, expected: SettlementPreviewIntent, intentHash: string): SettlementPreview {
+  const preview = decode(settlementPreviewShape, value);
+  if (preview.clientId.toLowerCase() !== expected.clientId.toLowerCase() ||
+    preview.periodId.toLowerCase() !== expected.periodId.toLowerCase() ||
+    preview.counterpartyId.toLowerCase() !== expected.counterpartyId.toLowerCase() ||
+    preview.sourceKind !== expected.sourceKind || preview.currency !== expected.currency || !/^[A-Z]{3}$/.test(preview.currency) ||
+    !decimal.test(preview.amount) || BigInt(micros(preview.amount)) !== BigInt(micros(expected.amount)) ||
+    !preview.controlAccountCode.trim() || preview.cashAccountCode !== expected.cashAccountCode ||
+    preview.reference !== expected.reference || preview.evidenceReference !== expected.evidenceReference ||
+    !allocationDigest.test(preview.digest) || !allocationDigest.test(intentHash))
+    throw new Error('Settlement preview does not match the current intent');
+  return { ...preview, intentHash };
 }
 function normalizedAmount(value: string): string {
   const [whole, fraction = ''] = value.split('.');
@@ -811,16 +829,32 @@ export class OpenItemAllocations {
   private settlementBody(digest = ''): Record<string, unknown> { return { commandId: this.settlementCommandId, periodId: this.settlementPeriodId, counterpartyId: this.settlementPartyId, sourceKind: this.settlementKind, journalNumber: this.settlementNumber.trim(), description: this.settlementDescription.trim(), postingDate: this.settlementDate, cashAccountCode: this.settlementCashCode, amount: this.settlementAmount, reference: this.settlementReference.trim(), evidenceReference: this.settlementEvidence.trim(), previewDigest: digest, reviewed: this.settlementReviewed }; }
   previewSettlement(): void {
     if (this.hasUnresolvedSettlement() || !this.settlementValid() || !this.settlementReviewed) return;
+    const clientId = this.clientId();
+    const selectedPeriod = this.settlementOptions()?.periods.find(period => period.id.toLowerCase() === this.settlementPeriodId.toLowerCase());
+    if (!selectedPeriod) {
+      this.settlementPreview.set(null); this.settlementPreviewRequest = '';
+      this.error.set('Reload settlement options and select an available reporting period before previewing.'); return;
+    }
+    const expected: SettlementPreviewIntent = { clientId, periodId: this.settlementPeriodId, counterpartyId: this.settlementPartyId,
+      sourceKind: this.settlementKind, amount: this.settlementAmount, currency: selectedPeriod.currency,
+      cashAccountCode: this.settlementCashCode, reference: this.settlementReference.trim(), evidenceReference: this.settlementEvidence.trim() };
     const context = this.currentScopeKey(), body = this.settlementBody(); this.busy.set(true); this.error.set(''); this.settlementReceipt.set('');
-    this.http.post<SettlementPreview>(`/api/ui/accounting/clients/${this.clientId()}/manual-settlements/preview`, body, { observe: 'response' }).pipe(timeout(15000)).subscribe({
+    this.http.post<unknown>(`/api/ui/accounting/clients/${clientId}/manual-settlements/preview`, body, { observe: 'response' }).pipe(timeout(15000)).subscribe({
       next: response => {
         if (context !== this.currentScopeKey()) return;
-        const value = response.body;
-        const intentHash = response.headers.get('X-AuditSphere-Intent-Hash');
-        if (!value || !allocationDigest.test(value.digest) || !intentHash || !allocationDigest.test(intentHash)) {
-          this.settlementPreview.set(null); this.settlementPreviewRequest = ''; this.error.set('The settlement preview did not include valid intent evidence.'); this.busy.set(false); return;
+        if (JSON.stringify(this.settlementBody()) !== JSON.stringify(body)) {
+          this.settlementPreview.set(null); this.settlementPreviewRequest = '';
+          this.error.set('Settlement inputs changed while the preview was being prepared. Review the current values and preview again.');
+          this.busy.set(false); return;
         }
-        this.settlementPreview.set({ ...value, intentHash }); this.settlementPreviewRequest = JSON.stringify(body); this.busy.set(false);
+        const intentHash = response.headers.get('X-AuditSphere-Intent-Hash');
+        try {
+          const preview = decodeSettlementPreview(response.body, expected, intentHash ?? '');
+          this.settlementPreview.set(preview); this.settlementPreviewRequest = JSON.stringify(body); this.busy.set(false);
+        } catch {
+          this.settlementPreview.set(null); this.settlementPreviewRequest = '';
+          this.error.set('The settlement preview did not match the current intent or include valid intent evidence.'); this.busy.set(false);
+        }
       }, error: () => { if (context !== this.currentScopeKey()) return; this.error.set('Settlement preview failed. Confirm the open period, approved AR/AP control, active party, and cash account.'); this.busy.set(false); }
     });
   }

@@ -422,7 +422,8 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
       ("const settlementPeriodOptionShape = obj({", "ClientReportingPeriodOption"),
       ("const settlementCounterpartyOptionShape = obj({", "ClientCounterpartyOption"),
       ("const settlementCashAccountOptionShape = obj({", "ClientCashAccountOption"),
-      ("const settlementOptionsShape = obj({", "ClientManualSettlementOptions")
+      ("const settlementOptionsShape = obj({", "ClientManualSettlementOptions"),
+      ("const settlementPreviewShape = obj({", "ClientManualSettlementPreview")
     };
 
     foreach (var (decoder, schemaName) in shapes)
@@ -440,7 +441,7 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
     Assert.Contains("periods: arr(settlementPeriodOptionShape)", source);
     Assert.Contains("counterparties: arr(settlementCounterpartyOptionShape)", source);
     Assert.Contains("cashAccounts: arr(settlementCashAccountOptionShape)", source);
-    output.WriteLine("Manual settlement option and nested option decoders match emitted OpenAPI property sets.");
+    output.WriteLine("Manual settlement option and preview decoders match emitted OpenAPI property sets.");
   }
 
   [Fact]

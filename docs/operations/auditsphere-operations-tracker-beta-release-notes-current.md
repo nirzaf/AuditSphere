@@ -60,6 +60,10 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 - Manual settlement choices are now runtime-decoded against the existing OpenAPI shape and checked for valid period dates, posting-date coverage, unique selectors, and a customer/supplier role compatible with the selected settlement type. Responses from a previous client, session, date, or settlement type are ignored, and stale options are cleared while a current read loads. The existing API and settlement command remain unchanged. Focused UI verification passed 13/13, scoped lint and production build passed, OpenAPI decoder parity passed 1/1, and the generated contract is current. The automatic exact-source run records CI and beta receipt; live interaction with an authorized settlement record was not exercised.
 
+## Client settlement preview integrity
+
+- Settlement previews are now decoded against the exact client, reporting period, counterparty, settlement kind, currency, amount, cash account, and references submitted for review. A response arriving after the user edits the form is discarded. Mismatched evidence leaves no preview that can authorize the existing settlement command; server, ledger and API contracts are unchanged. Synthetic UI verification passed 15/15, the focused API/OpenAPI property-set check passed 1/1, and scoped lint, production build and OpenAPI verification passed. The exact-source workflow summary records deployment evidence; no authorized live settlement record was available for interactive testing.
+
 ## Workspace search contrast
 
 - The global workspace-search field now sets the native input and caret colors directly as well as its Material form-field tokens, preventing dark entered text on the dark shell. The floating label stays muted at rest and turns white on focus; palette contrast is 13.98:1 for entered text and 9.85:1 for the label. Search behavior and authorized result handling remain unchanged.
