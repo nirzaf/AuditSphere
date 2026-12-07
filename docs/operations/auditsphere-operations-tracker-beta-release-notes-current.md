@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## WU-015 consolidation revocation lock-race coverage
+
+- Added `ExternalComponentPacks_PageEveryLineAndSerializeConcurrentReviewWithRetainedLineage` to the focused WU-015 API cohort. Its synthetic integration scenario revokes a reviewer grant while reconciliation is waiting on the firm safety lock, then verifies refusal and no reconciliation or journal side effects. The exact filtered test passed 1/1 and the TRX verifier confirmed it executed. Runtime, API and schema behavior are unchanged; exact-source automatic beta verification for this candidate is pending.
+
 ## Deadline-centre response-shape coverage
 
 - Added a regression for the deadline centre's task and approval cards: each verifies its exact eight-field UI projection is a subset of the emitted `WorkflowTaskQueueRow` or `ProcedureReviewInboxRow` contract. This preserves intentional partial rendering while catching drift. The focused WU-003 API cohort passed 12/12, the TRX verifier confirmed all tests executed, and OpenAPI regeneration reported current. No runtime behavior or database schema changed; the broader screen/action decoder crosswalk remains open.

@@ -1554,6 +1554,7 @@ public sealed partial class ConsolidationWorkspaceApiTests
   }
 
   [Fact]
+  [Trait("CompletionUnit", "WU-015")]
   public async Task ExternalComponentPacks_PageEveryLineAndSerializeConcurrentReviewWithRetainedLineage()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("API-CONSOL-EXTERNAL-PACKS");
