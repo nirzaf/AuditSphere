@@ -1,25 +1,27 @@
-<form (submit)="apply($event)" aria-label="Annual renewal filters">
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Search client name or ID</mat-label>
-    <input matInput [formField]="fields.search" />
-    <mat-error>Enter up to 100 characters.</mat-error>
-  </mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Renewal status</mat-label>
-    <select matNativeControl [formField]="fields.status">
-      <option value="all">All renewal states</option>
-      <option value="OVERDUE">Overdue</option>
-      <option value="DUE_TODAY">Due today</option>
-      <option value="UPCOMING">Upcoming</option>
-      <option value="EXISTS">Next period exists</option>
-      <option value="OVERLAP">Period overlap</option>
-    </select>
-  </mat-form-field>
-  <button matButton="filled" type="submit" [disabled]="fields().invalid()">Apply filters</button>
-  @if (!location() || location()?.search || location()?.status !== 'all') {
-    <button matButton type="button" (click)="go(0, '', 'all')">Reset filters</button>
-  }
-</form>
+@if (!accessDenied()) {
+  <form (submit)="apply($event)" aria-label="Annual renewal filters">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Search client name or ID</mat-label>
+      <input matInput [formField]="fields.search" />
+      <mat-error>Enter up to 100 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Renewal status</mat-label>
+      <select matNativeControl [formField]="fields.status">
+        <option value="all">All renewal states</option>
+        <option value="OVERDUE">Overdue</option>
+        <option value="DUE_TODAY">Due today</option>
+        <option value="UPCOMING">Upcoming</option>
+        <option value="EXISTS">Next period exists</option>
+        <option value="OVERLAP">Period overlap</option>
+      </select>
+    </mat-form-field>
+    <button matButton="filled" type="submit" [disabled]="fields().invalid()">Apply filters</button>
+    @if (!location() || location()?.search || location()?.status !== 'all') {
+      <button matButton type="button" (click)="go(0, '', 'all')">Reset filters</button>
+    }
+  </form>
+}
 @if (!location()) { <p role="alert">Invalid annual renewal filters.</p> }
 <h2 #renewalResults id="renewal-results" tabindex="-1">Renewal schedule</h2>
 @if (accessDenied()) {

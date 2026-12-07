@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Renewal workspace access-denied state
+
+- When the server denies annual-renewal access, the workspace now removes its search/status filter form while retaining the explicit access explanation. Normal, loading and retryable states keep their filters. Authorization and API behavior are unchanged. The focused Portfolio workspace spec passed 22/22 and the renewal template lint passed; the exact-source beta workflow receipt records the rollout outcome.
+
 ## Optional FSLI attribution for manual workflow tasks
 
 - Manual workflow task creation can optionally select an FSLI destination from the exact engagement's latest approved mapping. The request retains that mapping identity for safe retry, and the server revalidates it at task creation; the mapping read is on demand, and task creation remains available without attribution. Focused Angular tests (33), the isolated API regression (1), production UI build, scoped lint and generated OpenAPI verification passed. The automatic exact-source beta workflow will record deployment/health evidence; no financial or professional decision was made.

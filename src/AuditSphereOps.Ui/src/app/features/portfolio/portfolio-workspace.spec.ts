@@ -153,6 +153,7 @@ describe('Native portfolio reads and export fences', () => {
     const f = open(), http = TestBed.inject(HttpTestingController);
     http.expectNone(r => r.url.startsWith('/api/ui/portfolio/workspace') || r.url.startsWith('/api/ui/portfolio/progress'));
     http.expectOne('/api/ui/portfolio/renewals?search=&status=all&page=0').flush(renewal); TestBed.tick();
+    expect(f.nativeElement.querySelector('form[aria-label="Annual renewal filters"]')).not.toBeNull();
     const prepare = f.nativeElement.querySelector('tbody a');
     expect(prepare.getAttribute('href')).toBe(`/app/clients/${id}/engagements/new?annualSourceEngagementId=${id}`);
     expect(f.nativeElement.textContent).toContain('QAR 10,000.125');
@@ -164,12 +165,14 @@ describe('Native portfolio reads and export fences', () => {
     const root = f.nativeElement as HTMLElement;
     expect(root.querySelector('.renewal-access-denied')?.getAttribute('role')).toBe('status');
     expect(root.querySelector('.renewal-access-denied')?.textContent).toContain('engagement preparation access');
+    expect(root.querySelector('form[aria-label="Annual renewal filters"]')).toBeNull();
     expect(Array.from(root.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Retry renewals')).toBe(false);
 
     params.next(convertToParamMap({ view: 'renewals', status: 'UPCOMING' })); TestBed.tick();
     const upcomingUrl = '/api/ui/portfolio/renewals?search=&status=UPCOMING&page=0';
     http.expectOne(upcomingUrl).flush({}, { status: 503, statusText: 'Unavailable' }); TestBed.tick();
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('Temporarily unavailable');
+    expect(root.querySelector('form[aria-label="Annual renewal filters"]')).not.toBeNull();
     const retry = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Retry renewals');
     expect(retry).toBeTruthy();
     retry!.click(); TestBed.tick();
