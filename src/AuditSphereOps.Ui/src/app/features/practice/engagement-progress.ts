@@ -75,7 +75,7 @@ const REQUIREMENT_LABELS: Record<string, string> = { MANDATORY: 'Mandatory', CON
 
 /** Keep mounted trackers current without replacing focused/expanded content during a background read. */
 export function progressResource<T>(url: () => string | null, decoder: Decoder<T>, unavailable: string,
-  options: { poll?: boolean; refreshRelated?: () => void; onForbidden?: () => void } = {}): Resource<T> {
+  options: { poll?: boolean; refreshRelated?: () => void; onForbidden?: () => void; forbiddenMessage?: string } = {}): Resource<T> {
   const document = inject(DOCUMENT);
   const session = inject(SessionService);
   const visible = signal(document.visibilityState !== 'hidden');
@@ -89,7 +89,7 @@ export function progressResource<T>(url: () => string | null, decoder: Decoder<T
     requestedContext = context();
     // A hidden page also cancels any in-flight read through the existing resource lifecycle.
     return visible() && requestedContext ? url() : null;
-  }, decoder, unavailable, unavailable, options.onForbidden);
+  }, decoder, unavailable, options.forbiddenMessage ?? unavailable, options.onForbidden);
   const data = linkedSignal<{ key: string | null; value: T | null; error: string }, T | null>({
     source: () => ({ key: context(), value: source.data(), error: source.error() }),
     computation: ({ key, value, error }, previous) => {

@@ -161,7 +161,21 @@ describe('Native portfolio reads and export fences', () => {
     TestBed.tick();
     expect(f.nativeElement.textContent).not.toContain('Synthetic renewal client');
     expect(f.nativeElement.querySelector('tbody a')).toBeNull();
-    expect(f.nativeElement.textContent).toContain('engagement preparation access');
+    const root = f.nativeElement as HTMLElement;
+    expect(root.querySelector('.renewal-access-denied')?.getAttribute('role')).toBe('status');
+    expect(root.querySelector('.renewal-access-denied')?.textContent).toContain('engagement preparation access');
+    expect(Array.from(root.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Retry renewals')).toBe(false);
+
+    params.next(convertToParamMap({ view: 'renewals', status: 'UPCOMING' })); TestBed.tick();
+    const upcomingUrl = '/api/ui/portfolio/renewals?search=&status=UPCOMING&page=0';
+    http.expectOne(upcomingUrl).flush({}, { status: 503, statusText: 'Unavailable' }); TestBed.tick();
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Temporarily unavailable');
+    const retry = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Retry renewals');
+    expect(retry).toBeTruthy();
+    retry!.click(); TestBed.tick();
+    http.expectOne(upcomingUrl).flush({ ...renewal, status: 'UPCOMING', counts: { ...renewal.counts, overdue: 0, upcoming: 1 },
+      items: [{ ...renewal.items[0], status: 'UPCOMING', nextPeriodStart: '2026-12-03', nextPeriodEnd: '2027-12-02' }] }); TestBed.tick();
+    expect(root.textContent).toContain('Synthetic renewal client');
   });
   it('renders scoped summary and panels without fabricating external verification', () => {
     const f = open(); read().flush(payload); TestBed.tick();

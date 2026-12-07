@@ -22,8 +22,12 @@
 </form>
 @if (!location()) { <p role="alert">Invalid annual renewal filters.</p> }
 <h2 #renewalResults id="renewal-results" tabindex="-1">Renewal schedule</h2>
-<audit-state [loading]="view.loading()" [error]="view.error()" label="annual renewals" />
-@if (view.error()) { <button matButton type="button" (click)="view.reload()">Retry renewals</button> }
+@if (accessDenied()) {
+  <p class="renewal-access-denied" role="status">Annual renewals require current client-wide or firm-wide engagement preparation access.</p>
+} @else {
+  <audit-state [loading]="view.loading()" [error]="view.error()" label="annual renewals" />
+  @if (retryable()) { <button matButton type="button" (click)="view.reload()">Retry renewals</button> }
+}
 @if (view.data(); as page) {
   <dl class="renewal-counts" aria-label="Renewal counts for this client search">
     <div><dt>Overdue</dt><dd>{{ page.counts.overdue }}</dd></div>

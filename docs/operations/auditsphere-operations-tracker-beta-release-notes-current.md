@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Renewal access recovery clarity
+
+- Annual renewal authorization denials now appear as a neutral status without a retry action. Retry is offered for temporary read failures; server authorization and renewal data scope are unchanged. The focused portfolio workspace spec passed 22/22, changed-source ESLint passed, and the Angular production build passed.
+
 ## Settlement recovery intent fence
 
 - Added a focused Angular regression proving that a retained draft with a mismatched intent hash cannot clear the original settlement fence or trigger a new preview. The current runtime checks already fail closed; this change strengthens regression coverage without changing settlement behavior.
