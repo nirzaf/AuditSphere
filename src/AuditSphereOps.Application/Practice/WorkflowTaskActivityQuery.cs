@@ -84,6 +84,12 @@ public static class WorkflowTaskActivityQuery
     var events = rows.Select(x => new WorkflowTaskActivityItem(x.Id, x.Kind, "Operational Task",
       x.ActorDisplayName, x.AssigneeDisplayName, x.TaskRevision,
       x.PreviousDueDate, x.NewDueDate, x.OccurredAt, x.Reason)).ToArray();
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, EngagementId: engagementId,
+        RequiredRoles: ReadRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded)
+      return CommandResult<WorkflowTaskActivityPage>.Fail(auth.ErrorCode!, auth.Message!);
+
     var last = rows.Count == 0 ? null : rows[^1];
     return CommandResult<WorkflowTaskActivityPage>.Ok(new WorkflowTaskActivityPage(engagementId, taskId,
       from, to, events, hasMore,
