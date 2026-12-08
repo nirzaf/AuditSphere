@@ -78,6 +78,13 @@ public static class ManagerReviewSummaryQuery
       latestSrm?.Version,
       latestSrm?.CreatedAt,
       blockers);
+
+    var finalAuth = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagement.Id, ReviewRoles,
+        InternalOnly: true, RequireProfessionalWork: true), ct);
+    if (!finalAuth.Succeeded)
+      return CommandResult<ManagerReviewSummary>.Fail(finalAuth.ErrorCode!, finalAuth.Message!);
+
     return CommandResult<ManagerReviewSummary>.Ok(summary);
   }
 
