@@ -11,6 +11,8 @@ using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace AuditSphereOps.Api.Tests;
 public sealed class TrialBalanceSourceApiTests
 {
@@ -51,13 +53,85 @@ public sealed class TrialBalanceSourceApiTests
     var large = await Seed(pg, f, TrialBalanceDatasetQuery.MaxExportRows + 1);
     using var factory = Factory(pg, f.Admin); using var c = factory.CreateClient(new() { AllowAutoRedirect = false }); var csrf = await SignIn(c); Assert.Equal(HttpStatusCode.BadRequest, (await Export(c, csrf, large, 1)).StatusCode);
   }
+  [Fact]
+  public async Task SourcePageRechecksGrantAfterBoundedRowsAreRead()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("API-TB-SOURCE-REVOKE");
+    var f = await PbcSeed.SeedAsync(pg); var id = await Seed(pg, f, 2);
+    var interceptor = new RevokeAfterSourcePage(async () =>
+    {
+      await using var db = new AuditSphereDbContext(pg.Options);
+      await db.RoleGrants.Where(x => x.UserId == f.Staff.Id && x.Role == "Staff" &&
+          x.ClientId == f.ClientId && x.EngagementId == f.EngagementId && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = Factory(pg, f.Staff, interceptor); using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+    await SignIn(client); interceptor.Arm();
+
+    using var response = await client.GetAsync(Path(id));
+    var body = await response.Content.ReadAsStringAsync();
+    Assert.True(interceptor.Fired, "The exact grant must be revoked after the bounded source page query executes.");
+    Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    Assert.DoesNotContain("100.123456", body, StringComparison.Ordinal);
+    Assert.DoesNotContain("SYN-ENTITY", body, StringComparison.Ordinal);
+    Assert.DoesNotContain(id.ToString("D"), body, StringComparison.OrdinalIgnoreCase);
+    await using var proof = new AuditSphereDbContext(pg.Options);
+    Assert.False(await proof.RoleGrants.AnyAsync(x => x.UserId == f.Staff.Id && x.Role == "Staff" &&
+      x.ClientId == f.ClientId && x.EngagementId == f.EngagementId && x.RevokedAt == null));
+  }
+
+  private sealed class RevokeAfterSourcePage(Func<Task> revoke) : DbCommandInterceptor
+  {
+    private int armed;
+    private int fired;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public void Arm() => Interlocked.Exchange(ref armed, 1);
+
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 &&
+          command.CommandText.Contains("account_name", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        await revoke();
+      return result;
+    }
+  }
+
   private sealed class BeforeRows(Func<Task> change) : DbCommandInterceptor
   {
     private bool done;
     public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default) { if (!done && command.CommandText.Contains("trial_balance_rows", StringComparison.Ordinal)) { done = true; await change(); } return result; }
   }
   private static string Path(Guid id) => $"/api/ui/datasets/{id}/source";
-  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg, AppUser u) => new(new Dictionary<string, string?> { ["ConnectionStrings:AuditSphere"] = pg.ConnectionString, ["DevelopmentIdentity:Enabled"] = "true", ["DevelopmentIdentity:TenantId"] = u.TenantId, ["DevelopmentIdentity:Subject"] = u.Subject, ["Application:AllowSimulationAdapters"] = "true", ["ExternalEffects:Enabled"] = "false" });
+  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg, AppUser u,
+    DbCommandInterceptor? interceptor = null)
+  {
+    var settings = new Dictionary<string, string?>
+    {
+      ["ConnectionStrings:AuditSphere"] = pg.ConnectionString,
+      ["DevelopmentIdentity:Enabled"] = "true",
+      ["DevelopmentIdentity:TenantId"] = u.TenantId,
+      ["DevelopmentIdentity:Subject"] = u.Subject,
+      ["Application:AllowSimulationAdapters"] = "true",
+      ["ExternalEffects:Enabled"] = "false"
+    };
+    if (interceptor is null) return new StandaloneApiApplicationFactory(settings);
+    return new StandaloneApiApplicationFactory(settings, services =>
+    {
+      services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();
+      services.AddSingleton<IDbContextFactory<AuditSphereDbContext>>(
+        new InterceptingContextFactory(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+          .AddInterceptors(interceptor).Options));
+    });
+  }
+
+  private sealed class InterceptingContextFactory(DbContextOptions<AuditSphereDbContext> options)
+    : IDbContextFactory<AuditSphereDbContext>
+  {
+    public AuditSphereDbContext CreateDbContext() => new(options);
+  }
+
   private static async Task<string> SignIn(HttpClient c) { await c.GetAsync("/auth/sign-in"); using var r = await c.GetAsync("/api/ui/session"); Assert.Equal(HttpStatusCode.OK, r.StatusCode); return Uri.UnescapeDataString(r.Headers.GetValues("Set-Cookie").Single(x => x.StartsWith("XSRF-TOKEN=", StringComparison.Ordinal)).Split(';')[0]["XSRF-TOKEN=".Length..]); }
   private static Task<HttpResponseMessage> Export(HttpClient c, string csrf, Guid id, long revision) { var request = new HttpRequestMessage(HttpMethod.Post, Path(id) + "/export") { Content = JsonContent.Create(new { revision }) }; request.Headers.Add("X-XSRF-TOKEN", csrf); return c.SendAsync(request); }
   private static async Task<Guid> Seed(OwnedPostgresDatabase pg, PbcSeed.Fixture f, int count, bool seal = true)

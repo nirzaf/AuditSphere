@@ -9,6 +9,8 @@ using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AuditSphereOps.Api.Tests;
 public sealed class GeneralLedgerApiTests
@@ -71,9 +73,36 @@ public sealed class GeneralLedgerApiTests
     var revoked=new BeforeRows(async()=>{await using var db=new AuditSphereDbContext(pg.Options);await db.Users.Where(x=>x.Id==f.Admin.Id).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.SessionEpoch,x=>x.SessionEpoch+1));});
     await using(var db=new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(revoked).Options)){var r=await GeneralLedgerWorkspace.JournalAsync(db,actor,f.EngagementId,id,"J-000");Assert.Equal(ErrorCodes.GenerationStale,r.ErrorCode);Assert.Null(r.Value);}
   }
+  [Fact]
+  public async Task SourcePageRechecksExactGrantAfterLinesAreRead()
+  {
+    await using var pg=await OwnedPostgresDatabase.CreateAsync("API-GL-SOURCE-REVOKE");var f=await PbcSeed.SeedAsync(pg);Guid id;
+    await using(var db=new AuditSphereDbContext(pg.Options)){db.RoleGrants.Add(PbcSeed.Grant(f.FirmId,f.Staff,"AccountingPreparer",f.ClientId,f.EngagementId));id=await GeneralLedgerWorkspaceSeed.SeedAsync(db,f);}
+    var interceptor=new RevokeAfterLinePage(async()=>{await using var db=new AuditSphereDbContext(pg.Options);await db.RoleGrants.Where(x=>x.UserId==f.Staff.Id&&x.Role=="AccountingPreparer"&&x.ClientId==f.ClientId&&x.EngagementId==f.EngagementId&&x.RevokedAt==null).ExecuteUpdateAsync(s=>s.SetProperty(g=>g.RevokedAt,DateTimeOffset.UtcNow));});
+    using var factory=Factory(pg,f.Staff,interceptor);using var client=factory.CreateClient(new(){AllowAutoRedirect=false});await client.GetAsync("/auth/sign-in");interceptor.Arm();
+    using var response=await client.GetAsync(Path(f.EngagementId,id));var body=await response.Content.ReadAsStringAsync();
+    Assert.True(interceptor.Fired,"The exact accounting grant must be revoked after the bounded general-ledger page query executes.");
+    Assert.Equal(HttpStatusCode.Forbidden,response.StatusCode);Assert.DoesNotContain("totalCount",body,StringComparison.Ordinal);
+    Assert.DoesNotContain("100.123456",body,StringComparison.Ordinal);Assert.DoesNotContain("SYN-PARTNER",body,StringComparison.Ordinal);
+    Assert.DoesNotContain(id.ToString("D"),body,StringComparison.OrdinalIgnoreCase);
+    await using var proof=new AuditSphereDbContext(pg.Options);Assert.False(await proof.RoleGrants.AnyAsync(x=>x.UserId==f.Staff.Id&&x.Role=="AccountingPreparer"&&x.ClientId==f.ClientId&&x.EngagementId==f.EngagementId&&x.RevokedAt==null));
+  }
+  private sealed class RevokeAfterLinePage(Func<Task> revoke):DbCommandInterceptor
+  {
+    private int armed;private int fired;public bool Fired=>Volatile.Read(ref fired)==1;public void Arm()=>Interlocked.Exchange(ref armed,1);
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,CommandExecutedEventData eventData,DbDataReader result,CancellationToken cancellationToken=default)
+    {if(Volatile.Read(ref armed)==1&&command.CommandText.Contains("stable_line_id",StringComparison.OrdinalIgnoreCase)&&Interlocked.CompareExchange(ref fired,1,0)==0)await revoke();return result;}
+  }
   private sealed class BeforeRows(Func<Task> change):DbCommandInterceptor
   {private bool done;public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,CommandEventData eventData,InterceptionResult<DbDataReader> result,CancellationToken cancellationToken=default){if(!done&&command.CommandText.Contains("general_ledger_lines",StringComparison.Ordinal)){done=true;await change();}return result;}}
   private static string Path(Guid engagement,Guid? batch=null)=>$"/api/ui/engagements/{engagement}/general-ledger"+(batch.HasValue?$"/{batch}":"");
-  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg,AppUser u)=>new(new Dictionary<string,string?>{["ConnectionStrings:AuditSphere"]=pg.ConnectionString,["DevelopmentIdentity:Enabled"]="true",["DevelopmentIdentity:TenantId"]=u.TenantId,["DevelopmentIdentity:Subject"]=u.Subject,["Application:AllowSimulationAdapters"]="true",["ExternalEffects:Enabled"]="false"});
+  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg,AppUser u,DbCommandInterceptor? interceptor=null)
+  {
+    var settings=new Dictionary<string,string?>{["ConnectionStrings:AuditSphere"]=pg.ConnectionString,["DevelopmentIdentity:Enabled"]="true",["DevelopmentIdentity:TenantId"]=u.TenantId,["DevelopmentIdentity:Subject"]=u.Subject,["Application:AllowSimulationAdapters"]="true",["ExternalEffects:Enabled"]="false"};
+    if(interceptor is null)return new StandaloneApiApplicationFactory(settings);
+    return new StandaloneApiApplicationFactory(settings,services=>{services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();services.AddSingleton<IDbContextFactory<AuditSphereDbContext>>(new InterceptingContextFactory(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(interceptor).Options));});
+  }
+  private sealed class InterceptingContextFactory(DbContextOptions<AuditSphereDbContext> options):IDbContextFactory<AuditSphereDbContext>
+  {public AuditSphereDbContext CreateDbContext()=>new(options);}
   private static async Task<JsonElement> Read(HttpClient c,string path){using var r=await c.GetAsync(path);Assert.Equal(HttpStatusCode.OK,r.StatusCode);using var json=JsonDocument.Parse(await r.Content.ReadAsStringAsync());return json.RootElement.Clone();}
 }
