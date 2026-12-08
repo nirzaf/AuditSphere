@@ -1,3 +1,4 @@
+using System.Data;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Documents;
 using AuditSphereOps.Application.Operations;
@@ -20,6 +21,12 @@ public sealed record GlobalSearchResult(string Term, IReadOnlyList<GlobalSearchH
 /// </summary>
 public static partial class GlobalSearchQuery
 {
+  private sealed record PendingSearchHit(
+    GlobalSearchHit Hit,
+    AuthorizationRequest? Authorization = null,
+    Guid? InvoiceId = null,
+    (Guid DocumentId, int Version)? LibraryVersion = null);
+
   public const int MinimumTermLength = 2;
   public const int MaximumTermLength = 100;
   private const int PerKind = 6;
@@ -105,10 +112,9 @@ public static partial class GlobalSearchQuery
         relevant.Where(g => g.EngagementId.HasValue).Select(g => g.EngagementId!.Value).Distinct().ToList());
     }
     var lowered = text.ToLowerInvariant();
-    var hits = new List<GlobalSearchHit>();
-    var truncated = false;
+    var hits = new List<PendingSearchHit>();
 
-    // Clients: candidate set limited to the actor's firm-wide or client grants, then re-authorized per hit.
+    // Candidate sets use the actor's current role scopes; final disclosure is gated by one batched snapshot below.
     var (firmWide, clientIds, _) = ScopeFor(ClientRoles);
     var clients = await db.PracticeClients.AsNoTracking()
       .Where(c => c.FirmId == actor.FirmId && (firmWide || clientIds.Contains(c.Id)) &&
@@ -122,8 +128,8 @@ public static partial class GlobalSearchQuery
           .OrderByDescending(e => e.Revision).Select(e => e.EventKind == ClientLifecycleEventKinds.Archived).FirstOrDefault()
       })
       .ToListAsync(ct);
-    truncated |= await AddAuthorizedAsync(hits, clients, async c => (await AuthorizationDecision.AuthorizeAsync(db, actor,
-        new AuthorizationRequest(actor.FirmId, c.Id, RequiredRoles: ClientRoles, InternalOnly: true), ct)).Succeeded,
+    AddRoleCandidates(hits, clients, c => new AuthorizationRequest(actor.FirmId, c.Id,
+        RequiredRoles: ClientRoles, InternalOnly: true),
       c => new(Kinds.Client, c.LegalName, $"{(c.IsArchived ? "Archived client" : "Client")} · {(string.IsNullOrWhiteSpace(c.CommercialName) ? c.Status : $"Trading as {c.CommercialName} · {c.Status}")}",
         $"/app/clients/{c.Id:D}"));
 
@@ -137,8 +143,8 @@ public static partial class GlobalSearchQuery
         orderby c.LegalName, e.PeriodEnd descending, e.Id
         select new { e.Id, e.ServiceRoute, e.PeriodStart, e.PeriodEnd, e.Status, ClientName = c.LegalName })
       .Take(Candidates).ToListAsync(ct);
-    truncated |= await AddAuthorizedAsync(hits, engagements, async e => (await AuthorizationDecision.AuthorizeAsync(db, actor,
-        new AuthorizationRequest(actor.FirmId, EngagementId: e.Id, RequiredRoles: EngagementRoles, InternalOnly: true), ct)).Succeeded,
+    AddRoleCandidates(hits, engagements, e => new AuthorizationRequest(actor.FirmId,
+        EngagementId: e.Id, RequiredRoles: EngagementRoles, InternalOnly: true),
       e => new(Kinds.Engagement, $"{e.ClientName} — {Blank(e.ServiceRoute, "Engagement")}",
         $"{Period(e.PeriodStart, e.PeriodEnd)} · {e.Status}", $"/app/engagements/{e.Id:D}"));
 
@@ -151,23 +157,23 @@ public static partial class GlobalSearchQuery
         orderby r.UpdatedAt descending, r.Id descending
         select new { r.Id, r.ClientId, r.EngagementId, r.Objective, r.Area, r.State, ClientName = c.LegalName })
       .Take(Candidates).ToListAsync(ct);
-    truncated |= await AddAuthorizedAsync(hits, requests, async r => (await AuthorizationDecision.AuthorizeAsync(db, actor,
-        new AuthorizationRequest(actor.FirmId, r.ClientId, r.EngagementId, RequiredRoles: PbcRoles, InternalOnly: true), ct)).Succeeded,
+    AddRoleCandidates(hits, requests, r => new AuthorizationRequest(actor.FirmId, r.ClientId, r.EngagementId,
+        RequiredRoles: PbcRoles, InternalOnly: true),
       r => new(Kinds.PbcRequest, Trim(r.Objective, 90), $"{r.ClientName} · {Blank(r.Area, "PBC")} · {r.State}",
         $"/app/engagements/{r.EngagementId:D}/pbc"));
 
     // Leads are firm-level commercial records: the leads route requires a firm-wide commercial grant.
-    if (ScopeFor(CommercialRoles).FirmWide && (await AuthorizationDecision.AuthorizeAsync(db, actor,
-          new AuthorizationRequest(actor.FirmId, RequiredRoles: CommercialRoles, InternalOnly: true, RequireFirmWide: true), ct)).Succeeded)
+    if (ScopeFor(CommercialRoles).FirmWide)
     {
       var leads = await db.Leads.AsNoTracking()
         .Where(l => l.FirmId == actor.FirmId && (l.Name.ToLower().Contains(lowered) ||
           (l.PrimaryContactName != null && l.PrimaryContactName.ToLower().Contains(lowered))))
-        .OrderBy(l => l.Name).ThenBy(l => l.Id).Take(PerKind + 1)
+        .OrderBy(l => l.Name).ThenBy(l => l.Id).Take(Candidates)
         .Select(l => new { l.Id, l.Name, l.Status, l.Source })
         .ToListAsync(ct);
-      truncated |= leads.Count > PerKind;
-      hits.AddRange(leads.Take(PerKind).Select(l => new GlobalSearchHit(Kinds.Lead, l.Name, $"Lead · {l.Status} · {l.Source}", "/app/practice/leads")));
+      AddRoleCandidates(hits, leads, _ => new AuthorizationRequest(actor.FirmId, RequiredRoles: CommercialRoles,
+        InternalOnly: true, RequireFirmWide: true),
+        l => new(Kinds.Lead, l.Name, $"Lead · {l.Status} · {l.Source}", "/app/practice/leads"));
     }
 
     (firmWide, clientIds, _) = ScopeFor(FinanceRoles);
@@ -182,42 +188,94 @@ public static partial class GlobalSearchQuery
         orderby i.CreatedAt descending, i.Id descending
         select new { i.Id, i.InvoiceNumber, i.Status, i.Total, i.Currency, ClientName = c.LegalName })
       .Take(Candidates).ToListAsync(ct);
-    truncated |= await AddAuthorizedAsync(hits, invoices, i => BillingService.CanOpenInvoiceAsync(db, actor, i.Id, ct),
-      i => new(Kinds.Invoice, i.InvoiceNumber, $"{i.ClientName} · {i.Status} · {i.Total:N2} {i.Currency}".TrimEnd(), $"/app/practice/invoices/{i.Id:D}"));
+    var authorizedInvoiceCandidates = 0;
+    foreach (var invoice in invoices)
+    {
+      if (!await BillingService.CanOpenInvoiceAsync(db, actor, invoice.Id, ct)) continue;
+      hits.Add(new PendingSearchHit(
+        new(Kinds.Invoice, invoice.InvoiceNumber, $"{invoice.ClientName} · {invoice.Status} · {invoice.Total:N2} {invoice.Currency}".TrimEnd(),
+          $"/app/practice/invoices/{invoice.Id:D}"), InvoiceId: invoice.Id));
+      if (++authorizedInvoiceCandidates == PerKind + 1) break;
+    }
 
     // Technical library: published versions the actor's audience allows; each hit names its version.
     var library = await TechnicalLibraryService.SearchAsync(db, actor, text, ct);
-    truncated |= library.Count > PerKind;
-    hits.AddRange(library.Take(PerKind).Select(h => new GlobalSearchHit(Kinds.Library, $"{h.Code} — {h.Title}", $"{h.Category} · v{h.Version} · {Trim(h.Snippet, 90)}", $"/app/library/{h.DocumentId:D}")));
+    hits.AddRange(library.Take(PerKind + 1).Select(h => new PendingSearchHit(
+      new(Kinds.Library, $"{h.Code} — {h.Title}", $"{h.Category} · v{h.Version} · {Trim(h.Snippet, 90)}", $"/app/library/{h.DocumentId:D}"),
+      LibraryVersion: (h.DocumentId, h.Version))));
 
     // Pages are navigation, not data: each route still authorizes its own content when opened.
     var pages = Pages.Where(p => p.Title.Contains(text, StringComparison.OrdinalIgnoreCase) ||
         p.Keywords.Contains(text, StringComparison.OrdinalIgnoreCase))
       .Take(PerKind + 1).ToArray();
-    truncated |= pages.Length > PerKind;
-    hits.AddRange(pages.Take(PerKind).Select(p => new GlobalSearchHit(Kinds.Page, p.Title, "Page", p.Href)));
+    hits.AddRange(pages.Select(p => new PendingSearchHit(new(Kinds.Page, p.Title, "Page", p.Href))));
 
-    if (invoiceOversight)
-    {
-      var current = await AdministratorOversightReadAuthorization.CheckEligibilityAsync(db, actor, ct);
-      if (!current.Succeeded) return CommandResult<GlobalSearchResult>.Fail(current.ErrorCode!, current.Message!);
-    }
-    truncated |= await AddEvidenceHitsAsync(db, actor, lowered, ScopeFor, hits, ct);
-    return CommandResult<GlobalSearchResult>.Ok(new(text, hits, truncated));
+    await AddEvidenceHitsAsync(db, actor, lowered, ScopeFor, hits, ct);
+    return CommandResult<GlobalSearchResult>.Ok(await AuthorizeAndLimitHitsAsync(db, actor, text, hits, ct));
   }
 
-  private static async Task<bool> AddAuthorizedAsync<T>(List<GlobalSearchHit> hits, IReadOnlyList<T> candidates,
-    Func<T, Task<bool>> authorized, Func<T, GlobalSearchHit> project)
+  private static void AddRoleCandidates<T>(List<PendingSearchHit> hits, IReadOnlyList<T> candidates,
+    Func<T, AuthorizationRequest> authorization, Func<T, GlobalSearchHit> project)
   {
-    var added = 0;
     foreach (var candidate in candidates)
+      hits.Add(new PendingSearchHit(project(candidate), authorization(candidate)));
+  }
+
+  private static async Task<GlobalSearchResult> AuthorizeAndLimitHitsAsync(IAuditSphereDbContext db, ActorContext actor,
+    string term, IReadOnlyList<PendingSearchHit> pending, CancellationToken ct)
+  {
+    var requestIndexes = pending.Select((item, index) => (item, index))
+      .Where(pair => pair.item.Authorization is not null).ToArray();
+    var callerTransaction = AuthorizationDecision.HasCallerTransaction(db);
+    IReadOnlyList<CommandResult> authorizationResults = [];
+    if (requestIndexes.Length > 0)
     {
-      if (!await authorized(candidate)) continue;
-      if (added == PerKind) return true;
-      hits.Add(project(candidate));
-      added++;
+      if (callerTransaction)
+        authorizationResults = requestIndexes.Select(_ => CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.")).ToArray();
+      else
+      {
+        AuthorizationDecision.ReadSnapshot snapshot;
+        await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+        {
+          snapshot = await AuthorizationDecision.CaptureReadSnapshotAsync(db, actor,
+            requestIndexes.Select(pair => pair.item.Authorization!).ToArray(), ct);
+          await tx.CommitAsync(ct);
+        }
+        authorizationResults = snapshot.Evaluate(DateTimeOffset.UtcNow);
+      }
     }
-    return false;
+
+    var authorizationByIndex = requestIndexes.Select((pair, index) => (pair.index, result: authorizationResults[index]))
+      .ToDictionary(pair => pair.index, pair => pair.result);
+    HashSet<(Guid DocumentId, int Version)>? currentLibraryVersions = null;
+    if (!callerTransaction && pending.Any(item => item.LibraryVersion.HasValue))
+      currentLibraryVersions = (await TechnicalLibraryService.SearchAsync(db, actor, term, ct))
+        .Select(hit => (hit.DocumentId, hit.Version)).ToHashSet();
+
+    var visible = new List<GlobalSearchHit>();
+    var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+    var truncated = false;
+    for (var index = 0; index < pending.Count; index++)
+    {
+      var item = pending[index];
+      if (authorizationByIndex.TryGetValue(index, out var authorization) && !authorization.Succeeded) continue;
+      if (item.InvoiceId is { } invoiceId)
+      {
+        if (callerTransaction || !await BillingService.CanOpenInvoiceAsync(db, actor, invoiceId, ct)) continue;
+      }
+      if (item.LibraryVersion is { } version &&
+          (currentLibraryVersions is null || !currentLibraryVersions.Contains(version))) continue;
+
+      var count = counts.GetValueOrDefault(item.Hit.Kind);
+      if (count == PerKind)
+      {
+        truncated = true;
+        continue;
+      }
+      counts[item.Hit.Kind] = count + 1;
+      visible.Add(item.Hit);
+    }
+    return new GlobalSearchResult(term, visible, truncated);
   }
 
   private static string Blank(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value;
