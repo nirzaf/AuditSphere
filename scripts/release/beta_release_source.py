@@ -130,7 +130,11 @@ def fingerprint(sha):
         path = entry.split(b"\t", 1)[1].decode()
         if path.startswith("tests/"):
             continue
-        if classify_paths([path]) not in {"docs-content-only", "local-packet-only"} and path not in {"AGENTS.md", "README.md"}:
+        if (
+            classify_paths([path])
+            not in {"docs-content-only", "local-packet-only", "ui-tests-only"}
+            and path not in {"AGENTS.md", "README.md"}
+        ):
             digest.update(entry + b"\0")
     return digest.hexdigest()
 

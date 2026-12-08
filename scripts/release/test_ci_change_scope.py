@@ -2,13 +2,98 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import ci_change_scope
 
 
 class CiChangeScopeTests(unittest.TestCase):
+    def test_ui_spec_only_runs_full_angular_checks_without_dotnet_build(self) -> None:
+        paths = [
+            "src/AuditSphereOps.Ui/src/app/features/admin/operations-command-state.spec.ts",
+            "AGENTS.md",
+            "docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md",
+        ]
+        self.assertEqual("ui-tests-only", ci_change_scope.classify_paths(paths))
+        self.assertTrue(ci_change_scope.requires_application_checks(paths))
+        self.assertFalse(ci_change_scope.requires_dotnet_build(paths))
+
+    def test_ui_spec_push_emits_angular_on_and_dotnet_off(self) -> None:
+        paths = [
+            "src/AuditSphereOps.Ui/src/app/features/Authorization/approval.spec.ts",
+            "AGENTS.md",
+        ]
+        diff = "\0".join(paths).encode() + b"\0"
+        commands = [
+            subprocess.CompletedProcess([], 0),
+            subprocess.CompletedProcess([], 0, stdout=diff),
+        ]
+        with tempfile.TemporaryDirectory() as root:
+            output_path = Path(root) / "github-output"
+            environment = {
+                "EVENT_NAME": "push",
+                "REF_NAME": "refs/heads/master",
+                "BEFORE_SHA": "1" * 40,
+                "HEAD_SHA": "2" * 40,
+                "GITHUB_OUTPUT": str(output_path),
+            }
+            with patch.dict(os.environ, environment, clear=True), patch.object(
+                ci_change_scope.subprocess, "run", side_effect=commands
+            ):
+                self.assertEqual(0, ci_change_scope.main())
+
+            outputs = output_path.read_text(encoding="utf-8").splitlines()
+        self.assertIn("full_build=true", outputs)
+        self.assertIn("dotnet_build=false", outputs)
+        self.assertIn("classification=ui-tests-only", outputs)
+        self.assertIn("integrity_checks=false", outputs)
+        self.assertIn("http_boundary_checks=false", outputs)
+
+    def test_pull_request_classification_defaults_to_full_dotnet_gate(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            output_path = Path(root) / "github-output"
+            with patch.dict(
+                os.environ,
+                {
+                    "EVENT_NAME": "pull_request",
+                    "REF_NAME": "refs/pull/123/merge",
+                    "GITHUB_OUTPUT": str(output_path),
+                },
+                clear=True,
+            ):
+                self.assertEqual(0, ci_change_scope.main())
+            outputs = output_path.read_text(encoding="utf-8").splitlines()
+        self.assertIn("full_build=true", outputs)
+        self.assertIn("dotnet_build=true", outputs)
+
+    def test_ui_spec_mixed_with_special_or_production_paths_fails_closed(self) -> None:
+        ui_spec = "src/AuditSphereOps.Ui/src/app/features/example/example.spec.ts"
+        for extra in (
+            "scripts/agent/agent-check.py",
+            "scripts/db/postgresql_major_upgrade_preflight.py",
+            "src/AuditSphereOps.Ui/src/app/features/example/example.ts",
+            "src/AuditSphereOps.Ui/src/app/features/example/example.html",
+            "src/AuditSphereOps.Ui/src/app/features/example/example.spec.tsx",
+            ".github/workflows/ci.yml",
+        ):
+            with self.subTest(extra=extra):
+                paths = [ui_spec, extra]
+                self.assertEqual("application-paths", ci_change_scope.classify_paths(paths))
+                self.assertTrue(ci_change_scope.requires_application_checks(paths))
+                self.assertTrue(ci_change_scope.requires_dotnet_build(paths))
+
+    def test_ui_spec_outside_application_spec_tree_fails_closed(self) -> None:
+        for path in (
+            "src/AuditSphereOps.Ui/src/features/example.spec.ts",
+            "src/AuditSphereOps.Ui/src/app/features/example/example.test.ts",
+            "tests/example.spec.ts",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual("application-paths", ci_change_scope.classify_paths([path]))
+
     def test_focused_packet_paths_keep_docs_checks_without_application_builds(self) -> None:
         paths = ["scripts/agent/agent-check.py", "scripts/agent/test_agent_check.py", "AGENTS.md"]
         self.assertEqual("local-packet-only", ci_change_scope.classify_paths(paths))

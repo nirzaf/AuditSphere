@@ -24,16 +24,18 @@ env:
   DevelopmentIdentity__Enabled: 'false'
 
 jobs:
-  # Fast paths are limited to content-only documentation or the exact read-only PG19
-  # preflight script/test pair. Pull requests, manual dispatches, empty diffs, mixed or unknown
-  # paths, and diff failures take the normal application gate. Docs health and the discovered
-  # scripts/db/tests Python cohort remain mandatory on every event.
+  # Narrow paths are limited to content-only documentation, the exact read-only PG19
+  # preflight script/test pair, local agent packets, and Angular specs plus documentation.
+  # UI-spec-only pushes still run the complete Angular gate, but do not compile unrelated .NET
+  # projects. Pull requests, manual dispatches, empty diffs, mixed or unknown paths, and diff
+  # failures take the normal application gate. Docs health remains mandatory on every event.
   change-scope:
     name: Classify · Fast CI change scope
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       full_build: ${{ steps.classify.outputs.full_build }}
+      dotnet_build: ${{ steps.classify.outputs.dotnet_build }}
       integrity_checks: ${{ steps.classify.outputs.integrity_checks }}
       http_boundary_checks: ${{ steps.classify.outputs.http_boundary_checks }}
     defaults:
@@ -102,13 +104,13 @@ jobs:
           printf 'Angular gate outcome: %s\nCommit: %s\nRun: %s / attempt %s\n' \
             "$RESULT" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
 
-  # Compile independently of Angular on master pushes and manual master CI runs. The checked
-  # Release outputs are passed to the fast gate and can later be reused by exact-source full
-  # verification. Other events retain the clean build path in dotnet-build. This overlaps the
-  # long solution build with Angular without moving any checks or weakening full verification.
+  # On master pushes and manual master CI runs, compile the .NET scope independently of Angular.
+  # The checked Release outputs are passed to the fast gate and can later be reused by exact-source
+  # full verification. Other events retain the clean build path in dotnet-build. UI-spec-only
+  # pushes keep the complete Angular gate while skipping this unrelated solution compilation.
   dotnet-release-compile:
     needs: [change-scope]
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' && (needs.change-scope.result != 'success' || needs.change-scope.outputs.full_build != 'false') }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' && (needs.change-scope.result != 'success' || needs.change-scope.outputs.dotnet_build != 'false') }}
     name: Build · .NET Release outputs
     runs-on: ubuntu-24.04
     # Leave time for checkout, restore and artifact upload after the cold .NET 11 build.
@@ -231,12 +233,13 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  # Fast push/PR gate: compile all projects, run database-free guards and OpenAPI semantics,
-  # check model/contract drift and publication, and run the PostgreSQL cohorts selected below.
+  # Full application-scope push/PR gate: compile all projects, run database-free guards and
+  # OpenAPI semantics, check model/contract drift and publication, and run selected PostgreSQL
+  # cohorts. Narrow UI-spec-only pushes keep Angular checks and skip unrelated .NET verification.
   # Full API/browser regressions run in release-verification.yml (nightly and manual).
   dotnet-build:
     needs: [change-scope, ui-build, dotnet-release-compile]
-    if: ${{ always() && (needs.change-scope.result != 'success' || (needs.change-scope.outputs.full_build != 'false' && needs.ui-build.result == 'success' && (needs.dotnet-release-compile.result == 'success' || needs.dotnet-release-compile.result == 'skipped'))) }}
+    if: ${{ always() && (needs.change-scope.result != 'success' || (needs.change-scope.outputs.dotnet_build != 'false' && (needs.change-scope.outputs.full_build == 'false' || needs.ui-build.result == 'success') && (needs.dotnet-release-compile.result == 'success' || needs.dotnet-release-compile.result == 'skipped'))) }}
     name: Build · .NET Release
     runs-on: ubuntu-24.04
     # GitHub may assign different patch releases of ubuntu-24.04 to separate jobs. The artifact
