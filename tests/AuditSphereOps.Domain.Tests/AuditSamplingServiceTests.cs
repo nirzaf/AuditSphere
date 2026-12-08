@@ -91,6 +91,104 @@ public sealed class AuditSamplingServiceTests
     }
   }
 
+  [Fact(DisplayName = "Confirmation detail refuses its response when read authority is revoked after evidence projection")]
+  [Trait("CompletionUnit", "WU-015")]
+  public async Task ConfirmationDetailRechecksReadScopeAfterEvidenceProjection()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var scope = (await PlanningSeed.CreateAsync(pg, role: "Partner")).Primary;
+    var caseId = Guid.NewGuid();
+    var responseId = Guid.NewGuid();
+    const string responseReference = "SYNTHETIC-CONFIRMATION-DETAIL-REVOCATION";
+    await using (var seed = new AuditSphereDbContext(pg.Options))
+    {
+      seed.AuditConfirmationCases.Add(new AuditConfirmationCase
+      {
+        Id = caseId, FirmId = scope.FirmId, ClientId = scope.ClientId, EngagementId = scope.EngagementId,
+        AreaCode = AuditAreaCodes.Receivables, SourceRecordId = "synthetic-detail-case", Respondent = "Synthetic respondent",
+        BookedAmount = 500m, Currency = "QAR", ConfirmationDate = new DateOnly(2026, 12, 31),
+        ContactValidationSource = "Isolated fixture", Status = AuditConfirmationStatuses.ResponseReceived,
+        CreatedByUserId = scope.Actor.UserId, CreatedAt = DateTimeOffset.UtcNow
+      });
+      seed.AuditConfirmationResponses.Add(new AuditConfirmationResponse
+      {
+        Id = responseId, FirmId = scope.FirmId, ClientId = scope.ClientId, EngagementId = scope.EngagementId,
+        ConfirmationCaseId = caseId, Origin = "BANK", Channel = "DIRECT", ReceivedAt = DateTimeOffset.UtcNow,
+        ResponseReference = responseReference, ConfirmedAmount = 500m, DifferenceAmount = 0m,
+        AuthenticityAssessment = "Synthetic verified response", Decision = AuditConfirmationDecisions.Agreed,
+        CreatedByUserId = scope.Actor.UserId, CreatedAt = DateTimeOffset.UtcNow
+      });
+      await seed.SaveChangesAsync();
+    }
+
+    var revocation = new RevokeConfirmationDetailGrantAfterProjection(async () =>
+    {
+      await using var writer = new AuditSphereDbContext(pg.Options);
+      return await writer.RoleGrants.Where(grant => grant.FirmId == scope.FirmId && grant.UserId == scope.Actor.UserId &&
+          grant.Role == "Partner" && grant.ClientId == scope.ClientId && grant.EngagementId == scope.EngagementId &&
+          grant.RevokedAt == null)
+        .ExecuteUpdateAsync(update => update.SetProperty(grant => grant.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(revocation).Options;
+    await using var readDb = new AuditSphereDbContext(options);
+
+    var allowed = await ConfirmationWorkspace.DetailAsync(readDb, scope.Actor, scope.EngagementId, caseId);
+    Assert.True(allowed.Succeeded, allowed.Message);
+    Assert.Equal(responseReference, Assert.Single(allowed.Value!.Responses).Reference);
+
+    revocation.Arm();
+    var revoked = await ConfirmationWorkspace.DetailAsync(readDb, scope.Actor, scope.EngagementId, caseId);
+
+    Assert.True(revocation.ResponseRowsRead, "The synthetic confirmation response must be projected before final reauthorization.");
+    Assert.True(revocation.ClosureRead, "The exact case evidence projection must finish before final reauthorization.");
+    Assert.True(revocation.Fired, "The Partner grant must be revoked during the final detail authorization check.");
+    Assert.Equal(1, revocation.RevokedGrantCount);
+    Assert.False(revoked.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, revoked.ErrorCode);
+    Assert.Null(revoked.Value);
+  }
+
+  private sealed class RevokeConfirmationDetailGrantAfterProjection(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, responseRowsRead, closureRead, roleGrantReads, fired, revokedGrantCount;
+    public bool ResponseRowsRead => Volatile.Read(ref responseRowsRead) == 1;
+    public bool ClosureRead => Volatile.Read(ref closureRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref responseRowsRead, 0);
+      Interlocked.Exchange(ref closureRead, 0);
+      Interlocked.Exchange(ref roleGrantReads, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      var sql = command.CommandText;
+      if (Volatile.Read(ref armed) == 1 && sql.Contains("audit_confirmation_responses", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref responseRowsRead, 1);
+      if (Volatile.Read(ref armed) == 1 && sql.Contains("audit_confirmation_closures", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref closureRead, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && ResponseRowsRead && ClosureRead &&
+          command.CommandText.Contains("role_grants", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.Increment(ref roleGrantReads) == 2 && Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
+    }
+  }
+
   [Fact(DisplayName = "Cut-off and subsequent matching derive their state from the recorded evidence")]
   public async Task CutOffAndSubsequentMatching_AreDerivedAndVisibleInTheSampleSet()
   {
