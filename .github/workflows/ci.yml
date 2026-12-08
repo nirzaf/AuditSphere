@@ -155,16 +155,23 @@ jobs:
           swapon --show=NAME --noheadings --raw | grep -Fx -- "$swap_file" >/dev/null
           free -h
 
-      - name: Restore and build Release outputs
+      - name: Restore locked Release dependencies
         run: |
           set -euo pipefail
           test "$(dotnet --version)" = "$(jq -r .sdk.version global.json)"
           dotnet restore AuditSphereOps.slnx --locked-mode
+
+      - name: Compile Release outputs
+        id: compile-release-outputs
+        run: |
+          set -euo pipefail
+          diagnostics="$RUNNER_TEMP/auditsphere-release-compile-diagnostics"
+          mkdir -p "$diagnostics"
           # Run 45158798029 reached 20 MiB available RAM and about 1 MiB free swap before the
           # build step was cancelled; cgroup OOM counters were unavailable. Keep MSBuild and
           # Roslyn single-worker until a later exact run demonstrates adequate memory headroom.
           free -b
-          python3 scripts/release/ci-api-resource-sampler.py /dev/null DOTNET_BUILD_RESOURCES &
+          python3 scripts/release/ci-api-resource-sampler.py "$diagnostics/resources.jsonl" DOTNET_BUILD_RESOURCES &
           sampler_pid=$!
           cleanup_sampler() {
             local running
@@ -172,12 +179,26 @@ jobs:
               if [[ $running == "$sampler_pid" ]]; then kill "$sampler_pid" 2>/dev/null || :; fi
             done
             wait "$sampler_pid" 2>/dev/null || :
+            if [[ -f "$diagnostics/compiler-time.txt" ]]; then
+              cat "$diagnostics/compiler-time.txt" || :
+            fi
           }
           trap cleanup_sampler EXIT
-          /usr/bin/time -v dotnet build AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1 \
+          /usr/bin/time -v -o "$diagnostics/compiler-time.txt" dotnet build AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1 \
             -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
             -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
             -clp:PerformanceSummary
+
+      - name: Retain failed Release compile diagnostics
+        if: ${{ failure() && steps.compile-release-outputs.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: auditsphere-release-compile-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/auditsphere-release-compile-diagnostics/resources.jsonl
+            ${{ runner.temp }}/auditsphere-release-compile-diagnostics/compiler-time.txt
+          if-no-files-found: warn
+          retention-days: 7
 
       # The same manifest, confined archive and digest checks protect this same-run handoff and
       # the later full-verification reuse. Packaging is optional; the consumer clean-builds if
