@@ -2,6 +2,9 @@ using AuditSphereOps.Application.Audit;
 using AuditSphereOps.Domain.Audit;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using System.Data.Common;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -65,6 +68,64 @@ public sealed class AuditAreaSummaryTests
       var sibling = await AuditAreaSummaryQuery.GetAreaSummaryAsync(db, scope.Actor, fixture.Other.EngagementId, AuditAreaCodes.CashBank);
       Assert.False(sibling.Succeeded);
       Assert.Equal(ErrorCodes.ScopeDenied, sibling.ErrorCode);
+
+      var revocation = new RevokeAreaSummaryGrantAfterProcedureRows(async () =>
+      {
+        await using var revoke = new AuditSphereDbContext(pg.Options);
+        return await revoke.RoleGrants.Where(x => x.FirmId == scope.FirmId && x.UserId == scope.Actor.UserId &&
+          x.Role == "Partner" && x.ClientId == scope.ClientId && x.EngagementId == scope.EngagementId &&
+          x.RevokedAt == null).ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+      });
+      var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(revocation).Options;
+      await using var revocationRead = new AuditSphereDbContext(options);
+      revocation.Arm();
+      var revokedSummary = await AuditAreaSummaryQuery.GetAreaSummaryAsync(
+        revocationRead, scope.Actor, scope.EngagementId, AuditAreaCodes.CashBank);
+      Assert.True(revocation.ProcedureRowsLoaded,
+        "The area procedures must be loaded before revoking their engagement grant.");
+      Assert.True(revocation.Fired, "The grant must be revoked while the area summary is loading related evidence.");
+      Assert.Equal(1, revocation.RevokedGrantCount);
+      Assert.False(revokedSummary.Succeeded);
+      Assert.Equal(ErrorCodes.ScopeDenied, revokedSummary.ErrorCode);
+      Assert.Null(revokedSummary.Value);
+    }
+  }
+
+  private sealed class RevokeAreaSummaryGrantAfterProcedureRows(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, procedureRowsLoaded, fired, revokedGrantCount;
+    public bool ProcedureRowsLoaded => Volatile.Read(ref procedureRowsLoaded) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref procedureRowsLoaded, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      var sql = command.CommandText;
+      if (Volatile.Read(ref armed) == 1 &&
+          sql.Contains("audit_procedures", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("source_section_number", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref procedureRowsLoaded, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && ProcedureRowsLoaded &&
+          command.CommandText.Contains("audit_area_assessments", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
     }
   }
 }

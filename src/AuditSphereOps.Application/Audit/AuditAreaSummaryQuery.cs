@@ -141,6 +141,14 @@ public static class AuditAreaSummaryQuery
       areaDifferences.Any(x => x.Status != AuditDifferenceStatuses.VerifiedReflected &&
         x.Status != AuditDifferenceStatuses.Corrected);
 
+    // The summary spans several independently materialized evidence tables. Recheck
+    // engagement authority after the full projection is loaded so a mid-read grant
+    // revocation cannot return a mixed-snapshot summary.
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagementId, ReadRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded)
+      return CommandResult<AuditAreaSummaryView>.Fail(auth.ErrorCode!, auth.Message!);
+
     return CommandResult<AuditAreaSummaryView>.Ok(new AuditAreaSummaryView(
       engagementId, area, sectionNumber,
       SectionTitles.TryGetValue(sectionNumber, out var title) ? title : $"Section {sectionNumber}",
