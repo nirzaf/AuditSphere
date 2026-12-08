@@ -136,7 +136,12 @@ public static class RiskBandService
     var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId,
       engagementId, AuditPlanningService.PlanningRoles, InternalOnly: true), ct);
     if (!auth.Succeeded) return CommandResult<IReadOnlyList<RiskRoutingRow>>.Fail(auth.ErrorCode!, auth.Message!);
-    return await GetRoutingForAuthorizedScopeAsync(db, actor.FirmId, engagementId, ct);
+    var routing = await GetRoutingForAuthorizedScopeAsync(db, actor.FirmId, engagementId, ct);
+    if (!routing.Succeeded) return routing;
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId,
+      engagementId, AuditPlanningService.PlanningRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded) return CommandResult<IReadOnlyList<RiskRoutingRow>>.Fail(auth.ErrorCode!, auth.Message!);
+    return routing;
   }
 
   internal static async Task<CommandResult<IReadOnlyList<RiskRoutingRow>>> GetRoutingForAuthorizedScopeAsync(
