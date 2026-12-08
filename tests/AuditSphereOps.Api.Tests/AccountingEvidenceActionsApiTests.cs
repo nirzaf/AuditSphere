@@ -1,4 +1,5 @@
 using System.Net;
+using System.Data.Common;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AuditSphereOps.Application.Accounting;
@@ -8,6 +9,8 @@ using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace AuditSphereOps.Api.Tests;
@@ -154,10 +157,77 @@ public sealed class AccountingEvidenceActionsApiTests
     {Assert.Equal(1,await db.AccountingEvidenceActions.CountAsync());await db.Users.Where(x=>x.Id==f.Reviewer.Id).ExecuteUpdateAsync(x=>x.SetProperty(u=>u.SessionEpoch,u=>u.SessionEpoch+1));}
     Assert.Equal(HttpStatusCode.Unauthorized,(await c.GetAsync(Url("SPECIALIST",id)+"/actions")).StatusCode);
   }
+  [Fact]
+  public async Task ProcedurePageRefusesWhenPreparationGrantIsRevokedAfterRowsAreRead()
+  {
+    await using var pg=await OwnedPostgresDatabase.CreateAsync("API-EVIDENCE-PROCEDURE-REVOKE");
+    var s=await AccountingAnalysisReviewSeed.SeedAsync(pg,false,false);var f=s.Fixture;var evidenceId=s.Evidence["ECL"];
+    var interceptor=new RevokeAfterProcedurePage(async()=>
+    {
+      await using var db=new AuditSphereDbContext(pg.Options);
+      return await db.RoleGrants.Where(x=>x.FirmId==f.FirmId&&x.UserId==f.Staff.Id&&x.Role=="AccountingPreparer"&&
+        x.ClientId==f.ClientId&&x.EngagementId==f.EngagementId&&x.RevokedAt==null)
+        .ExecuteUpdateAsync(x=>x.SetProperty(g=>g.RevokedAt,DateTimeOffset.UtcNow));
+    });
+    using var factory=Factory(pg,f.Staff,interceptor);
+    using var client=factory.CreateClient(new(){AllowAutoRedirect=false});
+    await client.GetAsync("/auth/sign-in");interceptor.Arm();
+
+    using var response=await client.GetAsync(Url("ECL",evidenceId)+"/procedure-results?page=0");
+    var body=await response.Content.ReadAsStringAsync();
+    Assert.True(interceptor.CandidateRowsRead,"The bounded eligible procedure rows must be read before the exact grant is revoked.");
+    Assert.True(interceptor.Fired,"The final scoped authorization read must observe the grant revocation.");
+    Assert.Equal(1,interceptor.RevokedGrantCount);
+    Assert.Equal(HttpStatusCode.Forbidden,response.StatusCode);
+    foreach(var resultId in s.ProcedureResultIds)
+      Assert.DoesNotContain(resultId.ToString("D"),body,StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain("SYN-ANALYSIS-",body,StringComparison.Ordinal);
+    await using var verify=new AuditSphereDbContext(pg.Options);
+    Assert.False(await verify.RoleGrants.AnyAsync(x=>x.FirmId==f.FirmId&&x.UserId==f.Staff.Id&&x.Role=="AccountingPreparer"&&
+      x.ClientId==f.ClientId&&x.EngagementId==f.EngagementId&&x.RevokedAt==null));
+  }
   private static EvidenceActionRequest Link(JsonElement v,JsonElement r)=>new(Guid.NewGuid(),v.GetProperty("reviewBasis").GetString()!,"LINK",r.GetProperty("resultId").GetGuid(),r.GetProperty("resultBasis").GetString(),"","Synthetic exact procedure link","Synthetic link evidence");
   private static EvidenceActionRequest Review(JsonElement v,string decision)=>new(Guid.NewGuid(),v.GetProperty("reviewBasis").GetString()!,"REVIEW",null,null,decision,"Synthetic independent human conclusion","Synthetic corroboration");
   private static string Url(string kind,Guid id)=>$"/api/ui/accounting/evidence/{kind}/{id}";
-  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg,AppUser u)=>new(new Dictionary<string,string?>{["ConnectionStrings:AuditSphere"]=pg.ConnectionString,["DevelopmentIdentity:Enabled"]="true",["DevelopmentIdentity:TenantId"]=u.TenantId,["DevelopmentIdentity:Subject"]=u.Subject,["Application:AllowSimulationAdapters"]="true",["ExternalEffects:Enabled"]="false"});
+  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg,AppUser u,DbCommandInterceptor? interceptor=null)
+  {
+    var settings=new Dictionary<string,string?>{["ConnectionStrings:AuditSphere"]=pg.ConnectionString,["DevelopmentIdentity:Enabled"]="true",["DevelopmentIdentity:TenantId"]=u.TenantId,["DevelopmentIdentity:Subject"]=u.Subject,["Application:AllowSimulationAdapters"]="true",["ExternalEffects:Enabled"]="false"};
+    if(interceptor is null)return new StandaloneApiApplicationFactory(settings);
+    return new StandaloneApiApplicationFactory(settings,services=>
+    {
+      services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();
+      services.AddSingleton<IDbContextFactory<AuditSphereDbContext>>(new InterceptingContextFactory(
+        new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(interceptor).Options));
+    });
+  }
+  private sealed class RevokeAfterProcedurePage(Func<Task<int>> revoke):DbCommandInterceptor
+  {
+    private int armed,candidateRowsRead,fired,revokedGrantCount;
+    public bool CandidateRowsRead=>Volatile.Read(ref candidateRowsRead)==1;
+    public bool Fired=>Volatile.Read(ref fired)==1;
+    public int RevokedGrantCount=>Volatile.Read(ref revokedGrantCount);
+    public void Arm(){Interlocked.Exchange(ref candidateRowsRead,0);Interlocked.Exchange(ref fired,0);Interlocked.Exchange(ref revokedGrantCount,0);Volatile.Write(ref armed,1);}
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,CommandExecutedEventData eventData,
+      DbDataReader result,CancellationToken cancellationToken=default)
+    {
+      var sql=command.CommandText;
+      if(Volatile.Read(ref armed)==1&&sql.Contains("audit_procedure_results",StringComparison.OrdinalIgnoreCase)&&
+        sql.Contains("audit_procedures",StringComparison.OrdinalIgnoreCase)&&sql.Contains("workpapers",StringComparison.OrdinalIgnoreCase)&&
+        sql.Contains("LIMIT",StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref candidateRowsRead,1);
+      return ValueTask.FromResult(result);
+    }
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,CommandEventData eventData,
+      InterceptionResult<DbDataReader> result,CancellationToken cancellationToken=default)
+    {
+      if(Volatile.Read(ref armed)==1&&CandidateRowsRead&&command.CommandText.Contains("role_grants",StringComparison.OrdinalIgnoreCase)&&
+        Interlocked.CompareExchange(ref fired,1,0)==0)
+        Volatile.Write(ref revokedGrantCount,await revoke());
+      return result;
+    }
+  }
+  private sealed class InterceptingContextFactory(DbContextOptions<AuditSphereDbContext> options):IDbContextFactory<AuditSphereDbContext>
+  {public AuditSphereDbContext CreateDbContext()=>new(options);}
   private static async Task<string> SignIn(HttpClient c){await c.GetAsync("/auth/sign-in");using var r=await c.GetAsync("/api/ui/session");return Uri.UnescapeDataString(r.Headers.GetValues("Set-Cookie").Single(x=>x.StartsWith("XSRF-TOKEN=",StringComparison.Ordinal)).Split(';')[0]["XSRF-TOKEN=".Length..]);}
   private static async Task<JsonElement> Read(HttpClient c,string url){using var r=await c.GetAsync(url);Assert.Equal(HttpStatusCode.OK,r.StatusCode);return JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();}
   private static Task<HttpResponseMessage> Post(HttpClient c,string csrf,string url,object body){var r=new HttpRequestMessage(HttpMethod.Post,url){Content=JsonContent.Create(body)};r.Headers.Add("X-XSRF-TOKEN",csrf);return c.SendAsync(r);}
