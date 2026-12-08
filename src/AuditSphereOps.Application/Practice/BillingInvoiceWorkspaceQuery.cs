@@ -1,3 +1,4 @@
+using System.Data;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Application.Security;
@@ -56,6 +57,9 @@ public static partial class BillingInvoiceWorkspaceQuery
     DateTimeOffset? creditBefore = null, Guid? creditBeforeId = null,
     CancellationToken ct = default)
   {
+    if (db.Database.CurrentTransaction is not null)
+      return CommandResult<BillingInvoiceWorkspace>.Fail(ErrorCodes.GateBlocked,
+        "Invoice workspace requires an independent final authorization snapshot.");
     if ((receiptBefore is null) != (receiptBeforeId is null) || receiptBeforeId == Guid.Empty ||
         (creditBefore is null) != (creditBeforeId is null) || creditBeforeId == Guid.Empty)
       return CommandResult<BillingInvoiceWorkspace>.Fail("billing.invalid", "The billing history cursor is invalid.");
@@ -127,10 +131,6 @@ public static partial class BillingInvoiceWorkspaceQuery
       .ToListAsync(ct);
     var reversalsByAllocation = reversalRows.GroupBy(x => x.ReceiptAllocationId)
       .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Revision).ToArray());
-    var canRequestReversal = (await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new AuthorizationRequest(actor.FirmId, account.PracticeClientId, RequiredRoles: CreditRoles, InternalOnly: true), ct)).Succeeded;
-    var canReviewReversal = (await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new AuthorizationRequest(actor.FirmId, account.PracticeClientId, RequiredRoles: ReviewerRoles, InternalOnly: true), ct)).Succeeded;
     var allocations = detail.Value.Allocations.Select(allocation =>
     {
       var history = reversalsByAllocation.GetValueOrDefault(allocation.Id, []);
@@ -143,8 +143,7 @@ public static partial class BillingInvoiceWorkspaceQuery
         allocation.Amount, MoneyPolicy.Normalize(Math.Max(0m, allocation.Amount - reversed)), reversed,
         MoneyPolicy.Normalize(Math.Max(0m, allocation.Amount - reversed - reserved)),
         history.FirstOrDefault()?.Revision ?? 0,
-        canRequestReversal && pending is null && reversed < allocation.Amount,
-        canReviewReversal && pending is not null && pending.SubmittedByUserId != actor.UserId, history);
+        false, false, history);
     }).ToArray();
 
     var creditQuery = db.CreditNotes.AsNoTracking()
@@ -167,30 +166,50 @@ public static partial class BillingInvoiceWorkspaceQuery
       .ToListAsync(ct);
     var visibleTerms = termsRows.Take(PaymentTermsHistoryLimit).ToArray();
     var latestTerms = visibleTerms.FirstOrDefault();
-    var canSubmitTerms = latestTerms?.Status != InvoicePaymentTermsStates.PendingReview &&
-      (await AuthorizationDecision.AuthorizeAsync(db, actor,
-        new AuthorizationRequest(actor.FirmId, account.PracticeClientId, RequiredRoles: CreditRoles, InternalOnly: true), ct)).Succeeded;
-    var canReviewTerms = latestTerms is { Status: InvoicePaymentTermsStates.PendingReview } &&
-      latestTerms.SubmittedByUserId != actor.UserId &&
-      (await AuthorizationDecision.AuthorizeAsync(db, actor,
-        new AuthorizationRequest(actor.FirmId, account.PracticeClientId, RequiredRoles: ReviewerRoles, InternalOnly: true), ct)).Succeeded;
-    var canIssue = (await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new AuthorizationRequest(actor.FirmId, account.PracticeClientId, RequiredRoles: CreditRoles, InternalOnly: true), ct)).Succeeded;
-    var canApprove = detail.Value.Invoice.CreatedByUserId != actor.UserId &&
-      (await AuthorizationDecision.AuthorizeAsync(db, actor,
-        new AuthorizationRequest(actor.FirmId, account.PracticeClientId, RequiredRoles: ReviewerRoles, InternalOnly: true), ct)).Succeeded;
-    var canPost = canIssue && await db.FirmFinanceProfiles.AsNoTracking().AnyAsync(x =>
-      x.FirmId == actor.FirmId && x.Approved && x.FunctionalCurrency == account.Currency, ct);
-    var canSend = (await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new AuthorizationRequest(actor.FirmId, account.PracticeClientId, RequiredRoles: BillingRoles, InternalOnly: true), ct)).Succeeded;
-
     var lineSources = await ReadLineSourcesAsync(db, actor.FirmId, account.PracticeClientId,
       detail.Value.Invoice.Currency ?? account.Currency, detail.Value.Lines, ct);
-    if (!await BillingService.CanOpenInvoiceAsync(db, actor, invoiceId, ct))
-      return CommandResult<BillingInvoiceWorkspace>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+    var requests = new[]
+    {
+      new AuthorizationRequest(actor.FirmId, account.PracticeClientId,
+        RequiredRoles: BillingRoles, InternalOnly: true),
+      new AuthorizationRequest(actor.FirmId, account.PracticeClientId,
+        RequiredRoles: CreditRoles, InternalOnly: true),
+      new AuthorizationRequest(actor.FirmId, account.PracticeClientId,
+        RequiredRoles: ReviewerRoles, InternalOnly: true)
+    };
+    IReadOnlyList<CommandResult> currentAuthority;
+    bool operational;
+    bool hasApprovedPostingProfile;
+    await using (var authorizationSnapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+    {
+      var authorization = await AuthorizationDecision.CaptureReadSnapshotAsync(db, actor, requests, ct);
+      currentAuthority = authorization.Evaluate(DateTimeOffset.UtcNow);
+      hasApprovedPostingProfile = await db.FirmFinanceProfiles.AsNoTracking().AnyAsync(x =>
+        x.FirmId == actor.FirmId && x.Approved && x.FunctionalCurrency == account.Currency, ct);
+      if (!await BillingService.CanOpenInvoiceAsync(db, actor, invoiceId, ct))
+        return CommandResult<BillingInvoiceWorkspace>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+      operational = currentAuthority[0].Succeeded;
+      await authorizationSnapshot.CommitAsync(ct);
+    }
 
-    var operational = (await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new(actor.FirmId, account.PracticeClientId, RequiredRoles: BillingRoles, InternalOnly: true), ct)).Succeeded;
+    var canManageBilling = currentAuthority[1].Succeeded;
+    var canReviewBilling = currentAuthority[2].Succeeded;
+    allocations = allocations.Select(allocation =>
+    {
+      var pending = allocation.Reversals.FirstOrDefault(x => x.Status == ReceiptAllocationReversalStates.PendingReview);
+      return allocation with
+      {
+        CanRequestReversal = canManageBilling && pending is null && allocation.Reversed < allocation.Amount,
+        CanReviewReversal = canReviewBilling && pending is not null && pending.SubmittedByUserId != actor.UserId
+      };
+    }).ToArray();
+    var canSubmitTerms = latestTerms?.Status != InvoicePaymentTermsStates.PendingReview && canManageBilling;
+    var canReviewTerms = latestTerms is { Status: InvoicePaymentTermsStates.PendingReview } &&
+      latestTerms.SubmittedByUserId != actor.UserId && canReviewBilling;
+    var canIssue = canManageBilling;
+    var canApprove = detail.Value.Invoice.CreatedByUserId != actor.UserId && canReviewBilling;
+    var canPost = canIssue && hasApprovedPostingProfile;
+    var canSend = operational;
     return CommandResult<BillingInvoiceWorkspace>.Ok(new BillingInvoiceWorkspace(
       detail.Value, account.Id, receipts, hasMoreReceipts,
       allocations,

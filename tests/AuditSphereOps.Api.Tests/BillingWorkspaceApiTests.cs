@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -9,12 +10,83 @@ using AuditSphereOps.Domain.Tests;
 using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace AuditSphereOps.Api.Tests;
 
 public sealed class BillingWorkspaceApiTests
 {
+  [Fact]
+  public async Task InvoiceWorkspaceCapabilitiesUseCurrentMakerGrantAfterLineSourcesAreRead()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("BILLING-WORKSPACE-CAPABILITY-REVOCATION");
+    var seed = await PbcSeed.SeedAsync(pg);
+    var manager = PbcSeed.Actor(seed.Admin, "FinanceManager");
+    Guid accountId, invoiceId;
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      db.RoleGrants.AddRange(
+        PbcSeed.Grant(seed.FirmId, seed.Admin, "FinanceManager", seed.ClientId),
+        PbcSeed.Grant(seed.FirmId, seed.Admin, "FinanceReviewer", seed.ClientId));
+      await db.SaveChangesAsync();
+      accountId = (await BillingService.CreateBillingAccountAsync(db, manager,
+        new CreateBillingAccountRequest(seed.ClientId, "QAR"))).Value;
+      invoiceId = (await BillingService.CreateInvoiceDraftAsync(db, manager,
+        new CreateInvoiceDraftRequest(accountId, "SYN-CAPABILITY-INV-001", [new InvoiceLineRequest("Synthetic fee", 1m, 100m)]))).Value;
+      db.FirmFinanceProfiles.Add(new FirmFinanceProfile
+      {
+        Id = Guid.NewGuid(), FirmId = seed.FirmId, FunctionalCurrency = "QAR", ProfileKind = BillingStates.TestProfile,
+        Approved = true, ApprovedByUserId = seed.Reviewer.Id, ApprovedAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow
+      });
+      await db.SaveChangesAsync();
+    }
+
+    var interceptor = new RevokeInvoiceMakerAfterLineSourcesRead(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      return await revoke.RoleGrants.Where(x => x.FirmId == seed.FirmId && x.UserId == seed.Admin.Id &&
+        x.Role == "FinanceManager" && x.ClientId == seed.ClientId && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = new StandaloneApiApplicationFactory(new Dictionary<string, string?>
+    {
+      ["ConnectionStrings:AuditSphere"] = pg.ConnectionString,
+      ["DevelopmentIdentity:Enabled"] = "true", ["DevelopmentIdentity:Subject"] = seed.Admin.Subject,
+      ["DevelopmentIdentity:TenantId"] = seed.Admin.TenantId,
+      ["Application:AllowSimulationAdapters"] = "true", ["ExternalEffects:Enabled"] = "false"
+    }, services =>
+    {
+      services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();
+      services.AddSingleton<IDbContextFactory<AuditSphereDbContext>>(
+        new InterceptingContextFactory(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+          .AddInterceptors(interceptor).Options));
+    });
+    using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+    await SignInAsync(client);
+    var path = $"/api/ui/finance/invoices/{invoiceId:D}";
+
+    var baseline = await client.GetFromJsonAsync<JsonElement>(path);
+    Assert.True(baseline.GetProperty("canSubmitPaymentTerms").GetBoolean());
+    Assert.True(baseline.GetProperty("canIssueCreditNote").GetBoolean());
+    Assert.True(baseline.GetProperty("canPostInvoice").GetBoolean());
+
+    interceptor.Arm();
+    using var response = await client.GetAsync(path);
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    Assert.True(interceptor.LineSourcesRead, "Invoice line-source projection must complete before revoking the maker grant.");
+    Assert.True(interceptor.Fired, "The maker grant must be revoked between capability projection and the final read check.");
+    Assert.Equal(1, interceptor.RevokedGrantCount);
+    var current = await response.Content.ReadFromJsonAsync<JsonElement>();
+    Assert.True(current.GetProperty("canAct").GetBoolean(), "The retained reviewer grant keeps the read operational.");
+    Assert.True(current.GetProperty("canSendInvoice").GetBoolean(), "The retained reviewer grant keeps billing access.");
+    Assert.False(current.GetProperty("canSubmitPaymentTerms").GetBoolean());
+    Assert.False(current.GetProperty("canIssueCreditNote").GetBoolean());
+    Assert.False(current.GetProperty("canPostInvoice").GetBoolean());
+  }
+
   [Fact]
   public async Task InvoiceWorkspaceRecordsAllocatesAndCreditsWithCurrentAuthorizationAndAntiforgery()
   {
@@ -293,6 +365,44 @@ public sealed class BillingWorkspaceApiTests
   }
 
   private static Guid HistoryId(int number) => Guid.Parse($"00000000-0000-7000-8000-{number:000000000000}");
+
+  private sealed class RevokeInvoiceMakerAfterLineSourcesRead(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed;
+    private int lineSourcesRead;
+    private int fired;
+    private int revokedGrantCount;
+
+    public bool LineSourcesRead => Volatile.Read(ref lineSourcesRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref lineSourcesRead, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && command.CommandText.Contains("billing_source_allocations", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+      {
+        Interlocked.Exchange(ref lineSourcesRead, 1);
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      }
+      return result;
+    }
+  }
+
+  private sealed class InterceptingContextFactory(DbContextOptions<AuditSphereDbContext> options)
+    : IDbContextFactory<AuditSphereDbContext>
+  {
+    public AuditSphereDbContext CreateDbContext() => new(options);
+  }
 
   private static Guid SeedFeeAgreement(AuditSphereDbContext db, Guid firmId, Guid clientId, Guid createdByUserId)
   {
