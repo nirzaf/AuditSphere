@@ -1,4 +1,5 @@
 using System.Net;
+using System.Data.Common;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -17,6 +18,9 @@ using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Infrastructure.Providers;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AuditSphereOps.Api.Tests;
@@ -217,6 +221,33 @@ public sealed class ScheduleSourceIntakeApiTests
         Assert.Equal(2, row.GetProperty("sourceLineNumber").GetInt32());
         Assert.Equal(new[] { "0010", "Trade A", "125", "QAR", "row-a", "2025-12-15" },
           row.GetProperty("cells").EnumerateArray().Select(x => x.GetString()));
+
+        var revokeCandidates = new RevokeAfterScheduleCandidates(async () =>
+        {
+          await using var revoke = new AuditSphereDbContext(pg.Options);
+          return await revoke.RoleGrants.Where(x => x.FirmId == f.FirmId && x.UserId == f.Reviewer.Id &&
+            x.Role == "Reviewer" && x.ClientId == f.ClientId && x.EngagementId == f.EngagementId &&
+            x.RevokedAt == null).ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+        });
+        using var candidateFactory = Factory(pg.ConnectionString, f.Reviewer, revokeCandidates, pg.Options);
+        using var candidateClient = candidateFactory.CreateClient(new() { AllowAutoRedirect = false });
+        await SignIn(candidateClient);
+        revokeCandidates.Arm();
+        using var revokedCandidates = await candidateClient.GetAsync(
+          $"/api/ui/engagements/{f.EngagementId}/fieldwork/schedule-intake/review-candidates?offset=0&limit=25",
+          readTimeout.Token);
+        var revokedBody = await revokedCandidates.Content.ReadAsStringAsync(readTimeout.Token);
+        Assert.True(revokeCandidates.CandidateRowsRead,
+          "The bounded schedule-review candidate must be read before the reviewer grant is revoked.");
+        Assert.True(revokeCandidates.Fired, "The final scoped authorization read must observe the revoked reviewer grant.");
+        Assert.Equal(1, revokeCandidates.RevokedGrantCount);
+        Assert.Equal(HttpStatusCode.Forbidden, revokedCandidates.StatusCode);
+        Assert.DoesNotContain(captured.Value.Receipt.ScheduleId.ToString("D"), revokedBody, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("receivables.csv", revokedBody, StringComparison.OrdinalIgnoreCase);
+        await using var verifyRevocation = new AuditSphereDbContext(pg.Options);
+        Assert.False(await verifyRevocation.RoleGrants.AnyAsync(x => x.FirmId == f.FirmId &&
+          x.UserId == f.Reviewer.Id && x.Role == "Reviewer" && x.ClientId == f.ClientId &&
+          x.EngagementId == f.EngagementId && x.RevokedAt == null));
       }
     }
     finally
@@ -225,8 +256,10 @@ public sealed class ScheduleSourceIntakeApiTests
     }
   }
 
-  private static StandaloneApiApplicationFactory Factory(string connection, AppUser user) => new(
-    new Dictionary<string, string?>
+  private static StandaloneApiApplicationFactory Factory(string connection, AppUser user,
+    DbCommandInterceptor? interceptor = null, DbContextOptions<AuditSphereDbContext>? contextOptions = null)
+  {
+    var settings = new Dictionary<string, string?>
     {
       ["ConnectionStrings:AuditSphere"] = connection,
       ["DevelopmentIdentity:Enabled"] = "true",
@@ -234,7 +267,64 @@ public sealed class ScheduleSourceIntakeApiTests
       ["DevelopmentIdentity:TenantId"] = user.TenantId,
       ["Application:AllowSimulationAdapters"] = "true",
       ["ExternalEffects:Enabled"] = "false"
+    };
+    if (interceptor is null) return new StandaloneApiApplicationFactory(settings);
+    return new StandaloneApiApplicationFactory(settings, services =>
+    {
+      services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();
+      var options = contextOptions is null
+        ? new DbContextOptionsBuilder<AuditSphereDbContext>().UseNpgsql(connection)
+        : new DbContextOptionsBuilder<AuditSphereDbContext>(contextOptions);
+      options.AddInterceptors(interceptor);
+      services.AddSingleton<IDbContextFactory<AuditSphereDbContext>>(
+        new InterceptingContextFactory(options.Options));
     });
+  }
+
+  private sealed class RevokeAfterScheduleCandidates(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, candidateRowsRead, fired, revokedGrantCount;
+    public bool CandidateRowsRead => Volatile.Read(ref candidateRowsRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+    public void Arm()
+    {
+      Interlocked.Exchange(ref candidateRowsRead, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      var sql = command.CommandText;
+      if (Volatile.Read(ref armed) == 1 &&
+          sql.Contains("audit_schedule_source_captures", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("audit_schedules", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("pbc_acceptance_receipts", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("LIMIT", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref candidateRowsRead, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && CandidateRowsRead &&
+          command.CommandText.Contains("role_grants", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
+    }
+  }
+
+  private sealed class InterceptingContextFactory(DbContextOptions<AuditSphereDbContext> options)
+    : IDbContextFactory<AuditSphereDbContext>
+  {
+    public AuditSphereDbContext CreateDbContext() => new(options);
+  }
 
   private static async Task SignIn(HttpClient client)
   {
