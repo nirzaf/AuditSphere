@@ -222,7 +222,46 @@ public sealed class ScheduleSourceIntakeApiTests
         Assert.Equal(new[] { "0010", "Trade A", "125", "QAR", "row-a", "2025-12-15" },
           row.GetProperty("cells").EnumerateArray().Select(x => x.GetString()));
 
-        var revokeCandidates = new RevokeAfterScheduleCandidates(async () =>
+        using var staffOptionsFactory = Factory(pg.ConnectionString, f.Staff);
+        using var staffOptionsClient = staffOptionsFactory.CreateClient(new() { AllowAutoRedirect = false });
+        await SignIn(staffOptionsClient);
+        using var optionsResponse = await staffOptionsClient.GetAsync(
+          $"/api/ui/engagements/{f.EngagementId}/fieldwork/schedule-intake/options?pbcOffset=0&trialBalanceOffset=0&limit=25",
+          readTimeout.Token);
+        var options = await ReadValueAsync(optionsResponse);
+        var pbcSource = Assert.Single(options.GetProperty("pbcSources").EnumerateArray());
+        Assert.Equal(receiptId, pbcSource.GetProperty("receiptId").GetGuid());
+        Assert.Equal("receivables.csv", pbcSource.GetProperty("fileName").GetString());
+
+        var revokeOptions = new RevokeAfterBoundedPage(["pbc_acceptance_receipts"], async () =>
+        {
+          await using var revoke = new AuditSphereDbContext(pg.Options);
+          return await revoke.RoleGrants.Where(x => x.FirmId == f.FirmId && x.UserId == f.Staff.Id &&
+            (x.Role == "Staff" || x.Role == "Partner") && x.ClientId == f.ClientId && x.EngagementId == f.EngagementId &&
+            x.RevokedAt == null).ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+        });
+        using var optionsFactory = Factory(pg.ConnectionString, f.Staff, revokeOptions, pg.Options);
+        using var optionsClient = optionsFactory.CreateClient(new() { AllowAutoRedirect = false });
+        await SignIn(optionsClient);
+        revokeOptions.Arm();
+        using var revokedOptions = await optionsClient.GetAsync(
+          $"/api/ui/engagements/{f.EngagementId}/fieldwork/schedule-intake/options?pbcOffset=0&trialBalanceOffset=0&limit=25",
+          readTimeout.Token);
+        var revokedOptionsBody = await revokedOptions.Content.ReadAsStringAsync(readTimeout.Token);
+        Assert.True(revokeOptions.CandidateRowsRead,
+          "The bounded accepted-source page must be read before the preparation grant is revoked.");
+        Assert.True(revokeOptions.Fired, "The final preparation authorization read must observe the revoked grant.");
+        Assert.Equal(2, revokeOptions.RevokedGrantCount);
+        Assert.Equal(HttpStatusCode.Forbidden, revokedOptions.StatusCode);
+        Assert.DoesNotContain(receiptId.ToString("D"), revokedOptionsBody, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("receivables.csv", revokedOptionsBody, StringComparison.OrdinalIgnoreCase);
+        await using (var verifyPreparationRevocation = new AuditSphereDbContext(pg.Options))
+          Assert.False(await verifyPreparationRevocation.RoleGrants.AnyAsync(x => x.FirmId == f.FirmId &&
+            x.UserId == f.Staff.Id && (x.Role == "Staff" || x.Role == "Partner") && x.ClientId == f.ClientId &&
+            x.EngagementId == f.EngagementId && x.RevokedAt == null));
+
+        var revokeCandidates = new RevokeAfterBoundedPage(
+          ["audit_schedule_source_captures", "audit_schedules", "pbc_acceptance_receipts"], async () =>
         {
           await using var revoke = new AuditSphereDbContext(pg.Options);
           return await revoke.RoleGrants.Where(x => x.FirmId == f.FirmId && x.UserId == f.Reviewer.Id &&
@@ -281,7 +320,8 @@ public sealed class ScheduleSourceIntakeApiTests
     });
   }
 
-  private sealed class RevokeAfterScheduleCandidates(Func<Task<int>> revoke) : DbCommandInterceptor
+  private sealed class RevokeAfterBoundedPage(IReadOnlyList<string> pageTables, Func<Task<int>> revoke)
+    : DbCommandInterceptor
   {
     private int armed, candidateRowsRead, fired, revokedGrantCount;
     public bool CandidateRowsRead => Volatile.Read(ref candidateRowsRead) == 1;
@@ -300,9 +340,7 @@ public sealed class ScheduleSourceIntakeApiTests
     {
       var sql = command.CommandText;
       if (Volatile.Read(ref armed) == 1 &&
-          sql.Contains("audit_schedule_source_captures", StringComparison.OrdinalIgnoreCase) &&
-          sql.Contains("audit_schedules", StringComparison.OrdinalIgnoreCase) &&
-          sql.Contains("pbc_acceptance_receipts", StringComparison.OrdinalIgnoreCase) &&
+          pageTables.All(table => sql.Contains(table, StringComparison.OrdinalIgnoreCase)) &&
           sql.Contains("LIMIT", StringComparison.OrdinalIgnoreCase))
         Interlocked.Exchange(ref candidateRowsRead, 1);
       return ValueTask.FromResult(result);
