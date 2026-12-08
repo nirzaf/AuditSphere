@@ -266,7 +266,7 @@ public static class AuditConfirmationBatchService
     // A case whose response figure differs from the booked amount needs follow-up, not a pass.
     var recomputedDifferences = rows.Count(x =>
       x.ConfirmedAmount.HasValue && x.ConfirmedAmount.Value != x.BookedAmount);
-    return CommandResult<ConfirmationSummaryView>.Ok(new ConfirmationSummaryView(
+    var summary = new ConfirmationSummaryView(
       engagementId, rows.Count, rows.Sum(x => x.BookedAmount), rows.Select(x => x.Currency).Distinct().Count() == 1
         ? rows[0].Currency : string.Empty,
       rows.Count(x => x.Status == AuditConfirmationStatuses.Draft),
@@ -278,6 +278,15 @@ public static class AuditConfirmationBatchService
       rows.Count(x => x.Status == AuditConfirmationStatuses.Closed),
       recomputedDifferences,
       rows.Skip((page - 1) * pageSize).Take(pageSize).ToList(),
-      rows.Count, page, pageSize));
+      rows.Count, page, pageSize);
+
+    // Revocation can occur while cases and their response/alternative evidence are being
+    // materialized. Recheck the exact read scope after the complete protected projection.
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagementId, ReadRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded)
+      return CommandResult<ConfirmationSummaryView>.Fail(auth.ErrorCode!, auth.Message!);
+
+    return CommandResult<ConfirmationSummaryView>.Ok(summary);
   }
 }
