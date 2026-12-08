@@ -51,8 +51,10 @@ public sealed class PgTestSchema : IAsyncDisposable, ITestPostgresDatabase
 
   public static async Task<PgTestSchema> CreateAsync(string? targetMigration = null)
   {
-    var rawConnection = Environment.GetEnvironmentVariable("AUDITSPHERE_TEST_CONNECTION") ??
-      "Host=127.0.0.1;Port=5433;Database=auditsphere_tests;Username=postgres";
+    var suppliedConnection = Environment.GetEnvironmentVariable("AUDITSPHERE_TEST_CONNECTION");
+    var rawConnection = suppliedConnection ?? "Host=127.0.0.1;Port=5433;Database=auditsphere_tests;Username=postgres";
+    if (suppliedConnection is null && Environment.GetEnvironmentVariable("AUDITSPHERE_TEST_DB_ROLE") is { Length: > 0 } testRole)
+      rawConnection = new NpgsqlConnectionStringBuilder(rawConnection) { Username = testRole }.ConnectionString;
 
     var baseBuilder = new NpgsqlConnectionStringBuilder(rawConnection);
     if (baseBuilder.Database != "auditsphere_tests" || baseBuilder.Host != "127.0.0.1")
