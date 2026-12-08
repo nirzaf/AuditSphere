@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -8,6 +9,9 @@ using AuditSphereOps.Domain.Audit;
 using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AuditSphereOps.Api.Tests;
 public sealed class ConfirmationApiTests
@@ -353,6 +357,110 @@ public sealed class ConfirmationApiTests
     await using(var db=new AuditSphereDbContext(pg.Options)){var cases=await db.AuditConfirmationCases.OrderBy(x=>x.SourceRecordId).ToListAsync();Assert.Equal(4,cases.Count);Assert.All(cases,x=>{Assert.Equal("DRAFT",x.Status);Assert.Null(x.DispatchedAt);Assert.Equal(123456789.123456m,x.BookedAmount);Assert.Equal(f.Staff.Id,x.CreatedByUserId);});(await db.Users.SingleAsync(x=>x.Id==f.Staff.Id)).SessionEpoch++;await db.SaveChangesAsync();}
     Assert.Equal(HttpStatusCode.Unauthorized,(await Post(c,path+"/batch",csrf,concurrent)).StatusCode);
   }
+
+  [Fact(DisplayName = "Confirmation bank-source list and exact reads discard candidates after staff scope revocation")]
+  [Trait("CompletionUnit", "WU-015")]
+  public async Task BankSourceReadsDiscardMaterializedCandidatesWhenStaffGrantIsRevoked()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("API-CONFIRMATION-BANK-SOURCE-LATE-REVOKE");
+    var f = await PbcSeed.SeedAsync(pg);
+    var reconciliationId = Guid.NewGuid();
+    var ledgerScheduleId = Guid.NewGuid();
+    var statementScheduleId = Guid.NewGuid();
+    const string sourceIdentity = "SYNTHETIC-BANK-SOURCE-WITHHELD-AFTER-REVOCATION";
+    var now = DateTimeOffset.UtcNow;
+
+    await using (var seed = new AuditSphereDbContext(pg.Options))
+    {
+      seed.AuditSchedules.AddRange(
+        new AuditSchedule
+        {
+          Id = ledgerScheduleId, FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+          ScheduleType = "BANK_LEDGER", EntityIdentifier = sourceIdentity,
+          SourceReceiptReference = "synthetic-bank-source-ledger", AsOfDate = now,
+          PeriodStart = new DateOnly(2026, 1, 1), PeriodEnd = new DateOnly(2026, 12, 31), Currency = "QAR",
+          SignConvention = "debits positive; credits negative", SourceHash = new string('a', 64), RowCount = 0,
+          SignedControlTotal = 0m, GlControlTotal = 0m, Residual = 0m, InputGeneration = 1,
+          CompletenessDecision = "Synthetic incomplete source fixture", Status = AuditScheduleStatuses.PendingReview,
+          CreatedByUserId = f.Staff.Id, CreatedAt = now
+        },
+        new AuditSchedule
+        {
+          Id = statementScheduleId, FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+          ScheduleType = "BANK_STATEMENT", EntityIdentifier = sourceIdentity,
+          SourceReceiptReference = "synthetic-bank-source-statement", AsOfDate = now,
+          PeriodStart = new DateOnly(2026, 1, 1), PeriodEnd = new DateOnly(2026, 12, 31), Currency = "QAR",
+          SignConvention = "debits positive; credits negative", SourceHash = new string('b', 64), RowCount = 0,
+          SignedControlTotal = 0m, GlControlTotal = 0m, Residual = 0m, InputGeneration = 1,
+          CompletenessDecision = "Synthetic incomplete source fixture", Status = AuditScheduleStatuses.PendingReview,
+          CreatedByUserId = f.Staff.Id, CreatedAt = now
+        });
+      seed.AuditBankReconciliations.Add(new AuditBankReconciliation
+      {
+        Id = reconciliationId, FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+        LedgerScheduleId = ledgerScheduleId, StatementScheduleId = statementScheduleId,
+        AsOfDate = new DateOnly(2026, 12, 31), Currency = "QAR", LedgerBalance = 0m,
+        StatementBalance = 0m, TimingItemTotal = 0m, ProposedCorrectionTotal = 0m, Residual = 0m,
+        InputGeneration = 1, Status = AuditBankReconciliationStatuses.Approved,
+        CreatedByUserId = f.Staff.Id, ReviewedByUserId = f.Reviewer.Id, CreatedAt = now, ReviewedAt = now
+      });
+      await seed.SaveChangesAsync();
+    }
+
+    var listPath = Path(f.EngagementId) + "/bank-sources";
+    var detailPath = listPath + "/" + reconciliationId.ToString("D");
+    using (var baselineFactory = Factory(pg, f.Staff))
+    using (var baseline = baselineFactory.CreateClient(new() { AllowAutoRedirect = false }))
+    {
+      await SignIn(baseline);
+      var listed = await Get(baseline, listPath);
+      Assert.Equal(reconciliationId, listed.GetProperty("sources")[0].GetProperty("reconciliationId").GetGuid());
+      Assert.Contains(sourceIdentity, listed.GetRawText(), StringComparison.Ordinal);
+      var exact = await Get(baseline, detailPath);
+      Assert.Equal(reconciliationId, exact.GetProperty("reconciliationId").GetGuid());
+      Assert.Contains(sourceIdentity, exact.GetRawText(), StringComparison.Ordinal);
+    }
+
+    var interceptor = new RevokeStaffGrantAfterBankSourceCandidate(async () =>
+    {
+      await using var writer = new AuditSphereDbContext(pg.Options);
+      return await writer.RoleGrants.Where(grant => grant.FirmId == f.FirmId && grant.UserId == f.Staff.Id &&
+          grant.Role == "Staff" && grant.ClientId == f.ClientId && grant.EngagementId == f.EngagementId &&
+          grant.RevokedAt == null)
+        .ExecuteUpdateAsync(update => update.SetProperty(grant => grant.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = Factory(pg, f.Staff, interceptor);
+    using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+    await SignIn(client);
+
+    interceptor.Arm();
+    using (var revokedList = await client.GetAsync(listPath))
+    {
+      var body = await revokedList.Content.ReadAsStringAsync();
+      Assert.True(interceptor.CandidateRead, "The approved synthetic bank candidate must be materialized before reauthorization.");
+      Assert.True(interceptor.Fired, "The Staff grant must be revoked before the final list authorization check.");
+      Assert.Equal(1, interceptor.RevokedGrantCount);
+      Assert.Equal(HttpStatusCode.Forbidden, revokedList.StatusCode);
+      Assert.DoesNotContain(reconciliationId.ToString("D"), body, StringComparison.OrdinalIgnoreCase);
+      Assert.DoesNotContain(sourceIdentity, body, StringComparison.Ordinal);
+    }
+
+    await using (var restore = new AuditSphereDbContext(pg.Options))
+    {
+      restore.RoleGrants.Add(PbcSeed.Grant(f.FirmId, f.Staff, "Staff", f.ClientId, f.EngagementId));
+      await restore.SaveChangesAsync();
+    }
+
+    interceptor.Arm();
+    using var revokedDetail = await client.GetAsync(detailPath);
+    var detailBody = await revokedDetail.Content.ReadAsStringAsync();
+    Assert.True(interceptor.CandidateRead, "The exact synthetic bank candidate must be materialized before reauthorization.");
+    Assert.True(interceptor.Fired, "The replacement Staff grant must be revoked before the final detail authorization check.");
+    Assert.Equal(1, interceptor.RevokedGrantCount);
+    Assert.Equal(HttpStatusCode.Forbidden, revokedDetail.StatusCode);
+    Assert.DoesNotContain(reconciliationId.ToString("D"), detailBody, StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain(sourceIdentity, detailBody, StringComparison.Ordinal);
+  }
   [Fact]
   public async Task Closure_UsesLatestAlternativeEvenAtEqualTimestamps_AndLabelsLegacyEvidence()
   {
@@ -373,7 +481,66 @@ public sealed class ConfirmationApiTests
     await using(var db=new AuditSphereDbContext(pg.Options)){var proof=await db.AuditConfirmationClosures.SingleAsync();using var snapshot=JsonDocument.Parse(proof.EvidenceSnapshotJson);Assert.Equal(latestId,snapshot.RootElement.GetProperty("CurrentAlternative").GetProperty("Id").GetGuid());}
   }
   private static string Path(Guid e)=>"/api/ui/engagements/"+e+"/confirmations";
-  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg,AuditSphereOps.Domain.Security.AppUser u)=>new(new Dictionary<string,string?>{["ConnectionStrings:AuditSphere"]=pg.ConnectionString,["DevelopmentIdentity:Enabled"]="true",["DevelopmentIdentity:TenantId"]=u.TenantId,["DevelopmentIdentity:Subject"]=u.Subject,["Application:AllowSimulationAdapters"]="true",["ExternalEffects:Enabled"]="false"});
+  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg, AuditSphereOps.Domain.Security.AppUser u,
+    DbCommandInterceptor? interceptor = null)
+  {
+    var settings = new Dictionary<string, string?>
+    {
+      ["ConnectionStrings:AuditSphere"] = pg.ConnectionString, ["DevelopmentIdentity:Enabled"] = "true",
+      ["DevelopmentIdentity:TenantId"] = u.TenantId, ["DevelopmentIdentity:Subject"] = u.Subject,
+      ["Application:AllowSimulationAdapters"] = "true", ["ExternalEffects:Enabled"] = "false"
+    };
+    if (interceptor is null) return new StandaloneApiApplicationFactory(settings);
+    return new StandaloneApiApplicationFactory(settings, services =>
+    {
+      services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();
+      services.AddSingleton<IDbContextFactory<AuditSphereDbContext>>(
+        new InterceptingContextFactory(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+          .AddInterceptors(interceptor).Options));
+    });
+  }
+
+  private sealed class RevokeStaffGrantAfterBankSourceCandidate(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, candidateRead, fired, revokedGrantCount;
+    public bool CandidateRead => Volatile.Read(ref candidateRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref candidateRead, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && command.CommandText.Contains("audit_bank_reconciliations", StringComparison.OrdinalIgnoreCase) &&
+          command.CommandText.Contains("LIMIT", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref candidateRead, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && CandidateRead &&
+          command.CommandText.Contains("role_grants", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
+    }
+  }
+
+  private sealed class InterceptingContextFactory(DbContextOptions<AuditSphereDbContext> options)
+    : IDbContextFactory<AuditSphereDbContext>
+  {
+    public AuditSphereDbContext CreateDbContext() => new(options);
+  }
   private static async Task<string> SignIn(HttpClient c){await c.GetAsync("/auth/sign-in");using var r=await c.GetAsync("/api/ui/session");Assert.Equal(HttpStatusCode.OK,r.StatusCode);return Uri.UnescapeDataString(r.Headers.GetValues("Set-Cookie").Single(x=>x.StartsWith("XSRF-TOKEN=",StringComparison.Ordinal)).Split(';')[0]["XSRF-TOKEN=".Length..]);}
   private static Task<HttpResponseMessage> Post(HttpClient c,string path,string csrf,object body){var r=new HttpRequestMessage(HttpMethod.Post,path){Content=JsonContent.Create(body)};r.Headers.Add("X-XSRF-TOKEN",csrf);return c.SendAsync(r);}
   private static async Task<JsonElement> Json(HttpResponseMessage r){using var j=JsonDocument.Parse(await r.Content.ReadAsStringAsync());return j.RootElement.Clone();}
