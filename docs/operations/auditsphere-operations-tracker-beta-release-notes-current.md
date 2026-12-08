@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Annual renewal handoff contract traceability
+
+- The renewal dashboard’s “Prepare next period” path now has explicit OpenAPI route and shape checks from the source-period link through annual preparation, preview, reviewed creation and request-hash receipt recovery. Five response decoders and the request/field shapes are compared with emitted schemas. The focused WU-003 cohort passed 15/15, the isolated Manager/RelationshipManager browser journey passed 2/2 (including foreign-source denial), and the OpenAPI drift check reported current. This is contract-test and documentation coverage only; application behavior is unchanged.
+
 ## Renewal workspace access-denied state
 
 - When the server denies annual-renewal access, the workspace now removes its search/status filter form while retaining the explicit access explanation. Normal, loading and retryable states keep their filters. Authorization and API behavior are unchanged. The focused Portfolio workspace spec passed 22/22 and the renewal template lint passed; the exact-source beta workflow receipt records the rollout outcome.

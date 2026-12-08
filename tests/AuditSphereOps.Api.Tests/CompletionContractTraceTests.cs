@@ -102,7 +102,7 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
 
     output.WriteLine($"Angular direct API calls checked: {checkedCalls}; dynamic route fragments checked separately: {dynamicFragments}; verb/path mismatches: {mismatches.Count}");
     if (mismatches.Count > 0) output.WriteLine(string.Join(Environment.NewLine, mismatches));
-    Assert.Equal(163, checkedCalls);
+    Assert.Equal(164, checkedCalls);
     Assert.Equal(12, dynamicFragments);
     Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
   }
@@ -125,6 +125,11 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
     var app = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
     var variants = new (string File, string Verb, string Path, string SourceMarker)[]
     {
+      ("features/clients/engagement-create.ts", "GET", "/api/ui/clients/*/annual-engagement/*", "`/api/ui/clients/${this.id()}/annual-engagement/${this.annualSourceId()}`"),
+      ("features/clients/engagement-create.ts", "GET", "/api/ui/clients/*/engagement-creation", "return this.id() ? '/api/ui/clients/' + this.id() + '/engagement-creation' : null;"),
+      ("features/clients/engagement-create.ts", "POST", "/api/ui/clients/*/engagement-creation/preview", "this.api.command(this.base() + '/preview', r)"),
+      ("features/clients/engagement-create.ts", "POST", "/api/ui/clients/*/engagement-creation", "this.api.command(this.base()!, {"),
+      ("features/clients/engagement-create.ts", "GET", "/api/ui/clients/*/engagement-creation/receipts/*", "this.base() + '/receipts/' + p.requestId"),
       ("core/workspace-context.ts", "GET", "/api/ui/accounting/packages/*", "'accounting/packages'"),
       ("core/workspace-context.ts", "GET", "/api/ui/audit/workpapers/*", "'audit/workpapers'"),
       ("core/workspace-context.ts", "GET", "/api/ui/audit/populations/*", "'audit/populations'"),
@@ -406,6 +411,50 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
       .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
     Assert.True(pbcSchema.SetEquals(pbcDefinition), "WorkflowTemplatePbcDefinition and the PBC pack decoder disagree.");
     output.WriteLine($"Practice-management decoders matched emitted OpenAPI: {shapes.Length + 1} exact shapes, including the six-shape PBC inbox, and {partialProjections.Length} exact UI subsets; no mismatches.");
+  }
+
+  [Fact]
+  public void AnnualEngagementPreparationDecoders_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "clients", "engagement-create-contracts.ts"));
+    var shapes = new (string Decoder, string Schema)[]
+    {
+      ("const annualPreparation = obj({", "AnnualEngagementPreparationState"),
+      ("export const decodeEngagementCreationState = obj({", "EngagementCreationState"),
+      ("export const decodeEngagementCreationPreview = obj({", "EngagementCreationPreview"),
+      ("export const decodeEngagementCreationReceipt = obj({", "EngagementCreationReceipt"),
+      ("const lookup = obj({", "EngagementCreationLookup")
+    };
+
+    foreach (var (decoder, schemaName) in shapes)
+    {
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    var workspaceSource = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "clients", "engagement-create.ts"));
+    var requestProperties = TypeScriptObjectDecoderProperties(workspaceSource, "type Request = {");
+    var requestSchemaProperties = schemas.GetProperty("EngagementCreationRequest").GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(requestSchemaProperties.SetEquals(requestProperties),
+      "The annual engagement creation request shape disagrees with the emitted EngagementCreationRequest schema.");
+
+    var fieldProperties = TypeScriptObjectDecoderProperties(source, "export interface EngagementFields {");
+    var fieldSchemaProperties = schemas.GetProperty("EngagementCreationFields").GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(fieldSchemaProperties.SetEquals(fieldProperties),
+      "The annual engagement field editor disagrees with the emitted EngagementCreationFields schema.");
+
+    output.WriteLine("Five annual-engagement response decoders plus the request and nested field interfaces match emitted OpenAPI.");
   }
 
   [Fact]
@@ -706,6 +755,8 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
           var start = index++;
           while (index < source.Length && (char.IsLetterOrDigit(source[index]) || source[index] is '_' or '$')) index++;
           var end = index;
+          while (index < source.Length && char.IsWhiteSpace(source[index])) index++;
+          if (index < source.Length && source[index] == '?') index++;
           while (index < source.Length && char.IsWhiteSpace(source[index])) index++;
           if (index < source.Length && source[index] == ':')
           {
