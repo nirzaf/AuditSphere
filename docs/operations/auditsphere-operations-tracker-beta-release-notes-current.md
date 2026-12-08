@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## .NET Release runner diagnostics
+
+- The fast CI Release-output candidate separates locked dependency restore from compilation and retains fixed-field resource samples plus compiler timing output when a compiler step fails while its runner is still available. `actionlint`, the six sampler checks, 20 artifact checks, 21 change-scope checks and 29 beta-release checks passed locally; a synthetic environment sentinel was absent from sampled output. This is diagnostic coverage, not a proven prevention for runner disconnection. Hosted run [47947646580](https://github.com/nirzaf/AuditSphere/actions/runs/47947646580) failed on the prior source with GitHub's generic lost-communication annotation after about 61 minutes; the configured job timeout is 75 minutes, and no CPU, memory or network cause was established. A disconnected runner cannot upload its local artifact. Exact-candidate hosted verification is pending.
+
 ## Annual renewal handoff contract traceability
 
 - The renewal dashboard’s “Prepare next period” path now has explicit OpenAPI route and shape checks from the source-period link through annual preparation, preview, reviewed creation and request-hash receipt recovery. Five response decoders and the request/field shapes are compared with emitted schemas. The focused WU-003 cohort passed 15/15, the isolated Manager/RelationshipManager browser journey passed 2/2 (including foreign-source denial), and the OpenAPI drift check reported current. This is contract-test and documentation coverage only; application behavior is unchanged.
