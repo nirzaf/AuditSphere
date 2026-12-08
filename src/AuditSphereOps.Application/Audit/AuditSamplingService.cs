@@ -281,10 +281,6 @@ public static class AuditSamplingService
       selection.EngagementId, latestTests.Select(x => x.Id).ToArray(), ct);
     var generation = await db.ClientSafetyStates.AsNoTracking().Where(x => x.FirmId == selection.FirmId && x.Id == selection.ClientId)
       .Select(x => x.InputGeneration).SingleAsync(ct);
-    var reviewAuthorization = await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new AuthorizationRequest(selection.FirmId, selection.ClientId, selection.EngagementId,
-        ["Reviewer", "Manager", "Partner", "Administrator"], InternalOnly: true), ct);
-    var canReviewTests = reviewAuthorization.Succeeded;
     var latestTestsForSelection = db.AuditItemTests.AsNoTracking()
       .Where(test => test.FirmId == actor.FirmId && test.SelectionId == selection.Id &&
         test.Revision == db.AuditItemTests.Where(previous => previous.FirmId == actor.FirmId && previous.SelectionItemId == test.SelectionItemId)
@@ -301,6 +297,26 @@ public static class AuditSamplingService
         !db.AuditSubsequentMatchRecords.Any(newer => newer.FirmId == x.FirmId &&
           newer.EngagementId == x.EngagementId && newer.SelectionItemId == x.SelectionItemId && newer.Revision > x.Revision))
       .ToListAsync(ct);
+    var cutOffRecordedCount = await db.AuditCutOffTestRecords.AsNoTracking().CountAsync(x =>
+      x.FirmId == actor.FirmId && x.SelectionId == selection.Id &&
+      !db.AuditCutOffTestRecords.Any(newer => newer.FirmId == x.FirmId && newer.EngagementId == x.EngagementId &&
+        newer.SelectionItemId == x.SelectionItemId && newer.Revision > x.Revision), ct);
+    var subsequentMatchedCount = await db.AuditSubsequentMatchRecords.AsNoTracking().CountAsync(x =>
+      x.FirmId == actor.FirmId && x.SelectionId == selection.Id && x.State == AuditSubsequentMatchStates.Matched &&
+      !db.AuditSubsequentMatchRecords.Any(newer => newer.FirmId == x.FirmId && newer.EngagementId == x.EngagementId &&
+        newer.SelectionItemId == x.SelectionItemId && newer.Revision > x.Revision), ct);
+
+    // Counts, page items and evidence form one protected projection. Recheck the read
+    // grant after all of them have been loaded so revocation during the read cannot
+    // return a partially authorized sample set.
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(selection.FirmId, selection.ClientId, selection.EngagementId, ReadRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded)
+      return CommandResult<SampleSetView>.Fail(auth.ErrorCode!, auth.Message!);
+    var reviewAuthorization = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(selection.FirmId, selection.ClientId, selection.EngagementId,
+        ["Reviewer", "Manager", "Partner", "Administrator"], InternalOnly: true), ct);
+    var canReviewTests = reviewAuthorization.Succeeded;
 
     var views = pageItems.Select(item =>
     {
@@ -326,14 +342,7 @@ public static class AuditSamplingService
     return CommandResult<SampleSetView>.Ok(new SampleSetView(
       selection.Id, selection.ProcedureId, selection.Method, selection.Rationale, selection.Status,
       selection.SelectedCount, selection.SelectedSignedTotal, selection.InputGeneration,
-      testedCount, exceptionCount,
-      await db.AuditCutOffTestRecords.AsNoTracking().CountAsync(x => x.FirmId == actor.FirmId && x.SelectionId == selection.Id &&
-        !db.AuditCutOffTestRecords.Any(newer => newer.FirmId == x.FirmId && newer.EngagementId == x.EngagementId &&
-          newer.SelectionItemId == x.SelectionItemId && newer.Revision > x.Revision), ct),
-      await db.AuditSubsequentMatchRecords.AsNoTracking().CountAsync(x => x.FirmId == actor.FirmId && x.SelectionId == selection.Id &&
-        x.State == AuditSubsequentMatchStates.Matched &&
-        !db.AuditSubsequentMatchRecords.Any(newer => newer.FirmId == x.FirmId && newer.EngagementId == x.EngagementId &&
-          newer.SelectionItemId == x.SelectionItemId && newer.Revision > x.Revision), ct),
+      testedCount, exceptionCount, cutOffRecordedCount, subsequentMatchedCount,
       views,
       totalCount, page, pageSize));
   }

@@ -5,6 +5,8 @@ using AuditSphereOps.Domain.Security;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using System.Data.Common;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -266,6 +268,64 @@ public sealed class AuditSamplingServiceTests
       var unknown = await AuditSamplingService.GetSampleSetAsync(db, scope.Actor, Guid.NewGuid());
       Assert.False(unknown.Succeeded);
       Assert.Equal(ErrorCodes.ScopeDenied, unknown.ErrorCode);
+    }
+
+    var revocation = new RevokeSampleSetGrantAfterItems(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      return await revoke.RoleGrants.Where(x => x.FirmId == scope.FirmId && x.UserId == scope.Actor.UserId &&
+        x.Role == "Partner" && x.ClientId == scope.ClientId && x.EngagementId == scope.EngagementId &&
+        x.RevokedAt == null).ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(revocation).Options;
+    await using var revocationRead = new AuditSphereDbContext(options);
+    revocation.Arm();
+    var revokedRead = await AuditSamplingService.GetSampleSetAsync(revocationRead, scope.Actor, selectionId);
+    Assert.True(revocation.PageItemsLoaded,
+      "The bounded sample item page must be loaded before revoking its engagement grant.");
+    Assert.True(revocation.Fired, "The grant must be revoked during the sample-set projection.");
+    Assert.Equal(1, revocation.RevokedGrantCount);
+    Assert.False(revokedRead.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, revokedRead.ErrorCode);
+    Assert.Null(revokedRead.Value);
+  }
+
+  private sealed class RevokeSampleSetGrantAfterItems(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, pageItemsLoaded, fired, revokedGrantCount;
+    public bool PageItemsLoaded => Volatile.Read(ref pageItemsLoaded) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref pageItemsLoaded, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      var sql = command.CommandText;
+      if (Volatile.Read(ref armed) == 1 &&
+          sql.Contains("audit_selection_items", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("ORDER BY", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("LIMIT", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref pageItemsLoaded, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && PageItemsLoaded &&
+          command.CommandText.Contains("audit_item_tests", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
     }
   }
 }
