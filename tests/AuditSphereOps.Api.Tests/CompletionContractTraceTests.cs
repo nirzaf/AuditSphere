@@ -368,6 +368,7 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
       ("features/audit/fieldwork-investigations.ts", "const suggestion = obj({", "AuditInvestigationItem"),
       ("features/engagements/engagement-task-plan.ts", "const packReview = obj({", "WorkflowPbcPackReview"),
       ("features/engagements/engagement-task-plan.ts", "items: arr(obj({", "WorkflowPbcPackReviewItem"),
+      ("features/engagements/engagement-workflow-contracts.ts", "const workflowTaskMappingOptionsDecoder = obj({", "WorkflowTaskMappingOptions"),
     };
 
     foreach (var (file, decoder, schemaName) in shapes)
