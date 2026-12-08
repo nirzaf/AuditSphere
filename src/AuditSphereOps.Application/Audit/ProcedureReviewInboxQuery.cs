@@ -89,6 +89,7 @@ public static class ProcedureReviewInboxQuery
 
     var authorizedByEngagement = new Dictionary<Guid, bool>();
     var reviews = new List<ProcedureReviewInboxRow>(request.PageSize + 1);
+    var reviewAuthorityFacts = new List<(Guid ClientId, Guid EngagementId, Guid PreparerUserId)>(request.PageSize + 1);
     var scanSubmittedAt = request.AfterSubmittedAt;
     var scanResultId = request.AfterResultId;
     var exhausted = false;
@@ -132,6 +133,7 @@ public static class ProcedureReviewInboxQuery
           item.ClientName, item.ServiceRoute, $"{item.PeriodStart} – {item.PeriodEnd}",
           item.SourceProcedureId, item.ProcedureTitle, item.Revision, item.PreparedByDisplayName,
           item.SubmittedAt));
+        reviewAuthorityFacts.Add((item.ClientId, item.EngagementId, item.PreparedByUserId));
         if (reviews.Count > request.PageSize) break;
       }
 
@@ -139,7 +141,41 @@ public static class ProcedureReviewInboxQuery
     }
 
     var hasMore = reviews.Count > request.PageSize;
-    if (hasMore) reviews.RemoveAt(reviews.Count - 1);
+    if (hasMore)
+    {
+      reviews.RemoveAt(reviews.Count - 1);
+      reviewAuthorityFacts.RemoveAt(reviewAuthorityFacts.Count - 1);
+    }
+
+    // The inbox joins records and grant candidates in bounded batches, then checks each
+    // engagement and review hierarchy. Revalidate the returned scopes after materializing
+    // the final page so a mid-read grant or staffing revocation cannot leave stale rows.
+    foreach (var authority in reviewAuthorityFacts
+      .DistinctBy(x => (x.ClientId, x.EngagementId, x.PreparerUserId)))
+    {
+      var hierarchy = await ReviewNotesService.RequireReviewerAboveAsync(db, actor.FirmId,
+        authority.EngagementId, authority.PreparerUserId, actor.UserId, ct);
+      if (!hierarchy.Succeeded)
+        return CommandResult<ProcedureReviewInbox>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+    }
+
+    var finalAuthorization = await AuthorizationDecision.LoadBatchAuthorizationSnapshotAsync(db, actor,
+      reviewAuthorityFacts.Select(x => x.ClientId), reviewAuthorityFacts.Select(x => x.EngagementId),
+      includeGrantTargets: false, ct);
+    var evaluatedAt = DateTimeOffset.UtcNow;
+    var firmReviewAccess = finalAuthorization.Authorize(actor,
+      new AuthorizationRequest(actor.FirmId, RequiredRoles: ReviewRoles, InternalOnly: true), evaluatedAt);
+    if (!firmReviewAccess.Succeeded)
+      return CommandResult<ProcedureReviewInbox>.Fail(firmReviewAccess.ErrorCode!, firmReviewAccess.Message!);
+    foreach (var authority in reviewAuthorityFacts)
+    {
+      var scopedAccess = finalAuthorization.Authorize(actor,
+        new AuthorizationRequest(actor.FirmId, authority.ClientId, authority.EngagementId,
+          ReviewRoles, InternalOnly: true), evaluatedAt);
+      if (!scopedAccess.Succeeded)
+        return CommandResult<ProcedureReviewInbox>.Fail(scopedAccess.ErrorCode!, scopedAccess.Message!);
+    }
+
     var last = reviews.LastOrDefault();
     return CommandResult<ProcedureReviewInbox>.Ok(new ProcedureReviewInbox(reviews, hasMore,
       hasMore && last is not null ? new ProcedureReviewInboxCursor(last.SubmittedAt, last.ResultId) : null));

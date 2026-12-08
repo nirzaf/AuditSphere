@@ -5,11 +5,83 @@ using AuditSphereOps.Domain.Practice;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using System.Data.Common;
 
 namespace AuditSphereOps.Domain.Tests;
 
 public sealed partial class AuditDeliverablesTests
 {
+  [Fact(DisplayName = "Procedure review inbox refuses its page when reviewer grant is revoked after hierarchy read")]
+  public async Task ProcedureReviewInbox_RechecksScopeAfterReviewCandidateMaterialization()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var w = await SeedAsync(pg);
+    var reviewer = w.A("manager", "Manager");
+    await using (var positiveDb = new AuditSphereDbContext(pg.Options))
+    {
+      var positive = await ProcedureReviewInboxQuery.GetAsync(positiveDb, reviewer, new ProcedureReviewInboxRequest());
+      Assert.True(positive.Succeeded, positive.Message);
+      Assert.Contains(positive.Value!.Reviews, x => x.ResultId == w.ResultId);
+    }
+
+    var revocation = new RevokeReviewInboxGrantAfterHierarchyRead(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      return await revoke.RoleGrants.Where(x => x.FirmId == w.FirmId && x.UserId == reviewer.UserId &&
+        x.Role == "Manager" && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(revocation).Options;
+    await using var readDb = new AuditSphereDbContext(options);
+    revocation.Arm();
+    var result = await ProcedureReviewInboxQuery.GetAsync(readDb, reviewer, new ProcedureReviewInboxRequest());
+
+    Assert.True(revocation.HierarchyRowsLoaded,
+      "The per-engagement reviewer hierarchy must be read before the scoped grant is revoked.");
+    Assert.True(revocation.Fired, "The grant must be revoked during final inbox authorization.");
+    Assert.True(revocation.RevokedGrantCount > 0);
+    Assert.False(result.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, result.ErrorCode);
+    Assert.Null(result.Value);
+  }
+
+  private sealed class RevokeReviewInboxGrantAfterHierarchyRead(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, hierarchyRowsLoaded, fired, revokedGrantCount;
+    public bool HierarchyRowsLoaded => Volatile.Read(ref hierarchyRowsLoaded) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref hierarchyRowsLoaded, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && command.CommandText.Contains(
+          "engagement_staff_assignments", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref hierarchyRowsLoaded, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && HierarchyRowsLoaded &&
+          command.CommandText.Contains("role_grants", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
+    }
+  }
+
   [Fact]
   public async Task ManagerReviewSummaryUsesCurrentCompletionFactsAndStableRedactedBlockers()
   {
