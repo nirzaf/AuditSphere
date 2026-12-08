@@ -70,14 +70,18 @@ public static class StatutoryMilestoneService
       new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagementId, ReadRoles, InternalOnly: true), ct);
     if (!auth.Succeeded) return CommandResult<MilestonePlanView?>.Fail(auth.ErrorCode!, auth.Message!);
 
-    var canConfigure = (await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagementId, ConfigureRoles, InternalOnly: true), ct)).Succeeded;
-
     var plan = await CurrentPlans(db, actor.FirmId).SingleOrDefaultAsync(p =>
       p.ClientId == engagement.PracticeClientId && p.EngagementId == engagementId, ct);
 
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagementId, ReadRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded) return CommandResult<MilestonePlanView?>.Fail(auth.ErrorCode!, auth.Message!);
+
     if (plan is null)
       return CommandResult<MilestonePlanView?>.Ok(null);
+
+    var canConfigure = (await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagementId, ConfigureRoles, InternalOnly: true), ct)).Succeeded;
 
     IReadOnlyList<string> warnings = string.IsNullOrWhiteSpace(plan.WarningsJson)
       ? []
