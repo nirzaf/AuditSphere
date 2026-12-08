@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { SalesInvoiceWorkflow, SalesCreditNoteWorkflow, SalesInvoiceLifecycle, decodeInvoiceLifecycle, decodeInvoiceSubmissionPreview, decodeInvoiceReviewPreview } from './sales-invoice-workflow';
+import { SalesInvoiceWorkflow, SalesCreditNoteWorkflow, SalesInvoiceLifecycle, decodeInvoiceLifecycle, decodeInvoiceSubmissionPreview, decodeInvoiceReviewPreview, decodeSalesCreditHistory, decodeSalesCreditPreview, decodeSalesCreditReviewPreview } from './sales-invoice-workflow';
 import { SessionService } from '../../core/session';
 const client = '11111111-1111-4111-8111-111111111111';
 const invoice = '22222222-2222-4222-8222-222222222222';
@@ -134,8 +134,20 @@ describe('Client sales credit-note command recovery', () => {
   let http: HttpTestingController;
   const creditBase = `${base}/sales-invoices/${invoice}/credit-notes`;
   const creditLifecycle = { ...posted, sourceLines: [{ lineNumber: 1, description: 'Service', accountCode: '4000', amount: '250.000000' }] };
-  const creditPreview = { creditNoteId: creditNote, invoiceId: invoice, creditNoteReference: 'CN-1', currency: 'QAR', totalCredit: '25.000000', digest: 'f'.repeat(64), originalAmount: '250.000000', previouslyCredited: '0', remainingCreditLimit: '250.000000', lines: [], manifest: { reason: 'Correction', sourceBasis: 'Approved evidence', originalTaxTreatment: 'UNTAXED', lines: [] } };
-  const submittedCredit = { creditNoteId: creditNote, creditNoteReference: 'CN-1', submissionId: creditSubmission, state: 'SUBMITTED', currency: 'QAR', amount: '25.000000', postingDate: '2026-10-17', reason: 'Correction', makerId: maker, decision: null, decisionReason: null, unappliedCustomerCredit: false, journalId: null };
+  const creditManifest = { version: 'client-sales-credit-v1', creditNoteId: creditNote, creditNoteReference: 'CN-1', invoiceId: invoice,
+    originalSubmissionId: submission, originalOpenItemId: draft, customerId: client, currency: 'QAR', originalManifestHash: 'a'.repeat(64),
+    originalTaxTreatment: 'NONE', profileId: client, profileRevision: '1', receivableRoleId: ar, receivableAccountId: ar,
+    periodId: client, postingDate: '2026-10-17', mandateId: client, mandateGeneration: '1', reason: 'Correction',
+    sourceReceiptId: null, sourceReceiptHash: null, sourceBasis: 'Approved evidence', totalCredit: '25.000000', lines: [
+      { lineNumber: 1, originalLineNumber: 1, accountId: revenue, accountCode: '4000', accountName: 'Revenue', description: 'Credit note against original invoice line 1', debit: '25.000000', credit: '0.000000', creditAmount: '25.000000' },
+      { lineNumber: 2, originalLineNumber: 0, accountId: ar, accountCode: '1200', accountName: 'Trade receivables', description: 'Client sales credit receivable reduction', debit: '0.000000', credit: '25.000000', creditAmount: '25.000000' }
+    ] };
+  const creditPreview = { creditNoteId: creditNote, invoiceId: invoice, creditNoteReference: 'CN-1', currency: 'QAR', totalCredit: '25.000000', digest: 'f'.repeat(64), originalAmount: '250.000000', previouslyCredited: '0', remainingCreditLimit: '250.000000', lines: creditManifest.lines, manifest: creditManifest };
+  const creditReviewPreview = { creditNoteId: creditNote, invoiceId: invoice, submissionId: creditSubmission, journalId: journal, journalRevision: '3', digest: 'e'.repeat(64), canPost: true, postingBlock: null,
+    reviewContextJson: JSON.stringify({ Version: 'client-sales-credit-review-v1', FirmId: client, ClientId: client, ActorId: reviewer,
+      SubmissionId: creditSubmission, ManifestHash: 'b'.repeat(64), JournalId: journal, JournalRevision: '3', JournalStatus: 'SUBMITTED',
+      CurrentPreview: 'c'.repeat(64), CurrentManifest: creditManifest, PostingBlock: null, AcceptedService: true }), manifest: creditManifest };
+  const submittedCredit = { creditNoteId: creditNote, creditNoteReference: 'CN-1', submissionId: creditSubmission, state: 'SUBMITTED' as const, currency: 'QAR', amount: '25.000000', postingDate: '2026-10-17', reason: 'Correction', makerId: maker, decision: null, decisionReason: null, unappliedCustomerCredit: false, journalId: journal };
   beforeEach(() => { sessionStorage.clear(); TestBed.configureTestingModule({ imports: [SalesCreditNoteWorkflow], providers: [provideHttpClient(), provideHttpClientTesting()] }); http = TestBed.inject(HttpTestingController); });
   afterEach(() => { try { http.verify({ ignoreCancelled: true }); } finally { TestBed.resetTestingModule(); sessionStorage.clear(); } });
   function setup(actor = maker, expectHistory = true) {
@@ -145,9 +157,11 @@ describe('Client sales credit-note command recovery', () => {
     return { c: fixture.componentInstance, fixture };
   }
   function beginSubmission(c: SalesCreditNoteWorkflow) {
-    c.reference = 'CN-1'; c.reason = 'Correction'; c.sourceBasis = 'Approved evidence'; c.amounts[1] = '25.000000'; c.previewCredit();
+    c.reference = 'CN-1'; c.reason = 'Correction'; c.sourceBasis = 'Approved evidence'; c.postingDate = '2026-10-17'; c.amounts[1] = '25.000000'; c.previewCredit();
     const previewRequest = http.expectOne(`${creditBase}/preview`);
-    previewRequest.flush({ ...creditPreview, creditNoteId: previewRequest.request.body['creditNoteId'] }); c.assent.set(true); c.submit();
+    expect(previewRequest.request.body['lines']).toEqual([{ originalLineNumber: 1, amount: '25.000000' }]);
+    const requestedCreditNoteId = previewRequest.request.body['creditNoteId'] as string;
+    previewRequest.flush({ ...creditPreview, creditNoteId: requestedCreditNoteId, manifest: { ...creditManifest, creditNoteId: requestedCreditNoteId } }); c.assent.set(true); c.submit();
     const command = http.expectOne(creditBase); const body = structuredClone(command.request.body); command.error(new ProgressEvent('lost'));
     expect(c.pending()?.body).toEqual(body); return body;
   }
@@ -155,6 +169,51 @@ describe('Client sales credit-note command recovery', () => {
     return { commandId: body['commandId'], creditNoteId: body['creditNoteId'] ?? creditNote, invoiceId: invoice, submissionId: kind === 'SUBMIT' ? creditSubmission : body['submissionId'], kind, actorUserId: actor,
       intentHash: 'd'.repeat(64), outcome: kind === 'SUBMIT' ? 'SUBMITTED' : body['decision'] === 'APPROVE' ? 'POSTED' : 'RETURNED', decisionId: kind === 'REVIEW' ? creditDecision : null };
   }
+  it('validates exact history, balanced preview lines and actor-bound review evidence', () => {
+    expect(decodeSalesCreditHistory([submittedCredit], invoice, 'QAR')).toEqual([submittedCredit]);
+    expect(() => decodeSalesCreditHistory([{ ...submittedCredit, amount: 25 }], invoice, 'QAR')).toThrow();
+    expect(() => decodeSalesCreditHistory([{ ...submittedCredit, state: 'POSTED' }], invoice, 'QAR')).toThrow();
+    expect(() => decodeSalesCreditHistory([submittedCredit, submittedCredit], invoice, 'QAR')).toThrow();
+    const request = { creditNoteId: creditNote, creditNoteReference: 'CN-1', periodId: client, postingDate: '2026-10-17',
+      reason: 'Correction', sourceReceiptId: null, sourceBasis: 'Approved evidence', lines: [{ originalLineNumber: 1, amount: '25.000000' }] };
+    expect(decodeSalesCreditPreview(creditPreview, invoice, 'QAR', request).totalCredit).toBe('25.000000');
+    expect(() => decodeSalesCreditPreview({ ...creditPreview, remainingCreditLimit: '24.000000' }, invoice, 'QAR', request)).toThrow();
+    expect(() => decodeSalesCreditPreview({ ...creditPreview, manifest: { ...creditManifest, lines: [{ ...creditManifest.lines[0], debit: '24.000000' }, creditManifest.lines[1]] } }, invoice, 'QAR', request)).toThrow();
+    const microCredit = { ...creditManifest, totalCredit: '0.000001', lines: [
+      { ...creditManifest.lines[0], debit: '0.000001', creditAmount: '0.000001' },
+      { ...creditManifest.lines[1], credit: '0.000001', creditAmount: '0.000001' }
+    ] };
+    expect(decodeSalesCreditPreview({ ...creditPreview, totalCredit: '0.000001', lines: microCredit.lines, manifest: microCredit }, invoice, 'QAR',
+      { ...request, lines: [{ originalLineNumber: 1, amount: '0.000001' }] }).totalCredit).toBe('0.000001');
+    expect(decodeSalesCreditReviewPreview(creditReviewPreview, submittedCredit, invoice, client, client, reviewer).canPost).toBe(true);
+    const inactiveContext = JSON.stringify({ ...JSON.parse(creditReviewPreview.reviewContextJson), AcceptedService: false });
+    expect(decodeSalesCreditReviewPreview({ ...creditReviewPreview, canPost: false, reviewContextJson: inactiveContext }, submittedCredit, invoice, client, client, reviewer).canPost).toBe(false);
+    const wrongActorContext = JSON.stringify({ ...JSON.parse(creditReviewPreview.reviewContextJson), ActorId: maker });
+    expect(() => decodeSalesCreditReviewPreview({ ...creditReviewPreview, reviewContextJson: wrongActorContext }, submittedCredit, invoice, client, client, reviewer)).toThrow();
+  });
+  it('clears malformed server projections and never submits an unvalidated preview', () => {
+    const history = setup(maker, false);
+    http.expectOne(creditBase).flush([{ ...submittedCredit, amount: 25 }]);
+    expect(history.c.rows()).toEqual([]); expect(history.c.error()).toContain('could not be validated');
+
+    const { c } = setup();
+    c.reference = 'CN-1'; c.reason = 'Correction'; c.sourceBasis = 'Approved evidence'; c.postingDate = '2026-10-17'; c.amounts[1] = '25.000000'; c.previewCredit();
+    const previewRequest = http.expectOne(`${creditBase}/preview`);
+    const requestedCreditNoteId = previewRequest.request.body['creditNoteId'] as string;
+    previewRequest.flush({ ...creditPreview, creditNoteId: requestedCreditNoteId, manifest: { ...creditManifest, creditNoteId: requestedCreditNoteId, totalCredit: '24.000000' } });
+    expect(c.preview()).toBeNull(); expect(c.assent()).toBe(false); expect(c.error()).toContain('could not be validated');
+    c.assent.set(true); c.submit(); http.expectNone(creditBase);
+  });
+  it('rejects non-decimal credit input without floating-point coercion or a preview request', () => {
+    const { c } = setup(); c.reference = 'CN-1'; c.reason = 'Correction'; c.sourceBasis = 'Approved evidence'; c.amounts[1] = '1e3';
+    c.previewCredit(); expect(c.error()).toContain('positive exact amount'); http.expectNone(`${creditBase}/preview`);
+  });
+  it('clears a review preview whose actor-bound journal basis does not match before allowing a decision', () => {
+    const { c } = setup(reviewer); c.rows.set([submittedCredit]); c.previewReview(submittedCredit);
+    http.expectOne(`${base}/sales-credit-note-submissions/${creditSubmission}/preview`).flush({ ...creditReviewPreview, journalRevision: '4' });
+    expect(c.activeReview()).toBeNull(); expect(c.error()).toContain('could not be validated');
+    c.reviewReason = 'Independently checked'; c.review(submittedCredit, 'APPROVE'); http.expectNone(`${base}/sales-credit-note-reviews`);
+  });
   it('recovers a committed submission from the actor-owned lookup without posting again', () => {
     const { c } = setup(), body = beginSubmission(c); c.recover();
     http.expectOne(`${base}/sales-credit-note-requests/${body['commandId']}?kind=SUBMIT`).flush(creditReceipt(body, 'SUBMIT'));
@@ -171,7 +230,7 @@ describe('Client sales credit-note command recovery', () => {
   });
   it('recovers an independent review by its original command and fences unavailable lookup', () => {
     const { c } = setup(reviewer); c.rows.set([submittedCredit]); c.previewReview(submittedCredit);
-    http.expectOne(`${base}/sales-credit-note-submissions/${creditSubmission}/preview`).flush({ creditNoteId: creditNote, invoiceId: invoice, submissionId: creditSubmission, journalId: journal, journalRevision: '3', digest: 'e'.repeat(64), canPost: true, postingBlock: null, manifest: { reason: 'Correction', sourceBasis: 'Approved evidence', originalTaxTreatment: 'UNTAXED', lines: [] } });
+    http.expectOne(`${base}/sales-credit-note-submissions/${creditSubmission}/preview`).flush(creditReviewPreview);
     c.reviewReason = 'Independently checked'; c.review(submittedCredit, 'APPROVE'); const command = http.expectOne(`${base}/sales-credit-note-reviews`), body = structuredClone(command.request.body); command.error(new ProgressEvent('lost'));
     c.recover(); http.expectOne(`${base}/sales-credit-note-requests/${body['commandId']}?kind=REVIEW`).flush({}, { status: 503, statusText: 'Unavailable' });
     expect(c.pending()?.body).toEqual(body); expect(c.retryAvailable()).toBe(false); c.retryAssent.set(true); c.retryOriginal(); http.expectNone(`${base}/sales-credit-note-reviews`);
@@ -206,7 +265,7 @@ describe('Client sales credit-note command recovery', () => {
   });
   it('restores review outcome identity without retaining the original reviewer reason or assent', () => {
     const first = setup(reviewer); first.c.rows.set([submittedCredit]); first.c.previewReview(submittedCredit);
-    http.expectOne(`${base}/sales-credit-note-submissions/${creditSubmission}/preview`).flush({ creditNoteId: creditNote, invoiceId: invoice, submissionId: creditSubmission, journalId: journal, journalRevision: '3', digest: 'e'.repeat(64), canPost: true, postingBlock: null, manifest: { reason: 'Correction', sourceBasis: 'Approved evidence', originalTaxTreatment: 'UNTAXED', lines: [] } });
+    http.expectOne(`${base}/sales-credit-note-submissions/${creditSubmission}/preview`).flush(creditReviewPreview);
     first.c.reviewReason = 'Correct the evidence reference'; first.c.review(submittedCredit, 'RETURN');
     const request = http.expectOne(`${base}/sales-credit-note-reviews`), body = structuredClone(request.request.body);
     request.error(new ProgressEvent('lost')); first.fixture.destroy();

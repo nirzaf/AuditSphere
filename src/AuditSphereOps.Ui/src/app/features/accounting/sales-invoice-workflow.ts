@@ -34,6 +34,11 @@ const money = (v: unknown): v is string => typeof v === 'string' && exactMoney.t
 const minor = (v: string): bigint => { const [whole, fraction = ''] = v.split('.'); return BigInt(whole) * 1000000n + BigInt(fraction.padEnd(6, '0')); };
 const text = (v: unknown, max = 2000): v is string => typeof v === 'string' && v.length <= max && !!v.trim();
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const dateOnly = (v: unknown): v is string => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number(v.slice(0, 4)) < 1) return false;
+  const date = new Date(`${v}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === v;
+};
 function decodeManifest(value: unknown): Manifest {
   if (!object(value)) throw new Error('Missing manifest');
   const m = value as unknown as Manifest;
@@ -71,11 +76,18 @@ export function decodeInvoiceLifecycle(value: unknown, client: string, invoice: 
   return w;
 }
 
-interface CreditRow { creditNoteId: string; creditNoteReference: string; submissionId: string; state: string; currency: string; amount: string; postingDate: string; reason: string; makerId: string; decision: string | null; decisionReason: string | null; unappliedCustomerCredit: boolean; journalId: string | null }
-interface CreditPostingLine { lineNumber: number; originalLineNumber: number; accountCode: string; accountName: string; description: string; debit: string; credit: string; creditAmount: string }
-interface CreditManifest { reason: string; sourceBasis: string; originalTaxTreatment: string; lines: CreditPostingLine[] }
+interface CreditRow { creditNoteId: string; creditNoteReference: string; submissionId: string; state: 'SUBMITTED' | 'POSTED' | 'RETURNED'; currency: string; amount: string; postingDate: string; reason: string; makerId: string; decision: 'APPROVE' | 'RETURN' | null; decisionReason: string | null; unappliedCustomerCredit: boolean; journalId: string | null }
+interface CreditPostingLine { lineNumber: number; originalLineNumber: number; accountId: string; accountCode: string; accountName: string; description: string; debit: string; credit: string; creditAmount: string }
+interface CreditManifest {
+  version: string; creditNoteId: string; creditNoteReference: string; invoiceId: string; originalSubmissionId: string;
+  originalOpenItemId: string; customerId: string; currency: string; originalManifestHash: string; originalTaxTreatment: string;
+  profileId: string; profileRevision: string; receivableRoleId: string; receivableAccountId: string; periodId: string;
+  postingDate: string; mandateId: string; mandateGeneration: string; reason: string; sourceReceiptId: string | null;
+  sourceReceiptHash: string | null; sourceBasis: string; totalCredit: string; lines: CreditPostingLine[];
+}
+interface CreditRequest { creditNoteId: string; creditNoteReference: string; periodId: string; postingDate: string; reason: string; sourceReceiptId: string | null; sourceBasis: string; lines: { originalLineNumber: number; amount: string }[] }
 interface CreditPreview { creditNoteId: string; invoiceId: string; creditNoteReference: string; currency: string; totalCredit: string; digest: string; originalAmount: string; previouslyCredited: string; remainingCreditLimit: string; lines: CreditPostingLine[]; manifest: CreditManifest }
-interface CreditReview { creditNoteId: string; invoiceId: string; submissionId: string; journalId: string; journalRevision: string; digest: string; canPost: boolean; postingBlock: string | null; manifest: CreditManifest }
+interface CreditReview { creditNoteId: string; invoiceId: string; submissionId: string; journalId: string; journalRevision: string; digest: string; canPost: boolean; postingBlock: string | null; reviewContextJson: string; manifest: CreditManifest }
 interface CreditCommandReceipt { commandId: string; creditNoteId: string; invoiceId: string; submissionId: string; kind: 'SUBMIT' | 'REVIEW'; actorUserId: string; intentHash: string; outcome: 'SUBMITTED' | 'POSTED' | 'RETURNED'; decisionId: string | null }
 interface CreditRecoveryReference { version: 1; firm: string; client: string; invoice: string; creditNoteId: string; submissionId: string | null; actor: string; commandId: string; kind: 'SUBMIT' | 'REVIEW'; outcome: CreditCommandReceipt['outcome']; previewDigest: string }
 interface PendingCreditCommand extends CreditRecoveryReference { body: Record<string, unknown> | null }
@@ -91,6 +103,155 @@ function decodeCreditRecoveryReference(value: unknown, firm: string, client: str
       Object.keys(value).some(key => !['version', 'firm', 'client', 'invoice', 'creditNoteId', 'submissionId', 'actor', 'commandId', 'kind', 'outcome', 'previewDigest'].includes(key)))
     throw new Error('Invalid scoped recovery reference');
   return ref;
+}
+
+function decodeCreditPostingLines(value: unknown, totalCredit: string, receivableAccountId: string): CreditPostingLine[] {
+  if (!Array.isArray(value) || value.length < 2 || value.length > 100 || !money(totalCredit) || minor(totalCredit) <= 0n || !uuid(receivableAccountId))
+    throw new Error('Invalid credit-note posting lines');
+  const lines: CreditPostingLine[] = [];
+  let debitTotal = 0n, creditTotal = 0n, revenueAmountTotal = 0n, receivableLines = 0;
+  const originalLines = new Set<number>();
+  for (const [i, raw] of value.entries()) {
+    if (!object(raw)) throw new Error('Invalid credit-note posting line');
+    const line = raw as unknown as CreditPostingLine;
+    if (line.lineNumber !== i + 1 || !Number.isSafeInteger(line.originalLineNumber) || line.originalLineNumber < 0 ||
+        !uuid(line.accountId) || !text(line.accountCode, 100) || !text(line.accountName, 200) || !text(line.description) ||
+        !money(line.debit) || !money(line.credit) || !money(line.creditAmount)) throw new Error('Invalid exact credit-note posting line');
+    const debit = minor(line.debit), credit = minor(line.credit), amount = minor(line.creditAmount);
+    if (line.originalLineNumber === 0) {
+      receivableLines++;
+      if (i !== value.length - 1 || line.accountId !== receivableAccountId || debit !== 0n || credit <= 0n || amount !== credit || amount !== minor(totalCredit))
+        throw new Error('Invalid credit-note receivable direction');
+    } else {
+      if (line.accountId === receivableAccountId || originalLines.has(line.originalLineNumber) || debit <= 0n || credit !== 0n || amount !== debit)
+        throw new Error('Invalid credit-note revenue reversal');
+      originalLines.add(line.originalLineNumber);
+      revenueAmountTotal += amount;
+    }
+    debitTotal += debit; creditTotal += credit; lines.push(line);
+  }
+  if (receivableLines !== 1 || debitTotal !== creditTotal || creditTotal !== minor(totalCredit) || revenueAmountTotal !== minor(totalCredit))
+    throw new Error('Credit-note posting lines do not balance to the exact credit');
+  return lines;
+}
+
+function decodeCreditManifest(value: unknown): CreditManifest {
+  if (!object(value)) throw new Error('Missing credit-note manifest');
+  const manifest = value as unknown as CreditManifest;
+  if (manifest.version !== 'client-sales-credit-v1' ||
+      ![manifest.creditNoteId, manifest.invoiceId, manifest.originalSubmissionId, manifest.originalOpenItemId,
+        manifest.customerId, manifest.profileId, manifest.receivableRoleId, manifest.receivableAccountId,
+        manifest.periodId, manifest.mandateId].every(uuid) ||
+      !text(manifest.creditNoteReference, 100) || !/^[A-Z]{3}$/.test(manifest.currency) ||
+      !hash.test(manifest.originalManifestHash) || manifest.originalTaxTreatment !== 'NONE' ||
+      !exactRevision(manifest.profileRevision) || !exactRevision(manifest.mandateGeneration) ||
+      !dateOnly(manifest.postingDate) || !text(manifest.reason) ||
+      typeof manifest.sourceBasis !== 'string' || manifest.sourceBasis.length > 2000 ||
+      (manifest.sourceReceiptId === null ? manifest.sourceReceiptHash !== null || !text(manifest.sourceBasis) :
+        !uuid(manifest.sourceReceiptId) || typeof manifest.sourceReceiptHash !== 'string' || !hash.test(manifest.sourceReceiptHash)) ||
+      !money(manifest.totalCredit) || minor(manifest.totalCredit) <= 0n) throw new Error('Invalid retained credit-note context');
+  return { ...manifest, lines: decodeCreditPostingLines(manifest.lines, manifest.totalCredit, manifest.receivableAccountId) };
+}
+
+export function decodeSalesCreditHistory(value: unknown, invoice: string, currency: string): CreditRow[] {
+  if (!uuid(invoice) || !/^[A-Z]{3}$/.test(currency) || !Array.isArray(value) || value.length > 100)
+    throw new Error('Invalid credit-note history');
+  const rows: CreditRow[] = value.map(raw => {
+    if (!object(raw)) throw new Error('Invalid credit-note history row');
+    const row = raw as unknown as CreditRow;
+    if (!uuid(row.creditNoteId) || !uuid(row.submissionId) || !text(row.creditNoteReference, 100) ||
+        !['SUBMITTED', 'POSTED', 'RETURNED'].includes(row.state) || row.currency !== currency || !money(row.amount) || minor(row.amount) <= 0n ||
+        !dateOnly(row.postingDate) || !text(row.reason) || !uuid(row.makerId) ||
+        (row.decision !== null && row.decision !== 'APPROVE' && row.decision !== 'RETURN') ||
+        (row.decisionReason !== null && !text(row.decisionReason)) || typeof row.unappliedCustomerCredit !== 'boolean' ||
+        (row.journalId !== null && !uuid(row.journalId))) throw new Error('Invalid credit-note history row');
+    if (row.state === 'SUBMITTED' ? row.decision !== null || row.decisionReason !== null || row.unappliedCustomerCredit :
+        row.state === 'POSTED' ? row.decision !== 'APPROVE' || !text(row.decisionReason) || !row.unappliedCustomerCredit || !uuid(row.journalId) :
+          row.decision !== 'RETURN' || !text(row.decisionReason) || row.unappliedCustomerCredit || !uuid(row.journalId))
+      throw new Error('Inconsistent credit-note history state');
+    return row;
+  });
+  if (new Set(rows.map(row => row.creditNoteId)).size !== rows.length || new Set(rows.map(row => row.submissionId)).size !== rows.length)
+    throw new Error('Duplicate credit-note history identity');
+  return rows;
+}
+
+export function decodeSalesCreditPreview(value: unknown, invoice: string, currency: string, expected: CreditRequest): CreditPreview {
+  if (!object(value) || !uuid(invoice) || !/^[A-Z]{3}$/.test(currency) || !uuid(expected.creditNoteId) || !uuid(expected.periodId) ||
+      !text(expected.creditNoteReference, 100) || !dateOnly(expected.postingDate) || !text(expected.reason) ||
+      typeof expected.sourceBasis !== 'string' || expected.sourceBasis.length > 2000 ||
+      (expected.sourceReceiptId === null ? !text(expected.sourceBasis) : !uuid(expected.sourceReceiptId)) ||
+      !Array.isArray(expected.lines) || expected.lines.length < 1 || expected.lines.length > 99)
+    throw new Error('Missing credit-note preview or exact request intent');
+  const preview = value as unknown as CreditPreview;
+  const manifest = decodeCreditManifest(preview.manifest);
+  const lines = decodeCreditPostingLines(preview.lines, manifest.totalCredit, manifest.receivableAccountId);
+  if (!uuid(preview.creditNoteId) || preview.creditNoteId !== expected.creditNoteId || preview.invoiceId !== invoice ||
+      preview.creditNoteReference !== expected.creditNoteReference || preview.currency !== currency ||
+      !money(preview.totalCredit) || preview.totalCredit !== manifest.totalCredit || !hash.test(preview.digest) ||
+      !money(preview.originalAmount) || minor(preview.originalAmount) <= 0n || !money(preview.previouslyCredited) ||
+      !money(preview.remainingCreditLimit) || minor(preview.previouslyCredited) + minor(preview.remainingCreditLimit) !== minor(preview.originalAmount) ||
+      minor(preview.totalCredit) > minor(preview.remainingCreditLimit) ||
+      manifest.creditNoteId !== expected.creditNoteId || manifest.invoiceId !== invoice ||
+      manifest.creditNoteReference !== expected.creditNoteReference || manifest.currency !== currency ||
+      manifest.periodId !== expected.periodId || manifest.postingDate !== expected.postingDate || manifest.reason !== expected.reason ||
+      manifest.sourceReceiptId !== expected.sourceReceiptId || manifest.sourceBasis !== expected.sourceBasis ||
+      !sameCreditPostingLines(lines, manifest.lines)) throw new Error('Credit-note preview does not match the requested invoice intent');
+  const requestedLines = new Map<number, bigint>();
+  for (const line of expected.lines) {
+    if (!Number.isSafeInteger(line.originalLineNumber) || line.originalLineNumber < 1 || !money(line.amount) || minor(line.amount) <= 0n || requestedLines.has(line.originalLineNumber))
+      throw new Error('Invalid exact credit-note request lines');
+    requestedLines.set(line.originalLineNumber, minor(line.amount));
+  }
+  const revenueLines = manifest.lines.filter(line => line.originalLineNumber > 0);
+  if (!requestedLines.size || revenueLines.length !== requestedLines.size || revenueLines.some(line => requestedLines.get(line.originalLineNumber) !== minor(line.creditAmount)) ||
+      [...requestedLines.values()].reduce((sum, amount) => sum + amount, 0n) !== minor(preview.totalCredit))
+    throw new Error('Credit-note preview line amounts do not match the request');
+  return { ...preview, lines, manifest };
+}
+
+function sameCreditPostingLines(left: CreditPostingLine[], right: CreditPostingLine[]): boolean {
+  return left.length === right.length && left.every((line, i) => {
+    const other = right[i];
+    return line.lineNumber === other.lineNumber && line.originalLineNumber === other.originalLineNumber && line.accountId === other.accountId &&
+      line.accountCode === other.accountCode && line.accountName === other.accountName && line.description === other.description &&
+      line.debit === other.debit && line.credit === other.credit && line.creditAmount === other.creditAmount;
+  });
+}
+
+export function decodeSalesCreditReviewPreview(value: unknown, row: CreditRow, invoice: string,
+    firm: string, client: string, actor: string): CreditReview {
+  const [validatedRow] = decodeSalesCreditHistory([row], invoice, row.currency);
+  if (!object(value) || !uuid(invoice) || validatedRow.state !== 'SUBMITTED' || validatedRow.decision !== null || !uuid(validatedRow.journalId) ||
+      ![firm, client, actor].every(uuid) || validatedRow.makerId === actor) throw new Error('Invalid credit-note review context');
+  row = validatedRow;
+  const preview = value as unknown as CreditReview;
+  const manifest = decodeCreditManifest(preview.manifest);
+  if (preview.creditNoteId !== row.creditNoteId || preview.invoiceId !== invoice || preview.submissionId !== row.submissionId ||
+      preview.journalId !== row.journalId || !exactRevision(preview.journalRevision) || !hash.test(preview.digest) ||
+      typeof preview.canPost !== 'boolean' || (preview.postingBlock !== null && !text(preview.postingBlock, 200)) ||
+      !text(preview.reviewContextJson, 500000) || manifest.creditNoteId !== row.creditNoteId || manifest.invoiceId !== invoice ||
+      manifest.creditNoteReference !== row.creditNoteReference || manifest.currency !== row.currency || manifest.totalCredit !== row.amount ||
+      manifest.postingDate !== row.postingDate || manifest.reason !== row.reason) throw new Error('Invalid bound credit-note review preview');
+  let context: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(preview.reviewContextJson);
+    if (!object(parsed)) throw new Error('Invalid review context');
+    context = parsed;
+  } catch { throw new Error('Invalid credit-note review context JSON'); }
+  const currentPreview = context['CurrentPreview'];
+  const currentManifest = context['CurrentManifest'];
+  const acceptedService = context['AcceptedService'];
+  if (context['Version'] !== 'client-sales-credit-review-v1' || context['FirmId'] !== firm || context['ClientId'] !== client ||
+      context['ActorId'] !== actor || context['SubmissionId'] !== row.submissionId || context['JournalId'] !== row.journalId ||
+      context['JournalRevision'] !== preview.journalRevision || context['JournalStatus'] !== 'SUBMITTED' ||
+      typeof context['ManifestHash'] !== 'string' || !hash.test(context['ManifestHash']) || typeof acceptedService !== 'boolean' ||
+      (currentPreview !== null && (typeof currentPreview !== 'string' || !hash.test(currentPreview))) ||
+      (currentManifest !== null && !object(currentManifest)) || context['PostingBlock'] !== preview.postingBlock)
+    throw new Error('Credit-note review context does not match the current actor and submission');
+  const canPost = acceptedService === true && preview.postingBlock === null && typeof currentPreview === 'string' && object(currentManifest);
+  if (preview.canPost !== canPost) throw new Error('Credit-note posting eligibility does not match its review context');
+  return { ...preview, manifest };
 }
 
 @Component({ selector: 'audit-sales-credit-note-workflow', imports: [FormsModule, MatButtonModule], template: `<section aria-label="Client sales credit notes">
@@ -197,24 +358,56 @@ export class SalesCreditNoteWorkflow {
       return true;
     } catch { this.error.set('The matching outcome is retained, but the browser could not clear its recovery fence. Check and acknowledge it again.'); return false; }
   }
-  refresh(): void { if (this.busy() || this.pending() || this.recoveryStorageBlocked() || !this.lifecycle()?.posted) return; const request = ++this.operationVersion; this.busy.set(true); this.operation = this.http.get<CreditRow[]>(this.base()).pipe(timeout(15000)).subscribe({ next: rows => { if (request !== this.operationVersion) return; this.rows.set(rows); this.busy.set(false); }, error: () => { if (request !== this.operationVersion) return; this.busy.set(false); this.error.set('Credit-note history could not be refreshed.'); } }); }
-  private request(): Record<string, unknown> | null {
-    const lifecycle = this.lifecycle(); if (!lifecycle?.posted || !this.reference.trim() || !this.reason.trim() || !this.sourceBasis.trim()) return null;
-    const lines = lifecycle.sourceLines.map(line => ({ originalLineNumber: line.lineNumber, amount: (this.amounts[line.lineNumber] ?? '').trim() })).filter(line => line.amount !== '' && Number(line.amount) > 0);
-    if (!lines.length || lines.some(line => !/^\d{1,13}(?:\.\d{1,6})?$/.test(line.amount))) return null;
+  refresh(): void {
+    if (this.busy() || this.pending() || this.recoveryStorageBlocked() || !this.lifecycle()?.posted) return;
+    const request = ++this.operationVersion; this.busy.set(true);
+    this.operation = this.http.get<unknown>(this.base()).pipe(timeout(15000)).subscribe({
+      next: value => {
+        if (request !== this.operationVersion) return;
+        try { this.rows.set(decodeSalesCreditHistory(value, this.invoiceId(), this.currency())); this.activeReview.set(null); this.error.set(''); }
+        catch { this.rows.set([]); this.activeReview.set(null); this.error.set('Credit-note history could not be validated.'); }
+        this.busy.set(false);
+      },
+      error: () => { if (request !== this.operationVersion) return; this.rows.set([]); this.activeReview.set(null); this.busy.set(false); this.error.set('Credit-note history could not be refreshed.'); }
+    });
+  }
+  private request(): CreditRequest | null {
+    const lifecycle = this.lifecycle(); if (!lifecycle?.posted || !this.reference.trim() || !this.reason.trim() || !this.sourceBasis.trim() || !dateOnly(this.postingDate)) return null;
+    const entered = lifecycle.sourceLines.map(line => ({ originalLineNumber: line.lineNumber, amount: (this.amounts[line.lineNumber] ?? '').trim() })).filter(line => line.amount !== '');
+    if (!entered.length || entered.length > 99 || new Set(entered.map(line => line.originalLineNumber)).size !== entered.length ||
+        entered.some(line => !Number.isSafeInteger(line.originalLineNumber) || line.originalLineNumber < 1 || !money(line.amount) || minor(line.amount) <= 0n)) return null;
+    const lines = entered;
     return { creditNoteId: crypto.randomUUID(), creditNoteReference: this.reference.trim(), periodId: lifecycle.periodId,
       postingDate: this.postingDate, reason: this.reason.trim(), sourceReceiptId: null, sourceBasis: this.sourceBasis.trim(), lines };
   }
   previewCredit(): void { if (this.busy() || this.pending() || this.recoveryStorageBlocked()) return; const credit = this.request(); if (!credit) { this.error.set('Enter a positive exact amount for at least one original line.'); return; }
     const context = this.contextKey(), request = ++this.operationVersion;
-    this.busy.set(true); this.error.set(''); this.body = credit;
-    this.operation = this.http.post<CreditPreview>(`${this.base()}/preview`, { ...credit, previewDigest: '', reviewed: false }).pipe(timeout(20000)).subscribe({
-      next: p => { if (context !== this.contextKey() || request !== this.operationVersion) return; this.preview.set(p); this.assent.set(false); this.busy.set(false); }, error: () => { if (context !== this.contextKey() || request !== this.operationVersion) return; this.busy.set(false); this.error.set('Credit preview failed or timed out. Refresh invoice and history before trying again.'); this.body = null; } }); }
+    this.busy.set(true); this.error.set(''); this.body = credit as unknown as Record<string, unknown>;
+    this.operation = this.http.post<unknown>(`${this.base()}/preview`, { ...credit, previewDigest: '', reviewed: false }).pipe(timeout(20000)).subscribe({
+      next: value => {
+        if (context !== this.contextKey() || request !== this.operationVersion) return;
+        try { this.preview.set(decodeSalesCreditPreview(value, this.invoiceId(), this.currency(), credit)); this.assent.set(false); this.error.set(''); }
+        catch { this.preview.set(null); this.body = null; this.assent.set(false); this.error.set('Credit preview could not be validated against the exact invoice request. Refresh invoice and history before trying again.'); }
+        this.busy.set(false);
+      },
+      error: () => { if (context !== this.contextKey() || request !== this.operationVersion) return; this.busy.set(false); this.preview.set(null); this.assent.set(false); this.error.set('Credit preview failed or timed out. Refresh invoice and history before trying again.'); this.body = null; }
+    }); }
   submit(): void { const p = this.preview(), credit = this.body; if (!p || !credit || this.busy() || this.pending() || this.recoveryStorageBlocked() || !this.assent() || p.creditNoteId !== credit['creditNoteId'] || p.invoiceId !== this.invoiceId()) return;
     const body = { commandId: crypto.randomUUID(), ...credit, previewDigest: p.digest, reviewed: true };
     if (this.retainRecovery({ version: 1, firm: this.session.current()?.firmId ?? '', client: this.clientId(), invoice: this.invoiceId(), creditNoteId: p.creditNoteId, submissionId: null, actor: this.userId(), commandId: body.commandId, kind: 'SUBMIT', outcome: 'SUBMITTED', previewDigest: p.digest, body })) this.sendPending(true); }
-  previewReview(row: CreditRow): void { if (this.busy() || this.pending() || this.recoveryStorageBlocked()) return; const context = this.contextKey(), request = ++this.operationVersion; this.busy.set(true); this.operation = this.http.get<CreditReview>(`/api/ui/accounting/clients/${this.clientId()}/sales-credit-note-submissions/${row.submissionId}/preview`).pipe(timeout(15000)).subscribe({
-    next: value => { if (context !== this.contextKey() || request !== this.operationVersion) return; this.activeReview.set(value); this.reviewReason = ''; this.busy.set(false); }, error: () => { if (context !== this.contextKey() || request !== this.operationVersion) return; this.busy.set(false); this.error.set('Submitted credit-note review is unavailable.'); } }); }
+  previewReview(row: CreditRow): void {
+    if (this.busy() || this.pending() || this.recoveryStorageBlocked()) return;
+    const context = this.contextKey(), request = ++this.operationVersion; this.busy.set(true);
+    this.operation = this.http.get<unknown>(`/api/ui/accounting/clients/${this.clientId()}/sales-credit-note-submissions/${row.submissionId}/preview`).pipe(timeout(15000)).subscribe({
+      next: value => {
+        if (context !== this.contextKey() || request !== this.operationVersion) return;
+        try { this.activeReview.set(decodeSalesCreditReviewPreview(value, row, this.invoiceId(), this.session.current()?.firmId ?? '', this.clientId(), this.userId())); this.reviewReason = ''; this.error.set(''); }
+        catch { this.activeReview.set(null); this.reviewReason = ''; this.error.set('Submitted credit-note review could not be validated against the current actor and submission.'); }
+        this.busy.set(false);
+      },
+      error: () => { if (context !== this.contextKey() || request !== this.operationVersion) return; this.activeReview.set(null); this.busy.set(false); this.error.set('Submitted credit-note review is unavailable.'); }
+    });
+  }
   review(row: CreditRow, decision: 'APPROVE' | 'RETURN'): void { const p = this.activeReview(); if (!p || this.busy() || this.pending() || this.recoveryStorageBlocked() || !this.reviewReason.trim() || p.submissionId !== row.submissionId || p.creditNoteId !== row.creditNoteId || p.invoiceId !== this.invoiceId() || decision === 'APPROVE' && !p.canPost) return;
     const body = { commandId: crypto.randomUUID(), submissionId: row.submissionId, decision, reason: this.reviewReason.trim(), previewDigest: p.digest, reviewed: true };
     if (this.retainRecovery({ version: 1, firm: this.session.current()?.firmId ?? '', client: this.clientId(), invoice: this.invoiceId(), creditNoteId: row.creditNoteId, submissionId: row.submissionId, actor: this.userId(), commandId: body.commandId, kind: 'REVIEW', outcome: decision === 'APPROVE' ? 'POSTED' : 'RETURNED', previewDigest: p.digest, body })) this.sendPending(true); }
