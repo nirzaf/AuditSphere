@@ -14,6 +14,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 ## Operations recovery receipt digest integrity
 
 - The operations recovery decoder now retains the server-projected SHA-256 `requestDigest` and rejects a receipt if that immutable request identity changes between reviewed before/after snapshots. Focused Angular coverage rejects malformed and changed digests; the focused WU-003 API cohort checks exact decoder/OpenAPI property parity. This changes no API, persistence, authorization, or recovery command. Local verification passed: Angular spec 8/8, WU-003 API cohort 19/19 with all tests executed, scoped production lint, OpenAPI drift check and `git diff --check`. Implementation commit [05580758](https://github.com/nirzaf/AuditSphere/commit/05580758488fe90d647654e8f3246b09b77425a9); exact-candidate CI and beta receipt are pending.
+- The first exact-candidate fast-CI run [48102142420](https://github.com/nirzaf/AuditSphere/actions/runs/48102142420) failed Angular because existing `operations-command-state.spec.ts` fixtures omitted the newly required digest. The shared fixture now includes `requestDigest`; its focused state-machine spec passed 23/23 without changing assertions. The corrected exact-source run is pending.
 
 ## Annual renewal handoff contract traceability
 
