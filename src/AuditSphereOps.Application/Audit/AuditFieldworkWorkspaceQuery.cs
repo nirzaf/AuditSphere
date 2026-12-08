@@ -116,6 +116,23 @@ public static partial class AuditFieldworkWorkspaceQuery
     var authorization = await AuthorizeAsync(db, actor, engagementId, ct);
     if (!authorization.Auth.Succeeded) return CommandResult<AuditFieldworkWorkspace>.Fail(authorization.Auth.ErrorCode!, authorization.Auth.Message!);
     var engagement = authorization.Engagement!;
+
+    async Task<CommandResult<AuditFieldworkWorkspace>?> RecheckAuthorizationAsync()
+    {
+      var current = await AuthorizeAsync(db, actor, engagementId, ct);
+      if (!current.Auth.Succeeded)
+        return CommandResult<AuditFieldworkWorkspace>.Fail(current.Auth.ErrorCode!, current.Auth.Message!);
+      if (current.Engagement?.PracticeClientId != engagement.PracticeClientId ||
+          current.CanManageFieldwork != authorization.CanManageFieldwork ||
+          current.CanApproveApplicability != authorization.CanApproveApplicability ||
+          current.CanReviewSelections != authorization.CanReviewSelections ||
+          current.CanViewReviewNotes != authorization.CanViewReviewNotes ||
+          current.CanAddOrResolveReviewNotes != authorization.CanAddOrResolveReviewNotes ||
+          current.CanRespondToReviewNotes != authorization.CanRespondToReviewNotes)
+        return CommandResult<AuditFieldworkWorkspace>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+      return null;
+    }
+
     var adoption = authorization.CanManageFieldwork
       ? await db.EngagementAuditPrograms.AsNoTracking()
         .Where(x => x.FirmId == actor.FirmId && x.ClientId == engagement.PracticeClientId && x.EngagementId == engagementId && x.Status == EngagementAuditProgramStatuses.Adopted)
@@ -192,8 +209,12 @@ public static partial class AuditFieldworkWorkspaceQuery
       }
 
     if (!authorization.CanManageFieldwork)
+    {
+      var finalAuthorization = await RecheckAuthorizationAsync();
+      if (finalAuthorization is not null) return finalAuthorization;
       return CommandResult<AuditFieldworkWorkspace>.Ok(new(engagementId, 0, string.Empty, null, procedures, risks, [], null, false, [], [], runs, [], [],
         false, authorization.CanReviewSelections, authorization.CanViewReviewNotes, authorization.CanAddOrResolveReviewNotes, authorization.CanRespondToReviewNotes));
+    }
 
     var differences = await AuditFieldworkService.GetDifferenceSummariesAsync(db, actor, engagementId, ct);
     var aggregate = await db.AuditAreaAssessments.AsNoTracking()
@@ -222,6 +243,8 @@ public static partial class AuditFieldworkWorkspaceQuery
     var candidates = await AuditFieldworkService.EvidenceCandidatesAsync(db, actor, engagementId, ct);
     var physical = (await AuditFieldworkService.PhysicalItemsAsync(db, actor, engagementId, ct)).Select(x => new FieldworkPhysicalItem(x.Id, x.FileIndex, x.BoxReference,
       x.Description, x.CurrentLocation, x.Movements.Select(m => new FieldworkMovement(m.ToLocation, m.MovedAt)).ToList(), x.Procedures.Select(p => p.Title).ToList())).ToList();
+    var finalFieldworkAuthorization = await RecheckAuthorizationAsync();
+    if (finalFieldworkAuthorization is not null) return finalFieldworkAuthorization;
     return CommandResult<AuditFieldworkWorkspace>.Ok(new(engagementId, AuditProgramCatalog.Items.Count, DefaultProgramVersion, program, procedures, risks, summaries,
       aggregate is null ? null : new FieldworkAggregate(aggregate.Id, aggregate.Status, aggregate.Conclusion, aggregate.CreatedByUserId == actor.UserId),
       currentAndReviewed, schedules, AuditSamplingMethods.All, runs, candidates, physical, authorization.CanManageFieldwork, authorization.CanReviewSelections, authorization.CanViewReviewNotes,
