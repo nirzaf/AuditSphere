@@ -461,6 +461,64 @@ public sealed class ConfirmationApiTests
     Assert.DoesNotContain(reconciliationId.ToString("D"), detailBody, StringComparison.OrdinalIgnoreCase);
     Assert.DoesNotContain(sourceIdentity, detailBody, StringComparison.Ordinal);
   }
+
+  [Fact(DisplayName = "Bank-reconciliation command state discards schedule projections after Staff scope revocation")]
+  [Trait("CompletionUnit", "WU-015")]
+  public async Task BankReconciliationCommandStateDiscardsSourcesWhenStaffGrantIsRevoked()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("API-BANK-STATE-LATE-REVOKE");
+    var f = await PbcSeed.SeedAsync(pg);
+    var scheduleId = Guid.NewGuid();
+    const string sourceIdentity = "SYNTHETIC-BANK-STATE-WITHHELD-AFTER-REVOCATION";
+    var now = DateTimeOffset.UtcNow;
+    await using (var seed = new AuditSphereDbContext(pg.Options))
+    {
+      seed.AuditSchedules.Add(new AuditSchedule
+      {
+        Id = scheduleId, FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+        ScheduleType = "BANK_LEDGER", EntityIdentifier = sourceIdentity,
+        SourceReceiptReference = "synthetic-bank-state-ledger", AsOfDate = now,
+        PeriodStart = new DateOnly(2026, 1, 1), PeriodEnd = new DateOnly(2026, 12, 31), Currency = "QAR",
+        SignConvention = "debits positive; credits negative", SourceHash = new string('c', 64), RowCount = 0,
+        SignedControlTotal = 0m, GlControlTotal = 0m, Residual = 0m, InputGeneration = 1,
+        CompletenessDecision = "Synthetic bounded authorization-race fixture", Status = AuditScheduleStatuses.Approved,
+        CreatedByUserId = f.Staff.Id, CreatedAt = now
+      });
+      await seed.SaveChangesAsync();
+    }
+
+    const string pathSuffix = "/fieldwork/bank-reconciliations/command-state";
+    var path = $"/api/ui/engagements/{f.EngagementId:D}{pathSuffix}";
+    using (var baselineFactory = Factory(pg, f.Staff))
+    using (var baseline = baselineFactory.CreateClient(new() { AllowAutoRedirect = false }))
+    {
+      await SignIn(baseline);
+      var allowed = await Get(baseline, path);
+      Assert.Equal(sourceIdentity, allowed.GetProperty("sources")[0].GetProperty("entityIdentifier").GetString());
+    }
+
+    var interceptor = new RevokeStaffGrantAfterScheduleSourcePage(async () =>
+    {
+      await using var writer = new AuditSphereDbContext(pg.Options);
+      return await writer.RoleGrants.Where(grant => grant.FirmId == f.FirmId && grant.UserId == f.Staff.Id &&
+          grant.Role == "Staff" && grant.ClientId == f.ClientId && grant.EngagementId == f.EngagementId &&
+          grant.RevokedAt == null)
+        .ExecuteUpdateAsync(update => update.SetProperty(grant => grant.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = Factory(pg, f.Staff, interceptor);
+    using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+    await SignIn(client);
+    interceptor.Arm();
+
+    using var revoked = await client.GetAsync(path);
+    var body = await revoked.Content.ReadAsStringAsync();
+    Assert.True(interceptor.SourcePageRead, "The source page must be materialized before the grant is revoked.");
+    Assert.True(interceptor.Fired, "The Staff grant must be revoked during the command-state capability projection.");
+    Assert.Equal(1, interceptor.RevokedGrantCount);
+    Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
+    Assert.DoesNotContain(sourceIdentity, body, StringComparison.Ordinal);
+    Assert.DoesNotContain(scheduleId.ToString("D"), body, StringComparison.OrdinalIgnoreCase);
+  }
   [Fact]
   public async Task Closure_UsesLatestAlternativeEvenAtEqualTimestamps_AndLabelsLegacyEvidence()
   {
@@ -529,6 +587,42 @@ public sealed class ConfirmationApiTests
       CancellationToken cancellationToken = default)
     {
       if (Volatile.Read(ref armed) == 1 && CandidateRead &&
+          command.CommandText.Contains("role_grants", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
+    }
+  }
+
+  private sealed class RevokeStaffGrantAfterScheduleSourcePage(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, sourcePageRead, fired, revokedGrantCount;
+    public bool SourcePageRead => Volatile.Read(ref sourcePageRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref sourcePageRead, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && command.CommandText.Contains("audit_schedules", StringComparison.OrdinalIgnoreCase) &&
+          command.CommandText.Contains("LIMIT", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref sourcePageRead, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && SourcePageRead &&
           command.CommandText.Contains("role_grants", StringComparison.OrdinalIgnoreCase) &&
           Interlocked.CompareExchange(ref fired, 1, 0) == 0)
         Volatile.Write(ref revokedGrantCount, await revoke());

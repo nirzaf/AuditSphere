@@ -158,6 +158,14 @@ public static class BankReconciliationWorkspace
     if (reconciliationId is { } && basis.Record?.Status == AuditBankReconciliationStatuses.Approved)
       blockers.Add("An approved bank reconciliation is immutable.");
     var record = basis.Record is null ? null : Snapshot(basis, basis.Record);
+    var finalParent = await ParentAsync(db, actor, engagementId, ct);
+    if (!finalParent.Succeeded || finalParent.Value.ClientId != basis.ClientId)
+      return Fail<BankReconciliationCommandState>(ErrorCodes.ScopeDenied, "Access denied.");
+    var finalRead = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new(actor.FirmId, basis.ClientId, engagementId,
+        PreparerRoles.Concat(ReviewerRoles).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), InternalOnly: true), ct);
+    if (!finalRead.Succeeded)
+      return Fail<BankReconciliationCommandState>(finalRead.ErrorCode!, finalRead.Message!);
     return CommandResult<BankReconciliationCommandState>.Ok(new(engagementId, basis.ClientId,
       Long(Math.Max(1, basis.InputGeneration)), BasisHash(actor, engagementId, basis), create.Succeeded,
       review.Succeeded, currentSources.Select(Source).ToArray(), record, blockers));
