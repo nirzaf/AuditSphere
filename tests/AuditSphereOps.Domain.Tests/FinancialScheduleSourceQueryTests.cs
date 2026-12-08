@@ -1,8 +1,10 @@
+using System.Data.Common;
 using AuditSphereOps.Application.Accounting;
 using AuditSphereOps.Domain.Accounting;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -61,5 +63,63 @@ public sealed class FinancialScheduleSourceQueryTests
     var result = await FinancialScheduleSourceQuery.GetAsync(db, PbcSeed.Actor(f.Staff, "AccountingPreparer"), f.EngagementId, pair.PeriodId);
     Assert.Equal(ErrorCodes.GateBlocked, result.ErrorCode);
     Assert.Null(result.Value);
+  }
+
+  [Fact]
+  public async Task SourcePageRefusesWhenExactGrantIsRevokedAfterBoundedRowsAreRead()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    GeneralLedgerCompletenessSeed.Pair pair;
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      pair = await GeneralLedgerCompletenessSeed.SeedAsync(db, f, accounts: 2);
+      var accepted = await AccountingSourceAcceptanceService.AcceptSourceRevisionAsync(db,
+        PbcSeed.Actor(f.Reviewer, "AccountingReviewer"),
+        new(f.ClientId, f.EngagementId, AccountingSourceKinds.GeneralLedger, null, pair.BatchId,
+          "Synthetic source review"));
+      Assert.True(accepted.Succeeded, accepted.Message);
+    }
+
+    var interceptor = new RevokeAfterBoundedSourcePage(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      await revoke.RoleGrants.Where(x => x.UserId == f.Staff.Id &&
+          (x.Role == "AccountingPreparer" || x.Role == "AccountingReviewer") &&
+          x.ClientId == f.ClientId && x.EngagementId == f.EngagementId && x.RevokedAt == null)
+        .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(interceptor).Options;
+    await using var reader = new AuditSphereDbContext(options);
+
+    var result = await FinancialScheduleSourceQuery.GetAsync(reader,
+      PbcSeed.Actor(f.Staff, "AccountingPreparer"), f.EngagementId, pair.PeriodId);
+
+    Assert.Equal(1, interceptor.Calls);
+    Assert.False(result.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, result.ErrorCode);
+    Assert.Null(result.Value);
+    await using var proof = new AuditSphereDbContext(pg.Options);
+    Assert.False(await proof.RoleGrants.AnyAsync(x => x.UserId == f.Staff.Id &&
+      (x.Role == "AccountingPreparer" || x.Role == "AccountingReviewer") &&
+      x.ClientId == f.ClientId && x.EngagementId == f.EngagementId && x.RevokedAt == null));
+  }
+
+  private sealed class RevokeAfterBoundedSourcePage(Func<Task> revoke) : DbCommandInterceptor
+  {
+    private int calls;
+    public int Calls => Volatile.Read(ref calls);
+
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      var sql = command.CommandText;
+      if (sql.Contains("general_ledger_lines", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("general_ledger_transactions", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("OFFSET", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref calls, 1, 0) == 0)
+        await revoke();
+      return result;
+    }
   }
 }
