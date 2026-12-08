@@ -15,6 +15,82 @@ namespace AuditSphereOps.Domain.Tests;
 [Trait("Profile", "Database")]
 public sealed class AuditSamplingServiceTests
 {
+  [Fact(DisplayName = "Confirmation register refuses its page when read authority is revoked during capability projection")]
+  public async Task ConfirmationWorkspace_RechecksReadScopeAfterFinalCapabilityRead()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var fixture = await PlanningSeed.CreateAsync(pg, role: "Partner");
+    var scope = fixture.Primary;
+    await using (var seed = new AuditSphereDbContext(pg.Options))
+    {
+      seed.AuditConfirmationCases.Add(new AuditConfirmationCase
+      {
+        Id = Guid.NewGuid(), FirmId = scope.FirmId, ClientId = scope.ClientId, EngagementId = scope.EngagementId,
+        AreaCode = AuditAreaCodes.Receivables, SourceRecordId = "synthetic-receivable-1", Respondent = "Synthetic contact",
+        BookedAmount = 500m, Currency = "QAR", ConfirmationDate = new DateOnly(2026, 12, 31),
+        ContactValidationSource = "Isolated fixture", CreatedByUserId = scope.Actor.UserId, CreatedAt = DateTimeOffset.UtcNow
+      });
+      await seed.SaveChangesAsync();
+    }
+
+    var revocation = new RevokeConfirmationReadGrantAfterCaseMaterialization(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      return await revoke.RoleGrants.Where(x => x.FirmId == scope.FirmId && x.UserId == scope.Actor.UserId &&
+        x.Role == "Partner" && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(revocation).Options;
+    await using var readDb = new AuditSphereDbContext(options);
+    revocation.Arm();
+
+    var result = await ConfirmationWorkspace.GetAsync(readDb, scope.Actor, scope.EngagementId);
+
+    Assert.True(revocation.PageRowsMaterialized, "The synthetic confirmation page must be read before the final read-scope check.");
+    Assert.True(revocation.Fired, "The Partner grant must be revoked during the final capability check.");
+    Assert.True(revocation.RevokedGrantCount > 0);
+    Assert.False(result.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, result.ErrorCode);
+    Assert.Null(result.Value);
+  }
+
+  private sealed class RevokeConfirmationReadGrantAfterCaseMaterialization(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, pageRowsMaterialized, roleGrantReads, fired, revokedGrantCount;
+    public bool PageRowsMaterialized => Volatile.Read(ref pageRowsMaterialized) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref pageRowsMaterialized, 0);
+      Interlocked.Exchange(ref roleGrantReads, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && command.CommandText.Contains("audit_confirmation_cases", StringComparison.OrdinalIgnoreCase) &&
+          command.CommandText.Contains("LIMIT", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref pageRowsMaterialized, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && PageRowsMaterialized &&
+          command.CommandText.Contains("role_grants", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.Increment(ref roleGrantReads) == 4 && Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
+    }
+  }
+
   [Fact(DisplayName = "Cut-off and subsequent matching derive their state from the recorded evidence")]
   public async Task CutOffAndSubsequentMatching_AreDerivedAndVisibleInTheSampleSet()
   {
