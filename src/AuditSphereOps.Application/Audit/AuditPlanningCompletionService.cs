@@ -324,7 +324,7 @@ public static class AuditPlanningCompletionService
       .Select(x => new { x.Id, x.Conclusion, x.AccountingPoliciesConsistent })
       .FirstOrDefaultAsync(ct);
 
-    return CommandResult<AuditPlanningSummaryView>.Ok(new AuditPlanningSummaryView(
+    var summary = new AuditPlanningSummaryView(
       engagementId,
       materiality?.Id, materiality?.Status, materiality?.OverallMateriality, materiality?.BenchmarkSource,
       risks.Count, risks.Count(x => x == RiskSeverities.Significant), openRisks,
@@ -336,6 +336,11 @@ public static class AuditPlanningCompletionService
       openingBalance?.Id, openingBalance?.Conclusion, openingBalance?.AccountingPoliciesConsistent,
       OpeningBalancesResolved: openingBalance is not null &&
         openingBalance.Conclusion != OpeningBalanceVerificationConclusions.DifferencesUnresolved &&
-        openingBalance.Conclusion != OpeningBalanceVerificationConclusions.NotVerifiable));
+        openingBalance.Conclusion != OpeningBalanceVerificationConclusions.NotVerifiable);
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagementId, ReadRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded)
+      return CommandResult<AuditPlanningSummaryView>.Fail(auth.ErrorCode!, auth.Message!);
+    return CommandResult<AuditPlanningSummaryView>.Ok(summary);
   }
 }

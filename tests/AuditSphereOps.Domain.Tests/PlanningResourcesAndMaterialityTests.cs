@@ -386,6 +386,78 @@ public sealed partial class PlanningResourcesAndMaterialityTests
     }
   }
 
+  [Fact(DisplayName = "Audit planning summary refuses its financial facts after planning authority is revoked")]
+  public async Task AuditPlanningSummaryRefusesWhenPlanningGrantIsRevokedAfterProjection()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var w = await SeedAsync(pg);
+    var manager = w.Actor("manager", "Manager");
+    await using (var seed = new AuditSphereDbContext(pg.Options))
+    {
+      var materiality = await AuditPlanningService.CreateMaterialityAssessmentAsync(seed, manager,
+        new(w.EngagementId, "Revenue", "2026-Q1", "Synthetic revenue benchmark", 1000m, 0.01m, 10m, 5m, 0.5m, null));
+      Assert.True(materiality.Succeeded, materiality.Message);
+      var positive = await AuditPlanningCompletionService.GetAuditPlanningSummaryAsync(seed, manager, w.EngagementId);
+      Assert.True(positive.Succeeded, positive.Message);
+      Assert.Equal(10m, positive.Value!.OverallMateriality);
+    }
+
+    var revocation = new RevokePlanningGrantAfterSummaryProjection(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      return await revoke.RoleGrants.Where(x => x.FirmId == w.FirmId && x.UserId == manager.UserId &&
+        x.Role == "Manager" && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(revocation).Options;
+    await using var readDb = new AuditSphereDbContext(options);
+    revocation.Arm();
+
+    var result = await AuditPlanningCompletionService.GetAuditPlanningSummaryAsync(readDb, manager, w.EngagementId);
+
+    Assert.True(revocation.OpeningBalanceProjectionRead, "The final planning summary query must complete before reauthorization.");
+    Assert.True(revocation.Fired, "The Manager grant must be revoked during the final summary authorization check.");
+    Assert.True(revocation.RevokedGrantCount > 0);
+    Assert.False(result.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, result.ErrorCode);
+    Assert.Null(result.Value);
+  }
+
+  private sealed class RevokePlanningGrantAfterSummaryProjection(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, openingBalanceProjectionRead, fired, revokedGrantCount;
+    public bool OpeningBalanceProjectionRead => Volatile.Read(ref openingBalanceProjectionRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref openingBalanceProjectionRead, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && command.CommandText.Contains("opening_balance_verifications", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref openingBalanceProjectionRead, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && OpeningBalanceProjectionRead &&
+          command.CommandText.Contains("role_grants", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
+    }
+  }
+
   [Fact]
   public async Task EngagementOnlyReportingRejectsDistinctApprovedPeriods()
   {
