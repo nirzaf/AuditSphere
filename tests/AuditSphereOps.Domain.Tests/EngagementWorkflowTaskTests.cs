@@ -329,6 +329,46 @@ public sealed class EngagementWorkflowTaskTests(ITestOutputHelper output)
   }
 
   [Fact]
+  public async Task EvidenceWorkspaceClearsManageCapabilityWhenGrantIsRevokedDuringRead()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var firmId = Guid.NewGuid();
+    var clientId = Guid.NewGuid();
+    var engagementId = Guid.NewGuid();
+    var manager = User(firmId, "EvidenceRaceManager");
+    var actor = Actor(manager, "Manager", "Staff");
+    var managerGrant = Grant(firmId, manager, "Manager", clientId, engagementId);
+    var staffGrant = Grant(firmId, manager, "Staff", clientId, engagementId);
+    await SeedQueueScopeAsync(pg, firmId, [(clientId, engagementId)], [manager], () => [managerGrant, staffGrant]);
+
+    Guid taskId;
+    await using (var setup = new AuditSphereDbContext(pg.Options))
+      taskId = await CreateQueueTaskAsync(setup, actor, engagementId, "Evidence capability", 1, null);
+
+    await using (var authorizedDb = new AuditSphereDbContext(pg.Options))
+    {
+      var authorized = await WorkflowTaskEvidenceQuery.GetAsync(authorizedDb, actor, engagementId, taskId);
+      Assert.True(authorized.Succeeded, authorized.Message);
+      Assert.True(authorized.Value!.CanManage);
+    }
+
+    var interceptor = new RevokeManagerBeforeTaskStatus(async ct =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      Assert.Equal(1, await revoke.RoleGrants.Where(x => x.Id == managerGrant.Id)
+        .ExecuteUpdateAsync(update => update.SetProperty(x => x.RevokedAt, DateTimeOffset.UtcNow), ct));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(interceptor).Options;
+    await using var queryDb = new AuditSphereDbContext(options);
+    var result = await WorkflowTaskEvidenceQuery.GetAsync(queryDb, actor, engagementId, taskId);
+
+    Assert.Equal(1, interceptor.TriggerCount);
+    Assert.True(result.Succeeded, result.Message);
+    Assert.False(result.Value!.CanManage);
+  }
+
+  [Fact]
   public async Task DueDateRevisionIsManagerScopedAndRecordedWithExactBeforeAndAfterValues()
   {
     await using var pg = await PgTestSchema.CreateAsync();
@@ -1468,6 +1508,23 @@ public sealed class EngagementWorkflowTaskTests(ITestOutputHelper output)
       CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
       if (command.CommandText.Contains("workflow_task_activities", StringComparison.OrdinalIgnoreCase))
+      {
+        TriggerCount++;
+        await revoke(cancellationToken);
+      }
+      return result;
+    }
+  }
+
+  private sealed class RevokeManagerBeforeTaskStatus(Func<CancellationToken, Task> revoke) : DbCommandInterceptor
+  {
+    public int TriggerCount { get; private set; }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+      if (command.CommandText.Contains("work_tasks", StringComparison.OrdinalIgnoreCase) &&
+          command.CommandText.Contains("status", StringComparison.OrdinalIgnoreCase) && TriggerCount == 0)
       {
         TriggerCount++;
         await revoke(cancellationToken);

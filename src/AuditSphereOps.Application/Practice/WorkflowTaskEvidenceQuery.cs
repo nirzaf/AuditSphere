@@ -1,3 +1,4 @@
+using System.Data;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Audit;
 using AuditSphereOps.Application.Operations;
@@ -48,6 +49,9 @@ public static class WorkflowTaskEvidenceQuery
   public static async Task<CommandResult<WorkflowTaskEvidenceWorkspace>> GetAsync(
     IAuditSphereDbContext db, ActorContext actor, Guid engagementId, Guid taskId, CancellationToken ct = default)
   {
+    if (db.Database.CurrentTransaction is not null)
+      return CommandResult<WorkflowTaskEvidenceWorkspace>.Fail(ErrorCodes.GateBlocked,
+        "The evidence workspace requires an independent final authorization snapshot.");
     var auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
       new(actor.FirmId, EngagementId: engagementId, RequiredRoles: ReadRoles, InternalOnly: true), ct);
     if (!auth.Succeeded) return CommandResult<WorkflowTaskEvidenceWorkspace>.Fail(auth.ErrorCode!, auth.Message!);
@@ -55,13 +59,21 @@ public static class WorkflowTaskEvidenceQuery
       x.FirmId == actor.FirmId && x.EngagementId == engagementId && x.WorkTaskId == taskId, ct);
     if (binding is null) return CommandResult<WorkflowTaskEvidenceWorkspace>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     var evaluated = await EvaluateManyAsync(db, actor.FirmId, [binding], ct);
-    var canManage = (await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new(actor.FirmId, binding.ClientId, engagementId, ManageRoles, InternalOnly: true), ct)).Succeeded;
     var taskState = await db.WorkTasks.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.Id == taskId)
       .Select(x => x.Status).SingleAsync(ct);
-    auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
-      new(actor.FirmId, binding.ClientId, engagementId, ReadRoles, InternalOnly: true), ct);
-    if (!auth.Succeeded) return CommandResult<WorkflowTaskEvidenceWorkspace>.Fail(auth.ErrorCode!, auth.Message!);
+    IReadOnlyList<CommandResult> finalAuthorization;
+    await using (var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+    {
+      finalAuthorization = await AuthorizationDecision.AuthorizeReadSnapshotAsync(db, actor,
+      [
+        new(actor.FirmId, binding.ClientId, engagementId, ReadRoles, InternalOnly: true),
+        new(actor.FirmId, binding.ClientId, engagementId, ManageRoles, InternalOnly: true)
+      ], ct);
+      await snapshot.CommitAsync(ct);
+    }
+    if (!finalAuthorization[0].Succeeded)
+      return CommandResult<WorkflowTaskEvidenceWorkspace>.Fail(finalAuthorization[0].ErrorCode!, finalAuthorization[0].Message!);
+    var canManage = finalAuthorization[1].Succeeded;
     return CommandResult<WorkflowTaskEvidenceWorkspace>.Ok(new(engagementId, taskId, binding.Revision,
       canManage && taskState is not (PracticeTimeStates.TaskCompleted or PracticeTimeStates.TaskCancelled),
       evaluated.GetValueOrDefault(binding.Id) ?? []));
