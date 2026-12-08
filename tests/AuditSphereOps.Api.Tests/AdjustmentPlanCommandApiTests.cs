@@ -131,6 +131,43 @@ public sealed class AdjustmentPlanCommandApiTests
   }
 
   [Fact]
+  public async Task ListRefusesWhenScopedGrantsAreRevokedAfterPlanRowsAreRead()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("API-PLAN-LIST-REVOKE");
+    var (f, s) = await Seed(pg);
+    var interceptor = new RevokePlanGrantAfterListPage(async () =>
+    {
+      await using var db = new AuditSphereDbContext(pg.Options);
+      return await db.RoleGrants.Where(x => x.UserId == f.Staff.Id && x.FirmId == f.FirmId &&
+          (x.Role == "Staff" || x.Role == "AccountingPreparer") &&
+          x.ClientId == f.ClientId && x.EngagementId == f.EngagementId && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(grant => grant.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = Factory(pg, f.Staff, interceptor);
+    using var client = factory.CreateClient();
+    await SignIn(client);
+
+    var path = "/api/ui/accounting/adjustment-plans?page=0";
+    using (var allowed = await client.GetAsync(path))
+    {
+      Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+      using var json = JsonDocument.Parse(await allowed.Content.ReadAsStringAsync());
+      Assert.Contains(json.RootElement.GetProperty("items").EnumerateArray(),
+        item => item.GetProperty("id").GetGuid() == s.PlanId);
+    }
+
+    interceptor.Arm();
+    using var denied = await client.GetAsync(path);
+    var body = await denied.Content.ReadAsStringAsync();
+    Assert.True(interceptor.PlanRowsQuerySeen, "The bounded plan page must be read before scoped grants are revoked.");
+    Assert.True(interceptor.Fired, "Every matching scoped grant must be revoked before the list response is authorized.");
+    Assert.Equal(2, interceptor.RevokedGrantCount);
+    Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+    Assert.DoesNotContain(s.PlanId.ToString("D"), body, StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain("PBC TEST CLIENT", body, StringComparison.Ordinal);
+  }
+
+  [Fact]
   public async Task ForgedContextCsrfMissingAssentClientAndReviewerCannotCreatePlans()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("API-PLAN-COMMAND-AUTH");var(f,s)=await Seed(pg);
@@ -237,6 +274,24 @@ public sealed class AdjustmentPlanCommandApiTests
       else if(HistoryRowsQuerySeen&&sql.Contains("role_grants",StringComparison.OrdinalIgnoreCase)&&
               Interlocked.CompareExchange(ref fired,1,0)==0)
         Volatile.Write(ref revokedGrantCount,await revoke());
+      return result;
+    }
+  }
+  private sealed class RevokePlanGrantAfterListPage(Func<Task<int>> revoke):DbCommandInterceptor
+  {
+    private int armed,planRowsQuerySeen,fired,revokedGrantCount;
+    public bool PlanRowsQuerySeen=>Volatile.Read(ref planRowsQuerySeen)==1;
+    public bool Fired=>Volatile.Read(ref fired)==1;
+    public int RevokedGrantCount=>Volatile.Read(ref revokedGrantCount);
+    public void Arm(){Interlocked.Exchange(ref planRowsQuerySeen,0);Interlocked.Exchange(ref fired,0);Interlocked.Exchange(ref revokedGrantCount,0);Volatile.Write(ref armed,1);}
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,CommandExecutedEventData data,
+      DbDataReader result,CancellationToken ct=default)
+    {
+      if(Volatile.Read(ref armed)==1&&command.CommandText.Contains("adjustment_plans",StringComparison.OrdinalIgnoreCase)&&
+         command.CommandText.Contains("OFFSET",StringComparison.OrdinalIgnoreCase)&&
+         Interlocked.CompareExchange(ref planRowsQuerySeen,1,0)==0)
+        Volatile.Write(ref revokedGrantCount,await revoke());
+      if(PlanRowsQuerySeen)Interlocked.Exchange(ref fired,1);
       return result;
     }
   }
