@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
@@ -31,6 +32,10 @@ public static class PbcInboxWorkspaceQuery
 
   public static async Task<CommandResult<PbcInboxWorkspace>> GetAsync(IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct = default)
   {
+    if (AuthorizationDecision.HasCallerTransaction(db))
+      return CommandResult<PbcInboxWorkspace>.Fail(ErrorCodes.GateBlocked,
+        "PBC inbox requires an independent final authorization snapshot.");
+
     var engagement = await db.Engagements.AsNoTracking().SingleOrDefaultAsync(x => x.Id == engagementId && x.FirmId == actor.FirmId, ct);
     if (engagement is null) return CommandResult<PbcInboxWorkspace>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagement.Id,
@@ -102,6 +107,25 @@ public static class PbcInboxWorkspaceQuery
         canActAsReviewer && actor.UserId == r.ReviewerUserId && r.State == PbcStates.UnderReview,
         acceptanceRows.GetValueOrDefault(r.Id));
     }).ToList();
+
+    IReadOnlyList<CommandResult> currentAuthority;
+    await using (var authorizationSnapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+    {
+      var authorityRequests = new[]
+      {
+        new AuthorizationRequest(actor.FirmId, clientId, engagementId, StaffRoles, InternalOnly: true),
+        new AuthorizationRequest(actor.FirmId, clientId, engagementId, PbcService.ReviewerRoles, InternalOnly: true)
+      };
+      var authorization = await AuthorizationDecision.CaptureReadSnapshotAsync(db, actor, authorityRequests, ct);
+      currentAuthority = authorization.Evaluate(DateTimeOffset.UtcNow);
+      if (!currentAuthority[0].Succeeded)
+        return CommandResult<PbcInboxWorkspace>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+      await authorizationSnapshot.CommitAsync(ct);
+    }
+
+    if (!currentAuthority[1].Succeeded)
+      rows = rows.Select(row => row with { CanStartReview = false, CanAccept = false }).ToList();
+
     return CommandResult<PbcInboxWorkspace>.Ok(new(engagementId, engagement.ServiceRoute, engagement.PeriodStart, engagement.PeriodEnd, rows, clientOwners, reviewers));
   }
 

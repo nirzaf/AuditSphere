@@ -26,6 +26,48 @@ namespace AuditSphereOps.Api.Tests;
 [Trait("Category", "ClientDocuments")]
 public sealed class PbcHttpTests
 {
+  [Fact]
+  public async Task InboxRefusesProjectionWhenStaffGrantIsRevokedAfterCommunicationRowsAreRead()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("PBC-INBOX-READ-REVOCATION");
+    var fixture = await PbcSeed.SeedAsync(pg);
+    var requestId = await PbcSeed.CreateSentAcknowledgedRequestAsync(pg, fixture,
+      PbcSeed.Actor(fixture.Staff, "Staff"), PbcSeed.Actor(fixture.Client, "ClientUser"));
+    using var ownedRoot = new OwnedApiRoot();
+    var interceptor = new RevokePbcInboxStaffAfterCommunicationsRead(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      return await revoke.RoleGrants.Where(x => x.FirmId == fixture.FirmId && x.UserId == fixture.Staff.Id &&
+        x.Role == "Staff" && x.ClientId == fixture.ClientId && x.EngagementId == fixture.EngagementId && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = CreateFactory(pg.ConnectionString, fixture.Staff, ownedRoot.Path, configureServices: services =>
+    {
+      services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();
+      services.RemoveAll<DbContextOptions<AuditSphereDbContext>>();
+      services.AddDbContextFactory<AuditSphereDbContext>(options =>
+        options.UseNpgsql(pg.ConnectionString).AddInterceptors(interceptor));
+    });
+    using var client = await SignInAsync(factory, fixture.Staff);
+    var path = $"/api/ui/engagements/{fixture.EngagementId:D}/pbc";
+
+    using (var allowed = await client.GetAsync(path))
+    {
+      Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+      Assert.Contains(requestId.ToString("D"), await allowed.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    interceptor.Arm();
+    using var revoked = await client.GetAsync(path);
+    var body = await revoked.Content.ReadAsStringAsync();
+    Assert.True(interceptor.CommunicationsRead, "The communication rows must be read before revoking the exact staff grant.");
+    Assert.True(interceptor.Fired, "The grant must be revoked after the inbox projection read.");
+    Assert.Equal(1, interceptor.RevokedGrantCount);
+    Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
+    Assert.DoesNotContain(requestId.ToString("D"), body, StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain("Bank statements", body, StringComparison.Ordinal);
+  }
+
   [Theory]
   [InlineData("revoke")]
   [InlineData("source")]
@@ -198,6 +240,38 @@ public sealed class PbcHttpTests
     {
       if (Enabled && command.CommandText.Contains("pbc_upload_chunks", StringComparison.Ordinal) &&
           Interlocked.CompareExchange(ref invoked, 1, 0) == 0) await change();
+      return result;
+    }
+  }
+
+  private sealed class RevokePbcInboxStaffAfterCommunicationsRead(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed;
+    private int communicationsRead;
+    private int fired;
+    private int revokedGrantCount;
+
+    public bool CommunicationsRead => Volatile.Read(ref communicationsRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref communicationsRead, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && command.CommandText.Contains("pbc_communications", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+      {
+        Interlocked.Exchange(ref communicationsRead, 1);
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      }
       return result;
     }
   }
