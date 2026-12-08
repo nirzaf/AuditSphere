@@ -3,7 +3,7 @@ import { decodeOperationInput, decodeOperationLookup, decodeOperationPreview, de
 
 const id = '11111111-1111-4111-8111-111111111111', other = '22222222-2222-4222-8222-222222222222';
 const hash = 'a'.repeat(64), epoch = '9007199254740993', at = '2026-10-16T00:00:00Z';
-const operation = { id, clientId: null, engagementId: null, targetId: other, correlationId: other, kind: 'SYNTHETIC', expectedRevision: epoch,
+const operation = { id, clientId: null, engagementId: null, targetId: other, correlationId: other, kind: 'SYNTHETIC', requestDigest: hash, expectedRevision: epoch,
   attemptToken: epoch, attemptCount: '4', status: 'DEAD_LETTER', isReconciliation: false, hasLease: false, errorCode: 'synthetic.failed',
   cancellationDisposition: null, nextAttemptAt: null, completedAt: null, hasResultEvidence: false };
 const before = { operatingMode: 'LOCAL_ONLY', deploymentEpoch: epoch, recoveryEpoch: '0', policyGeneration: epoch, operation, recoverySession: null };
@@ -60,6 +60,15 @@ describe('Reviewed Operations contracts', () => {
     expect(() => decode(decodeOperationReceipt, { ...receipt, commandEvent: { ...receipt.commandEvent, actorId: other } })).toThrow();
     expect(() => decode(decodeOperationReceipt, { ...receipt, commandEvent: { ...receipt.commandEvent, after: { ...before, operation: { ...operation, targetId: id } } } })).toThrow();
     expect(() => decode(decodeOperationReceipt, { ...receipt, commandEvent: { ...receipt.commandEvent, before: { ...before, policyGeneration: '1' } } })).toThrow();
+  });
+  it('retains and binds the immutable provider request digest across the reviewed operation receipt', () => {
+    expect(decode(decodeOperationReceipt, receipt).commandEvent.before.operation?.requestDigest).toBe(hash);
+    const changedDigest = 'b'.repeat(64);
+    expect(() => decode(decodeOperationSnapshot, { ...before, operation: { ...operation, requestDigest: 'not-a-sha256' } })).toThrow();
+    expect(() => decode(decodeOperationReceipt, { ...receipt, commandEvent: { ...receipt.commandEvent,
+      before: { ...before, operation: { ...operation, requestDigest: changedDigest } } } })).toThrow();
+    expect(() => decode(decodeOperationReceipt, { ...receipt, commandEvent: { ...receipt.commandEvent,
+      after: { ...before, operation: { ...operation, requestDigest: changedDigest, status: 'RETRY_WAIT', attemptCount: '0' } } } })).toThrow();
   });
   it('requires internally consistent found/receipt lookup without consulting current queue state', () => {
     expect(decode(decodeOperationLookup, { found: true, receipt }).receipt?.requestId).toBe(other);

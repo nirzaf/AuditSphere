@@ -496,6 +496,50 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
   }
 
   [Fact]
+  public void AnalyticsOperationsAndUserAccessDecoders_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var ui = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    var shapes = new (string File, string Decoder, string Schema)[]
+    {
+      ("features/finance/books.ts", "export const decodeTrialBalance = obj({", "FirmTrialBalanceView"),
+      ("features/practice/analytics.ts", "const analyticsProjection = obj({", "PracticeAnalyticsView"),
+      ("features/admin/operations.ts", "export const decodeOperations = obj({", "UiOperationsResponse"),
+      ("features/admin/operations.ts", "const decodeOperationDiscovery = obj({", "UiOperationDiscoveryResponse"),
+      ("features/admin/operations.ts", "export const decodeOperations = obj({ operatingMode: text, retryableStates: arr(text, 50),\n  operations: arr(obj({", "UiOperationSummary"),
+      ("features/admin/operations.ts", "const decodeOperationDiscovery = obj({ state: nullable(text), operationId: nullable(guid),\n  operations: arr(obj({", "UiDiscoveredOperationSummary"),
+      ("features/admin/operations-command-contracts.ts", "export const decodeOperationState = obj({", "OperationCommandState"),
+      ("features/admin/operations-command-contracts.ts", "export const decodeOperationSnapshot = obj({", "OperationCommandSnapshot"),
+      ("features/admin/operations-command-contracts.ts", "export const decodeOperatorOperation = obj({", "OperatorOperationSnapshot"),
+      ("features/admin/access-contracts.ts", "export const accessWorkspace = obj({", "UserAccessWorkspace"),
+      ("features/admin/access-contracts.ts", "export const accessUser = obj({", "UserAccessRow"),
+      ("features/admin/access-contracts.ts", "export const accessLine = obj({", "AccessLine"),
+      ("features/admin/access-contracts.ts", "export const accessGrantEvidence = obj({", "AccessGrantEvidenceRow"),
+      ("features/admin/access-contracts.ts", "operations: arr(obj({", "ExternalOperationRow"),
+      ("features/admin/access-contracts.ts", "groups: arr(obj({", "ManagedGroupRow"),
+      ("features/admin/access-contracts.ts", "history: arr(obj({", "AccessHistoryRow"),
+      ("features/admin/access-contracts.ts", "const scope = obj({", "ScopeOption"),
+    };
+
+    foreach (var (file, decoder, schemaName) in shapes)
+    {
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {file} decoder {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    output.WriteLine($"Analytics, operations and user-access decoders match emitted OpenAPI across {shapes.Length} exact response shapes.");
+  }
+
+  [Fact]
   public void PracticeManagementResponseDecoderPropertySets_MatchEmittedOpenApi()
   {
     var root = RepositoryRoot();

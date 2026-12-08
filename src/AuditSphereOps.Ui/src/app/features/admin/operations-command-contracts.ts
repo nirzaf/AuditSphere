@@ -26,7 +26,7 @@ export const decodeOperationInput: Decoder<ReturnType<typeof inputShape>> = (raw
 };
 export type OperationInput = ReturnType<typeof decodeOperationInput>;
 export const decodeOperatorOperation = obj({ id: guid, clientId: nullable(guid), engagementId: nullable(guid), targetId: guid, correlationId: guid, kind: str(200),
-  expectedRevision: positiveEpoch, attemptToken: exactEpoch, attemptCount: exactEpoch, status: str(100), isReconciliation: bool, hasLease: bool,
+  requestDigest: sha256, expectedRevision: positiveEpoch, attemptToken: exactEpoch, attemptCount: exactEpoch, status: str(100), isReconciliation: bool, hasLease: bool,
   errorCode: nullable(str(1000)), cancellationDisposition: nullable(str(2000)), nextAttemptAt: nullable(instant), completedAt: nullable(instant), hasResultEvidence: bool });
 export const decodeOperatorRecovery = obj({ id: guid, externalEpoch: positiveEpoch, restorePoint: str(500), reconciliationScope: str(2000), findings: str(10000),
   createdAt: instant, approvedRestartAt: nullable(instant), approvedByUserId: nullable(guid) });
@@ -56,7 +56,8 @@ export const decodeOperationReceipt: Decoder<ReturnType<typeof receiptShape>> = 
     (preview.canonicalInput.operationId !== null && event.operationEventId === null)) throw new Error('Inconsistent operation receipt');
   const before = event.before.operation, after = event.after.operation;
   if (before && after && (before.id !== after.id || before.clientId !== after.clientId || before.engagementId !== after.engagementId ||
-    before.targetId !== after.targetId || before.correlationId !== after.correlationId || before.kind !== after.kind)) throw new Error('Changed operation identity');
+    before.targetId !== after.targetId || before.correlationId !== after.correlationId || before.kind !== after.kind ||
+    before.requestDigest !== after.requestDigest)) throw new Error('Changed operation identity');
   const priorSession = event.before.recoverySession, afterSession = event.after.recoverySession;
   if (priorSession && (!afterSession || priorSession.id !== afterSession.id || priorSession.externalEpoch !== afterSession.externalEpoch)) throw new Error('Changed recovery session identity');
   const input = preview.canonicalInput;
