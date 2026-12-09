@@ -54,11 +54,20 @@ public sealed partial class ClientAccountingTests
       Assert.False((await ClientSalesInvoiceWorkflow.GetCreditNoteCommandAsync(db, reviewer, scope.ClientA,
         creditSubmission.CommandId, "SUBMIT")).Succeeded);
       var review = await ClientSalesInvoiceWorkflow.PreviewCreditNoteReviewAsync(db, reviewer, scope.ClientA, creditSubmission.SubmissionId);
-      Assert.True(review.Succeeded, review.Message); Assert.True(review.Value!.CanPost);
+      Assert.True(review.Succeeded, review.Message);
+      var reviewPreview = review.Value!;
+      Assert.True(reviewPreview.CanPost);
+      using var reviewContext = System.Text.Json.JsonDocument.Parse(reviewPreview.ReviewContextJson);
+      var journalRevision = reviewContext.RootElement.GetProperty("JournalRevision");
+      Assert.Equal(System.Text.Json.JsonValueKind.String, journalRevision.ValueKind);
+      Assert.Equal(reviewPreview.JournalRevision, journalRevision.GetString());
+      var currentManifest = reviewContext.RootElement.GetProperty("CurrentManifest");
+      Assert.True(currentManifest.TryGetProperty("creditNoteId", out _));
+      Assert.False(currentManifest.TryGetProperty("CreditNoteId", out _));
       Assert.False((await ClientSalesInvoiceWorkflow.ReviewCreditNoteAsync(db, maker, scope.ClientA,
-        new(Guid.CreateVersion7(), creditSubmission.SubmissionId, "APPROVE", "Self approval", review.Value.Digest))).Succeeded);
+        new(Guid.CreateVersion7(), creditSubmission.SubmissionId, "APPROVE", "Self approval", reviewPreview.Digest))).Succeeded);
       var posted = await ClientSalesInvoiceWorkflow.ReviewCreditNoteAsync(db, reviewer, scope.ClientA,
-        new(Guid.CreateVersion7(), creditSubmission.SubmissionId, "APPROVE", "Reviewed partial credit", review.Value.Digest));
+        new(Guid.CreateVersion7(), creditSubmission.SubmissionId, "APPROVE", "Reviewed partial credit", reviewPreview.Digest));
       Assert.True(posted.Succeeded, posted.Message);
       var reviewReceipt = await ClientSalesInvoiceWorkflow.GetCreditNoteCommandAsync(db, reviewer, scope.ClientA,
         posted.Value!.CommandId, "REVIEW");

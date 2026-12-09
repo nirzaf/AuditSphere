@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Sales credit-note review response shape
+
+- Independent sales credit-note review now receives the exact journal revision string and camelCase manifest required by the UI decoder. Maker/reviewer separation and the submitted manifest remain unchanged. Focused Domain and browser journey regressions pass.
+
 ## WU-015 protected-read authorization fences — local verification
 
 - Five local commits (`ebd78757`, `cb4c7dff`, `1b2c6d1e`, `d11e3832`, `ff3759fc`) add final current-scope checks to manager review summary, materiality source/context, confirmation register, risk routing and audit planning summary reads. Six synthetic revocation-race cases verify that a revoked grant returns `ScopeDenied` with no projection; authorized summary, multi-period, confirmation API and opening-balance paths also passed focused tests. No API schema or database migration changed.
