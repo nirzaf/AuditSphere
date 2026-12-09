@@ -385,6 +385,10 @@ public static partial class AuditDeliverableService
     var inputs = await BundleInputsAsync(db, actor, engagementId, includeContent: false, ct);
     var bundles = await db.CommercialDeliverableBundles.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.EngagementId == engagementId)
       .OrderByDescending(x => x.AssembledAt).Take(10).Select(x => new BundleView(x.Id, x.ContentSha256, x.AssembledAt)).ToListAsync(ct);
+    // A grant may be revoked while the readiness inputs and bounded bundle list are being read.
+    // Recheck after the final query so a completed read cannot return protected metadata on stale authority.
+    auth = await AuthorizeAsync(db, actor, engagementId, ReaderRoles, ct);
+    if (!auth.Succeeded) return CommandResult<BundleAssemblyState>.Fail(auth.ErrorCode!, auth.Message!);
     return CommandResult<BundleAssemblyState>.Ok(new(inputs.Blockers, bundles));
   }
 
