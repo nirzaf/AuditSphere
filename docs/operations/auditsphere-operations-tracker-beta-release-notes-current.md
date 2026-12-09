@@ -6,6 +6,14 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 
 - Independent sales credit-note review now receives the exact journal revision string and camelCase manifest required by the UI decoder. Maker/reviewer separation and the submitted manifest remain unchanged. Focused Domain and browser journey regressions pass.
 
+## Bundle readiness authorization fence
+
+- Bundle responses now recheck engagement authority after readiness reads. The focused revocation regression passed on the preceding local master commit.
+
+## CI critical-path assessment
+
+- Exact full-verification run [48327761959](https://github.com/nirzaf/AuditSphere/actions/runs/48327761959) took 4,308 seconds from resolver start to terminal gate. Its four browser shard jobs took 1,428, 1,583, 1,682 and 2,391 seconds; the current partitioner balances xUnit collection sizes, so the slowest shard was 963 seconds slower than the fastest. No coverage gate or shard algorithm changed in this correctness slice. Duration-weighted collection grouping is the next evidence-based optimization to evaluate against exact collection timings after this rollout.
+
 ## WU-015 protected-read authorization fences — local verification
 
 - Five local commits (`ebd78757`, `cb4c7dff`, `1b2c6d1e`, `d11e3832`, `ff3759fc`) add final current-scope checks to manager review summary, materiality source/context, confirmation register, risk routing and audit planning summary reads. Six synthetic revocation-race cases verify that a revoked grant returns `ScopeDenied` with no projection; authorized summary, multi-period, confirmation API and opening-balance paths also passed focused tests. No API schema or database migration changed.
