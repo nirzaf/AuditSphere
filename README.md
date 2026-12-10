@@ -238,7 +238,7 @@ Use the exact versions pinned by the reviewed committed source baseline, not whi
 | .NET SDK / runtime | **11.0.101 / 11.0.1** (STS servicing release), exact SDK match via `global.json` |
 | C# | **15** by default for `net11.0`. Nullable references and warnings as errors are enabled centrally. |
 | EF Core / Npgsql | EF Core and `dotnet-ef` **11.0.1**, Npgsql EF provider and driver **11.0.0**, from central package/tool pins and locked restores. |
-| ASP.NET Core / Microsoft.Extensions | ASP.NET Core and pinned Microsoft.Extensions packages **11.0.1**; IdentityModel OpenID Connect **8.25.0** and Microsoft.Identity.Web **4.18.0**. |
+| ASP.NET Core / Microsoft.Extensions | ASP.NET Core and pinned Microsoft.Extensions packages **11.0.1**; IdentityModel OpenID Connect **8.25.0** and Microsoft.Identity.Web **4.19.0**. |
 | Cryptography / logging | Microsoft.Bcl.Cryptography and System.Security.Cryptography.Pkcs **11.0.1**; Serilog.AspNetCore **11.0.1** (Console sink **6.1.2**). |
 | Node.js | **26.13.0 (LTS)** from `src/AuditSphereOps.Ui/.nvmrc` |
 | npm | **11.20.0** declared in Angular `package.json` |

@@ -24,7 +24,7 @@ this document wins and the source text remains a historical requirement record.
 
 ## The architecture
 
-The API, worker, migration bundle, test projects and backend tools target .NET 11. The repository pins SDK 11.0.101 and runtime 11.0.1; the target framework selects C# 15. EF Core and its CLI are 11.0.1, and the Npgsql EF provider and driver are 11.0.0. ASP.NET Core, pinned Microsoft.Extensions packages, and cryptography packages use 11.0.1; IdentityModel OpenID Connect is 8.25.0, Microsoft.Identity.Web is 4.18.0, and Serilog.AspNetCore is 11.0.1. Central pins and locked dependency graphs are in `Directory.Packages.props` and project `packages.lock.json` files.
+The API, worker, migration bundle, test projects and backend tools target .NET 11. The repository pins SDK 11.0.101 and runtime 11.0.1; the target framework selects C# 15. EF Core and its CLI are 11.0.1, and the Npgsql EF provider and driver are 11.0.0. ASP.NET Core, pinned Microsoft.Extensions packages, and cryptography packages use 11.0.1; IdentityModel OpenID Connect is 8.25.0, Microsoft.Identity.Web is 4.19.0, and Serilog.AspNetCore is 11.0.1. Central pins and locked dependency graphs are in `Directory.Packages.props` and project `packages.lock.json` files.
 
 ```text
            Angular UI
