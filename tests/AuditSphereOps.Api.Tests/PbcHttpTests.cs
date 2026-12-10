@@ -26,6 +26,48 @@ namespace AuditSphereOps.Api.Tests;
 [Trait("Category", "ClientDocuments")]
 public sealed class PbcHttpTests
 {
+  [Fact]
+  public async Task InboxRefusesProjectionWhenStaffGrantIsRevokedAfterCommunicationRowsAreRead()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("PBC-INBOX-READ-REVOCATION");
+    var fixture = await PbcSeed.SeedAsync(pg);
+    var requestId = await PbcSeed.CreateSentAcknowledgedRequestAsync(pg, fixture,
+      PbcSeed.Actor(fixture.Staff, "Staff"), PbcSeed.Actor(fixture.Client, "ClientUser"));
+    using var ownedRoot = new OwnedApiRoot();
+    var interceptor = new RevokePbcInboxStaffAfterCommunicationsRead(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      return await revoke.RoleGrants.Where(x => x.FirmId == fixture.FirmId && x.UserId == fixture.Staff.Id &&
+        x.Role == "Staff" && x.ClientId == fixture.ClientId && x.EngagementId == fixture.EngagementId && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = CreateFactory(pg.ConnectionString, fixture.Staff, ownedRoot.Path, configureServices: services =>
+    {
+      services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();
+      services.RemoveAll<DbContextOptions<AuditSphereDbContext>>();
+      services.AddDbContextFactory<AuditSphereDbContext>(options =>
+        options.UseNpgsql(pg.ConnectionString).AddInterceptors(interceptor));
+    });
+    using var client = await SignInAsync(factory, fixture.Staff);
+    var path = $"/api/ui/engagements/{fixture.EngagementId:D}/pbc";
+
+    using (var allowed = await client.GetAsync(path))
+    {
+      Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+      Assert.Contains(requestId.ToString("D"), await allowed.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    interceptor.Arm();
+    using var revoked = await client.GetAsync(path);
+    var body = await revoked.Content.ReadAsStringAsync();
+    Assert.True(interceptor.CommunicationsRead, "The communication rows must be read before revoking the exact staff grant.");
+    Assert.True(interceptor.Fired, "The grant must be revoked after the inbox projection read.");
+    Assert.Equal(1, interceptor.RevokedGrantCount);
+    Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
+    Assert.DoesNotContain(requestId.ToString("D"), body, StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain("Bank statements", body, StringComparison.Ordinal);
+  }
+
   [Theory]
   [InlineData("revoke")]
   [InlineData("source")]
@@ -76,6 +118,118 @@ public sealed class PbcHttpTests
     Assert.DoesNotContain("local release-boundary fixture", await refused.Content.ReadAsStringAsync());
   }
 
+  [Fact]
+  [Trait("CaseId", "PBC-REVISION-EXACT-01")]
+  public async Task InboxAndReviewerCommandsPreserveInt64RevisionsBeyondJavaScriptSafeInteger()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("PBC-REVISION-EXACT-01");
+    var transfer = await PbcSeed.CreateTransferHarnessAsync(pg);
+    try
+    {
+      Assert.True(await transfer.Worker.ProcessNextAsync());
+
+      const long requestRevision = 9_007_199_254_740_993;
+      const long sourceRequestRevision = 9_007_199_254_740_992;
+      long uploadRevision;
+      await using (var seed = new AuditSphereDbContext(pg.Options))
+      {
+        var request = await seed.PbcRequests.SingleAsync(x => x.Id == transfer.RequestId);
+        var upload = await seed.PbcUploadIntents.SingleAsync(x => x.Id == transfer.Staged.UploadIntentId);
+        request.Revision = requestRevision;
+        upload.RequestRevision = sourceRequestRevision;
+        uploadRevision = upload.Revision;
+        await seed.SaveChangesAsync();
+      }
+
+      using var ownedRoot = new OwnedApiRoot();
+      using var factory = CreateFactory(pg.ConnectionString, transfer.Fixture.Reviewer, ownedRoot.Path);
+      using var client = await SignInAsync(factory, transfer.Fixture.Reviewer);
+      using (var inbox = await client.GetAsync($"/api/ui/engagements/{transfer.Fixture.EngagementId:D}/pbc"))
+      {
+        Assert.Equal(HttpStatusCode.OK, inbox.StatusCode);
+        using var payload = JsonDocument.Parse(await inbox.Content.ReadAsStringAsync());
+        var request = payload.RootElement.GetProperty("requests").EnumerateArray()
+          .Single(x => x.GetProperty("id").GetGuid() == transfer.RequestId);
+        Assert.Equal(PbcStates.Received, request.GetProperty("state").GetString());
+        Assert.Equal(requestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          request.GetProperty("revision").GetString());
+        var upload = request.GetProperty("intents").EnumerateArray()
+          .Single(x => x.GetProperty("id").GetGuid() == transfer.Staged.UploadIntentId);
+        Assert.Equal("COMPLETED", upload.GetProperty("transferState").GetString());
+        Assert.Equal(sourceRequestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          upload.GetProperty("requestRevision").GetString());
+        Assert.Equal(uploadRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          upload.GetProperty("revision").GetString());
+      }
+
+      var stateUrl = $"/api/ui/pbc-requests/{transfer.RequestId:D}/state";
+      using (var numericRevision = await client.PostAsJsonAsync(stateUrl, new
+      {
+        state = PbcStates.UnderReview,
+        expectedRevision = requestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        clarificationReason = (string?)null,
+        reviewedUploadIntentId = (Guid?)null,
+        reviewedUploadRevision = uploadRevision,
+        reviewedContentSha256Hex = (string?)null
+      }))
+        Assert.Equal(HttpStatusCode.BadRequest, numericRevision.StatusCode);
+
+      using (var beginReview = await client.PostAsJsonAsync(stateUrl, new
+      {
+        state = PbcStates.UnderReview,
+        expectedRevision = requestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        clarificationReason = (string?)null,
+        reviewedUploadIntentId = (Guid?)null,
+        reviewedUploadRevision = (string?)null,
+        reviewedContentSha256Hex = (string?)null
+      }))
+        Assert.True(beginReview.StatusCode == HttpStatusCode.OK,
+          $"Begin review returned {(int)beginReview.StatusCode}: {await beginReview.Content.ReadAsStringAsync()}");
+
+      using (var largeButDifferentUploadRevision = await client.PostAsJsonAsync(stateUrl, new
+      {
+        state = PbcStates.Accepted,
+        expectedRevision = (requestRevision + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        clarificationReason = (string?)null,
+        reviewedUploadIntentId = transfer.Staged.UploadIntentId,
+        reviewedUploadRevision = "9007199254740995",
+        reviewedContentSha256Hex = transfer.Staged.DeclaredSha256Hex
+      }))
+        Assert.Contains("pbc.acceptance-source-changed", await largeButDifferentUploadRevision.Content.ReadAsStringAsync());
+
+      using (var accept = await client.PostAsJsonAsync(stateUrl, new
+      {
+        state = PbcStates.Accepted,
+        expectedRevision = (requestRevision + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        clarificationReason = (string?)null,
+        reviewedUploadIntentId = transfer.Staged.UploadIntentId,
+        reviewedUploadRevision = uploadRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        reviewedContentSha256Hex = transfer.Staged.DeclaredSha256Hex
+      }))
+        Assert.True(accept.StatusCode == HttpStatusCode.OK,
+          $"Accept returned {(int)accept.StatusCode}: {await accept.Content.ReadAsStringAsync()}");
+
+      using (var inbox = await client.GetAsync($"/api/ui/engagements/{transfer.Fixture.EngagementId:D}/pbc"))
+      {
+        Assert.Equal(HttpStatusCode.OK, inbox.StatusCode);
+        using var payload = JsonDocument.Parse(await inbox.Content.ReadAsStringAsync());
+        var request = payload.RootElement.GetProperty("requests").EnumerateArray()
+          .Single(x => x.GetProperty("id").GetGuid() == transfer.RequestId);
+        Assert.Equal((requestRevision + 2).ToString(System.Globalization.CultureInfo.InvariantCulture),
+          request.GetProperty("revision").GetString());
+        var acceptance = request.GetProperty("acceptance");
+        Assert.Equal(sourceRequestRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          acceptance.GetProperty("sourceRequestRevision").GetString());
+        Assert.Equal(uploadRevision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+          acceptance.GetProperty("uploadIntentRevision").GetString());
+      }
+    }
+    finally
+    {
+      PbcSeed.DeleteDirectory(transfer.Staged.StagingRoot);
+    }
+  }
+
   private sealed class LocalDownloadReadBarrier(Func<Task> change) : DbCommandInterceptor
   {
     public bool Enabled { get; set; }
@@ -86,6 +240,38 @@ public sealed class PbcHttpTests
     {
       if (Enabled && command.CommandText.Contains("pbc_upload_chunks", StringComparison.Ordinal) &&
           Interlocked.CompareExchange(ref invoked, 1, 0) == 0) await change();
+      return result;
+    }
+  }
+
+  private sealed class RevokePbcInboxStaffAfterCommunicationsRead(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed;
+    private int communicationsRead;
+    private int fired;
+    private int revokedGrantCount;
+
+    public bool CommunicationsRead => Volatile.Read(ref communicationsRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref communicationsRead, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && command.CommandText.Contains("pbc_communications", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+      {
+        Interlocked.Exchange(ref communicationsRead, 1);
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      }
       return result;
     }
   }

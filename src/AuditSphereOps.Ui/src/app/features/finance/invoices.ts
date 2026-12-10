@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { Api } from '../../core/api';
-import { arr, date, dec, DecodeError, guid, instant, int, nat, nullable, obj, oneOf, str, bool } from '../../core/decode';
+import { arr, date, dec, DecodeError, guid, instant, int, nat, nullable, obj, oneOf, requireReadOnlyReason, str, bool, text } from '../../core/decode';
 import { SHARED } from '../../core/ui';
 
 export const INVOICE_STATUSES = ['DRAFT', 'REVIEW_REQUIRED', 'APPROVED', 'POSTED', 'SENT', 'CANCELLED'] as const;
@@ -30,8 +30,8 @@ const total = obj({
   currency: str(3), basis: oneOf('POSTED', 'UNPOSTED', 'CANCELLED'), count: nat, total: dec,
   credited: nullable(dec), allocated: nullable(dec), outstanding: nullable(dec),
 });
-const page = obj({ items: arr(row, 100), total: nat, page: nat, pageSize: nat, totals: arr(total, 600),
-  accessMode: nullable(oneOf('READ_ONLY', 'OPERATIONAL')) });
+const page = requireReadOnlyReason(obj({ items: arr(row, 100), total: nat, page: nat, pageSize: nat, totals: arr(total, 600),
+  accessMode: nullable(oneOf('READ_ONLY', 'OPERATIONAL')), accessReason: nullable(text) }));
 
 /** Refuses a page whose totals do not account for the matching invoices or that mixes settlement into unposted value. */
 export function decodeInvoicePage(value: unknown, path: string) {
@@ -82,7 +82,7 @@ const NO_FILTERS: Filters = { clientId: '', clientName: '', status: '', currency
     }
     <audit-state [loading]="view.loading()" [error]="view.error()" label="firm invoices" />
     @if (view.data(); as v) {
-      @if (v.accessMode === 'READ_ONLY') { <p role="status">Read-only — Administrator oversight. Invoice operations require their own finance authority.</p> }
+      @if (v.accessMode === 'READ_ONLY') { <p role="status">Read-only — {{ v.accessReason }} Invoice operations require their own finance authority.</p> }
       <section class="panel" aria-labelledby="invoice-totals-heading">
         <h2 id="invoice-totals-heading">Totals by currency</h2>
         <p class="invoice-scope">Totals cover all {{ v.total }} invoices matching the filters, grouped by currency and posting basis.

@@ -74,12 +74,18 @@ public static class MaterialityEngineService
       engagementId, AuditPlanningService.PlanningRoles, InternalOnly: true), ct);
     if (!auth.Succeeded) return CommandResult<MaterialitySourceView>.Fail(auth.ErrorCode!, auth.Message!);
     var source = await LoadSourceAsync(db, actor.FirmId, engagementId, ct, mappingId);
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId,
+      engagementId, AuditPlanningService.PlanningRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded) return CommandResult<MaterialitySourceView>.Fail(auth.ErrorCode!, auth.Message!);
     if (source is null)
     {
       if (mappingId is { } selected)
       {
         var existsInScope = await db.MappingVersions.AsNoTracking().AnyAsync(x => x.Id == selected &&
           x.FirmId == actor.FirmId && x.ClientId == engagement.PracticeClientId && x.EngagementId == engagementId, ct);
+        auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId,
+          engagementId, AuditPlanningService.PlanningRoles, InternalOnly: true), ct);
+        if (!auth.Succeeded) return CommandResult<MaterialitySourceView>.Fail(auth.ErrorCode!, auth.Message!);
         return CommandResult<MaterialitySourceView>.Fail(existsInScope ? ErrorCodes.StaleRevision : ErrorCodes.ScopeDenied,
           existsInScope ? "The selected mapping or its source is no longer current." : "Access denied.");
       }
@@ -115,6 +121,9 @@ public static class MaterialityEngineService
       orderby mapping.PeriodStart, mapping.PeriodEnd, dataset.PeriodId, dataset.BookId, dataset.Basis, dataset.Currency,
         dataset.LegalEntityKey, mapping.ApprovedAt descending, mapping.Version descending, mapping.Id descending
       select new { Mapping = mapping, Dataset = dataset }).Take(4097).ToListAsync(ct);
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId,
+      engagementId, AuditPlanningService.PlanningRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded) return CommandResult<IReadOnlyList<MaterialityContextOption>>.Fail(auth.ErrorCode!, auth.Message!);
     if (candidates.Count > 4096)
       return CommandResult<IReadOnlyList<MaterialityContextOption>>.Fail(ErrorCodes.GateBlocked,
         "The reporting-context catalogue exceeds its safe review bound.");
@@ -126,8 +135,13 @@ public static class MaterialityEngineService
       .ThenBy(x => x.Dataset.PeriodId).ThenBy(x => x.Dataset.BookId).ThenBy(x => x.Dataset.Basis, StringComparer.Ordinal)
       .ThenBy(x => x.Dataset.Currency, StringComparer.Ordinal).ThenBy(x => x.Dataset.LegalEntityKey, StringComparer.Ordinal).ToList();
     if (contexts.Count > 16)
+    {
+      auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId,
+        engagementId, AuditPlanningService.PlanningRoles, InternalOnly: true), ct);
+      if (!auth.Succeeded) return CommandResult<IReadOnlyList<MaterialityContextOption>>.Fail(auth.ErrorCode!, auth.Message!);
       return CommandResult<IReadOnlyList<MaterialityContextOption>>.Fail(ErrorCodes.GateBlocked,
         "More than 16 reporting contexts are available; narrow the approved source set before planning.");
+    }
 
     var result = new List<MaterialityContextOption>(contexts.Count);
     foreach (var context in contexts)
@@ -139,6 +153,9 @@ public static class MaterialityEngineService
         context.Mapping.PeriodStart, context.Mapping.PeriodEnd, dataset.Basis, dataset.Currency, dataset.LegalEntityKey,
         DatasetDigest(dataset), eligible, eligible ? null : "The selected source does not satisfy current reporting validation."));
     }
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId,
+      engagementId, AuditPlanningService.PlanningRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded) return CommandResult<IReadOnlyList<MaterialityContextOption>>.Fail(auth.ErrorCode!, auth.Message!);
     return CommandResult<IReadOnlyList<MaterialityContextOption>>.Ok(result);
   }
 

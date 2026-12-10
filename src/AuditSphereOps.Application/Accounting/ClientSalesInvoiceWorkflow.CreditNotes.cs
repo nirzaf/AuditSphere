@@ -40,6 +40,8 @@ public sealed record ClientSalesCreditNoteView(Guid CreditNoteId, string CreditN
 
 public static partial class ClientSalesInvoiceWorkflow
 {
+  private static readonly JsonSerializerOptions CreditReviewContextJsonOptions = new(JsonSerializerDefaults.Web);
+
   private sealed record CreditOriginal(ClientSalesInvoiceSubmission Submission, ClientSalesInvoiceDraft Draft,
     ClientSalesInvoiceOpenItem OpenItem, ClientSalesInvoiceManifest Manifest, ClientSalesInvoiceDraftSnapshot Snapshot,
     ClientAccountingProfile Profile, ClientAccountRoleConfiguration ReceivableRole, ClientAccountRoleDecision ReceivableDecision,
@@ -281,10 +283,12 @@ public static partial class ClientSalesInvoiceWorkflow
       lines.Select(x => new ClientSalesCreditLineInput(x.OriginalLineNumber, x.Amount)).ToArray());
     var fresh = await BuildCreditPreviewAsync(db, actor, clientId, request, submission.Id, ct);
     var active = await ClientBookkeepingAuthorization.IsCurrentDecisionAcceptedAsync(db, actor.FirmId, clientId, ct: ct);
+    var currentManifest = fresh.Value is null ? (JsonElement?)null :
+      JsonSerializer.SerializeToElement(fresh.Value.Manifest, CreditReviewContextJsonOptions);
     var context = JsonSerializer.Serialize(new { Version = "client-sales-credit-review-v1", actor.FirmId, ClientId = clientId,
       ActorId = actor.UserId, SubmissionId = submission.Id, submission.ManifestHash, JournalId = journal.Id,
-      JournalRevision = journal.Revision, JournalStatus = journal.Status, CurrentPreview = fresh.Value?.Digest,
-      CurrentManifest = fresh.Value?.Manifest, PostingBlock = fresh.ErrorCode, AcceptedService = active });
+      JournalRevision = journal.Revision.ToString(CultureInfo.InvariantCulture), JournalStatus = journal.Status, CurrentPreview = fresh.Value?.Digest,
+      CurrentManifest = currentManifest, PostingBlock = fresh.ErrorCode, AcceptedService = active });
     return CommandResult<ClientSalesCreditReviewPreview>.Ok(new(submission.CreditNoteId, submission.OriginalInvoiceId,
       submission.Id, journal.Id, journal.Revision.ToString(CultureInfo.InvariantCulture), Hash(context),
       fresh.Succeeded && active, fresh.ErrorCode, context, manifest));

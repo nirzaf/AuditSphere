@@ -5,8 +5,10 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Practice;
+using AuditSphereOps.Domain.Accounting;
 using AuditSphereOps.Domain.Practice;
 using AuditSphereOps.Domain.Security;
+using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Domain.Tests;
 using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
@@ -27,6 +29,109 @@ public sealed class WorkflowDashboardApiTests
   private static readonly string[] SummaryViewOrder =
     ["MY_TASKS", "DUE_TODAY", "OVERDUE", "WAITING_FOR_CLIENT", "UNDER_REVIEW", "CHANGES_REQUIRED", "UPCOMING"];
   private static readonly Regex CountText = new("^(0|[1-9][0-9]*)$", RegexOptions.CultureInvariant);
+
+  [Fact]
+  public async Task ManualTaskMappingChoicesAreLatestApprovedAndEngagementScoped()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("API-WORKFLOW-TASK-MAPPING");
+    var f = await PbcSeed.SeedAsync(pg);
+    var datasetId = Guid.NewGuid();
+    var olderMappingId = Guid.NewGuid();
+    var currentMappingId = Guid.NewGuid();
+    var now = DateTimeOffset.UtcNow;
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      db.TrialBalanceDatasets.Add(new TrialBalanceDataset
+      {
+        Id = datasetId, FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+        SourceKind = "Raw", Currency = "QAR", Balanced = true, ControlTotal = 0m,
+        ValidationStatus = "Accepted", ImportState = TrialBalanceImportStates.Sealed,
+        LegalEntityKey = "SYNTHETIC-ENTITY", RawFileSha256Hex = Hashing.Sha256Hex("synthetic-mapping-options-raw"),
+        NormalizedDatasetDigest = Hashing.Sha256Hex("synthetic-mapping-options-normalized"),
+        ImportedAt = now, ImportedByUserId = f.Staff.Id
+      });
+      db.MappingVersions.AddRange(
+        new MappingVersion
+        {
+          Id = olderMappingId, FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+          DatasetId = datasetId, Version = 1, Generation = 1, TaxonomyVersion = "synthetic-v1",
+          PeriodStart = "2026-01-01", PeriodEnd = "2026-12-31", Status = AccountingPackageStates.MappingApproved,
+          CreatedByUserId = f.Staff.Id, ApprovedByUserId = f.Admin.Id, ApprovedAt = now.AddDays(-1), CreatedAt = now.AddDays(-1)
+        },
+        new MappingVersion
+        {
+          Id = currentMappingId, FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+          DatasetId = datasetId, Version = 2, Generation = 1, TaxonomyVersion = "synthetic-v1",
+          PeriodStart = "2026-01-01", PeriodEnd = "2026-12-31", Status = AccountingPackageStates.MappingApproved,
+          CreatedByUserId = f.Staff.Id, ApprovedByUserId = f.Admin.Id, ApprovedAt = now, CreatedAt = now
+        });
+      db.MappingAllocations.AddRange(
+        Allocation(f, olderMappingId, "OLD_ONLY", now.AddDays(-1)),
+        Allocation(f, currentMappingId, "CASH", now),
+        Allocation(f, currentMappingId, "REVENUE", now));
+      await db.SaveChangesAsync();
+    }
+
+    using var staffFactory = Factory(pg, f.Staff);
+    using var staff = staffFactory.CreateClient(new() { AllowAutoRedirect = false });
+    await SignIn(staff);
+    using var response = await staff.GetAsync($"/api/ui/engagements/{f.EngagementId:D}/workflow/tasks/mapping-options");
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    Assert.True(response.Headers.CacheControl!.NoStore);
+    using (var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
+    {
+      Assert.Equal(f.EngagementId, doc.RootElement.GetProperty("engagementId").GetGuid());
+      Assert.Equal(currentMappingId, doc.RootElement.GetProperty("mappingVersionId").GetGuid());
+      Assert.Equal(new[] { "CASH", "REVENUE" }, doc.RootElement.GetProperty("fsliCodes").EnumerateArray()
+        .Select(x => x.GetString()).ToArray());
+      Assert.False(doc.RootElement.GetProperty("truncated").GetBoolean());
+      Assert.DoesNotContain(olderMappingId.ToString(), doc.RootElement.GetRawText(), StringComparison.OrdinalIgnoreCase);
+      Assert.DoesNotContain("OLD_ONLY", doc.RootElement.GetRawText(), StringComparison.Ordinal);
+    }
+
+    var csrf = await SignInForCommands(staff);
+    var requestId = Guid.NewGuid();
+    using var create = await PostCommand(staff, csrf, $"/api/ui/engagements/{f.EngagementId:D}/workflow/tasks", new
+    {
+      title = "Synthetic mapped manual task", phase = "AUDIT_PLANNING", ordinal = 17,
+      dueDate = (string?)null, plannedEffortMinutes = 90, assigneeUserId = (Guid?)null,
+      mappingVersionId = currentMappingId, fsliCode = "CASH", assignedRole = (string?)null, idempotencyKey = requestId
+    });
+    Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+    using (var created = JsonDocument.Parse(await create.Content.ReadAsStringAsync()))
+    {
+      var taskId = created.RootElement.GetProperty("value").GetGuid();
+      await using var proof = new AuditSphereDbContext(pg.Options);
+      var task = await proof.WorkTasks.SingleAsync(x => x.Id == taskId);
+      Assert.Equal(currentMappingId, task.MappingVersionId);
+      Assert.Equal("CASH", task.FsliCode);
+    }
+
+    using var staleCreate = await PostCommand(staff, csrf, $"/api/ui/engagements/{f.EngagementId:D}/workflow/tasks", new
+    {
+      title = "Synthetic stale mapped task", phase = "AUDIT_PLANNING", ordinal = 18,
+      dueDate = (string?)null, plannedEffortMinutes = 90, assigneeUserId = (Guid?)null,
+      mappingVersionId = olderMappingId, fsliCode = "OLD_ONLY", assignedRole = (string?)null, idempotencyKey = Guid.NewGuid()
+    });
+    Assert.Equal(HttpStatusCode.BadRequest, staleCreate.StatusCode);
+    using (var staleError = JsonDocument.Parse(await staleCreate.Content.ReadAsStringAsync()))
+      Assert.Equal(ErrorCodes.GateBlocked, staleError.RootElement.GetProperty("code").GetString());
+    await using (var proof = new AuditSphereDbContext(pg.Options))
+      Assert.Equal(1, await proof.WorkTasks.CountAsync(x => x.EngagementId == f.EngagementId && x.Title.StartsWith("Synthetic ")));
+
+    using var clientFactory = Factory(pg, f.Client);
+    using var client = clientFactory.CreateClient(new() { AllowAutoRedirect = false });
+    await SignIn(client);
+    using var denied = await client.GetAsync($"/api/ui/engagements/{f.EngagementId:D}/workflow/tasks/mapping-options");
+    Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+  }
+
+  private static MappingAllocation Allocation(PbcSeed.Fixture f, Guid mappingId, string destination, DateTimeOffset createdAt) => new()
+  {
+    Id = Guid.NewGuid(), FirmId = f.FirmId, ClientId = f.ClientId, EngagementId = f.EngagementId,
+    MappingVersionId = mappingId, SourceAccountCode = "1000-" + destination, DestinationCode = destination,
+    StatementSection = "ASSETS", Fraction = 1m, Rationale = "Synthetic approved mapping option", CreatedAt = createdAt
+  };
 
   [Fact]
   public async Task SummaryIsOptionalCompleteScopedAndReadOnlyOnTheExistingQueueEndpoint()

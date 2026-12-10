@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Data.Common;
 using System.Text.Json;
 using AuditSphereOps.Application.Accounting;
 using AuditSphereOps.Domain.Accounting;
@@ -9,6 +10,8 @@ using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace AuditSphereOps.Api.Tests;
@@ -73,6 +76,95 @@ public sealed class AdjustmentPlanCommandApiTests
     Assert.Empty(await db.AdjustmentPlanActions.ToListAsync());
     Assert.Single(await db.AdjustmentPlans.ToListAsync());
     Assert.Equal(f.FirmId, await db.AdjustmentPlans.Select(p=>p.FirmId).SingleAsync());
+  }
+
+  [Fact]
+  public async Task HistoryRefusesWhenScopedGrantsAreRevokedAfterReceiptPageRead()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("API-PLAN-HISTORY-REVOKE");
+    var (f, s) = await Seed(pg);
+    var interceptor = new RevokePlanGrantAfterHistoryPage(async () =>
+    {
+      await using var db = new AuditSphereDbContext(pg.Options);
+      return await db.RoleGrants.Where(x => x.UserId == f.Staff.Id && x.FirmId == f.FirmId &&
+          (x.Role == "Staff" || x.Role == "AccountingPreparer") &&
+          x.ClientId == f.ClientId && x.EngagementId == f.EngagementId && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(grant => grant.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = Factory(pg, f.Staff, interceptor);
+    using var client = factory.CreateClient();
+    var csrf = await SignIn(client);
+
+    var source = await Read(client, CreateUrl(s.SourceId));
+    var create = Request("CREATE", source, [new(s.EligibleId, 1)]);
+    Assert.True((await Preview(client, csrf, CreateUrl(s.SourceId), create)).GetProperty("canProceed").GetBoolean());
+    var created = await Save(client, csrf, CreateUrl(s.SourceId), create);
+    var planId = created.GetProperty("planId").GetGuid();
+    var plan = await Read(client, PlanUrl(planId));
+    var finalize = Request("FINALIZE", plan, []);
+    Assert.True((await Preview(client, csrf, FinalUrl(planId), finalize)).GetProperty("canProceed").GetBoolean());
+    var finalized = await Save(client, csrf, FinalUrl(planId), finalize);
+
+    var historyPath = PlanUrl(planId) + "/history?page=0";
+    using (var allowed = await client.GetAsync(historyPath))
+    {
+      Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+      using var json = JsonDocument.Parse(await allowed.Content.ReadAsStringAsync());
+      var items = json.RootElement.GetProperty("items").EnumerateArray().ToArray();
+      Assert.Equal(2, items.Length);
+      Assert.Contains(items, item => item.GetProperty("id").GetGuid() == created.GetProperty("id").GetGuid());
+      Assert.Contains(items, item => item.GetProperty("id").GetGuid() == finalized.GetProperty("id").GetGuid());
+    }
+
+    interceptor.Arm();
+    using var denied = await client.GetAsync(historyPath);
+    var deniedBody = await denied.Content.ReadAsStringAsync();
+    Assert.True(interceptor.HistoryRowsQuerySeen, "The bounded receipt page must be materialized before the grant is revoked.");
+    Assert.True(interceptor.Fired, "All matching scoped authorization grants must be revoked before the final authorization check.");
+    Assert.Equal(2, interceptor.RevokedGrantCount);
+    Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+    foreach (var receipt in new[] { created, finalized })
+    {
+      Assert.DoesNotContain(receipt.GetProperty("id").GetGuid().ToString("D"), deniedBody, StringComparison.OrdinalIgnoreCase);
+      Assert.DoesNotContain(receipt.GetProperty("requestId").GetGuid().ToString("D"), deniedBody, StringComparison.OrdinalIgnoreCase);
+    }
+  }
+
+  [Fact]
+  public async Task ListRefusesWhenScopedGrantsAreRevokedAfterPlanRowsAreRead()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("API-PLAN-LIST-REVOKE");
+    var (f, s) = await Seed(pg);
+    var interceptor = new RevokePlanGrantAfterListPage(async () =>
+    {
+      await using var db = new AuditSphereDbContext(pg.Options);
+      return await db.RoleGrants.Where(x => x.UserId == f.Staff.Id && x.FirmId == f.FirmId &&
+          (x.Role == "Staff" || x.Role == "AccountingPreparer") &&
+          x.ClientId == f.ClientId && x.EngagementId == f.EngagementId && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(grant => grant.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = Factory(pg, f.Staff, interceptor);
+    using var client = factory.CreateClient();
+    await SignIn(client);
+
+    var path = "/api/ui/accounting/adjustment-plans?page=0";
+    using (var allowed = await client.GetAsync(path))
+    {
+      Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+      using var json = JsonDocument.Parse(await allowed.Content.ReadAsStringAsync());
+      Assert.Contains(json.RootElement.GetProperty("items").EnumerateArray(),
+        item => item.GetProperty("id").GetGuid() == s.PlanId);
+    }
+
+    interceptor.Arm();
+    using var denied = await client.GetAsync(path);
+    var body = await denied.Content.ReadAsStringAsync();
+    Assert.True(interceptor.PlanRowsQuerySeen, "The bounded plan page must be read before scoped grants are revoked.");
+    Assert.True(interceptor.Fired, "Every matching scoped grant must be revoked before the list response is authorized.");
+    Assert.Equal(2, interceptor.RevokedGrantCount);
+    Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+    Assert.DoesNotContain(s.PlanId.ToString("D"), body, StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain("PBC TEST CLIENT", body, StringComparison.Ordinal);
   }
 
   [Fact]
@@ -153,7 +245,60 @@ public sealed class AdjustmentPlanCommandApiTests
   private static string PlanUrl(Guid id)=>$"/api/ui/accounting/adjustment-plans/{id}";
   private static string FinalUrl(Guid id)=>PlanUrl(id)+"/finalization";
   private static PlanCommandRequest Request(string action,JsonElement view,IReadOnlyList<PlanJournalSelection> selection)=>new(Guid.NewGuid(),action,view.GetProperty("reviewBasis").GetString()!,"Synthetic exact plan rationale","Synthetic source and journal evidence",selection,false);
-  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg,AppUser u)=>new(new Dictionary<string,string?>{["ConnectionStrings:AuditSphere"]=pg.ConnectionString,["DevelopmentIdentity:Enabled"]="true",["DevelopmentIdentity:TenantId"]=u.TenantId,["DevelopmentIdentity:Subject"]=u.Subject,["Application:AllowSimulationAdapters"]="true",["ExternalEffects:Enabled"]="false"});
+  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg,AppUser u,DbCommandInterceptor? interceptor=null)
+  {
+    var settings=new Dictionary<string,string?>{["ConnectionStrings:AuditSphere"]=pg.ConnectionString,["DevelopmentIdentity:Enabled"]="true",["DevelopmentIdentity:TenantId"]=u.TenantId,["DevelopmentIdentity:Subject"]=u.Subject,["Application:AllowSimulationAdapters"]="true",["ExternalEffects:Enabled"]="false"};
+    if(interceptor is null)return new StandaloneApiApplicationFactory(settings);
+    return new StandaloneApiApplicationFactory(settings,services=>
+    {
+      services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();
+      services.AddSingleton<IDbContextFactory<AuditSphereDbContext>>(new InterceptingContextFactory(
+        new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(interceptor).Options));
+    });
+  }
+  private sealed class RevokePlanGrantAfterHistoryPage(Func<Task<int>> revoke):DbCommandInterceptor
+  {
+    private int armed,historyRowsQuerySeen,fired,revokedGrantCount;
+    public bool HistoryRowsQuerySeen=>Volatile.Read(ref historyRowsQuerySeen)==1;
+    public bool Fired=>Volatile.Read(ref fired)==1;
+    public int RevokedGrantCount=>Volatile.Read(ref revokedGrantCount);
+    public void Arm(){Interlocked.Exchange(ref historyRowsQuerySeen,0);Interlocked.Exchange(ref fired,0);Interlocked.Exchange(ref revokedGrantCount,0);Volatile.Write(ref armed,1);}
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,CommandEventData eventData,
+      InterceptionResult<DbDataReader> result,CancellationToken cancellationToken=default)
+    {
+      if(Volatile.Read(ref armed)!=1)return result;
+      var sql=command.CommandText;
+      if(sql.Contains("adjustment_plan_actions",StringComparison.OrdinalIgnoreCase)&&
+         sql.Contains("ORDER BY",StringComparison.OrdinalIgnoreCase)&&sql.Contains("LIMIT",StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref historyRowsQuerySeen,1);
+      else if(HistoryRowsQuerySeen&&sql.Contains("role_grants",StringComparison.OrdinalIgnoreCase)&&
+              Interlocked.CompareExchange(ref fired,1,0)==0)
+        Volatile.Write(ref revokedGrantCount,await revoke());
+      return result;
+    }
+  }
+  private sealed class RevokePlanGrantAfterListPage(Func<Task<int>> revoke):DbCommandInterceptor
+  {
+    private int armed,planRowsQuerySeen,fired,revokedGrantCount;
+    public bool PlanRowsQuerySeen=>Volatile.Read(ref planRowsQuerySeen)==1;
+    public bool Fired=>Volatile.Read(ref fired)==1;
+    public int RevokedGrantCount=>Volatile.Read(ref revokedGrantCount);
+    public void Arm(){Interlocked.Exchange(ref planRowsQuerySeen,0);Interlocked.Exchange(ref fired,0);Interlocked.Exchange(ref revokedGrantCount,0);Volatile.Write(ref armed,1);}
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,CommandExecutedEventData data,
+      DbDataReader result,CancellationToken ct=default)
+    {
+      if(Volatile.Read(ref armed)==1&&command.CommandText.Contains("adjustment_plans",StringComparison.OrdinalIgnoreCase)&&
+         command.CommandText.Contains("OFFSET",StringComparison.OrdinalIgnoreCase)&&
+         Interlocked.CompareExchange(ref planRowsQuerySeen,1,0)==0)
+        Volatile.Write(ref revokedGrantCount,await revoke());
+      if(PlanRowsQuerySeen)Interlocked.Exchange(ref fired,1);
+      return result;
+    }
+  }
+  private sealed class InterceptingContextFactory(DbContextOptions<AuditSphereDbContext> options):IDbContextFactory<AuditSphereDbContext>
+  {
+    public AuditSphereDbContext CreateDbContext()=>new(options);
+  }
   private static async Task<string> SignIn(HttpClient c){await c.GetAsync("/auth/sign-in");using var r=await c.GetAsync("/api/ui/session");return Uri.UnescapeDataString(r.Headers.GetValues("Set-Cookie").Single(x=>x.StartsWith("XSRF-TOKEN=",StringComparison.Ordinal)).Split(';')[0]["XSRF-TOKEN=".Length..]);}
   private static async Task<JsonElement> Read(HttpClient c,string url){using var r=await c.GetAsync(url);Assert.Equal(HttpStatusCode.OK,r.StatusCode);return JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();}
   private static Task<HttpResponseMessage> Post(HttpClient c,string csrf,string url,object body){var r=new HttpRequestMessage(HttpMethod.Post,url){Content=JsonContent.Create(body)};r.Headers.Add("X-XSRF-TOKEN",csrf);return c.SendAsync(r);}

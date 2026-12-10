@@ -1,4 +1,3 @@
-using System.Data;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Accounting;
 using AuditSphereOps.Application.Audit;
@@ -13,9 +12,9 @@ public static partial class GlobalSearchQuery
 {
   private sealed record EvidenceCandidate(Guid ClientId, Guid EngagementId, string[] Roles, GlobalSearchHit Hit);
 
-  private static async Task<bool> AddEvidenceHitsAsync(IAuditSphereDbContext db, ActorContext actor, string term,
+  private static async Task AddEvidenceHitsAsync(IAuditSphereDbContext db, ActorContext actor, string term,
     Func<string[], (bool FirmWide, List<Guid> ClientIds, List<Guid> EngagementIds)> scopeFor,
-    List<GlobalSearchHit> hits, CancellationToken ct)
+    List<PendingSearchHit> hits, CancellationToken ct)
   {
     var firm = actor.FirmId;
     var found = new List<EvidenceCandidate>();
@@ -108,22 +107,8 @@ public static partial class GlobalSearchQuery
           $"{e.LegalName} · {e.PeriodCode}", $"/app/accounting/evidence/SPECIALIST/{e.Id:D}"))));
     }
 
-    if (found.Count == 0 || AuthorizationDecision.HasCallerTransaction(db)) return false;
-    var requests = found.Select(item => new AuthorizationRequest(firm, item.ClientId, item.EngagementId, item.Roles, InternalOnly: true)).ToArray();
-    AuthorizationDecision.ReadSnapshot current;
-    await using (var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
-    {
-      current = await AuthorizationDecision.CaptureReadSnapshotAsync(db, actor, requests, ct);
-      await snapshot.CommitAsync(ct);
-    }
-    var authorized = current.Evaluate(DateTimeOffset.UtcNow);
-    var truncated = false;
-    foreach (var group in found.Where((_, index) => authorized[index].Succeeded).GroupBy(item => item.Hit.Kind, StringComparer.Ordinal))
-    {
-      var page = group.Take(PerKind + 1).ToArray();
-      truncated |= page.Length > PerKind;
-      hits.AddRange(page.Take(PerKind).Select(item => item.Hit));
-    }
-    return truncated;
+    foreach (var item in found)
+      hits.Add(new PendingSearchHit(item.Hit,
+        new AuthorizationRequest(firm, item.ClientId, item.EngagementId, item.Roles, InternalOnly: true)));
   }
 }

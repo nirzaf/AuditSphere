@@ -1,3 +1,5 @@
+using System.Data;
+using System.Globalization;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Application.Security;
@@ -8,14 +10,14 @@ using Microsoft.EntityFrameworkCore;
 namespace AuditSphereOps.Application.Documents;
 
 public sealed record PbcPerson(Guid Id, string Name, string? Email);
-public sealed record PbcIntentRow(Guid Id, string FileName, long RequestRevision, long Revision, long ReceivedByteCount,
+public sealed record PbcIntentRow(Guid Id, string FileName, string RequestRevision, string Revision, long ReceivedByteCount,
   long DeclaredByteCount, string State, string? TransferState, string DeclaredSha256Hex, string? ContentSha256Hex,
   string? ProviderIdentity, string? ProviderReceiptDigest, DateTimeOffset? ProviderRegisteredAt);
-public sealed record PbcAcceptanceRow(Guid UploadIntentId, string FileName, long SourceRequestRevision, long UploadIntentRevision,
+public sealed record PbcAcceptanceRow(Guid UploadIntentId, string FileName, string SourceRequestRevision, string UploadIntentRevision,
   long ByteCount, string ContentSha256Hex, string ProviderIdentity, string ProviderReceiptDigest,
   Guid ReviewerUserId, DateTimeOffset AcceptedAt, string SourceDigest);
 public sealed record PbcTimelineItem(DateTimeOffset At, string Label, string Body);
-public sealed record PbcRequestRow(Guid Id, string Area, string Objective, string DueDate, string State, long Revision, IReadOnlyList<PbcIntentRow> Intents,
+public sealed record PbcRequestRow(Guid Id, string Area, string Objective, string DueDate, string State, string Revision, IReadOnlyList<PbcIntentRow> Intents,
   IReadOnlyList<PbcTimelineItem> Timeline, bool CanRequestMore, bool CanStartReview, bool CanAccept, PbcAcceptanceRow? Acceptance);
 public sealed record PbcInboxWorkspace(Guid EngagementId, string ServiceRoute, string PeriodStart, string PeriodEnd, IReadOnlyList<PbcRequestRow> Requests,
   IReadOnlyList<PbcPerson> ClientOwners, IReadOnlyList<PbcPerson> Reviewers);
@@ -30,6 +32,10 @@ public static class PbcInboxWorkspaceQuery
 
   public static async Task<CommandResult<PbcInboxWorkspace>> GetAsync(IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct = default)
   {
+    if (AuthorizationDecision.HasCallerTransaction(db))
+      return CommandResult<PbcInboxWorkspace>.Fail(ErrorCodes.GateBlocked,
+        "PBC inbox requires an independent final authorization snapshot.");
+
     var engagement = await db.Engagements.AsNoTracking().SingleOrDefaultAsync(x => x.Id == engagementId && x.FirmId == actor.FirmId, ct);
     if (engagement is null) return CommandResult<PbcInboxWorkspace>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagement.Id,
@@ -60,8 +66,8 @@ public static class PbcInboxWorkspaceQuery
     var acceptanceRows = await db.PbcAcceptanceReceipts.AsNoTracking()
       .Where(x => x.FirmId == actor.FirmId && requestIds.Contains(x.PbcRequestId))
       .ToDictionaryAsync(x => x.PbcRequestId, x => new PbcAcceptanceRow(x.PbcUploadIntentId, x.FileName,
-        x.SourceRequestRevision,
-        x.UploadIntentRevision, x.ByteCount, x.ContentSha256Hex, x.ProviderIdentity,
+        RevisionString(x.SourceRequestRevision),
+        RevisionString(x.UploadIntentRevision), x.ByteCount, x.ContentSha256Hex, x.ProviderIdentity,
         x.ProviderReceiptDigest, x.ReviewerUserId, x.AcceptedAt, x.SourceDigest), ct);
     var intents = await db.PbcUploadIntents.AsNoTracking().Where(x => x.FirmId == actor.FirmId && requestIds.Contains(x.PbcRequestId)).OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
     var operationIds = intents.Where(x => x.TransferOperationId.HasValue).Select(x => x.TransferOperationId!.Value).Distinct().ToArray();
@@ -86,12 +92,12 @@ public static class PbcInboxWorkspaceQuery
             ? $"Client — {Name(c.AuthorUserId)}" : $"Staff — {Name(c.AuthorUserId)}", c.Body))
         .Concat(mine.Select(i => new PbcTimelineItem(i.CreatedAt, $"Client uploaded {i.FileName}", $"{i.ReceivedByteCount} of {i.DeclaredByteCount} bytes — {i.State}")))
         .OrderBy(x => x.At).ToList();
-      return new PbcRequestRow(r.Id, r.Area, r.Objective, r.DueDate, r.State, r.Revision,
+      return new PbcRequestRow(r.Id, r.Area, r.Objective, r.DueDate, r.State, RevisionString(r.Revision),
         mine.Select(i =>
         {
           var transfer = i.TransferOperationId is { } op && operations.TryGetValue(op, out var found) ? found : null;
           var verified = i.State == PbcUploadStates.Received && transfer?.State == "COMPLETED";
-          return new PbcIntentRow(i.Id, i.FileName, i.RequestRevision, i.Revision, i.ReceivedByteCount,
+          return new PbcIntentRow(i.Id, i.FileName, RevisionString(i.RequestRevision), RevisionString(i.Revision), i.ReceivedByteCount,
             i.DeclaredByteCount, i.State, transfer?.State, i.DeclaredSha256Hex,
             verified ? i.FinalSha256Hex : null, verified ? transfer!.ResultIdentity : null,
             verified ? i.ProviderReceiptDigest : null, verified ? i.ProviderRegisteredAt : null);
@@ -101,8 +107,29 @@ public static class PbcInboxWorkspaceQuery
         canActAsReviewer && actor.UserId == r.ReviewerUserId && r.State == PbcStates.UnderReview,
         acceptanceRows.GetValueOrDefault(r.Id));
     }).ToList();
+
+    IReadOnlyList<CommandResult> currentAuthority;
+    await using (var authorizationSnapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+    {
+      var authorityRequests = new[]
+      {
+        new AuthorizationRequest(actor.FirmId, clientId, engagementId, StaffRoles, InternalOnly: true),
+        new AuthorizationRequest(actor.FirmId, clientId, engagementId, PbcService.ReviewerRoles, InternalOnly: true)
+      };
+      var authorization = await AuthorizationDecision.CaptureReadSnapshotAsync(db, actor, authorityRequests, ct);
+      currentAuthority = authorization.Evaluate(DateTimeOffset.UtcNow);
+      if (!currentAuthority[0].Succeeded)
+        return CommandResult<PbcInboxWorkspace>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+      await authorizationSnapshot.CommitAsync(ct);
+    }
+
+    if (!currentAuthority[1].Succeeded)
+      rows = rows.Select(row => row with { CanStartReview = false, CanAccept = false }).ToList();
+
     return CommandResult<PbcInboxWorkspace>.Ok(new(engagementId, engagement.ServiceRoute, engagement.PeriodStart, engagement.PeriodEnd, rows, clientOwners, reviewers));
   }
+
+  private static string RevisionString(long revision) => revision.ToString(CultureInfo.InvariantCulture);
 
   private static string EmailLabel(PbcCommunication communication, IReadOnlyDictionary<Guid, string> operationStates)
   {

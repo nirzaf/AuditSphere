@@ -130,7 +130,9 @@ Monitor the exact automated beta release through healthy, source-verified deploy
 
 Write a short entry for each improvement in the [beta release notes](docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md) as part of the delivery slice. Use the verified run summary and receipt to record each release's observed source, outcome and verification. Fold prior verified entries into the history during regular changes. Keep release notes free of client records and credentials, and avoid receipt-only commits.
 
-On every release, inspect comparable run/job/step timings and the request-to-healthy critical path. Apply the smallest evidence-backed acceleration that fits the current release slice, reuse verified outputs and avoid redundant jobs. Preserve all essential checks. Record measured stages, bottleneck, applied optimization or the reason no change was justified, and remaining opportunities in release evidence without a new receipt-only commit.
+Continuously review and optimize the CI/CD pipeline in every iteration. Reduce execution time, redundant builds, unnecessary tests, dependency restores and resource consumption. Improve caching, parallelization, reliability and feedback speed. Implement only measurable improvements without compromising test coverage, security, deployment integrity or existing quality gates. Follow AGENTS.md.
+
+For each implementation iteration and release, inspect comparable workflow/job/step timings and the request-to-healthy critical path, including queueing, cache reuse, repeated builds/restores/tests and runner resource signals. Record measured before/after results when comparable; otherwise record the bottleneck, why no safe measurable change was justified, and the remaining opportunity in release evidence without a receipt-only commit.
 
 Use terminal/PowerShell and structured tools first. When insufficient, use the available built-in browser, then available computer-use tools, on the same authorized targets. Tool fallback never bypasses scope, consent, MFA, business review, unknown-outcome recovery or managed platform policy.
 

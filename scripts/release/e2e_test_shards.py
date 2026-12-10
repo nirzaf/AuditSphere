@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -11,18 +12,67 @@ import subprocess
 from api_test_shards import digest, inventory, reconcile, require, write
 
 SHARD_COUNT = 4
+DURATION_PROFILE = Path(__file__).with_name("e2e_test_collection_duration_profile.json")
 
 
-def assignments(rows):
+def load_duration_profile(path=DURATION_PROFILE):
+    profile = load(path)
+    require(isinstance(profile, dict) and profile.get("schemaVersion") == 1,
+            "Unsupported E2E duration profile")
+    fallback = profile.get("fallbackSecondsPerTest")
+    by_class = profile.get("secondsPerTestByClass")
+    require(type(fallback) in (int, float) and math.isfinite(fallback) and fallback > 0,
+            "Invalid E2E fallback duration")
+    require(isinstance(by_class, dict) and by_class, "Missing E2E class duration measurements")
+    for class_name, measurement in by_class.items():
+        require(isinstance(class_name, str) and class_name and isinstance(measurement, dict) and
+                type(measurement.get("testCount")) is int and measurement["testCount"] > 0 and
+                type(measurement.get("seconds")) in (int, float) and
+                math.isfinite(measurement["seconds"]) and measurement["seconds"] > 0,
+                "Invalid E2E class duration measurement")
+    observations = profile.get("observations")
+    require(isinstance(observations, list) and len(observations) == 1 and all(
+        isinstance(item, dict) and type(item.get("runId")) is int and item["runId"] > 0 and
+        item.get("conclusion") == "success" and isinstance(item.get("sourceSha"), str) and
+        len(item["sourceSha"]) == 40 and all(c in "0123456789abcdef" for c in item["sourceSha"]) and
+        type(item.get("testCount")) is int and item["testCount"] > 0 and
+        type(item.get("classCount")) is int and item["classCount"] > 0 for item in observations) and
+        observations[0]["classCount"] == len(by_class) and
+        observations[0]["testCount"] == sum(item["testCount"] for item in by_class.values()),
+        "Invalid E2E duration profile provenance")
+    return profile
+
+
+def assignments(rows, profile=None):
+    require(len({row["id"] for row in rows}) == len(rows), "Duplicate E2E discovery row")
     groups = defaultdict(list)
     for row in rows:
-        groups[row["collection"]].append(row["id"])
+        groups[row["collection"]].append(row)
+    if profile is None:
+        profile = load_duration_profile()
+    by_class = profile["secondsPerTestByClass"]
+    fallback = profile["fallbackSecondsPerTest"]
+    work_by_collection = {
+        collection: sum(by_class.get(row["className"], {}).get("seconds", fallback) for row in members)
+        for collection, members in groups.items()
+    }
     shards = [[] for _ in range(SHARD_COUNT)]
-    for _, ids in sorted(groups.items(), key=lambda item: (-len(item[1]), item[0])):
-        min(shards, key=len).extend(ids)
+    shard_work = [0.0] * SHARD_COUNT
+    for collection, members in sorted(groups.items(), key=lambda item: (-work_by_collection[item[0]], item[0])):
+        target = min(range(SHARD_COUNT), key=lambda index: (shard_work[index], len(shards[index]), index))
+        shards[target].extend(row["id"] for row in members)
+        shard_work[target] += work_by_collection[collection]
     require(all(shards) and Counter(i for s in shards for i in s) == Counter(r["id"] for r in rows),
             "Incomplete or duplicate E2E partition")
     return [sorted(shard) for shard in shards]
+
+
+def estimated_seconds(rows, ids, profile):
+    selected = set(ids)
+    by_class = profile["secondsPerTestByClass"]
+    fallback = profile["fallbackSecondsPerTest"]
+    return sum(by_class.get(row["className"], {}).get("seconds", fallback)
+               for row in rows if row["id"] in selected)
 
 
 def load(path):
@@ -66,7 +116,9 @@ def run(args):
     fingerprint = digest(assembly)
     command = discover(assembly, output)
     rows = inventory(load(output / "xunit.json"), load(output / "vstest.json"))
-    ids = assignments(rows)[args.shard]
+    profile = load_duration_profile()
+    shard_ids = assignments(rows, profile)
+    ids = shard_ids[args.shard]
     write(output / "ids.json", ids)
     # Real adapter objects are rediscovered and matched verbatim by the existing runner.
     subprocess.run(command + [str(output / "ids.json"), str(output), "8400000"], check=True, timeout=8700)
@@ -76,13 +128,18 @@ def run(args):
           "runId": int(os.environ["GITHUB_RUN_ID"]), "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
           "shard": args.shard, "assemblySha256": fingerprint,
           "trxSha256": digest(output / "results.trx"), "eventsSha256": digest(output / "events.json")})
-    print(f"E2E shard {args.shard + 1}/{SHARD_COUNT}: {len(ids)} passed of {len(rows)} discovered in the complete suite.")
+    observation = profile["observations"][0]
+    print(f"E2E shard {args.shard + 1}/{SHARD_COUNT}: {len(ids)} passed of {len(rows)} discovered; "
+          f"estimated work {estimated_seconds(rows, ids, profile):.1f}s from profile run "
+          f"{observation['runId']} ({observation['sourceSha'][:12]}).")
 
 
 def aggregate(root, output, source, repository, run_id, attempt):
     slots = {f"browser-e2e-shard-{i}" for i in range(SHARD_COUNT)}
     require({p.name for p in root.iterdir()} == slots, "Missing or extra E2E shard artifact")
     baseline = assembly = None
+    profile = load_duration_profile()
+    expected_shards = None
     paths = []
     for shard in range(SHARD_COUNT):
         path = root / f"browser-e2e-shard-{shard}"
@@ -98,8 +155,9 @@ def aggregate(root, output, source, repository, run_id, attempt):
         rows = inventory(load(path / "xunit.json"), load(path / "vstest.json"))
         if baseline is None:
             baseline, assembly = rows, fingerprint
+            expected_shards = assignments(rows, profile)
         require(rows == baseline and assembly == fingerprint, "Shard discovery or assembly differs")
-        ids = assignments(rows)[shard]
+        ids = expected_shards[shard]
         require(load(path / "ids.json") == ids, "Shard assignment differs")
         trx = path / "results.trx"
         require(digest(trx) == receipt["trxSha256"] and
@@ -110,7 +168,11 @@ def aggregate(root, output, source, repository, run_id, attempt):
     for shard, trx in enumerate(paths):
         shutil.copyfile(trx, output / f"e2e-shard-{shard}.trx")
     write(output / "coverage.json", {"source": source, "repository": repository, "runId": run_id,
-          "assemblySha256": assembly, "passed": len(baseline), "shards": [len(s) for s in assignments(baseline)]})
+          "assemblySha256": assembly, "passed": len(baseline), "shards": [len(s) for s in expected_shards],
+          "estimatedSecondsByShard": [round(estimated_seconds(baseline, shard, profile), 1)
+                                       for shard in expected_shards],
+          "durationProfileRunId": profile["observations"][0]["runId"],
+          "durationProfileSourceSha": profile["observations"][0]["sourceSha"]})
     print(f"Verified {len(baseline)} passing browser tests across {SHARD_COUNT} isolated runners.")
 
 

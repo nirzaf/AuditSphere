@@ -60,8 +60,9 @@ public static partial class ConfirmationWorkspace
     var rows=await q.OrderBy(x=>x.AreaCode).ThenBy(x=>x.Respondent).ThenBy(x=>x.Id).Skip(page*25).Take(26).ToListAsync(ct);
     var result=new List<ConfirmationRow>();foreach(var c in rows.Take(25))result.Add(await Row(db,c,ct));
     var token=await CreateToken(db,a,engagement,ct);var prepare=(await Auth(db,a,engagement,PrepareRoles,true,ct)).Succeeded;var review=(await Auth(db,a,engagement,ReviewRoles,true,ct)).Succeeded;
+    var setCriticality=(await Auth(db,a,engagement,["Manager","Partner","Administrator"],true,ct)).Succeeded;
     if(!(await Auth(db,a,engagement,ReadRoles,false,ct)).Succeeded)return Denied<ConfirmationPage>();
-    return CommandResult<ConfirmationPage>.Ok(new(engagement,page,rows.Count>25,outstanding,token,prepare,review,(await Auth(db,a,engagement,["Manager","Partner","Administrator"],true,ct)).Succeeded,result,
+    return CommandResult<ConfirmationPage>.Ok(new(engagement,page,rows.Count>25,outstanding,token,prepare,review,setCriticality,result,
       AuditConfirmationAreaCodes.All.Order(StringComparer.Ordinal).ToArray()));
   }
   private static async Task<ConfirmationRow> Row(IAuditSphereDbContext db,AuditConfirmationCase c,CancellationToken ct)

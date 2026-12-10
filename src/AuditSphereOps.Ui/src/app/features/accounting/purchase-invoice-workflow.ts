@@ -10,7 +10,7 @@ import { decodeCounterparties } from './counterparties-contract';
 interface Period { id: string; code: string; status: string }
 interface PurchaseLineInput { accountCode: string; description: string; quantity: string; unitPrice: string; discount: string }
 interface PurchaseDraft { id: string; invoiceId: string; clientId: string; periodId: string; supplierId: string; voucherReference: string; supplierInvoiceReference: string; revision: string; snapshotHash: string; createdByUserId: string; state: string;
-  snapshot: { version: string; profileId: string; chartVersionId: string; supplierId: string; supplierName: string; voucherReference: string; supplierInvoiceReference: string; normalizedSupplierReference: string; currency: string; receiptDate: string; documentDate: string; accountingDate: string; supplyDate: string; dueDate: string; policy: { currency: string; decimalPlaces: number; midpointRule: string; residualTreatment: string; maximumResidualMinorUnits: number; roundingAccountCode: string }; lines: { lineNumber: number; accountId: string; accountCode: string; accountName: string; description: string; quantity: string; unitPrice: string; discount: string; net: string; tax: string; gross: string }[]; net: string; tax: string; gross: string; statedNet: string; statedTax: string; statedGross: string; lateArrival: boolean; possibleDuplicateCount: number; sourceReceiptId: string | null; sourceReceiptHash: string | null; evidenceReference: string } }
+  snapshot: { version: string; engineVersion: string; profileId: string; profileRevision: string; chartVersionId: string; supplierId: string; supplierName: string; voucherReference: string; supplierInvoiceReference: string; normalizedSupplierReference: string; currency: string; receiptDate: string; documentDate: string; accountingDate: string; supplyDate: string; dueDate: string; policy: { currency: string; decimalPlaces: number; midpointRule: string; residualTreatment: string; maximumResidualMinorUnits: number; roundingAccountCode: string }; lines: { lineNumber: number; accountId: string; accountCode: string; accountName: string; description: string; quantity: string; unitPrice: string; discount: string; net: string; tax: string; gross: string }[]; net: string; tax: string; gross: string; statedNet: string; statedTax: string; statedGross: string; lateArrival: boolean; possibleDuplicateCount: number; sourceReceiptId: string | null; sourceReceiptHash: string | null; evidenceReference: string } }
 interface PurchaseDraftRow { invoiceId: string; periodId: string; supplierId: string; supplierName: string; voucherReference: string; supplierInvoiceReference: string; revision: string; state: 'DRAFT' | 'RETURNED'; makerId: string }
 interface PurchaseDraftPage { clientId: string; page: number; pageSize: number; hasMore: boolean; rows: PurchaseDraftRow[] }
 interface PendingDraftSave { clientId: string; actorId: string; body: Record<string, unknown> }
@@ -18,14 +18,41 @@ type PendingInvoiceCommand = { kind: 'DRAFT' | 'SUBMIT' | 'REVIEW'; clientId: st
 interface PurchaseCommandOutcome { commandId: string; kind: string; actorUserId: string; intentHash: string; outcome: string; invoiceId: string; draftId: string | null; submissionId: string | null; decisionId: string | null; journalId: string | null; draft: unknown | null; receipt: PurchaseCommandReceipt | null; postingReceipt: PostingReceipt | null }
 interface PurchaseCommandReceipt { commandId: string; invoiceId: string; submissionId: string; kind: string; actorUserId: string; intentHash: string; outcome: string; decisionId: string | null }
 interface PostingReceipt { commandId: string; clientId: string; journalId: string; actorUserId: string; intentHash: string; status: string }
-interface PurchasePreview { invoiceId: string; revision: string; currency: string; net: string; tax: string; gross: string; digest: string; lateArrival: boolean; duplicateWarnings: string[]; manifest: { lines: { lineNumber: number; accountCode: string; accountName: string; description: string; debit: string; credit: string }[] } }
-interface PurchaseReview { invoiceId: string; submissionId: string; journalId: string; journalRevision: string; digest: string; canPost: boolean; postingBlock: string | null; duplicateWarning: boolean; manifest: { supplierInvoiceReference: string; voucherReference: string; lateArrival: boolean; duplicateWarnings: string[]; lines: { lineNumber: number; accountCode: string; accountName: string; description: string; debit: string; credit: string }[] } }
+interface PurchasePostingLine { lineNumber: number; accountId: string; accountCode: string; accountName: string; description: string; debit: string; credit: string }
+interface PurchaseManifest {
+  version: string; invoiceId: string; draftId: string; draftHash: string; supplierId: string; supplierInvoiceReference: string;
+  normalizedSupplierReference: string; voucherReference: string; currency: string; profileId: string; profileRevision: string;
+  payableRoleId: string; payableAccountId: string; periodId: string; accountingDate: string; supplyDate: string;
+  documentDate: string; receiptDate: string; dueDate: string; mandateId: string; mandateGeneration: string;
+  lateArrival: boolean; possibleDuplicateCount: number; statedNet: string; statedTax: string; statedGross: string;
+  sourceReceiptId: string | null; sourceReceiptHash: string | null; evidenceReference: string; lines: PurchasePostingLine[];
+}
+interface PurchasePreview { invoiceId: string; revision: string; currency: string; net: string; tax: string; gross: string; digest: string; lateArrival: boolean; duplicateWarnings: string[]; manifest: PurchaseManifest }
+interface PurchaseReview { invoiceId: string; submissionId: string; journalId: string; journalRevision: string; digest: string; canPost: boolean; postingBlock: string | null; duplicateWarning: boolean; reviewContextJson: string; manifest: PurchaseManifest }
 interface PurchaseRow { invoiceId: string; supplierId: string; supplierInvoiceReference: string; voucherReference: string; state: string; currency: string; gross: string; dueDate: string; receiptDate: string; lateArrival: boolean; duplicateWarning: boolean; submissionId: string; journalId: string | null; makerId: string; decision: string | null; decisionReason: string | null; duplicateResolutionReason: string | null; openItemCreated: boolean }
 const guid = (value: unknown): value is string => typeof value === 'string' && guidPattern.test(value);
+const sameGuid = (value: unknown, expected: unknown): boolean => guid(value) && guid(expected) && value.toLowerCase() === expected.toLowerCase();
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const amountPattern = /^(?:0|[1-9]\d{0,12})(?:\.\d{1,6})?$/;
 const moneyPattern = /^(?:0|[1-9]\d{0,12})\.\d{6}$/;
 const pendingLifetime = 4 * 60 * 60 * 1000;
+const hashPattern = /^[a-f0-9]{64}$/;
+const revisionPattern = /^[1-9]\d{0,18}$/;
+const profileRevisionPattern = /^(?:0|[1-9]\d{0,18})$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !datePattern.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function boundedText(value: unknown, maxLength: number, required = true): value is string | null {
+  return value === null ? !required : typeof value === 'string' && value.length <= maxLength && (!required || !!value.trim());
+}
 
 function decodePendingInvoiceCommand(value: unknown, clientId: string, actorId: string): PendingInvoiceCommand | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -87,6 +114,7 @@ export function decodePurchaseDraft(value: unknown, clientId: string, invoiceId?
       snapshot.version !== 'client-purchase-invoice-v1' || snapshot.supplierId !== draft.supplierId ||
       snapshot.voucherReference !== draft.voucherReference || snapshot.supplierInvoiceReference !== draft.supplierInvoiceReference ||
       ![snapshot.profileId, snapshot.chartVersionId].every(guid) || !snapshot.supplierName?.trim() ||
+      !boundedText(snapshot.engineVersion, 100) || !profileRevisionPattern.test(snapshot.profileRevision) ||
       !/^[A-Z]{3}$/.test(snapshot.currency) || policy?.currency !== snapshot.currency ||
       !Number.isInteger(policy?.decimalPlaces) || policy.decimalPlaces < 0 || policy.decimalPlaces > 6 ||
       !['TO_EVEN', 'AWAY_FROM_ZERO'].includes(policy.midpointRule) ||
@@ -122,6 +150,108 @@ export function decodePurchaseDraftPage(value: unknown, clientId: string, page: 
     seen.add(row.invoiceId);
   }
   return result;
+}
+
+function decodePurchaseManifest(value: unknown): PurchaseManifest {
+  if (!isRecord(value)) throw new Error('Invalid purchase posting manifest');
+  const manifest = value as unknown as PurchaseManifest;
+  if (manifest.version !== 'client-purchase-submission-v1' ||
+      ![manifest.invoiceId, manifest.draftId, manifest.supplierId, manifest.profileId, manifest.payableRoleId,
+        manifest.payableAccountId, manifest.periodId, manifest.mandateId].every(guid) ||
+      !hashPattern.test(manifest.draftHash) || !profileRevisionPattern.test(manifest.profileRevision) ||
+      typeof manifest.mandateGeneration !== 'string' || !revisionPattern.test(manifest.mandateGeneration) ||
+      !/^[A-Z]{3}$/.test(manifest.currency) ||
+      ![manifest.supplierInvoiceReference, manifest.normalizedSupplierReference, manifest.voucherReference,
+        manifest.evidenceReference].every((item) => typeof item === 'string' && item.trim()) ||
+      manifest.supplierInvoiceReference.length > 200 || manifest.normalizedSupplierReference.length > 200 ||
+      manifest.voucherReference.length > 100 || manifest.evidenceReference.length > 2_000 ||
+      ![manifest.accountingDate, manifest.supplyDate, manifest.documentDate, manifest.receiptDate, manifest.dueDate].every(validDate) ||
+      typeof manifest.lateArrival !== 'boolean' || !Number.isSafeInteger(manifest.possibleDuplicateCount) || manifest.possibleDuplicateCount < 0 ||
+      ![manifest.statedNet, manifest.statedTax, manifest.statedGross].every((item) => typeof item === 'string' && moneyPattern.test(item)) ||
+      (manifest.sourceReceiptId !== null && !guid(manifest.sourceReceiptId)) ||
+      (manifest.sourceReceiptHash !== null && !hashPattern.test(manifest.sourceReceiptHash)) ||
+      ((manifest.sourceReceiptId === null) !== (manifest.sourceReceiptHash === null)) ||
+      !Array.isArray(manifest.lines) || manifest.lines.length < 2 || manifest.lines.length > 100)
+    throw new Error('Invalid purchase posting manifest fields');
+  manifest.lines.forEach((line, index) => {
+    if (!isRecord(line) || line.lineNumber !== index + 1 || !guid(line.accountId) ||
+        ![line.accountCode, line.accountName, line.description].every((item) => typeof item === 'string' && item.trim()) ||
+        ![line.debit, line.credit].every((item) => typeof item === 'string' && moneyPattern.test(item)))
+      throw new Error('Invalid purchase posting manifest line');
+  });
+  return manifest;
+}
+
+function decodePurchaseRows(value: unknown): PurchaseRow[] {
+  if (!Array.isArray(value) || value.length > 100) throw new Error('Invalid supplier invoice history');
+  const seenSubmissions = new Set<string>();
+  for (const item of value) {
+    if (!isRecord(item)) throw new Error('Invalid supplier invoice row');
+    const row = item as unknown as PurchaseRow;
+    const validDecision = row.decision === null || row.decision === 'APPROVE' || row.decision === 'RETURN';
+    const stateMatchesDecision = (row.state === 'SUBMITTED' && row.decision === null) ||
+      (row.state === 'POSTED' && row.decision === 'APPROVE') || (row.state === 'RETURNED' && row.decision === 'RETURN');
+    if (![row.invoiceId, row.supplierId, row.submissionId, row.makerId].every(guid) || seenSubmissions.has(row.submissionId) ||
+        !boundedText(row.supplierInvoiceReference, 200) || !boundedText(row.voucherReference, 100) ||
+        !['SUBMITTED', 'POSTED', 'RETURNED'].includes(row.state) || !validDecision || !stateMatchesDecision ||
+        !/^[A-Z]{3}$/.test(row.currency) || typeof row.gross !== 'string' || !moneyPattern.test(row.gross) ||
+        !validDate(row.dueDate) || !(row.receiptDate === '' || validDate(row.receiptDate)) ||
+        typeof row.lateArrival !== 'boolean' || typeof row.duplicateWarning !== 'boolean' ||
+        (row.journalId !== null && !guid(row.journalId)) || typeof row.openItemCreated !== 'boolean' ||
+        !boundedText(row.decisionReason, 2_000, false) || !boundedText(row.duplicateResolutionReason, 2_000, false))
+      throw new Error('Invalid supplier invoice row fields');
+    seenSubmissions.add(row.submissionId);
+  }
+  return value as PurchaseRow[];
+}
+
+function decodePurchasePreview(value: unknown, draft: PurchaseDraft, payableRoleId: string): PurchasePreview {
+  if (!isRecord(value)) throw new Error('Invalid purchase preview');
+  const response = value as unknown as PurchasePreview;
+  const manifest = decodePurchaseManifest(response.manifest);
+  const snapshot = draft.snapshot;
+  if (!sameGuid(response.invoiceId, draft.invoiceId) || response.revision !== draft.revision || response.currency !== snapshot.currency ||
+      ![response.net, response.tax, response.gross].every((item) => typeof item === 'string' && moneyPattern.test(item)) ||
+      response.net !== snapshot.net || response.tax !== snapshot.tax || response.gross !== snapshot.gross ||
+      !hashPattern.test(response.digest) || typeof response.lateArrival !== 'boolean' || response.lateArrival !== snapshot.lateArrival ||
+      !Array.isArray(response.duplicateWarnings) || response.duplicateWarnings.length > 6 ||
+      !response.duplicateWarnings.every((warning) => boundedText(warning, 500)) ||
+      !sameGuid(manifest.invoiceId, draft.invoiceId) || !sameGuid(manifest.draftId, draft.id) || manifest.draftHash !== draft.snapshotHash ||
+      !sameGuid(manifest.supplierId, draft.supplierId) || manifest.supplierInvoiceReference !== snapshot.supplierInvoiceReference ||
+      manifest.normalizedSupplierReference !== snapshot.normalizedSupplierReference || manifest.voucherReference !== snapshot.voucherReference ||
+      manifest.currency !== snapshot.currency || !sameGuid(manifest.profileId, snapshot.profileId) || manifest.profileRevision !== snapshot.profileRevision ||
+      !sameGuid(manifest.payableRoleId, payableRoleId) || !sameGuid(manifest.periodId, draft.periodId) ||
+      manifest.accountingDate !== snapshot.accountingDate || manifest.supplyDate !== snapshot.supplyDate ||
+      manifest.documentDate !== snapshot.documentDate || manifest.receiptDate !== snapshot.receiptDate || manifest.dueDate !== snapshot.dueDate ||
+      manifest.lateArrival !== snapshot.lateArrival || manifest.possibleDuplicateCount !== response.duplicateWarnings.length ||
+      manifest.statedNet !== snapshot.statedNet || manifest.statedTax !== snapshot.statedTax || manifest.statedGross !== snapshot.statedGross ||
+      !(manifest.sourceReceiptId === null && snapshot.sourceReceiptId === null || sameGuid(manifest.sourceReceiptId, snapshot.sourceReceiptId)) || manifest.sourceReceiptHash !== snapshot.sourceReceiptHash ||
+      manifest.evidenceReference !== snapshot.evidenceReference)
+    throw new Error('Purchase preview does not match the current draft and AP role');
+  return { ...response, manifest };
+}
+
+function decodePurchaseReview(value: unknown, row: PurchaseRow, clientId: string, firmId: string, actorId: string): PurchaseReview {
+  if (!isRecord(value)) throw new Error('Invalid purchase review preview');
+  const response = value as unknown as PurchaseReview;
+  if (!boundedText(response.reviewContextJson, 500_000)) throw new Error('Invalid purchase review context');
+  const manifest = decodePurchaseManifest(response.manifest);
+  let context: unknown;
+  try { context = JSON.parse(response.reviewContextJson); } catch { context = null; }
+  const contextMatches = isRecord(context) && context['Version'] === 'client-purchase-review-v1' && sameGuid(context['FirmId'], firmId) &&
+    sameGuid(context['ClientId'], clientId) && sameGuid(context['ActorId'], actorId) && sameGuid(context['Id'], row.submissionId) &&
+    sameGuid(context['JournalId'], row.journalId) && context['JournalStatus'] === 'SUBMITTED';
+  if (row.state !== 'SUBMITTED' || !row.journalId || !sameGuid(response.invoiceId, row.invoiceId) ||
+      !sameGuid(response.submissionId, row.submissionId) || !sameGuid(response.journalId, row.journalId) ||
+      !revisionPattern.test(response.journalRevision) || !hashPattern.test(response.digest) ||
+      typeof response.canPost !== 'boolean' || !(response.postingBlock === null || boundedText(response.postingBlock, 200, false)) ||
+      typeof response.duplicateWarning !== 'boolean' || !contextMatches ||
+      !sameGuid(manifest.invoiceId, row.invoiceId) || !sameGuid(manifest.supplierId, row.supplierId) ||
+      manifest.supplierInvoiceReference !== row.supplierInvoiceReference || manifest.voucherReference !== row.voucherReference ||
+      manifest.currency !== row.currency || manifest.statedGross !== row.gross || manifest.dueDate !== row.dueDate ||
+      (row.receiptDate !== '' && manifest.receiptDate !== row.receiptDate) || manifest.lateArrival !== row.lateArrival)
+    throw new Error('Purchase review preview does not match the current submission');
+  return { ...response, manifest };
 }
 
 @Component({ selector: 'audit-client-purchase-invoices', imports: [FormsModule, MatButtonModule], styleUrl: './purchase-workflow-forms.scss', template: `<section aria-label="Client purchase invoices">
@@ -255,11 +385,12 @@ export class PurchaseInvoiceWorkflow {
   documentDate = ''; accountingDate = ''; supplyDate = ''; dueDate = ''; precision = '2'; midpoint = 'AWAY_FROM_ZERO';
   statedNet = ''; statedTax = '0'; statedGross = ''; lines: PurchaseLineInput[] = [{ accountCode: '', description: '', quantity: '1', unitPrice: '', discount: '0' }];
   reviewReason = ''; duplicateReason = ''; private requestId = 0; private operation?: Subscription; private previewRequest: Record<string, unknown> | null = null;
+  private previewBasis: string | null = null; private previewRequestId = 0; private previewOperation?: Subscription; private previewBusy = false;
   private draftRequestId = 0; private draftOperation?: Subscription; private supplierRequestId = 0; private supplierOperation?: Subscription; private supplierLoaded = false; private supplierScope = '';
   constructor() {
     effect(() => { this.clientId(); this.currency(); this.session.invalidation(); this.session.current(); untracked(() => {
-      this.operation?.unsubscribe(); this.draftOperation?.unsubscribe(); this.supplierOperation?.unsubscribe(); ++this.requestId; ++this.draftRequestId; ++this.supplierRequestId;
-      this.busy.set(false); this.draftsBusy.set(false); this.draft.set(null); this.preview.set(null); this.rows.set([]); this.activeReview.set(null);
+      this.operation?.unsubscribe(); this.draftOperation?.unsubscribe(); this.supplierOperation?.unsubscribe(); this.invalidatePreview(); ++this.requestId; ++this.draftRequestId; ++this.supplierRequestId;
+      this.busy.set(false); this.draftsBusy.set(false); this.draft.set(null); this.rows.set([]); this.activeReview.set(null);
       this.draftRows.set([]); this.draftPage.set(0); this.draftHasMore.set(false); this.draftsError.set(''); this.suppliers.set(null); this.selectedSupplier.set(null); this.supplierPage.set(0); this.supplierTotal.set(0); this.supplierBusy.set(false); this.supplierError.set(''); this.supplierBookkeepingActive.set(false); this.supplierScope = ''; this.supplierLoaded = false; this.pendingDraftSave.set(null);
       this.pendingSubmit.set(null); this.pendingReview.set(null); this.pendingRecoveryBlocked.set(false);
       this.returnReason.set(null); this.revisionConflict.set(false); this.editing.set(true); this.reset();
@@ -267,7 +398,7 @@ export class PurchaseInvoiceWorkflow {
       this.loadSuppliers(); this.loadDrafts(0); this.refresh();
     }); });
     const destroyRef = inject(DestroyRef);
-      destroyRef.onDestroy(() => { this.operation?.unsubscribe(); this.draftOperation?.unsubscribe(); this.supplierOperation?.unsubscribe(); });
+      destroyRef.onDestroy(() => { this.operation?.unsubscribe(); this.draftOperation?.unsubscribe(); this.supplierOperation?.unsubscribe(); this.invalidatePreview(); });
   }
   private base(): string { return `/api/ui/accounting/clients/${this.clientId()}`; }
   private setError(message: string): void { this.error.set(message); this.recoveryNotice.set(''); }
@@ -312,7 +443,20 @@ export class PurchaseInvoiceWorkflow {
     return true;
   }
   reset(): void { this.setError(''); this.periodId = ''; this.supplierId = ''; this.selectedSupplier.set(null); this.voucher = ''; this.supplierReference = ''; this.apRoleId = ''; this.evidence = ''; this.sourceReceiptId = null; this.documentDate = ''; this.accountingDate = ''; this.supplyDate = ''; this.dueDate = ''; this.precision = '2'; this.midpoint = 'AWAY_FROM_ZERO'; this.statedNet = ''; this.statedTax = '0'; this.statedGross = ''; this.lines = [{ accountCode: '', description: '', quantity: '1', unitPrice: '', discount: '0' }]; this.draftAssent.set(false); this.submitAssent.set(false); this.formDirty.set(false); }
-  draftChanged(): void { this.formDirty.set(true); this.draftAssent.set(false); this.preview.set(null); this.previewRequest = null; this.submitAssent.set(false); this.revisionConflict.set(false); }
+  private previewContext(draft: PurchaseDraft, payableRoleId: string): string {
+    const actor = this.session.current();
+    return JSON.stringify([actor?.firmId, actor?.userId, actor?.generation, this.session.invalidation(), this.clientId(),
+      draft.id, draft.invoiceId, draft.revision, draft.snapshotHash, draft.supplierId, this.supplierId, this.apRoleId, payableRoleId]);
+  }
+  private invalidatePreview(): void {
+    ++this.previewRequestId;
+    const wasBusy = this.previewBusy;
+    this.previewBusy = false;
+    this.previewOperation?.unsubscribe(); this.previewOperation = undefined;
+    this.preview.set(null); this.previewRequest = null; this.previewBasis = null;
+    if (wasBusy) this.busy.set(false);
+  }
+  draftChanged(): void { this.formDirty.set(true); this.draftAssent.set(false); this.invalidatePreview(); this.submitAssent.set(false); this.revisionConflict.set(false); }
   addLine(): void { if (this.lines.length < 99) { this.lines.push({ accountCode: '', description: '', quantity: '1', unitPrice: '', discount: '0' }); this.draftChanged(); } }
   supplierOptions(): { id: string; displayName: string }[] {
     const current = (this.suppliers() ?? []).map(item => ({ id: item.id, displayName: item.displayName })), selected = this.selectedSupplier();
@@ -322,7 +466,7 @@ export class PurchaseInvoiceWorkflow {
   supplierHasNext(): boolean { return this.supplierPage() + 1 < this.supplierPageCount(); }
   private supplierContext(): string { const actor = this.session.current(); return [actor?.firmId, actor?.userId, actor?.generation, this.session.invalidation(), this.clientId()].join(':'); }
   canUseSupplier(): boolean { return this.supplierBookkeepingActive() && !this.supplierBusy() && !this.supplierError() && this.supplierScope === this.supplierContext() && this.supplierOptions().some(item => item.id === this.supplierId); }
-  private invalidateSupplierPreparation(): void { this.preview.set(null); this.previewRequest = null; this.draftAssent.set(false); this.submitAssent.set(false); }
+  private invalidateSupplierPreparation(): void { this.invalidatePreview(); this.draftAssent.set(false); this.submitAssent.set(false); }
   selectSupplier(id: string): void {
     if (id === this.supplierId) return;
     this.supplierId = id;
@@ -394,7 +538,7 @@ export class PurchaseInvoiceWorkflow {
           const draft = decodePurchaseDraft(value, client, invoiceId);
           if (draft.createdByUserId !== this.userId() || (expectedRevision && draft.revision !== expectedRevision)) throw new Error('Stale or foreign draft');
           this.draft.set(draft); this.selectedSupplier.set({ id: draft.supplierId, displayName: draft.snapshot.supplierName }); this.populateDraft(draft); this.returnReason.set(returnReason ?? null);
-          this.editing.set(true); this.revisionConflict.set(false); this.preview.set(null); this.previewRequest = null;
+          this.editing.set(true); this.revisionConflict.set(false); this.invalidatePreview();
           this.loadDrafts(this.draftPage());
         } catch {
           this.setError('The saved purchase draft changed or could not be validated. Refresh the draft list before reopening it.');
@@ -422,12 +566,12 @@ export class PurchaseInvoiceWorkflow {
   editDraft(): void {
     const draft = this.draft();
     if (!draft || draft.createdByUserId !== this.userId() || this.busy() || this.hasPendingCommand()) return;
-    this.populateDraft(draft); this.editing.set(true); this.preview.set(null); this.previewRequest = null; this.revisionConflict.set(false);
+    this.populateDraft(draft); this.editing.set(true); this.invalidatePreview(); this.revisionConflict.set(false);
   }
-  cancelEdit(): void { if (!this.draft() || this.busy() || this.hasPendingCommand()) return; this.editing.set(false); this.revisionConflict.set(false); this.preview.set(null); this.previewRequest = null; this.submitAssent.set(false); }
+  cancelEdit(): void { if (!this.draft() || this.busy() || this.hasPendingCommand()) return; this.editing.set(false); this.revisionConflict.set(false); this.invalidatePreview(); this.submitAssent.set(false); }
   startNewDraft(): void {
     if (this.busy() || this.hasPendingCommand()) return;
-    this.draft.set(null); this.returnReason.set(null); this.revisionConflict.set(false); this.preview.set(null); this.previewRequest = null;
+    this.draft.set(null); this.returnReason.set(null); this.revisionConflict.set(false); this.invalidatePreview();
     this.reset(); this.editing.set(true);
   }
   reloadCurrentDraft(): void {
@@ -471,7 +615,7 @@ export class PurchaseInvoiceWorkflow {
           } else {
             const saved = this.pendingCommand();
             if (saved) this.clearPendingCommand(saved);
-            this.draftAssent.set(false); this.preview.set(null); this.previewRequest = null;
+            this.draftAssent.set(false); this.invalidatePreview();
             this.revisionConflict.set(false);
             this.setError('Purchase draft was refused. Review the current maker, period, supplier and accounting data before starting a new request.');
             this.loadDrafts(0);
@@ -514,10 +658,10 @@ export class PurchaseInvoiceWorkflow {
           if (pending.kind === 'DRAFT') {
             const draft = outcome.draft as PurchaseDraft;
             this.draft.set(draft); this.populateDraft(draft, true); this.returnReason.set(null); this.editing.set(false);
-            this.preview.set(null); this.previewRequest = null; this.loadDrafts(0); this.refresh();
+            this.invalidatePreview(); this.loadDrafts(0); this.refresh();
             this.recoveryNotice.set('The exact saved purchase draft was recovered from its retained command.');
           } else if (pending.kind === 'SUBMIT') {
-            this.draft.set(null); this.preview.set(null); this.previewRequest = null; this.reset(); this.editing.set(true);
+            this.draft.set(null); this.invalidatePreview(); this.reset(); this.editing.set(true);
             this.loadDrafts(0); this.refresh(); this.recoveryNotice.set('The exact supplier-invoice submission was confirmed.');
           } else {
             this.activeReview.set(null); this.loadDrafts(0); this.refresh();
@@ -561,19 +705,97 @@ export class PurchaseInvoiceWorkflow {
     });
   }
   private submitBody(): Record<string, unknown> | null { const d = this.draft(); if (!d || !guid(this.apRoleId)) return null; return { commandId: crypto.randomUUID(), expectedDraftRevision: d.revision, payableRoleId: this.apRoleId, previewDigest: '' }; }
-  previewRoleChanged(): void { this.preview.set(null); this.previewRequest = null; this.submitAssent.set(false); }
-  previewDraft(): void { if (!this.canUseSupplier() || this.busy() || this.hasPendingCommand()) return; const d = this.draft(), body = this.submitBody(); if (!d || !body || d.supplierId !== this.supplierId) return; this.preview.set(null); this.submitAssent.set(false); this.busy.set(true); this.previewRequest = body;
-    this.operation = this.http.post<PurchasePreview>(`${this.base()}/purchase-invoices/${d.invoiceId}/preview`, body).pipe(timeout(20000)).subscribe({ next: p => { this.busy.set(false); this.preview.set(p); this.submitAssent.set(false); this.setError(''); }, error: () => { this.busy.set(false); this.setError('Purchase posting preview failed. Refresh the draft and current AP role.'); this.previewRequest = null; this.submitAssent.set(false); } }); }
-  submit(): void { const d = this.draft(), p = this.preview(), b = this.previewRequest; if (!d || !p || !b || this.busy() || this.hasPendingCommand() || !this.submitAssent()) return;
-    const body = { ...b, previewDigest: p.digest, reviewed: true };
-    if (!this.savePendingCommand('SUBMIT', body, d.invoiceId)) { this.setError('A tab-scoped exact recovery record could not be saved; submission was not sent.'); return; }
+  previewRoleChanged(): void { this.invalidatePreview(); this.submitAssent.set(false); }
+  previewDraft(): void {
+    if (!this.canUseSupplier() || this.busy() || this.hasPendingCommand()) return;
+    const draft = this.draft(), body = this.submitBody();
+    const payableRoleId = body?.['payableRoleId'];
+    if (!draft || !body || typeof payableRoleId !== 'string' || !guid(payableRoleId) || draft.supplierId !== this.supplierId) return;
+    this.invalidatePreview(); this.submitAssent.set(false); this.busy.set(true); this.previewBusy = true;
+    const request = ++this.previewRequestId, generation = this.session.invalidation(), clientId = this.clientId();
+    const basis = this.previewContext(draft, payableRoleId);
+    const isCurrent = (): boolean => request === this.previewRequestId && generation === this.session.invalidation() &&
+      clientId === this.clientId() && this.previewContext(draft, payableRoleId) === basis && this.canUseSupplier();
+    this.previewOperation = this.http.post<unknown>(`${this.base()}/purchase-invoices/${draft.invoiceId}/preview`, body).pipe(timeout(20000)).subscribe({
+      next: value => {
+        if (!isCurrent()) return;
+        this.previewBusy = false; this.previewOperation = undefined; this.busy.set(false);
+        try {
+          const preview = decodePurchasePreview(value, draft, payableRoleId);
+          this.preview.set(preview); this.previewRequest = body; this.previewBasis = basis; this.setError('');
+        } catch {
+          this.invalidatePreview(); this.setError('Purchase posting preview could not be validated against the current draft and AP role. Refresh and preview again.');
+        }
+        this.submitAssent.set(false);
+      },
+      error: failure => {
+        if (!isCurrent()) return;
+        this.previewBusy = false; this.previewOperation = undefined; this.busy.set(false); this.invalidatePreview();
+        if (failure.status === 401) this.session.clear();
+        this.setError('Purchase posting preview failed. Refresh the draft and current AP role.'); this.submitAssent.set(false);
+      }
+    });
+  }
+  submit(): void {
+    const draft = this.draft(), preview = this.preview(), body = this.previewRequest;
+    const payableRoleId = body?.['payableRoleId'];
+    if (!draft || !preview || !body || typeof payableRoleId !== 'string' || !guid(payableRoleId) ||
+        this.previewBasis !== this.previewContext(draft, payableRoleId) || body['expectedDraftRevision'] !== draft.revision ||
+        payableRoleId !== this.apRoleId || preview.invoiceId !== draft.invoiceId || preview.revision !== draft.revision ||
+        this.busy() || this.hasPendingCommand() || !this.submitAssent()) return;
+    const requestBody = { ...body, previewDigest: preview.digest, reviewed: true };
+    if (!this.savePendingCommand('SUBMIT', requestBody, draft.invoiceId)) { this.setError('A tab-scoped exact recovery record could not be saved; submission was not sent.'); return; }
     this.retryPendingOutcome(); }
-  refresh(): void { if (this.busy()) return; const request = ++this.requestId, generation = this.session.invalidation(), client = this.clientId(); this.busy.set(true);
-    this.operation = this.http.get<PurchaseRow[]>(`${this.base()}/purchase-invoices`).pipe(timeout(15000)).subscribe({ next: rows => { if (request !== this.requestId || generation !== this.session.invalidation() || client !== this.clientId()) return; this.rows.set(rows); this.busy.set(false); }, error: () => { if (request === this.requestId) { this.busy.set(false); this.setError('Supplier invoice history is unavailable.'); } } }); }
-  reviewPreview(row: PurchaseRow): void { if (this.busy() || this.hasPendingCommand()) return; this.busy.set(true); const request = ++this.requestId, generation = this.session.invalidation();
-    this.operation = this.http.get<PurchaseReview>(`${this.base()}/purchase-invoice-submissions/${row.submissionId}/preview`).pipe(timeout(15000)).subscribe({ next: preview => { if (request !== this.requestId || generation !== this.session.invalidation()) return; this.activeReview.set(preview); this.reviewReason = ''; this.duplicateReason = ''; this.busy.set(false); }, error: () => { if (request === this.requestId) { this.busy.set(false); this.setError('Purchase invoice review preview is unavailable.'); } } }); }
-  review(row: PurchaseRow, decision: 'APPROVE' | 'RETURN'): void { const p = this.activeReview(); if (!p || this.busy() || this.hasPendingCommand()) return;
-    const body = { commandId: crypto.randomUUID(), submissionId: row.submissionId, decision, reason: this.reviewReason.trim(), duplicateResolutionReason: this.duplicateReason.trim(), previewDigest: p.digest, reviewed: true };
+  refresh(): void {
+    if (this.busy()) return;
+    const request = ++this.requestId, generation = this.session.invalidation(), client = this.clientId();
+    this.busy.set(true); this.activeReview.set(null);
+    this.operation = this.http.get<unknown>(`${this.base()}/purchase-invoices`).pipe(timeout(15000)).subscribe({
+      next: value => {
+        if (request !== this.requestId || generation !== this.session.invalidation() || client !== this.clientId()) return;
+        this.busy.set(false);
+        try { this.rows.set(decodePurchaseRows(value)); }
+        catch { this.rows.set([]); this.activeReview.set(null); this.setError('Supplier invoice history could not be validated. Refresh before acting on these records.'); }
+      },
+      error: failure => {
+        if (request === this.requestId && generation === this.session.invalidation() && client === this.clientId()) {
+          this.busy.set(false); this.setError('Supplier invoice history is unavailable.');
+          if (failure.status === 401) this.session.clear();
+        }
+      }
+    });
+  }
+  reviewPreview(row: PurchaseRow): void {
+    if (this.busy() || this.hasPendingCommand() || row.state !== 'SUBMITTED' || !row.journalId ||
+        !this.rows().some(current => current.submissionId === row.submissionId && current.invoiceId === row.invoiceId && current.journalId === row.journalId && current.state === 'SUBMITTED' && current.decision === null)) return;
+    this.activeReview.set(null); this.busy.set(true);
+    const request = ++this.requestId, generation = this.session.invalidation(), client = this.clientId();
+    const actor = this.session.current();
+    this.operation = this.http.get<unknown>(`${this.base()}/purchase-invoice-submissions/${row.submissionId}/preview`).pipe(timeout(15000)).subscribe({
+      next: value => {
+        if (request !== this.requestId || generation !== this.session.invalidation() || client !== this.clientId()) return;
+        this.busy.set(false);
+        try {
+          this.activeReview.set(decodePurchaseReview(value, row, client, actor?.firmId ?? '', actor?.userId ?? ''));
+          this.reviewReason = ''; this.duplicateReason = ''; this.setError('');
+        } catch {
+          this.activeReview.set(null); this.setError('Purchase invoice review preview could not be validated against the selected submission. Refresh before reviewing.');
+        }
+      },
+      error: failure => {
+        if (request === this.requestId && generation === this.session.invalidation() && client === this.clientId()) {
+          this.busy.set(false); this.activeReview.set(null); this.setError('Purchase invoice review preview is unavailable.');
+          if (failure.status === 401) this.session.clear();
+        }
+      }
+    });
+  }
+  review(row: PurchaseRow, decision: 'APPROVE' | 'RETURN'): void {
+    const preview = this.activeReview();
+    if (!preview || row.state !== 'SUBMITTED' || preview.invoiceId !== row.invoiceId || preview.submissionId !== row.submissionId ||
+        preview.journalId !== row.journalId || !this.rows().some(current => current.submissionId === row.submissionId && current.invoiceId === row.invoiceId && current.journalId === row.journalId && current.state === row.state && current.decision === row.decision) ||
+        this.busy() || this.hasPendingCommand()) return;
+    const body = { commandId: crypto.randomUUID(), submissionId: row.submissionId, decision, reason: this.reviewReason.trim(), duplicateResolutionReason: this.duplicateReason.trim(), previewDigest: preview.digest, reviewed: true };
     if (!this.savePendingCommand('REVIEW', body, row.submissionId)) { this.setError('A tab-scoped exact recovery record could not be saved; the review decision was not sent.'); return; }
     this.retryPendingOutcome(); }
 }

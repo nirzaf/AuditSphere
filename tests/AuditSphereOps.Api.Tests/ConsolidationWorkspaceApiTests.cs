@@ -1093,6 +1093,18 @@ public sealed partial class ConsolidationWorkspaceApiTests
     var unchangedComponent = afterBlockedApproval.GetProperty("components")[0];
     Assert.Equal(reviewerComponent.GetRawText(), unchangedComponent.GetRawText());
     Assert.Equal(AccountingWorkflowStates.Draft, afterBlockedApproval.GetProperty("scope").GetProperty("status").GetString());
+
+    using var oversightFactory = Factory(pg, seed.Admin);
+    using var oversightClient = oversightFactory.CreateClient();
+    await SignIn(oversightClient);
+    var oversightWorkspace = await Read(oversightClient, $"/api/ui/consolidation/scopes/{scopeId}");
+    Assert.Equal("READ_ONLY", oversightWorkspace.GetProperty("accessMode").GetString());
+    Assert.Equal("Administrator oversight", oversightWorkspace.GetProperty("accessReason").GetString());
+    Assert.False(oversightWorkspace.GetProperty("canPrepare").GetBoolean());
+    Assert.False(oversightWorkspace.GetProperty("canReview").GetBoolean());
+    Assert.False(oversightWorkspace.GetProperty("canApproveScope").GetBoolean());
+    Assert.False(oversightWorkspace.GetProperty("canIssueDeliverable").GetBoolean());
+    Assert.False(oversightWorkspace.GetProperty("canArchiveDeliverable").GetBoolean());
   }
 
   [Fact]
@@ -1215,6 +1227,7 @@ public sealed partial class ConsolidationWorkspaceApiTests
   }
 
   [Fact]
+  [Trait("CompletionUnit", "WU-015")]
   public async Task ConsolidationJournalApproval_ReservesEachMatchOnceAndRollsBackConflictingMultiMatch()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("API-CONSOL-MATCH-RESERVATION");
@@ -1542,6 +1555,7 @@ public sealed partial class ConsolidationWorkspaceApiTests
   }
 
   [Fact]
+  [Trait("CompletionUnit", "WU-015")]
   public async Task ExternalComponentPacks_PageEveryLineAndSerializeConcurrentReviewWithRetainedLineage()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("API-CONSOL-EXTERNAL-PACKS");

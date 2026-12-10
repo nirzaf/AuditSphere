@@ -10,7 +10,7 @@ import { OperationInput, decodeOperationInput, operationActions } from './operat
 
 const actor = '11111111-1111-4111-8111-111111111111', id = '22222222-2222-4222-8222-222222222222';
 const epoch = '9007199254740993', hash = 'a'.repeat(64), at = '2026-10-16T00:00:00Z';
-const operation = { id, clientId: null, engagementId: null, targetId: id, correlationId: id, kind: 'SYNTHETIC', expectedRevision: epoch, attemptToken: epoch,
+const operation = { id, clientId: null, engagementId: null, targetId: id, correlationId: id, kind: 'SYNTHETIC', requestDigest: hash, expectedRevision: epoch, attemptToken: epoch,
   attemptCount: '4', status: 'DEAD_LETTER', isReconciliation: false, hasLease: false, errorCode: null, cancellationDisposition: null, nextAttemptAt: null, completedAt: null, hasResultEvidence: false };
 const recoverySession = { id, externalEpoch: epoch, restorePoint: 'Synthetic restore point', reconciliationScope: 'Synthetic scope', findings: '', createdAt: at, approvedRestartAt: null, approvedByUserId: null };
 const snapshot = { operatingMode: 'LOCAL_ONLY', deploymentEpoch: epoch, recoveryEpoch: epoch, policyGeneration: epoch, operation, recoverySession };

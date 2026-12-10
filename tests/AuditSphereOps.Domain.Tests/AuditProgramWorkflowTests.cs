@@ -361,6 +361,47 @@ public sealed class AuditProgramWorkflowTests
     }
   }
 
+  [Fact(DisplayName = "Fieldwork workspace refuses its projection when read authority is revoked after procedure rows load")]
+  public async Task FieldworkWorkspace_RechecksScopeAfterProcedureRowsAreLoaded()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var fixture = await PlanningSeed.CreateAsync(pg, role: "Partner");
+    var scope = fixture.Primary;
+    await using (var setup = new AuditSphereDbContext(pg.Options))
+    {
+      var published = await AuditProgramTestHelpers.PublishAsync(setup, scope.Actor,
+        new PublishAuditProgramRequest("2026.1", AuditProgramCatalog.SourceHash));
+      Assert.True(published.Succeeded, published.Message);
+      var adopted = await AuditProgramService.AdoptAsync(setup, scope.Actor,
+        new AdoptAuditProgramRequest(scope.EngagementId, published.Value!.ProgramVersionId));
+      Assert.True(adopted.Succeeded, adopted.Message);
+    }
+
+    var interceptor = new RevokeFieldworkGrantAfterProcedures(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      return await revoke.RoleGrants.Where(x => x.FirmId == scope.FirmId && x.UserId == scope.Actor.UserId &&
+        x.Role == "Partner" && x.ClientId == scope.ClientId && x.EngagementId == scope.EngagementId &&
+        x.RevokedAt == null).ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(interceptor).Options;
+    await using var readDb = new AuditSphereDbContext(options);
+    interceptor.Arm();
+    var result = await AuditFieldworkWorkspaceQuery.GetAsync(readDb, scope.Actor, scope.EngagementId);
+
+    Assert.True(interceptor.ProcedureRowsRead,
+      "The adopted procedure projection must be read before its engagement grant is revoked.");
+    Assert.True(interceptor.Fired, "The interceptor must revoke the exact grant before the workspace returns.");
+    Assert.Equal(1, interceptor.RevokedGrantCount);
+    Assert.False(result.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, result.ErrorCode);
+    Assert.Null(result.Value);
+    await using var verify = new AuditSphereDbContext(pg.Options);
+    Assert.False(await verify.RoleGrants.AnyAsync(x => x.FirmId == scope.FirmId &&
+      x.UserId == scope.Actor.UserId && x.Role == "Partner" && x.ClientId == scope.ClientId &&
+      x.EngagementId == scope.EngagementId && x.RevokedAt == null));
+  }
+
   [Fact(DisplayName = "Procedure tailoring and workpaper generation enforce concurrency, lifecycle and invalidation")]
   public async Task ProcedureTailoringAndWorkpaperGeneration_EnforcesLifecycleAndInvalidation()
   {
@@ -904,6 +945,45 @@ public sealed class AuditProgramWorkflowTests
     {
       Count++;
       return ValueTask.FromResult(result);
+    }
+  }
+
+  private sealed class RevokeFieldworkGrantAfterProcedures(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed, procedureRowsRead, fired, revokedGrantCount;
+    public bool ProcedureRowsRead => Volatile.Read(ref procedureRowsRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+    public void Arm()
+    {
+      Interlocked.Exchange(ref procedureRowsRead, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      var sql = command.CommandText;
+      if (Volatile.Read(ref armed) == 1 &&
+          sql.Contains("audit_procedures", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("engagement_program_id", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("source_section_number", StringComparison.OrdinalIgnoreCase) &&
+          sql.Contains("ORDER BY", StringComparison.OrdinalIgnoreCase))
+        Interlocked.Exchange(ref procedureRowsRead, 1);
+      return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+      CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 && ProcedureRowsRead &&
+          command.CommandText.Contains("audit_procedure_definition_revisions", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
     }
   }
 }

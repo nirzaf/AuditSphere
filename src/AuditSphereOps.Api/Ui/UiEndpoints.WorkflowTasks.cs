@@ -118,6 +118,11 @@ public static partial class UiEndpoints
       .WithDescription("Returns the authorized engagement's bounded task workspace. Optional taskId resolves one exact task in this same scope for recovery independently of the default first-page window.")
       .WithT046Response<WorkflowTaskWorkspace>(includeNotFound: true);
 
+    tasks.MapGet("/mapping-options", (Guid engagementId, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) => EngagementWorkflowTaskService.GetMappingOptionsAsync(db, actor, engagementId, ct)))
+      .WithDescription("Returns bounded FSLI destination codes from the latest approved mapping for the exact authorized engagement. The read is optional; task creation revalidates the selected mapping and destination.")
+      .WithT046Response<WorkflowTaskMappingOptions>(includeConflict: true, includeNotFound: true);
+
     tasks.MapGet("/assignees", (Guid engagementId, HttpContext http) =>
       ReadAsync(http, (db, actor, ct) => EngagementWorkflowTaskService.GetAssigneeOptionsAsync(db, actor, engagementId, ct)))
       .WithT046Response<IReadOnlyList<WorkflowTaskAssigneeOption>>(includeNotFound: true);

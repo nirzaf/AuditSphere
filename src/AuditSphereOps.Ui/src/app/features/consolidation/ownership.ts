@@ -1,7 +1,7 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, CommandState } from '../../core/api';
-import { arr, bool, date, dec, guid, int, nat, nullable, obj, oneOf, text } from '../../core/decode';
+import { arr, bool, date, dec, guid, int, nat, nullable, obj, oneOf, requireReadOnlyReason, text } from '../../core/decode';
 import { SessionService } from '../../core/session';
 import { SHARED } from '../../core/ui';
 import { percentagePoints } from './group-membership';
@@ -12,13 +12,14 @@ const ownershipRow = obj({
   controlAssessment: text, method: text, evidenceReference: text, status: text,
 });
 const membershipWindow = obj({ effectiveFrom: date, effectiveTo: nullable(date) });
-const ownershipShape = obj({
+const ownershipShape = requireReadOnlyReason(obj({
   accessMode: nullable(oneOf('READ_ONLY', 'OPERATIONAL')),
+  accessReason: nullable(text),
   scopeId: guid, groupId: guid, groupName: text, scopeVersion: int, groupRevision: int, currentGroupRevision: int,
   scopeStatus: text, scopeMethod: text, canAddOwnership: bool,
   page: nat, pageSize: nat, total: nat, interests: arr(ownershipRow, 100),
   eligibleMembers: arr(obj({ clientId: guid, legalName: text, membershipWindows: arr(membershipWindow, 1000) }), 1000),
-});
+}));
 export function decodeOwnershipWorkspace(value: unknown, path = '') {
   const w = ownershipShape(value, path);
   if (w.scopeVersion < 1 || w.groupRevision < 1 || w.currentGroupRevision < 1 || w.pageSize < 1 || w.pageSize > 100 ||
@@ -72,6 +73,7 @@ function matches(row: OwnershipWorkspace['interests'][number], intent: Ownership
       <h2 #ownershipHeading id="ownership-heading" tabindex="-1">Ownership relationships</h2>
       <audit-state [loading]="workspace.loading()" [error]="workspace.error()" label="this scope's ownership relationships" />
       @if (workspace.data(); as w) {
+        @if (w.accessMode === 'READ_ONLY') { <p role="status" class="hint">Read-only — {{ w.accessReason }} Ownership changes require explicit group authority.</p> }
         <p>{{ w.groupName }} · scope v{{ w.scopeVersion }} · pinned group revision {{ w.groupRevision }}
           · current revision {{ w.currentGroupRevision }}</p>
         <p><small>These scope relationships are immutable. Corrections require a new scope. They are separate from CRM relationships

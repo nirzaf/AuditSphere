@@ -58,10 +58,10 @@ describe('advanced consolidation command recovery', () => {
 
   it('shows oversight metadata without editable schedule inputs or operational controls', async () => {
     const initial = { ...workspace([freshSchedule]), canPrepare: false, canReview: false,
-      suggestedSourceManifestJson: '', accessMode: 'READ_ONLY', accessReason: 'Administrator oversight' };
+      suggestedSourceManifestJson: '', accessMode: 'READ_ONLY', accessReason: 'Synthetic group oversight reason' };
     const { fixture } = await open(initial);
     const view = fixture.nativeElement as HTMLElement;
-    expect(view.textContent).toContain('Read-only — Administrator oversight');
+    expect(view.textContent).toContain('Read-only — Synthetic group oversight reason');
     expect(view.textContent).toContain('Synthetic group');
     expect(view.querySelectorAll('textarea, input, select').length).toBe(0);
     expect([...view.querySelectorAll('button')].some(x => /Submit schedule|Approve context|Run verified/.test(x.textContent ?? ''))).toBe(false);

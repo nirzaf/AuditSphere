@@ -1,6 +1,8 @@
 using AuditSphereOps.Application.Abstractions;
+using AuditSphereOps.Application.Accounting;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Application.Security;
+using AuditSphereOps.Domain.Accounting;
 using AuditSphereOps.Domain.Documents;
 using AuditSphereOps.Domain.Practice;
 using AuditSphereOps.Domain.Shared;
@@ -49,6 +51,11 @@ public sealed record WorkflowTaskRow(
 public sealed record WorkflowTaskWorkspace(
   Guid EngagementId,
   IReadOnlyList<WorkflowTaskRow> Tasks,
+  bool Truncated);
+public sealed record WorkflowTaskMappingOptions(
+  Guid EngagementId,
+  Guid? MappingVersionId,
+  IReadOnlyList<string> FsliCodes,
   bool Truncated);
 public sealed record WorkflowTaskAssigneeOption(Guid UserId, string DisplayName);
 
@@ -197,6 +204,52 @@ public static class EngagementWorkflowTaskService
       new AuthorizationRequest(actor.FirmId, EngagementId: engagementId, RequiredRoles: WorkRoles, InternalOnly: true), ct);
     if (!auth.Succeeded) return CommandResult<WorkflowTaskWorkspace>.Fail(auth.ErrorCode!, auth.Message!);
     return CommandResult<WorkflowTaskWorkspace>.Ok(new WorkflowTaskWorkspace(engagementId, rows, truncated));
+  }
+
+  /// <summary>Returns only bounded destination codes from the current approved mapping for this exact authorized engagement.</summary>
+  public static async Task<CommandResult<WorkflowTaskMappingOptions>> GetMappingOptionsAsync(
+    IAuditSphereDbContext db, ActorContext actor, Guid engagementId, CancellationToken ct = default)
+  {
+    var auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, EngagementId: engagementId, RequiredRoles: WorkRoles, InternalOnly: true), ct);
+    if (!auth.Succeeded)
+      return CommandResult<WorkflowTaskMappingOptions>.Fail(auth.ErrorCode!, auth.Message!);
+
+    var clientId = await db.Engagements.AsNoTracking().Where(x => x.FirmId == actor.FirmId && x.Id == engagementId)
+      .Select(x => (Guid?)x.PracticeClientId).SingleOrDefaultAsync(ct);
+    if (clientId is null)
+      return CommandResult<WorkflowTaskMappingOptions>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+
+    var approvedMappings = db.MappingVersions.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
+      x.ClientId == clientId && x.EngagementId == engagementId && x.Status == AccountingPackageStates.MappingApproved);
+    var mappingVersionId = await approvedMappings.OrderByDescending(x => x.ApprovedAt).ThenByDescending(x => x.Version)
+      .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+
+    IReadOnlyList<string> fsliCodes = [];
+    var truncated = false;
+    if (mappingVersionId is { } currentMappingId)
+    {
+      var codes = await db.MappingAllocations.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
+          x.ClientId == clientId && x.EngagementId == engagementId && x.MappingVersionId == currentMappingId)
+        .Select(x => x.DestinationCode).Distinct().OrderBy(x => x).Take(MappingApprovalWorkspace.MaximumAllocations + 1)
+        .ToListAsync(ct);
+      truncated = codes.Count > MappingApprovalWorkspace.MaximumAllocations;
+      if (!truncated) fsliCodes = codes;
+
+    }
+
+    // Do not present a superseded version, or a newly approved mapping as absent, if the set changed during the read.
+    var finalMappingVersionId = await approvedMappings.OrderByDescending(x => x.ApprovedAt).ThenByDescending(x => x.Version)
+      .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+    if (finalMappingVersionId != mappingVersionId)
+      return CommandResult<WorkflowTaskMappingOptions>.Fail(ErrorCodes.StaleRevision,
+        "The approved mapping changed while its destinations were loading. Refresh and try again.");
+
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, clientId, engagementId, WorkRoles, InternalOnly: true), ct);
+    return auth.Succeeded
+      ? CommandResult<WorkflowTaskMappingOptions>.Ok(new(engagementId, mappingVersionId, fsliCodes, truncated))
+      : CommandResult<WorkflowTaskMappingOptions>.Fail(auth.ErrorCode!, auth.Message!);
   }
 
   public static async Task<CommandResult> EnsureTaskScopeAsync(

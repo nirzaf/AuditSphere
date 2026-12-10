@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormField, form, maxLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,6 +7,9 @@ import { Router, RouterLink } from '@angular/router';
 import { CodeLabelPipe, MoneyPipe, StateBlock } from '../../core/ui';
 import { progressResource } from '../practice/engagement-progress';
 import { AnnualRenewalLocation, decodeAnnualRenewals } from './portfolio-contracts';
+
+const RENEWAL_ACCESS_DENIED = 'Annual renewals require current client-wide or firm-wide engagement preparation access.';
+const TEMPORARY_READ_FAILURE = 'Temporarily unavailable. Retry shortly.';
 
 @Component({
   selector: 'audit-annual-renewals',
@@ -41,7 +44,9 @@ export class AnnualRenewals {
     const query = this.location();
     if (!query) throw new Error('Renewal view changed.');
     return decodeAnnualRenewals(value, query);
-  }, 'Annual renewals require current client-wide or firm-wide engagement preparation access.');
+  }, 'Annual renewal information is unavailable in your current scope.', { forbiddenMessage: RENEWAL_ACCESS_DENIED });
+  readonly accessDenied = computed(() => this.view.error() === RENEWAL_ACCESS_DENIED);
+  readonly retryable = computed(() => this.view.error() === TEMPORARY_READ_FAILURE);
 
   constructor() {
     effect(() => {

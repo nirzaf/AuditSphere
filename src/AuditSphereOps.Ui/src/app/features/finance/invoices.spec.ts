@@ -15,6 +15,7 @@ const invoice = (id: string, overrides: Record<string, unknown> = {}) => ({
 });
 const pageOf = () => ({
   page: 0, pageSize: 25, total: 3,
+  accessMode: 'OPERATIONAL', accessReason: null,
   items: [
     invoice('22222222-2222-4222-8222-222222222222'),
     invoice('33333333-3333-4333-8333-333333333333', { invoiceNumber: 'INV-101', status: 'DRAFT', postedAt: null, sentAt: null,
@@ -77,9 +78,11 @@ describe('FirmInvoices', () => {
     const http = TestBed.inject(HttpTestingController);
     try {
       fixture.detectChanges(); TestBed.tick();
-      http.expectOne('/api/ui/finance/invoices').flush(pageOf());
+      http.expectOne('/api/ui/finance/invoices').flush({ ...pageOf(), accessMode: 'READ_ONLY',
+        accessReason: 'Synthetic invoice list oversight reason' });
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('Read-only — Synthetic invoice list oversight reason');
       const totals = [...host.querySelectorAll('table')[0].querySelectorAll('tbody tr')].map(r => r.textContent?.replace(/\s+/g, ' ').trim());
       expect(totals[1]).toContain('Not yet posted (draft, review, approved)');
       expect(totals[1]).toContain('Not receivable');

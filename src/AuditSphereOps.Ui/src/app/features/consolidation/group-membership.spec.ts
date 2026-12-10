@@ -102,9 +102,9 @@ describe('consolidation group membership', () => {
     fixture.componentRef.setInput('groupId', groupId);
     fixture.detectChanges();
     http.expectOne(`${baseUrl}?page=0&pageSize=25`).flush({ ...workspace([member()]),
-      accessMode: 'READ_ONLY', canAddMember: false, eligibleClients: [] });
+      accessMode: 'READ_ONLY', accessReason: 'Synthetic group oversight reason', canAddMember: false, eligibleClients: [] });
     await fixture.whenStable(); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Read-only — Administrator oversight');
+    expect(fixture.nativeElement.textContent).toContain('Read-only — Synthetic group oversight reason');
     expect(fixture.nativeElement.textContent).toContain('Synthetic Legal Entity');
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
     await fixture.componentInstance.addMember();

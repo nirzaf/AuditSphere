@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('sampler', ROOT / 'ci-api-resource-sampler.py')
@@ -30,6 +31,12 @@ class SamplerTests(unittest.TestCase):
         build = sampler.sample('DOTNET_BUILD_RESOURCES')
         self.assertEqual(build['kind'], 'DOTNET_BUILD_RESOURCES')
         self.assertEqual(set(build), set(sampler.sample()))
+
+    def test_environment_secret_is_not_serialized(self):
+        sentinel = 'diagnostic-secret-sentinel-do-not-print'
+        with patch.dict(os.environ, {'AUDITSPHERE_DIAGNOSTIC_SECRET_SENTINEL': sentinel}):
+            rendered = json.dumps(sampler.sample('DOTNET_BUILD_RESOURCES'), allow_nan=False)
+        self.assertNotIn(sentinel, rendered)
 
     def exercise(self, status, cancel=False, enabled=True):
         with tempfile.TemporaryDirectory() as directory:

@@ -1,9 +1,12 @@
-import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Component, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { Subscription, timeout } from 'rxjs';
 import { Api } from '../../core/api';
 import { guidPattern } from '../../core/contracts';
 import { SessionService } from '../../core/session';
+import { decodeWorkflowTaskMappingOptions, WorkflowTaskMappingOptions } from './engagement-workflow-contracts';
 
 export interface WorkflowTaskPhaseChoice {
   readonly code: string;
@@ -17,8 +20,8 @@ interface ManualTaskRequest {
   dueDate: string | null;
   plannedEffortMinutes: number | null;
   assigneeUserId: null;
-  mappingVersionId: null;
-  fsliCode: null;
+  mappingVersionId: string | null;
+  fsliCode: string | null;
   assignedRole: null;
   idempotencyKey: string;
   requiredTask?: boolean;
@@ -35,11 +38,17 @@ function isPendingManualTask(value: unknown, engagementId: string): value is Pen
   const request = pending['request'];
   if (pending['engagementId'] !== engagementId || !request || typeof request !== 'object') return false;
   const body = request as Record<string, unknown>;
+  const mappingVersionId = body['mappingVersionId'];
+  const fsliCode = body['fsliCode'];
+  const mappingPairIsValid = mappingVersionId === null
+    ? fsliCode === null
+    : typeof mappingVersionId === 'string' && guidPattern.test(mappingVersionId) &&
+      typeof fsliCode === 'string' && fsliCode.trim().length > 0 && fsliCode.length <= 100;
   return typeof body['title'] === 'string' && body['title'].length > 0 && body['title'].length <= 300 &&
     typeof body['phase'] === 'string' && Number.isInteger(body['ordinal']) &&
     (body['dueDate'] === null || typeof body['dueDate'] === 'string') &&
     (body['plannedEffortMinutes'] === null || Number.isInteger(body['plannedEffortMinutes'])) &&
-    body['assigneeUserId'] === null && body['mappingVersionId'] === null && body['fsliCode'] === null &&
+    body['assigneeUserId'] === null && mappingPairIsValid &&
     body['assignedRole'] === null && typeof body['idempotencyKey'] === 'string' && guidPattern.test(body['idempotencyKey']) &&
     (body['requiredTask'] === undefined || typeof body['requiredTask'] === 'boolean');
 }
@@ -80,6 +89,33 @@ function isPendingManualTask(value: unknown, engagementId: string): value is Pen
           <label>Planned effort in minutes (optional)
             <input name="plannedEffortMinutes" type="number" min="1" max="1000000" step="1" [(ngModel)]="plannedEffortMinutes" />
           </label>
+          <fieldset class="mapping-attribution">
+            <legend>FSLI attribution (optional)</legend>
+            <p>Choose a destination from this engagement's current approved mapping. The server checks it again when creating the task.</p>
+            @if (mappingOptions(); as options) {
+              @if (options.mappingVersionId && !options.truncated && options.fsliCodes.length > 0) {
+                <p>Approved mapping <code>{{ options.mappingVersionId }}</code></p>
+                <label>FSLI destination
+                  <select name="fsliCode" [(ngModel)]="fsliCode" [disabled]="busy() || mappingLoading()">
+                    <option value="">No FSLI attribution</option>
+                    @for (code of options.fsliCodes; track code) { <option [value]="code">{{ code }}</option> }
+                  </select>
+                </label>
+              } @else if (options.truncated) {
+                <p role="status">This approved mapping exceeds the bounded destination list. Create the task without FSLI attribution.</p>
+              } @else if (options.mappingVersionId) {
+                <p role="status">No FSLI destinations are available in the current approved mapping.</p>
+              } @else {
+                <p role="status">No current approved mapping is available. The task can still be created without FSLI attribution.</p>
+              }
+              <button matButton type="button" (click)="loadMappingOptions()" [disabled]="busy() || mappingLoading()">Refresh approved mapping choices</button>
+            } @else {
+              <button matButton type="button" (click)="loadMappingOptions()" [disabled]="busy() || mappingLoading()">
+                {{ mappingLoading() ? 'Loading approved mapping…' : 'Load approved mapping choices' }}
+              </button>
+            }
+            @if (mappingMessage()) { <p role="alert">{{ mappingMessage() }}</p> }
+          </fieldset>
           <label class="check"><input name="requiredTask" type="checkbox" [(ngModel)]="requiredTask" />
             Required task (counts toward engagement progress)</label>
           <button matButton="filled" type="submit" [disabled]="busy() || !taskForm.valid || !phases().length">Create workflow task</button>
@@ -94,6 +130,9 @@ function isPendingManualTask(value: unknown, engagementId: string): value is Pen
     h4 { margin-block: 0 .5rem; }
     form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; align-items: end; }
     label { display: grid; gap: .3rem; font-weight: 600; }
+    .mapping-attribution { display: grid; gap: .5rem; min-width: 0; margin: 0; padding: .75rem; border: 1px solid var(--as-line, #d8e1eb); border-radius: .5rem; }
+    .mapping-attribution legend { padding-inline: .25rem; font-weight: 600; }
+    .mapping-attribution p { margin: 0; overflow-wrap: anywhere; }
     label.check { display: flex; align-items: center; gap: .5rem; min-height: 2.5rem; }
     label.check input { min-height: 0; }
     input, select { min-height: 2.5rem; max-width: 100%; box-sizing: border-box; }
@@ -110,15 +149,21 @@ export class WorkflowTaskCreate {
   readonly busy = signal(false);
   readonly failed = signal(false);
   readonly message = signal('');
+  readonly mappingOptions = signal<WorkflowTaskMappingOptions | null>(null);
+  readonly mappingLoading = signal(false);
+  readonly mappingMessage = signal('');
   title = '';
   phase = '';
   ordinal: number | null = 1;
   dueDate = '';
   plannedEffortMinutes: number | null = null;
+  fsliCode = '';
   requiredTask = true;
 
   private readonly api = inject(Api);
+  private readonly http = inject(HttpClient);
   private readonly session = inject(SessionService);
+  private mappingRequest?: Subscription;
 
   constructor() {
     effect(() => {
@@ -129,16 +174,64 @@ export class WorkflowTaskCreate {
       const engagementId = this.engagementId().toLowerCase();
       this.session.invalidation();
       const identity = this.session.current();
-      untracked(() => this.restorePending(engagementId, identity?.firmId, identity?.userId));
+      untracked(() => {
+        this.mappingRequest?.unsubscribe();
+        this.mappingOptions.set(null);
+        this.mappingLoading.set(false);
+        this.mappingMessage.set('');
+        this.fsliCode = '';
+        this.restorePending(engagementId, identity?.firmId, identity?.userId);
+      });
     });
+    inject(DestroyRef).onDestroy(() => this.mappingRequest?.unsubscribe());
   }
 
   phaseLabel(code: string): string {
     return this.phases().find((choice) => choice.code === code)?.label ?? code;
   }
 
+  loadMappingOptions(): void {
+    if (this.mappingLoading() || this.busy() || this.pending()) return;
+    const engagementId = this.engagementId().toLowerCase();
+    const generation = this.session.invalidation();
+    this.mappingRequest?.unsubscribe();
+    this.mappingLoading.set(true);
+    this.mappingMessage.set('');
+    this.mappingRequest = this.http.get<unknown>(`/api/ui/engagements/${engagementId}/workflow/tasks/mapping-options`)
+      .pipe(timeout(15000)).subscribe({
+        next: (value) => {
+          if (generation !== this.session.invalidation() || engagementId !== this.engagementId().toLowerCase()) return;
+          try {
+            const options = decodeWorkflowTaskMappingOptions(value);
+            if (options.engagementId.toLowerCase() !== engagementId) throw new Error('Engagement context mismatch');
+            const previous = this.mappingOptions();
+            if (previous?.mappingVersionId !== options.mappingVersionId ||
+                (this.fsliCode && !options.fsliCodes.includes(this.fsliCode))) this.fsliCode = '';
+            this.mappingOptions.set(options);
+          } catch {
+            this.mappingOptions.set(null);
+            this.fsliCode = '';
+            this.mappingMessage.set('Approved mapping options could not be validated. Retry, or create the task without FSLI attribution.');
+          } finally {
+            this.mappingLoading.set(false);
+          }
+        },
+        error: (error: { status?: number }) => {
+          if (generation !== this.session.invalidation() || engagementId !== this.engagementId().toLowerCase()) return;
+          this.mappingOptions.set(null);
+          this.fsliCode = '';
+          this.mappingLoading.set(false);
+          if (error.status === 401) {
+            this.session.clear();
+            return;
+          }
+          this.mappingMessage.set('Approved mapping choices are unavailable. You can retry or create an unattributed task.');
+        },
+      });
+  }
+
   async submit(): Promise<void> {
-    if (this.busy() || this.pending() || this.corruptPending()) return;
+    if (this.busy() || this.mappingLoading() || this.pending() || this.corruptPending()) return;
     const engagementId = this.engagementId().toLowerCase();
     const title = this.title.trim();
     const phase = this.phase || this.phases()[0]?.code || '';
@@ -154,9 +247,18 @@ export class WorkflowTaskCreate {
       this.message.set('Enter a task title and valid server-listed phase, ordering number, and optional values.');
       return;
     }
+    const selectedFsliCode = this.fsliCode.trim();
+    const mappingOptions = this.mappingOptions();
+    if (selectedFsliCode && (!mappingOptions?.mappingVersionId || mappingOptions.truncated ||
+        !mappingOptions.fsliCodes.includes(selectedFsliCode))) {
+      this.failed.set(true);
+      this.message.set('Refresh the approved mapping choices and select a destination from that exact mapping.');
+      return;
+    }
     const request: ManualTaskRequest = {
       title, phase, ordinal, dueDate, plannedEffortMinutes, assigneeUserId: null,
-      mappingVersionId: null, fsliCode: null, assignedRole: null, idempotencyKey: crypto.randomUUID(),
+      mappingVersionId: selectedFsliCode ? mappingOptions!.mappingVersionId : null,
+      fsliCode: selectedFsliCode || null, assignedRole: null, idempotencyKey: crypto.randomUUID(),
       requiredTask: this.requiredTask,
     };
     const saved = { engagementId, request };
@@ -191,7 +293,7 @@ export class WorkflowTaskCreate {
         }
         sessionStorage.removeItem(this.storageKey(saved.engagementId));
         this.pending.set(null); this.message.set(`Workflow task created (${taskId}).`);
-        this.title = ''; this.dueDate = ''; this.plannedEffortMinutes = null; this.ordinal = 1; this.requiredTask = true;
+        this.title = ''; this.dueDate = ''; this.plannedEffortMinutes = null; this.ordinal = 1; this.requiredTask = true; this.fsliCode = '';
         this.created.emit();
       } else if (outcome.unknown) {
         this.failed.set(true); this.message.set('The task outcome is unconfirmed. Use Retry exact request to replay the same payload safely.');

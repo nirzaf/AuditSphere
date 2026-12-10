@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -8,12 +9,72 @@ using AuditSphereOps.Domain.Tests;
 using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AuditSphereOps.Api.Tests;
 
 public sealed class AuditPlanningCommandReceiptApiTests
 {
   public static TheoryData<string> Actions => new() { "CALCULATE_MATERIALITY", "ROUND_MATERIALITY", "APPROVE_MATERIALITY", "CREATE_RISK", "ASSESS_RISK", "ASSIGN_RISK_OWNER", "CLEAR_RISK", "LINK_PROCEDURE_RISK" };
+
+  [Fact]
+  public async Task MilestoneReadRefusesPlanWhenAdministratorGrantIsRevokedAfterRowsAreRead()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("API-MILESTONE-READ-AUTH-FENCE");
+    var world = await AuditPlanningReceiptSeed.SeedAsync(pg);
+    var f = world.Fixture;
+    var planId = Guid.NewGuid();
+    await using (var seed = new AuditSphereDbContext(pg.Options))
+    {
+      seed.EngagementMilestonePlans.Add(new EngagementMilestonePlan
+      {
+        Id = planId,
+        FirmId = f.FirmId,
+        ClientId = f.ClientId,
+        EngagementId = f.EngagementId,
+        PeriodEnd = new DateOnly(2026, 12, 31),
+        StatutoryFilingCutoff = new DateOnly(2027, 12, 31),
+        FieldworkStartDate = new DateOnly(2027, 1, 15),
+        DraftReportDate = new DateOnly(2027, 10, 1),
+        FinalReportDate = new DateOnly(2027, 11, 1),
+        ArchiveDeadlineDate = new DateOnly(2028, 1, 1),
+        Revision = 1,
+        ScheduledByUserId = f.Admin.Id,
+        ScheduledAt = DateTimeOffset.UtcNow
+      });
+      await seed.SaveChangesAsync();
+    }
+
+    var interceptor = new RevokeAdminAfterMilestonePlanRead(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      return await revoke.RoleGrants.Where(x => x.FirmId == f.FirmId && x.UserId == f.Admin.Id &&
+        (x.Role == "Administrator" || x.Role == "Partner") && x.RevokedAt == null)
+        .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    using var factory = Factory(pg, f.Admin, interceptor);
+    using var client = factory.CreateClient();
+    await SignIn(client);
+    var path = $"/api/ui/engagements/{f.EngagementId}/milestones";
+    using (var allowed = await client.GetAsync(path))
+    {
+      Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+      using var allowedJson = JsonDocument.Parse(await allowed.Content.ReadAsStringAsync());
+      Assert.Equal(planId, allowedJson.RootElement.GetProperty("id").GetGuid());
+    }
+
+    interceptor.Arm();
+    using var revoked = await client.GetAsync(path);
+    var body = await revoked.Content.ReadAsStringAsync();
+    Assert.True(interceptor.PlanRead, "The milestone plan row must be read before access is revoked.");
+    Assert.True(interceptor.Fired, "The Administrator grant must be revoked after the plan query executes.");
+    Assert.Equal(2, interceptor.RevokedGrantCount);
+    Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
+    Assert.DoesNotContain(planId.ToString("D"), body, StringComparison.OrdinalIgnoreCase);
+    Assert.DoesNotContain("2027-12-31", body, StringComparison.Ordinal);
+  }
   [Theory, MemberData(nameof(Actions))]
   public async Task EightActionsExposeExactPreviewAndActorOwnedRecovery(string action)
   {
@@ -299,9 +360,66 @@ public sealed class AuditPlanningCommandReceiptApiTests
     return query;
   }
 
-  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg, AppUser u) => new(new Dictionary<string,string?> {
-    ["ConnectionStrings:AuditSphere"] = pg.ConnectionString, ["DevelopmentIdentity:Enabled"] = "true", ["DevelopmentIdentity:TenantId"] = u.TenantId,
-    ["DevelopmentIdentity:Subject"] = u.Subject, ["Application:AllowSimulationAdapters"] = "true", ["ExternalEffects:Enabled"] = "false" });
+  private static StandaloneApiApplicationFactory Factory(OwnedPostgresDatabase pg, AppUser u,
+    DbCommandInterceptor? interceptor = null)
+  {
+    var settings = new Dictionary<string, string?>
+    {
+      ["ConnectionStrings:AuditSphere"] = pg.ConnectionString,
+      ["DevelopmentIdentity:Enabled"] = "true",
+      ["DevelopmentIdentity:TenantId"] = u.TenantId,
+      ["DevelopmentIdentity:Subject"] = u.Subject,
+      ["Application:AllowSimulationAdapters"] = "true",
+      ["ExternalEffects:Enabled"] = "false"
+    };
+    if (interceptor is null) return new(settings);
+    return new(settings, services =>
+    {
+      services.RemoveAll<IDbContextFactory<AuditSphereDbContext>>();
+      services.AddSingleton<IDbContextFactory<AuditSphereDbContext>>(
+        new InterceptingContextFactory(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+          .AddInterceptors(interceptor).Options));
+    });
+  }
+
+  private sealed class RevokeAdminAfterMilestonePlanRead(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int armed;
+    private int planRead;
+    private int fired;
+    private int revokedGrantCount;
+
+    public bool PlanRead => Volatile.Read(ref planRead) == 1;
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public void Arm()
+    {
+      Interlocked.Exchange(ref planRead, 0);
+      Interlocked.Exchange(ref fired, 0);
+      Interlocked.Exchange(ref revokedGrantCount, 0);
+      Volatile.Write(ref armed, 1);
+    }
+
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (Volatile.Read(ref armed) == 1 &&
+          command.CommandText.Contains("engagement_milestone_plans", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+      {
+        Interlocked.Exchange(ref planRead, 1);
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      }
+      return result;
+    }
+  }
+
+  private sealed class InterceptingContextFactory(DbContextOptions<AuditSphereDbContext> options)
+    : IDbContextFactory<AuditSphereDbContext>
+  {
+    public AuditSphereDbContext CreateDbContext() => new(options);
+  }
   private static async Task<string> SignIn(HttpClient c) { await c.GetAsync("/auth/sign-in"); using var r = await c.GetAsync("/api/ui/session"); Assert.Equal(HttpStatusCode.OK,r.StatusCode);
     return Uri.UnescapeDataString(r.Headers.GetValues("Set-Cookie").Single(x => x.StartsWith("XSRF-TOKEN=",StringComparison.Ordinal)).Split(';')[0]["XSRF-TOKEN=".Length..]); }
   private static Task<HttpResponseMessage> Post(HttpClient c, string token, string url, object body) { var r = new HttpRequestMessage(HttpMethod.Post,url) { Content = JsonContent.Create(body) }; r.Headers.Add("X-XSRF-TOKEN",token); return c.SendAsync(r); }

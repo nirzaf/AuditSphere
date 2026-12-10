@@ -1,7 +1,9 @@
+using System.Data.Common;
 using AuditSphereOps.Application.Accounting;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -63,6 +65,63 @@ public sealed partial class ClientAccountingTests
     var aliasReview = await ChartPublicationQuery.GetAsync(db, reviewer, scope.ClientA, created.Value);
     Assert.True((await ClientAccountingService.PublishChartVersionAsync(db, reviewer, created.Value,
       expectedClientId: scope.ClientA, expectedVersion: 1, expectedDigest: aliasReview.Value!.Digest)).Succeeded);
+  }
+
+  [Fact]
+  [Trait("Profile", "Database")]
+  public async Task ChartAccountPageRefusesWhenClientGrantIsRevokedAfterRowsAreRead()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var scope = await SeedAsync(pg);
+    var actor = Actor(scope.Preparer, "AccountingPreparer");
+    Guid chartId;
+    await using (var setup = new AuditSphereDbContext(pg.Options))
+    {
+      var created = await ClientAccountingService.CreateChartVersionAsync(setup, actor, scope.ClientA,
+        "REVOCATION-TEST", new(2026, 1, 1));
+      Assert.True(created.Succeeded, created.Message);
+      chartId = created.Value;
+      Assert.True((await ClientAccountingService.AddAccountsAsync(setup, actor, chartId,
+        [new("cash", "1000", "Synthetic cash", "ASSET", "DEBIT", true),
+         new("revenue", "4000", "Synthetic revenue", "INCOME", "CREDIT", true)])).Succeeded);
+    }
+
+    var interceptor = new RevokeChartGrantAfterPage(async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      await revoke.RoleGrants.Where(x => x.FirmId == scope.FirmId && x.UserId == scope.Preparer.Id &&
+          x.Role == "AccountingPreparer" && x.RevokedAt == null)
+        .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options).AddInterceptors(interceptor).Options;
+    await using var reader = new AuditSphereDbContext(options);
+
+    var result = await ClientAccountingService.GetChartRevisionAccountsAsync(reader, actor, chartId,
+      page: 1, pageSize: 1, expectedClientId: scope.ClientA);
+
+    Assert.Equal(1, interceptor.Calls);
+    Assert.False(result.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, result.ErrorCode);
+    Assert.Null(result.Value);
+    await using var proof = new AuditSphereDbContext(pg.Options);
+    Assert.False(await proof.RoleGrants.AnyAsync(x => x.FirmId == scope.FirmId && x.UserId == scope.Preparer.Id &&
+      x.Role == "AccountingPreparer" && x.RevokedAt == null));
+  }
+
+  private sealed class RevokeChartGrantAfterPage(Func<Task> revoke) : DbCommandInterceptor
+  {
+    private int calls;
+    public int Calls => Volatile.Read(ref calls);
+
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (command.CommandText.Contains("client_accounts", StringComparison.OrdinalIgnoreCase) &&
+          command.CommandText.Contains("OFFSET", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.CompareExchange(ref calls, 1, 0) == 0)
+        await revoke();
+      return result;
+    }
   }
 
   [Fact]

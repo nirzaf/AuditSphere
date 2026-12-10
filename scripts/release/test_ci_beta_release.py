@@ -457,6 +457,19 @@ class RuntimeFingerprintTests(unittest.TestCase):
         self.assertNotEqual(original, fingerprint("c" * 40, SHA, SHA))
         self.assertNotEqual(original, fingerprint(SHA, SHA, "d" * 40))
 
+    def test_runtime_fingerprint_ignores_ui_specs_but_binds_production_ui(self):
+        def fingerprint(app_blob, spec_blob):
+            tree = (
+                f"100644 blob {app_blob}\tsrc/AuditSphereOps.Ui/src/app/features/example/example.ts\0"
+                f"100644 blob {spec_blob}\tsrc/AuditSphereOps.Ui/src/app/features/example/example.spec.ts\0"
+            ).encode()
+            with patch.object(source.subprocess, "check_output", return_value=tree):
+                return source.fingerprint(SHA)
+
+        original = fingerprint(SHA, SHA)
+        self.assertEqual(original, fingerprint(SHA, "b" * 40))
+        self.assertNotEqual(original, fingerprint("c" * 40, SHA))
+
 
 class ResolverTests(unittest.TestCase):
     def setUp(self):

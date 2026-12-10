@@ -102,7 +102,7 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
 
     output.WriteLine($"Angular direct API calls checked: {checkedCalls}; dynamic route fragments checked separately: {dynamicFragments}; verb/path mismatches: {mismatches.Count}");
     if (mismatches.Count > 0) output.WriteLine(string.Join(Environment.NewLine, mismatches));
-    Assert.Equal(163, checkedCalls);
+    Assert.Equal(164, checkedCalls);
     Assert.Equal(12, dynamicFragments);
     Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
   }
@@ -125,6 +125,11 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
     var app = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
     var variants = new (string File, string Verb, string Path, string SourceMarker)[]
     {
+      ("features/clients/engagement-create.ts", "GET", "/api/ui/clients/*/annual-engagement/*", "`/api/ui/clients/${this.id()}/annual-engagement/${this.annualSourceId()}`"),
+      ("features/clients/engagement-create.ts", "GET", "/api/ui/clients/*/engagement-creation", "return this.id() ? '/api/ui/clients/' + this.id() + '/engagement-creation' : null;"),
+      ("features/clients/engagement-create.ts", "POST", "/api/ui/clients/*/engagement-creation/preview", "this.api.command(this.base() + '/preview', r)"),
+      ("features/clients/engagement-create.ts", "POST", "/api/ui/clients/*/engagement-creation", "this.api.command(this.base()!, {"),
+      ("features/clients/engagement-create.ts", "GET", "/api/ui/clients/*/engagement-creation/receipts/*", "this.base() + '/receipts/' + p.requestId"),
       ("core/workspace-context.ts", "GET", "/api/ui/accounting/packages/*", "'accounting/packages'"),
       ("core/workspace-context.ts", "GET", "/api/ui/audit/workpapers/*", "'audit/workpapers'"),
       ("core/workspace-context.ts", "GET", "/api/ui/audit/populations/*", "'audit/populations'"),
@@ -249,6 +254,562 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
     Assert.Contains("evaluationComplete: (value, path) => value === undefined || bool(value, path)",
       progressDecoder, StringComparison.Ordinal);
     output.WriteLine("Six portfolio-progress decoder property sets match emitted OpenAPI; canonicalStage is required and evaluationComplete remains optional.");
+  }
+
+  [Fact]
+  public void EngagementLibraryAndWorkpaperResponseDecoders_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var ui = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    var shapes = new (string File, string Declaration, string Schema)[]
+    {
+      ("features/engagements/engagement-contracts.ts", "const decoder = obj({", "EngagementWorkspace"),
+      ("features/engagements/engagement-contracts.ts", "holdMetrics: obj({", "EngagementHoldMetrics"),
+      ("features/engagements/engagement-contracts.ts", "holds: arr(", "WorkspaceHold"),
+      ("features/engagements/engagement-contracts.ts", "paging: obj({", "EngagementWorkspacePaging"),
+      ("features/audit/library.ts", "const versionSummary = obj({", "AuditProgramVersionSummary"),
+      ("features/audit/library.ts", "const libraryShape = obj({", "AuditProgramLibraryView"),
+      ("features/audit/library.ts", "sections: arr(obj({", "AuditProgramSectionSummary"),
+      ("features/audit/library.ts", "const sectionShape = obj({", "AuditProgramSectionPage"),
+      ("features/audit/library.ts", "items: arr(obj({", "AuditProgramProcedureView"),
+      ("features/audit/workpaper.ts", "const draft = obj({", "WorkpaperDraftView"),
+      ("features/audit/workpaper.ts", "const evidenceItem = obj({", "ProcedureEvidenceView"),
+      ("features/audit/workpaper.ts", "submissions: arr(obj({", "WorkpaperSubmissionView"),
+      ("features/audit/workpaper.ts", "const workpaperShape = obj({", "WorkpaperRecordView"),
+    };
+
+    foreach (var (file, declaration, schemaName) in shapes)
+    {
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, declaration);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {file} declaration {declaration} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    output.WriteLine($"{shapes.Length} engagement, audit-library and workpaper response shapes match emitted OpenAPI property sets.");
+  }
+
+  [Fact]
+  public void AccountingWorkspaceProjectionProperties_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "accounting", "workspace.ts"));
+    var shapes = new (string Declaration, string Schema)[]
+    {
+      ("interface ClientPage {", "AccountingClientPage"),
+      ("items: {", "AccountingClientItem"),
+      ("interface TaskOwnerSummary {", "AccountingTaskOwnerSummary"),
+      ("owners: {", "AccountingTaskOwnerRow"),
+      ("interface Workspace {", "AccountingClientWorkspace"),
+      ("interface Profile {", "AccountingProfileItem"),
+      ("interface Period {", "AccountingPeriodItem"),
+      ("interface Book {", "AccountingBookItem"),
+      ("interface Amendment {", "AccountingAmendmentItem"),
+      ("interface Opening {", "AccountingOpeningItem"),
+    };
+
+    foreach (var (declaration, schemaName) in shapes)
+    {
+      var declaredProperties = TypeScriptObjectDecoderProperties(source, declaration);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      Assert.True(schemaProperties.SetEquals(declaredProperties),
+        $"{schemaName} and accounting UI declaration {declaration} disagree. " +
+        $"Missing UI properties: [{string.Join(", ", schemaProperties.Except(declaredProperties).Order(StringComparer.Ordinal))}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", declaredProperties.Except(schemaProperties).Order(StringComparer.Ordinal))}].");
+    }
+
+    var decoderRanges = new (string Start, string End, string[] Schemas)[]
+    {
+      ("export function decodeClients(", "function decodeTaskOwnerSummary(", ["AccountingClientPage", "AccountingClientItem"]),
+      ("function decodeTaskOwnerSummary(", "export function decodeWorkspace(", ["AccountingTaskOwnerSummary", "AccountingTaskOwnerRow"]),
+      ("export function decodeWorkspace(", "function isDefiniteProfileRejection(", [
+        "AccountingClientWorkspace", "AccountingProfileItem", "AccountingPeriodItem", "AccountingBookItem",
+        "AccountingAmendmentItem", "AccountingOpeningItem"]),
+    };
+    foreach (var (startMarker, endMarker, schemaNames) in decoderRanges)
+    {
+      var start = source.IndexOf(startMarker, StringComparison.Ordinal);
+      var end = source.IndexOf(endMarker, start + startMarker.Length, StringComparison.Ordinal);
+      Assert.True(start >= 0 && end > start, $"Accounting decoder range was not found: {startMarker}");
+      var body = source[start..end];
+      foreach (var schemaName in schemaNames)
+        foreach (var property in schemas.GetProperty(schemaName).GetProperty("properties").EnumerateObject())
+          Assert.Contains($"'{property.Name}'", body, StringComparison.Ordinal);
+    }
+
+    Assert.Contains("exactDecimal(b[k])", source, StringComparison.Ordinal);
+    output.WriteLine($"{shapes.Length} accounting model shapes match OpenAPI and every projected field is referenced by its runtime decoder; exact opening-balance decimals remain string-validated.");
+  }
+
+  [Fact]
+  public void AuditLibraryAndWorkpaperCommandPayloads_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var paths = contract.RootElement.GetProperty("paths");
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var ui = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    var shapes = new (string File, string Declaration, string Path, string Schema)[]
+    {
+      ("features/audit/library.ts", "this.api.command('/api/ui/audit/library/versions/prepare',", "/api/ui/audit/library/versions/prepare", "PrepareAuditProgramInput"),
+      ("features/audit/library.ts", "this.api.command(`/api/ui/audit/library/versions/${versionId}/publish`,", "/api/ui/audit/library/versions/{versionId}/publish", "PublishAuditProgramInput"),
+    };
+
+    foreach (var (file, declaration, path, schemaName) in shapes)
+    {
+      var operation = paths.GetProperty(path).GetProperty("post");
+      var schemaRef = operation.GetProperty("requestBody").GetProperty("content").GetProperty("application/json")
+        .GetProperty("schema").GetProperty("$ref").GetString();
+      Assert.Equal($"#/components/schemas/{schemaName}", schemaRef);
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var payloadProperties = TypeScriptObjectDecoderProperties(source, declaration);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      Assert.True(schemaProperties.SetEquals(payloadProperties),
+        $"{path} payload and {schemaName} disagree. Missing payload properties: [{string.Join(", ", schemaProperties.Except(payloadProperties).Order(StringComparer.Ordinal))}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", payloadProperties.Except(schemaProperties).Order(StringComparer.Ordinal))}].");
+    }
+
+    var workpaperSchema = "WorkpaperCommandRequest";
+    foreach (var action in new[] { "prepare-save", "preview", "actions" })
+    {
+      var workpaperPath = $"/api/ui/audit/workpapers/{{id}}/commands/{action}";
+      var workpaperOperation = paths.GetProperty(workpaperPath).GetProperty("post");
+      var workpaperRef = workpaperOperation.GetProperty("requestBody").GetProperty("content").GetProperty("application/json")
+        .GetProperty("schema").GetProperty("$ref").GetString();
+      Assert.Equal($"#/components/schemas/{workpaperSchema}", workpaperRef);
+    }
+    var commandSource = File.ReadAllText(Path.Combine(ui, "features", "audit", "workpaper-command-contracts.ts"));
+    var commandShapes = new (string Declaration, string Schema)[]
+    {
+      ("const saveFields = obj({", "WorkpaperSaveFields"),
+      ("const submitFields = obj({", "WorkpaperSubmitFields"),
+      ("const discardFields = obj({", "WorkpaperDiscardFields"),
+      ("const fieldsShape = obj({", "WorkpaperCommandFields"),
+    };
+    foreach (var (declaration, schemaName) in commandShapes)
+    {
+      var decoderProperties = TypeScriptObjectDecoderProperties(commandSource, declaration);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      Assert.True(schemaProperties.SetEquals(decoderProperties),
+        $"{schemaName} and workpaper decoder {declaration} disagree.");
+    }
+
+    var commandStateSource = File.ReadAllText(Path.Combine(ui, "features", "audit", "workpaper-command-state.ts"));
+    var requestProperties = TypeScriptObjectDecoderProperties(commandStateSource, "const request = {");
+    var requestSchemaProperties = schemas.GetProperty(workpaperSchema).GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(requestSchemaProperties.SetEquals(requestProperties), "The workpaper command envelope differs from WorkpaperCommandRequest.");
+    var actionProperties = TypeScriptObjectDecoderProperties(commandStateSource,
+      "this.api.command(this.base(pending.workpaperId) + '/actions', {");
+    Assert.True(requestSchemaProperties.SetEquals(actionProperties), "The final workpaper action envelope differs from WorkpaperCommandRequest.");
+    output.WriteLine("Audit-library prepare/publish inputs and workpaper command fields/envelopes match their emitted OpenAPI request schemas.");
+  }
+
+  [Fact]
+  public void ConsolidationScopeWorkspaceDecoderPropertySets_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var decoderSource = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app",
+      "features", "consolidation", "scope-contracts.ts"));
+    var shapes = new (string Decoder, string Schema)[]
+    {
+      ("const decodeConsolidationComponentShape = obj({", "ConsolidationComponentDto"),
+      ("const decodeScopeWorkspaceShape = obj({", "ConsolidationScopeWorkspaceDto")
+    };
+
+    foreach (var (decoder, schemaName) in shapes)
+    {
+      var decoderProperties = TypeScriptObjectDecoderProperties(decoderSource, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    var workspaceSchema = schemas.GetProperty("ConsolidationScopeWorkspaceDto");
+    Assert.DoesNotContain("accessReason", workspaceSchema.GetProperty("required").EnumerateArray()
+      .Select(property => property.GetString()));
+    Assert.Contains("null", workspaceSchema.GetProperty("properties").GetProperty("accessReason")
+      .GetProperty("type").EnumerateArray().Select(type => type.GetString()));
+    Assert.Contains("accessReason: nullable(text)", decoderSource, StringComparison.Ordinal);
+    output.WriteLine("Consolidation component and scope-workspace decoder property sets match emitted OpenAPI; accessReason remains optional and nullable.");
+  }
+
+  [Fact]
+  public void ReadOnlyAccessReasonDecoderShapes_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var ui = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    var shapes = new (string File, string Decoder, string Schema, string ViewModel)[]
+    {
+      ("features/consolidation/advanced.ts", "export const decodeAdvanced = requireReadOnlyReason(obj({", "AdvancedConsolidationWorkspace", "w"),
+      ("features/consolidation/group-membership.ts", "export const decodeConsolidationGroupMembership = requireReadOnlyReason(obj({", "ConsolidationGroupMembershipWorkspace", "w"),
+      ("features/consolidation/ownership.ts", "const ownershipShape = requireReadOnlyReason(obj({", "ConsolidationOwnershipWorkspace", "w"),
+      ("features/finance/books.ts", "export const decodeBooks = requireReadOnlyReason(obj({", "FirmBooksWorkspace", "b"),
+      ("features/finance/ledger.ts", "export const decodeLedger = requireReadOnlyReason(obj({", "FinanceWorkspaceResponse", "l"),
+      ("features/finance/invoice.ts", "export const decodeInvoice = requireReadOnlyReason(obj({", "FinanceInvoiceWorkspaceResponse", "i"),
+      ("features/finance/invoices.ts", "const page = requireReadOnlyReason(obj({", "BillingWorkbenchPage", "v")
+    };
+
+    foreach (var (file, decoder, schemaName, viewModel) in shapes)
+    {
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schema = schemas.GetProperty(schemaName);
+      var schemaProperties = schema.GetProperty("properties");
+      var expectedProperties = schemaProperties.EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = expectedProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(expectedProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+      Assert.DoesNotContain("accessReason", schema.GetProperty("required").EnumerateArray()
+        .Select(property => property.GetString()));
+      var reasonTypes = schemaProperties.GetProperty("accessReason").GetProperty("type").EnumerateArray()
+        .Select(type => type.GetString()).ToHashSet(StringComparer.Ordinal);
+      Assert.Contains("string", reasonTypes);
+      Assert.Contains("null", reasonTypes);
+      Assert.Contains("accessReason: nullable(text)", source, StringComparison.Ordinal);
+      Assert.Contains($"{{{{ {viewModel}.accessReason }}}}", source, StringComparison.Ordinal);
+    }
+
+    output.WriteLine("Seven consolidation and finance READ_ONLY decoders match OpenAPI and render the projected access reason.");
+  }
+
+  [Fact]
+  public void AnalyticsOperationsAndUserAccessDecoders_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var ui = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    var shapes = new (string File, string Decoder, string Schema)[]
+    {
+      ("features/finance/books.ts", "export const decodeTrialBalance = obj({", "FirmTrialBalanceView"),
+      ("features/practice/analytics.ts", "const analyticsProjection = obj({", "PracticeAnalyticsView"),
+      ("features/admin/operations.ts", "export const decodeOperations = obj({", "UiOperationsResponse"),
+      ("features/admin/operations.ts", "const decodeOperationDiscovery = obj({", "UiOperationDiscoveryResponse"),
+      ("features/admin/operations.ts", "export const decodeOperations = obj({ operatingMode: text, retryableStates: arr(text, 50),\n  operations: arr(obj({", "UiOperationSummary"),
+      ("features/admin/operations.ts", "const decodeOperationDiscovery = obj({ state: nullable(text), operationId: nullable(guid),\n  operations: arr(obj({", "UiDiscoveredOperationSummary"),
+      ("features/admin/operations-command-contracts.ts", "export const decodeOperationState = obj({", "OperationCommandState"),
+      ("features/admin/operations-command-contracts.ts", "export const decodeOperationSnapshot = obj({", "OperationCommandSnapshot"),
+      ("features/admin/operations-command-contracts.ts", "export const decodeOperatorOperation = obj({", "OperatorOperationSnapshot"),
+      ("features/admin/access-contracts.ts", "export const accessWorkspace = obj({", "UserAccessWorkspace"),
+      ("features/admin/access-contracts.ts", "export const accessUser = obj({", "UserAccessRow"),
+      ("features/admin/access-contracts.ts", "export const accessLine = obj({", "AccessLine"),
+      ("features/admin/access-contracts.ts", "export const accessGrantEvidence = obj({", "AccessGrantEvidenceRow"),
+      ("features/admin/access-contracts.ts", "operations: arr(obj({", "ExternalOperationRow"),
+      ("features/admin/access-contracts.ts", "groups: arr(obj({", "ManagedGroupRow"),
+      ("features/admin/access-contracts.ts", "history: arr(obj({", "AccessHistoryRow"),
+      ("features/admin/access-contracts.ts", "const scope = obj({", "ScopeOption"),
+    };
+
+    foreach (var (file, decoder, schemaName) in shapes)
+    {
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {file} decoder {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    output.WriteLine($"Analytics, operations and user-access decoders match emitted OpenAPI across {shapes.Length} exact response shapes.");
+  }
+
+  [Fact]
+  public void PracticeManagementResponseDecoderPropertySets_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var ui = Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app");
+    var shapes = new (string File, string Decoder, string Schema)[]
+    {
+      ("features/portfolio/portfolio-contracts.ts", "const renewalRow = obj({", "RenewalRow"),
+      ("features/portfolio/portfolio-contracts.ts", "const renewalPage = obj({", "RenewalPage"),
+      ("features/portfolio/portfolio-contracts.ts", "counts: obj({", "RenewalCounts"),
+      ("features/engagements/pbc.ts", "export const decodePbcInbox = obj({", "PbcInboxWorkspace"),
+      ("features/engagements/pbc.ts", "requests: arr(obj({", "PbcRequestRow"),
+      ("features/engagements/pbc.ts", "intents: arr(obj({", "PbcIntentRow"),
+      ("features/engagements/pbc.ts", "timeline: arr(obj({", "PbcTimelineItem"),
+      ("features/engagements/pbc.ts", "acceptance: nullable(obj({", "PbcAcceptanceRow"),
+      ("features/engagements/pbc.ts", "const person = obj({", "PbcPerson"),
+      ("features/portfolio/deadline-centre.ts", "const calendarShape = obj({", "PortfolioDeadlinePage"),
+      ("features/portfolio/deadline-centre.ts", "items: arr(obj({", "PortfolioDeadlineRow"),
+      ("features/practice/practice-forecast.ts", "const forecastShape = obj({", "PracticeForecastPage"),
+      ("features/practice/practice-forecast.ts", "items: arr(obj({", "EngagementForecast"),
+      ("features/practice/practice-forecast.ts", "resources: arr(obj({", "ForecastResource"),
+      ("features/search/search.ts", "interface Hit {", "GlobalSearchHit"),
+      ("features/search/search.ts", "interface SearchResult {", "GlobalSearchResult"),
+      ("features/engagements/communication-register.ts", "const pageShape = obj({", "EngagementCommunicationRegisterPage"),
+      ("features/engagements/communication-register.ts", "entries: arr(obj({", "EngagementCommunicationNoteView"),
+      ("features/engagements/communication-register.ts", "eligibleStaff: arr(obj({", "CommunicationFollowUpStaff"),
+      ("features/engagements/communication-register.ts", "const receiptShape = obj({", "EngagementCommunicationNoteReceipt"),
+      ("features/audit/fieldwork-investigations.ts", "const page = obj({", "AuditInvestigationPage"),
+      ("features/audit/fieldwork-investigations.ts", "groups: arr(obj({", "AuditInvestigationGroup"),
+      ("features/audit/fieldwork-investigations.ts", "const suggestion = obj({", "AuditInvestigationItem"),
+      ("features/engagements/engagement-task-plan.ts", "const packReview = obj({", "WorkflowPbcPackReview"),
+      ("features/engagements/engagement-task-plan.ts", "items: arr(obj({", "WorkflowPbcPackReviewItem"),
+      ("features/engagements/engagement-workflow-contracts.ts", "const workflowTaskMappingOptionsDecoder = obj({", "WorkflowTaskMappingOptions"),
+    };
+
+    foreach (var (file, decoder, schemaName) in shapes)
+    {
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {file} decoder {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    var partialProjections = new (string File, string Decoder, string Schema, string[] ExpectedProperties)[]
+    {
+      ("features/portfolio/deadline-centre.ts", "tasks: arr(obj({", "WorkflowTaskQueueRow",
+        ["taskId", "engagementId", "clientName", "engagementServiceRoute", "engagementPeriod", "title", "assigneeDisplayName", "dueDate"]),
+      ("features/portfolio/deadline-centre.ts", "reviews: arr(obj({", "ProcedureReviewInboxRow",
+        ["resultId", "engagementId", "clientName", "serviceRoute", "engagementPeriod", "procedureTitle", "preparedByDisplayName", "submittedAt"]),
+    };
+    foreach (var (file, decoder, schemaName, expectedProperties) in partialProjections)
+    {
+      var source = File.ReadAllText(Path.Combine(ui, file));
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var absentFromSchema = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(expectedProperties.ToHashSet(StringComparer.Ordinal).SetEquals(decoderProperties),
+        $"{file} projection {decoder} no longer matches its reviewed UI field set.");
+      Assert.True(absentFromSchema.Length == 0,
+        $"{file} projection {decoder} uses fields absent from {schemaName}: [{string.Join(", ", absentFromSchema)}].");
+    }
+
+    var planSource = File.ReadAllText(Path.Combine(ui, "features", "engagements", "engagement-task-plan.ts"));
+    var pbcDefinition = TypeScriptObjectDecoderProperties(planSource, "definition: obj({");
+    Assert.True(pbcDefinition.Remove("pbcDefinitionFields"), "PBC pack definition must include the shared field contract.");
+    pbcDefinition.UnionWith(TypeScriptObjectDecoderProperties(planSource, "const pbcDefinitionFields = {"));
+    var pbcSchema = schemas.GetProperty("WorkflowTemplatePbcDefinition").GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(pbcSchema.SetEquals(pbcDefinition), "WorkflowTemplatePbcDefinition and the PBC pack decoder disagree.");
+    output.WriteLine($"Practice-management decoders matched emitted OpenAPI: {shapes.Length + 1} exact shapes, including the six-shape PBC inbox, and {partialProjections.Length} exact UI subsets; no mismatches.");
+  }
+
+  [Fact]
+  public void AnnualEngagementPreparationDecoders_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "clients", "engagement-create-contracts.ts"));
+    var shapes = new (string Decoder, string Schema)[]
+    {
+      ("const annualPreparation = obj({", "AnnualEngagementPreparationState"),
+      ("export const decodeEngagementCreationState = obj({", "EngagementCreationState"),
+      ("export const decodeEngagementCreationPreview = obj({", "EngagementCreationPreview"),
+      ("export const decodeEngagementCreationReceipt = obj({", "EngagementCreationReceipt"),
+      ("const lookup = obj({", "EngagementCreationLookup")
+    };
+
+    foreach (var (decoder, schemaName) in shapes)
+    {
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    var workspaceSource = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "clients", "engagement-create.ts"));
+    var requestProperties = TypeScriptObjectDecoderProperties(workspaceSource, "type Request = {");
+    var requestSchemaProperties = schemas.GetProperty("EngagementCreationRequest").GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(requestSchemaProperties.SetEquals(requestProperties),
+      "The annual engagement creation request shape disagrees with the emitted EngagementCreationRequest schema.");
+
+    var fieldProperties = TypeScriptObjectDecoderProperties(source, "export interface EngagementFields {");
+    var fieldSchemaProperties = schemas.GetProperty("EngagementCreationFields").GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(fieldSchemaProperties.SetEquals(fieldProperties),
+      "The annual engagement field editor disagrees with the emitted EngagementCreationFields schema.");
+
+    output.WriteLine("Five annual-engagement response decoders plus the request and nested field interfaces match emitted OpenAPI.");
+  }
+
+  [Fact]
+  public void PbcCommandPayloadProperties_MatchEmittedOpenApiRequestSchemas()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var paths = contract.RootElement.GetProperty("paths");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "engagements", "pbc.ts"));
+    var commands = new (string Caller, string Path, string Schema)[]
+    {
+      ("this.cmd.run(`/api/ui/engagements/${this.id()}/pbc`, {", "/api/ui/engagements/{id}/pbc", "PbcCreateInput"),
+      ("this.cmd.run(`/api/ui/pbc-requests/${requestId}/more-files`, {", "/api/ui/pbc-requests/{id}/more-files", "PbcMoreInput"),
+      ("this.cmd.run(`/api/ui/pbc-requests/${requestId}/state`, {", "/api/ui/pbc-requests/{id}/state", "PbcStateInput"),
+      ("this.cmd.run(`/api/ui/pbc-uploads/${intentId}/complete`, {", "/api/ui/pbc-uploads/{id}/complete", "PbcCompleteInput")
+    };
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+
+    foreach (var (caller, path, schemaName) in commands)
+    {
+      var operation = paths.GetProperty(path).GetProperty("post");
+      var schemaRef = operation.GetProperty("requestBody").GetProperty("content").GetProperty("application/json")
+        .GetProperty("schema").GetProperty("$ref").GetString();
+      Assert.Equal($"#/components/schemas/{schemaName}", schemaRef);
+
+      var callerProperties = TypeScriptObjectDecoderProperties(source, caller);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(callerProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = callerProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{path} request {schemaName} and Angular payload {caller} disagree. Missing properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    output.WriteLine($"Four PBC Angular command payloads map to their emitted OpenAPI request schemas with exact property sets; no mismatches.");
+  }
+
+  [Fact]
+  public void WorkflowPbcPackCommandPayloadProperties_MatchEmittedOpenApiRequestSchemas()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var paths = contract.RootElement.GetProperty("paths");
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "engagements", "engagement-task-plan.ts"));
+
+    var previewPath = "/api/ui/engagements/{engagementId}/task-plan/pbc-pack/preview";
+    var previewSchema = "WorkflowPlanPbcPackPreviewInput";
+    var previewRef = paths.GetProperty(previewPath).GetProperty("post").GetProperty("requestBody")
+      .GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString();
+    Assert.Equal($"#/components/schemas/{previewSchema}", previewRef);
+
+    var previewPayload = TypeScriptObjectDecoderProperties(source,
+      "this.api.command<unknown>(this.planUrl('pbc-pack/preview'), {");
+    var previewProperties = schemas.GetProperty(previewSchema).GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(previewProperties.SetEquals(previewPayload),
+      $"{previewPath} request {previewSchema} and Angular preview payload disagree. Contract: [{string.Join(", ", previewProperties.Order(StringComparer.Ordinal))}]; " +
+      $"caller: [{string.Join(", ", previewPayload.Order(StringComparer.Ordinal))}].");
+
+    var draftPath = "/api/ui/engagements/{engagementId}/task-plan/pbc-drafts";
+    var draftSchema = "WorkflowPlanPbcDraftsInput";
+    var draftRef = paths.GetProperty(draftPath).GetProperty("post").GetProperty("requestBody")
+      .GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString();
+    Assert.Equal($"#/components/schemas/{draftSchema}", draftRef);
+
+    var draftPayload = TypeScriptObjectDecoderProperties(source,
+      "this.api.command<unknown>(this.planUrl('pbc-drafts'), {");
+    var draftProperties = schemas.GetProperty(draftSchema).GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.Contains("pack", draftProperties);
+    Assert.DoesNotContain("pack", schemas.GetProperty(draftSchema).GetProperty("required")
+      .EnumerateArray().Select(property => property.GetString()));
+    draftProperties.Remove("pack");
+    Assert.True(draftProperties.SetEquals(draftPayload),
+      $"{draftPath} base payload and {draftSchema} disagree. Contract without conditional pack: [{string.Join(", ", draftProperties.Order(StringComparer.Ordinal))}]; " +
+      $"caller: [{string.Join(", ", draftPayload.Order(StringComparer.Ordinal))}].");
+    Assert.Contains("...(pack ? { pack: pack.selection } : {})", source, StringComparison.Ordinal);
+
+    var selectionProperties = TypeScriptObjectDecoderProperties(source,
+      "private readonly packSelection = computed<PackSelection>(() => ({");
+    var selectionSchemaProperties = schemas.GetProperty("WorkflowPbcPackSelection").GetProperty("properties")
+      .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    Assert.True(selectionSchemaProperties.SetEquals(selectionProperties),
+      "The selected PBC pack payload and WorkflowPbcPackSelection disagree.");
+    output.WriteLine("PBC pack preview, conditional draft submission and pack selection match their emitted OpenAPI request schemas.");
+  }
+
+  [Fact]
+  public void OpenItemControlReconciliationDecoderPropertySets_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "accounting", "open-item-allocations.ts"));
+    var shapes = new (string Decoder, string Schema)[]
+    {
+      ("const reconciliationRowShape = obj({", "ClientOpenItemControlReconciliationRow"),
+      ("const reconciliationShape = obj({", "ClientOpenItemControlReconciliationView")
+    };
+
+    foreach (var (decoder, schemaName) in shapes)
+    {
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    output.WriteLine("Client open-item reconciliation row and report decoders match emitted OpenAPI property sets.");
+  }
+
+  [Fact]
+  public void ManualSettlementOptionsDecoderPropertySets_MatchEmittedOpenApi()
+  {
+    var root = RepositoryRoot();
+    using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "contracts", "auditsphere-openapi.json")));
+    var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+    var source = File.ReadAllText(Path.Combine(root, "src", "AuditSphereOps.Ui", "src", "app", "features", "accounting", "open-item-allocations.ts"));
+    var shapes = new (string Decoder, string Schema)[]
+    {
+      ("const settlementPeriodOptionShape = obj({", "ClientReportingPeriodOption"),
+      ("const settlementCounterpartyOptionShape = obj({", "ClientCounterpartyOption"),
+      ("const settlementCashAccountOptionShape = obj({", "ClientCashAccountOption"),
+      ("const settlementOptionsShape = obj({", "ClientManualSettlementOptions"),
+      ("const settlementPreviewShape = obj({", "ClientManualSettlementPreview")
+    };
+
+    foreach (var (decoder, schemaName) in shapes)
+    {
+      var decoderProperties = TypeScriptObjectDecoderProperties(source, decoder);
+      var schemaProperties = schemas.GetProperty(schemaName).GetProperty("properties")
+        .EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+      var missing = schemaProperties.Except(decoderProperties).Order(StringComparer.Ordinal).ToArray();
+      var extra = decoderProperties.Except(schemaProperties).Order(StringComparer.Ordinal).ToArray();
+      Assert.True(missing.Length == 0 && extra.Length == 0,
+        $"{schemaName} and {decoder} disagree. Missing decoder properties: [{string.Join(", ", missing)}]; " +
+        $"properties absent from OpenAPI: [{string.Join(", ", extra)}].");
+    }
+
+    Assert.Contains("periods: arr(settlementPeriodOptionShape)", source);
+    Assert.Contains("counterparties: arr(settlementCounterpartyOptionShape)", source);
+    Assert.Contains("cashAccounts: arr(settlementCashAccountOptionShape)", source);
+    output.WriteLine("Manual settlement option and preview decoders match emitted OpenAPI property sets.");
   }
 
   [Fact]
@@ -388,7 +949,7 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
 
       if (objectDepth == 0 && parentheses == 0 && brackets == 0)
       {
-        if (current == ',')
+        if (current is ',' or ';')
         {
           expectingProperty = true;
           index++;
@@ -400,6 +961,8 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
           var start = index++;
           while (index < source.Length && (char.IsLetterOrDigit(source[index]) || source[index] is '_' or '$')) index++;
           var end = index;
+          while (index < source.Length && char.IsWhiteSpace(source[index])) index++;
+          if (index < source.Length && source[index] == '?') index++;
           while (index < source.Length && char.IsWhiteSpace(source[index])) index++;
           if (index < source.Length && source[index] == ':')
           {

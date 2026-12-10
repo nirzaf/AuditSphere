@@ -3,12 +3,13 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, CommandState } from '../../core/api';
-import { arr, bool, guid, instant, nat, nullable, obj, oneOf, text } from '../../core/decode';
+import { arr, bool, guid, instant, nat, nullable, obj, oneOf, requireReadOnlyReason, text } from '../../core/decode';
 import { SessionService } from '../../core/session';
 import { SHARED } from '../../core/ui';
 
-export const decodeLedger = obj({ canCreateSetup: bool, canClosePeriod: bool, canReviewJournals: bool,
+export const decodeLedger = requireReadOnlyReason(obj({ canCreateSetup: bool, canClosePeriod: bool, canReviewJournals: bool,
   accessMode: nullable(oneOf('READ_ONLY', 'OPERATIONAL')),
+  accessReason: nullable(text),
   canPostJournals: bool, canCreateJournals: bool, canReversePostings: bool, canReopenPeriod: bool,
   periods: arr(obj({ id: guid, periodCode: text, status: text, revision: nat, closedAt: nullable(instant) }), 5000),
   accounts: arr(obj({ id: guid, code: text, name: text, accountType: text, normalSide: text, postingAllowed: bool }), 5000),
@@ -17,7 +18,7 @@ export const decodeLedger = obj({ canCreateSetup: bool, canClosePeriod: bool, ca
     sourceRevision: nat, postingPurpose: text, currency: text, status: oneOf('DRAFT', 'REVIEW_REQUIRED', 'APPROVED', 'POSTED', 'CANCELLED'), createdByUserId: guid,
     approvedByUserId: nullable(guid), createdAt: instant, approvedAt: nullable(instant), postedAt: nullable(instant),
     supportingEvidenceFileName: nullable(text), supportingEvidenceSha256: nullable(text),
-    lines: arr(obj({ firmAccountId: guid, accountCode: text, accountName: text, description: text, debit: text, credit: text }), 200) }), 50) });
+    lines: arr(obj({ firmAccountId: guid, accountCode: text, accountName: text, description: text, debit: text, credit: text }), 200) }), 50) }));
 
 interface JournalDraftLine { firmAccountId: string; description: string; debit: string; credit: string }
 interface JournalDraft {
@@ -54,7 +55,7 @@ interface PendingClose {
     <p class="actions"><button matButton="outlined" (click)="ledger.reload()">Refresh firm ledger</button></p>
     <audit-state [loading]="ledger.loading()" [error]="ledger.error()" label="firm finance records" />
     @if (ledger.data(); as l) {
-      @if (l.accessMode === 'READ_ONLY') { <p role="status" class="hint">Read-only — Administrator oversight. Operational actions require their own current role and scope. Supporting document downloads remain separately restricted.</p> }
+      @if (l.accessMode === 'READ_ONLY') { <p role="status" class="hint">Read-only — {{ l.accessReason }} Operational actions require their own current role and scope. Supporting document downloads remain separately restricted.</p> }
       <p role="status">{{ l.periods.length }} fiscal periods · {{ l.accounts.length }} firm accounts · {{ l.postings.length }} recent postings shown</p>
       <section class="panel" aria-labelledby="periods-heading">
         <h2 id="periods-heading">Fiscal periods</h2>

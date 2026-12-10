@@ -18,15 +18,17 @@ PG19_PREFLIGHT_PATHS = frozenset(
 FAST_GATE_PATHS = frozenset({"scripts/release/ci_change_scope.py", ".github/workflows/ci.yml"})
 TASK_BOARD_GENERATOR = "scripts/docs/build-task-board.py"
 LOCAL_PACKET_PATHS = frozenset({"scripts/agent/agent-check.py", "scripts/agent/test_agent_check.py"})
+UI_APP_SPEC_PREFIX = "src/AuditSphereOps.Ui/src/app/"
 
 
 def classify_paths(paths: list[str], *, preflight_files_present: bool = True) -> str:
-    """Classify only known documentation and local verification paths as narrow."""
+    """Classify only known documentation and isolated verification paths as narrow."""
     if not paths:
         return "application-paths"
 
     has_pg19_preflight = False
     has_local_packet = False
+    has_ui_specs = False
     for raw_path in paths:
         path = PurePosixPath(raw_path)
         if path.is_absolute() or ".." in path.parts or "\\" in raw_path:
@@ -39,6 +41,9 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         if raw_path in LOCAL_PACKET_PATHS:
             has_local_packet = True
             continue
+        if raw_path.startswith(UI_APP_SPEC_PREFIX) and raw_path.endswith(".spec.ts"):
+            has_ui_specs = True
+            continue
         # API publication includes the task cards as runtime content.
         if raw_path.startswith("docs/task_breakdown/tasks/"):
             return "application-paths"
@@ -47,15 +52,24 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         )
         if not docs_markdown:
             return "application-paths"
+    if has_ui_specs and (has_pg19_preflight or has_local_packet):
+        return "application-paths"
     if has_pg19_preflight:
         return "pg19-preflight-only" if preflight_files_present else "application-paths"
     if has_local_packet:
         return "local-packet-only"
+    if has_ui_specs:
+        return "ui-tests-only"
     return "docs-content-only"
 
 
 def requires_application_checks(paths: list[str]) -> bool:
-    """Keep application builds for all changes outside the explicitly narrow paths."""
+    """Keep the complete Angular gate for production UI and UI-spec changes."""
+    return classify_paths(paths) in {"application-paths", "ui-tests-only"}
+
+
+def requires_dotnet_build(paths: list[str]) -> bool:
+    """Compile .NET only when a server, shared, or release path is in the diff."""
     return classify_paths(paths) == "application-paths"
 
 
@@ -99,13 +113,21 @@ def requires_http_boundary_checks(paths: list[str]) -> bool:
 
 
 def _set_output(
-    full_build: bool, reason: str, *, integrity_checks: bool = True, http_boundary_checks: bool = True
+    full_build: bool,
+    reason: str,
+    *,
+    dotnet_build: bool | None = None,
+    integrity_checks: bool = True,
+    http_boundary_checks: bool = True,
 ) -> None:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if not output_path:
         raise RuntimeError("GITHUB_OUTPUT is required")
+    if dotnet_build is None:
+        dotnet_build = full_build
     with open(output_path, "a", encoding="utf-8") as output:
         output.write(f"full_build={'true' if full_build else 'false'}\n")
+        output.write(f"dotnet_build={'true' if dotnet_build else 'false'}\n")
         output.write(f"classification={reason}\n")
         output.write(f"integrity_checks={'true' if integrity_checks else 'false'}\n")
         output.write(f"http_boundary_checks={'true' if http_boundary_checks else 'false'}\n")
@@ -159,15 +181,17 @@ def main() -> int:
 
     preflight_files_present = all(path.is_file() for path in map(Path, PG19_PREFLIGHT_PATHS))
     reason = classify_paths(paths, preflight_files_present=preflight_files_present)
-    full_build = reason == "application-paths"
+    full_build = reason in {"application-paths", "ui-tests-only"}
+    dotnet_build = reason == "application-paths"
     if not full_build and TASK_BOARD_GENERATOR in paths:
         # Generator-only pushes still have to reproduce the checked-in task board.
         subprocess.run([sys.executable, TASK_BOARD_GENERATOR, "--check"], check=True)
     _set_output(
         full_build,
         reason,
-        integrity_checks=full_build and requires_integrity_checks(paths),
-        http_boundary_checks=full_build and requires_http_boundary_checks(paths),
+        dotnet_build=dotnet_build,
+        integrity_checks=dotnet_build and requires_integrity_checks(paths),
+        http_boundary_checks=dotnet_build and requires_http_boundary_checks(paths),
     )
     print(f"CI classification: {reason}; changed paths: {len(paths)}.")
     if not paths:

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Accounting;
 using AuditSphereOps.Application.Audit;
@@ -14,6 +15,7 @@ using AuditSphereOps.Domain.Security;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -25,6 +27,25 @@ namespace AuditSphereOps.Domain.Tests;
 public sealed class GlobalSearchQueryTests
 {
   private const string Marker = "ZQXSEARCH";
+
+  private sealed class RevokeAfterFirstRoleGrantRead(Func<Task<int>> revoke) : DbCommandInterceptor
+  {
+    private int roleGrantReads;
+    private int fired;
+    private int revokedGrantCount;
+
+    public bool Fired => Volatile.Read(ref fired) == 1;
+    public int RevokedGrantCount => Volatile.Read(ref revokedGrantCount);
+
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command,
+      CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    {
+      if (command.CommandText.Contains("role_grants", StringComparison.OrdinalIgnoreCase) &&
+          Interlocked.Increment(ref roleGrantReads) == 1 && Interlocked.CompareExchange(ref fired, 1, 0) == 0)
+        Volatile.Write(ref revokedGrantCount, await revoke());
+      return result;
+    }
+  }
 
   private sealed record World(PgTestSchema Pg, PbcSeed.Fixture Own, SiblingClientSeed.Sibling Sibling) : IAsyncDisposable
   {
@@ -584,6 +605,34 @@ public sealed class GlobalSearchQueryTests
       var stale = await GlobalSearchQuery.SearchAsync(db, actor with { SessionEpoch = actor.SessionEpoch + 1 }, "pbc test");
       Assert.Equal(ErrorCodes.ScopeDenied, stale.ErrorCode);
     }
+  }
+
+  [Fact]
+  public async Task SearchSuppressesPbcHitWhenGrantIsRevokedAfterCandidateMaterialization()
+  {
+    await using var w = await SeedAsync();
+    var (user, actor) = await UserAsync(w, ("Staff", w.Own.ClientId, w.Own.EngagementId));
+    var baseline = await SearchAsync(w, actor, "Bank statements");
+    Assert.Contains(baseline.Hits, hit => hit.Kind == GlobalSearchQuery.Kinds.PbcRequest);
+
+    var interceptor = new RevokeAfterFirstRoleGrantRead(async () =>
+    {
+      await using var revoke = w.Db();
+      return await revoke.RoleGrants.Where(grant => grant.FirmId == w.Own.FirmId && grant.UserId == user.Id &&
+        grant.Role == "Staff" && grant.ClientId == w.Own.ClientId && grant.EngagementId == w.Own.EngagementId &&
+        grant.RevokedAt == null).ExecuteUpdateAsync(update => update.SetProperty(grant => grant.RevokedAt, DateTimeOffset.UtcNow));
+    });
+    var options = new DbContextOptionsBuilder<AuditSphereDbContext>()
+      .UseNpgsql(w.Pg.ConnectionString).AddInterceptors(interceptor).Options;
+    await using var db = new AuditSphereDbContext(options);
+
+    var result = await GlobalSearchQuery.SearchAsync(db, actor, "Bank statements");
+
+    Assert.True(result.Succeeded, result.Message);
+    Assert.True(interceptor.Fired, "The exact grant must be revoked after the initial candidate-scope read.");
+    Assert.Equal(1, interceptor.RevokedGrantCount);
+    Assert.DoesNotContain(result.Value!.Hits, hit => hit.Kind == GlobalSearchQuery.Kinds.PbcRequest);
+    Assert.DoesNotContain(result.Value.Hits, hit => hit.Title.Contains("Bank statements", StringComparison.Ordinal));
   }
 
   [Theory]
