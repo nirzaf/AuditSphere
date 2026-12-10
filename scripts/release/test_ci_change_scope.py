@@ -263,6 +263,10 @@ class CiChangeScopeTests(unittest.TestCase):
                     )
                 )
 
+    def test_root_readme_changes_are_docs_only(self) -> None:
+        self.assertEqual("docs-content-only", ci_change_scope.classify_paths(["README.md"]))
+        self.assertFalse(ci_change_scope.requires_application_checks(["README.md"]))
+
     def test_unapproved_infrastructure_markdown_remains_full(self) -> None:
         self.assertTrue(
             ci_change_scope.requires_application_checks(
@@ -277,7 +281,6 @@ class CiChangeScopeTests(unittest.TestCase):
         for path in (
             "src/AuditSphereOps.Api/Program.cs",
             ".github/workflows/ci.yml",
-            "README.md",
             "docs/contracts/openapi.yaml",
             "docs/execution/arbitrary-state.json",
             "docs/architecture/adr/record.mdx",

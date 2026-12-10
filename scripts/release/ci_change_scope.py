@@ -54,7 +54,9 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         if raw_path.startswith("docs/task_breakdown/tasks/"):
             return "application-paths"
         docs_markdown = path.suffix.lower() == ".md" and (
-            raw_path.startswith("docs/") or path.parts[:2] == ("infra", "hostinger-acceptance")
+            raw_path == "README.md"
+            or raw_path.startswith("docs/")
+            or path.parts[:2] == ("infra", "hostinger-acceptance")
         )
         if not docs_markdown:
             return "application-paths"
