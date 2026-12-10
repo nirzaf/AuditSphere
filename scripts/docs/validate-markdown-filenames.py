@@ -108,7 +108,8 @@ def validate_markdown_filenames():
             )
 
         # 8. Check prefix auditsphere-
-        if not basename.startswith("auditsphere-"):
+        # The requested release entry point has one path-specific exception.
+        if rel_path.as_posix() != "docs/release-runbook.md" and not basename.startswith("auditsphere-"):
             errors.append(
                 f"Invalid Markdown filename (missing required 'auditsphere-' prefix):\n"
                 f"  {rel_path}\n"

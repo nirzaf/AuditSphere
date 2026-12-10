@@ -21,7 +21,7 @@ if [[ -z "${BETA_DEPLOY_KEY:-}" || -z "${BETA_KNOWN_HOSTS:-}" ||
   exit 1
 fi
 work="$(mktemp -d)"
-trap 'rm -f "$work/identity" "$work/known_hosts" "$work/request.json" "$work/cloudflared" "$work/wrong_key" "$work/wrong_key.pub" "$work/ssh-client.log"; rmdir "$work"' EXIT
+trap 'rm -f "$work/identity" "$work/known_hosts" "$work/request.json" "$work/cloudflared" "$work/wrong_key" "$work/wrong_key.pub" "$work/ssh-client.log" "$work/ssh-stderr.log"; rmdir "$work"' EXIT
 printf '%s\n' "$BETA_DEPLOY_KEY" > "$work/identity"
 printf '%s\n' "$BETA_KNOWN_HOSTS" > "$work/known_hosts"
 unset BETA_DEPLOY_KEY BETA_KNOWN_HOSTS
@@ -103,10 +103,13 @@ source_evidence_seconds=$((SECONDS - source_started))
 ssh_started=$SECONDS
 send_rollout() {
   : > "$work/ssh-client.log" &&
-    ssh -E "$work/ssh-client.log" "${ssh_args[@]}" < "$work/request.json" > .beta-release-receipt.json
+    : > "$work/ssh-stderr.log" &&
+    ssh -E "$work/ssh-client.log" "${ssh_args[@]}" < "$work/request.json" \
+      > .beta-release-receipt.json 2> "$work/ssh-stderr.log"
 }
 ssh_status=0
 send_rollout || ssh_status=$?
+[[ ! -f "$work/ssh-stderr.log" ]] || cat "$work/ssh-stderr.log" >&2 || true
 # OpenSSH reports this before the remote command channel exists.
 # Use the client log to tie the retry to the handshake.
 if (( ssh_status == 255 )) && [[ ! -s .beta-release-receipt.json ]] &&
@@ -117,6 +120,7 @@ if (( ssh_status == 255 )) && [[ ! -s .beta-release-receipt.json ]] &&
     echo 'Retrying the beta SSH handshake once.' >&2
     ssh_status=0
     send_rollout || ssh_status=$?
+    [[ ! -f "$work/ssh-stderr.log" ]] || cat "$work/ssh-stderr.log" >&2 || true
   else
     echo 'Could not reconfirm master for the beta SSH retry.' >&2
   fi
@@ -124,7 +128,17 @@ fi
 if [[ -f "$work/ssh-client.log" ]]; then
   cat "$work/ssh-client.log" >&2
 fi
-(( ssh_status == 0 )) || exit "$ssh_status"
+if (( ssh_status != 0 )); then
+  # Add a fixed operator hint for the known host refusal, not for SSH or ambiguous failures.
+  if (( ssh_status == 1 )) && [[ ! -s .beta-release-receipt.json ]] &&
+      grep -Fxq 'Beta release refused: insufficient free capacity' "$work/ssh-stderr.log"; then
+    echo '::error::BETA_CAPACITY_REFUSED: Inspect verified beta capacity and retention before retrying; see docs/release-runbook.md.'
+    printf '%s\n' '### Beta release blocked by capacity' \
+      'The host refused this rollout. Verify capacity and retained recovery points before retrying; see `docs/release-runbook.md`.' \
+      >> "$GITHUB_STEP_SUMMARY" || true
+  fi
+  exit "$ssh_status"
+fi
 ssh_request_seconds=$((SECONDS - ssh_started))
 jq_started=$SECONDS
 jq -e --arg sha "$SOURCE_SHA" --arg mode "$RELEASE_MODE" '

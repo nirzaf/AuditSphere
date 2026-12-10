@@ -154,7 +154,8 @@ def validate_all():
             errors.append(f"Filename contains underscore: {rel_path}")
         if any(c.isupper() for c in basename):
             errors.append(f"Filename contains uppercase: {rel_path}")
-        if not basename.startswith("auditsphere-"):
+        # Keep the explicit release entry point subject to every other check.
+        if rel_path.as_posix() != "docs/release-runbook.md" and not basename.startswith("auditsphere-"):
             errors.append(f"Filename must begin with 'auditsphere-': {rel_path}")
 
         name_no_ext = basename[:-3]

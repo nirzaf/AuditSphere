@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Beta capacity refusal diagnostics (unreleased)
+
+- The CI wrapper identifies the exact existing beta capacity refusal and points to the [release runbook](../release-runbook.md). It preserves the original failure status, under-lock disk guard, transport retry rules and receipt requirements. No rollout or host change is part of this candidate. The prior symptom is documented in [image run 47604139170](https://github.com/nirzaf/AuditSphere/actions/runs/47604139170).
+
 ## Sales credit-note review response shape
 
 - Independent sales credit-note review now receives the exact journal revision string and camelCase manifest required by the UI decoder. Maker/reviewer separation and the submitted manifest remain unchanged. Focused Domain and browser journey regressions pass.
