@@ -998,6 +998,18 @@ app-root {
         )
       );
     }
+    // Material renders the visible label and input through its MDC template. Keep their
+    // foregrounds explicit in the dark shell as well as setting the form-field tokens.
+    audit-global-search .search-field input.mat-mdc-input-element {
+      color: var(--as-shell-text, #f8fafc);
+      caret-color: var(--as-shell-text, #f8fafc);
+    }
+    audit-global-search .search-field .mdc-floating-label {
+      color: var(--as-shell-muted, #cbd5e1);
+    }
+    audit-global-search .search-field.mat-focused .mdc-floating-label {
+      color: var(--as-shell-text, #f8fafc);
+    }
     > strong {
       flex: none;
       display: inline-flex;
