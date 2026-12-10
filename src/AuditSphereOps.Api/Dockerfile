@@ -23,7 +23,7 @@ RUN if [ "$USE_PREBUILT_ANGULAR" = "true" ]; then \
       npm run build; \
     fi
 
-FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS api
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101 AS api
 ARG DOTNET_ROLL_FORWARD=disable
 ENV DOTNET_ROLL_FORWARD=$DOTNET_ROLL_FORWARD
 WORKDIR /repo
@@ -48,7 +48,7 @@ RUN DOTNET_gcServer=0 DOTNET_GCConserveMemory=9 dotnet publish src/AuditSphereOp
   -p:RunAnalyzers=false -p:DebugType=None -p:DebugSymbols=false \
   && test -f /out/AuditSphereOps.Api.dll
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime-base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1 AS runtime-base
 WORKDIR /app
 RUN mkdir -p /app/data-protection-home /var/lib/auditsphere/pbc-staging /var/lib/auditsphere/release-checkpoints \
   && chown -R $APP_UID:$APP_UID /app/data-protection-home /var/lib/auditsphere

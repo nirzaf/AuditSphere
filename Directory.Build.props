@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsNotAsErrors>NU1900</WarningsNotAsErrors>
-    <Continuous>11.0.100</Continuous>
-    <ContinuousSdkVersion>11.0.100</ContinuousSdkVersion>
+    <Continuous>11.0.101</Continuous>
+    <ContinuousSdkVersion>11.0.101</ContinuousSdkVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>

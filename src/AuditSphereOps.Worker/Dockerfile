@@ -4,7 +4,7 @@
 # startup, and privileged Microsoft 365 credentials are only ever mounted to their isolated
 # external-effect workers. Build context is the repository root.
 #   docker build -f src/AuditSphereOps.Worker/Dockerfile -t auditsphere-worker:<git-sha> .
-FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101 AS build
 ARG USE_PREBUILT_RELEASE=false
 ARG WORKER_RELEASE_BUILD_SHA256=
 ARG DOTNET_ROLL_FORWARD=disable
@@ -40,7 +40,7 @@ RUN if [ "$USE_PREBUILT_RELEASE" = "true" ]; then \
     fi \
   && test -f /out/AuditSphereOps.Worker.dll
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime-base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1 AS runtime-base
 WORKDIR /app
 # Reuse runtime packages when the published worker changes.
 RUN apt-get update \

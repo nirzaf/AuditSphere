@@ -155,7 +155,8 @@ public sealed class MarkdownNamingGuardTests
         errors.Add($"Filename contains uppercase characters: {relPath}");
       }
 
-      if (!name.StartsWith("auditsphere-", StringComparison.Ordinal))
+      // Match the path-specific exception in both documentation validators.
+      if (relPath != "docs/release-runbook.md" && !name.StartsWith("auditsphere-", StringComparison.Ordinal))
       {
         errors.Add($"Filename must begin with 'auditsphere-' prefix: {relPath}");
       }
