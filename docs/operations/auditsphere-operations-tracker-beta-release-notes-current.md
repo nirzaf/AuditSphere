@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## CI restore and documentation repair (2026-12-10)
+
+- Pin the serviced .NET SDK/runtime and a patched cryptography dependency; retain locked restore and the NuGet audit. Correct two stale documentation links and align the Markdown filename guard with the existing release-runbook exception. No schema or approved requirements change.
+
 ## Revision 2.3 requirements baseline (documentation-only)
 
 - Revision 2.3 is now the approved functional requirements baseline, with applicable approved ADRs retaining scoped precedence and qualified professional decisions remaining pending in the canonical register. This update changes documentation and task-board guidance only; it does not change application behavior, beta data, provider configuration, or production state. No software deployment or runtime receipt is associated with this governance update.

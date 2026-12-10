@@ -237,7 +237,7 @@ Use the exact versions pinned by the reviewed committed source baseline, not whi
 
 | Tool | Repository pin or requirement |
 | --- | --- |
-| .NET SDK | **11.0.100** (STS), exact match via `global.json` |
+| .NET SDK | **11.0.101** (STS), exact match via `global.json` |
 | C# | **15** by default for `net11.0`. Nullable references and warnings as errors are enabled centrally. |
 | EF Core / Npgsql | EF Core **10.0.12**, Npgsql EF provider and driver **10.0.0**, and `dotnet-ef` **10.0.12**, from central package/tool pins and locked restores. |
 | Node.js | **26.13.0 (LTS)** from `src/AuditSphereOps.Ui/.nvmrc` |
