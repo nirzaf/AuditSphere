@@ -34,8 +34,13 @@ public static class ReviewNotesService
     var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, result.ClientId, result.EngagementId, ReviewRoles, InternalOnly: true), ct);
     if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
     if (result.PreparedByUserId == actor.UserId) return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "The preparer cannot review their own work.");
+    await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, result.EngagementId, "add review note", ct);
-    if (!writable.Succeeded) return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    if (!writable.Succeeded)
+    {
+      if (tx is not null) await tx.CommitAsync(ct); // persist the recorded refusal before returning
+      return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    }
     var text = field == ReviewNoteFields.WorkPerformed ? result.WorkPerformed : result.Conclusion;
     var offset = text.IndexOf(request.Excerpt.Trim(), StringComparison.Ordinal);
     if (offset < 0) return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked, "The quoted text is not in this revision of the result.");
@@ -51,6 +56,7 @@ public static class ReviewNotesService
     // blocked until the required response, resolution and a renewed review occur, while the earlier
     // review decision is retained (STE-REM-06).
     await ReopenReviewedWorkForReworkAsync(db, result.AuditProcedureId, result.Id, ct);
+    if (tx is not null) await tx.CommitAsync(ct);
     return CommandResult<Guid>.Ok(note.Id);
   }
 

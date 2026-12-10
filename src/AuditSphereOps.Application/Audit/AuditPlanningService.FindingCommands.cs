@@ -19,7 +19,11 @@ public static partial class AuditPlanningService
       "The management response must be recorded verbatim before it can be filed.");
     await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
     var locked = await LockFindingCommandAsync(db, actor, req.FindingId, FindingCommandActions.RecordResponse, ct);
-    if (!locked.Succeeded) return CommandResult<FindingResponseResult>.Fail(locked.ErrorCode!, locked.Message!);
+    if (!locked.Succeeded)
+    {
+      if (locked.ErrorCode == ErrorCodes.ProtectedState && tx is not null) await tx.CommitAsync(ct);
+      return CommandResult<FindingResponseResult>.Fail(locked.ErrorCode!, locked.Message!);
+    }
     var target = locked.Value!; var next = target.Revision + 1;
     await PrepareFindingPublicationAsync(db, actor, FindingCommandActions.RecordResponse, ct);
     var status = req.Corrected ? FindingStatuses.Corrected : FindingStatuses.Evaluated;
@@ -45,7 +49,11 @@ public static partial class AuditPlanningService
     var action = req.Designated ? FindingCommandActions.Designate : FindingCommandActions.Undesignate;
     await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
     var locked = await LockFindingCommandAsync(db, actor, req.FindingId, action, ct);
-    if (!locked.Succeeded) return CommandResult<ManagementLetterDesignationResult>.Fail(locked.ErrorCode!, locked.Message!);
+    if (!locked.Succeeded)
+    {
+      if (locked.ErrorCode == ErrorCodes.ProtectedState && tx is not null) await tx.CommitAsync(ct);
+      return CommandResult<ManagementLetterDesignationResult>.Fail(locked.ErrorCode!, locked.Message!);
+    }
     var target = locked.Value!; var next = target.Revision + 1;
     await PrepareFindingPublicationAsync(db, actor, action, ct);
     DateTimeOffset? designatedAt = req.Designated ? DateTimeOffset.UtcNow : null;

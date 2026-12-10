@@ -194,7 +194,7 @@ public sealed class FindingCommandReceiptTests
   }
 
   [Theory,InlineData(false),InlineData(true),Trait("Profile","Database")]
-  public async Task FreezeAndHoldBlockNewResponsesIncludingLegacyButRetainRecovery(bool freeze)
+  public async Task FreezeAndHoldBlockFindingWritesIncludingLegacyButRetainRecovery(bool freeze)
   {
     await using var pg=await PgTestSchema.CreateAsync();var w=await FindingCommandReceiptSeed.SeedAsync(pg);var f=w.Fixture;await using var db=new AuditSphereDbContext(pg.Options);
     var r=await FindingCommandReceiptSeed.ReviewAsync(db,w.Staff,w.FindingId,FindingCommandReceiptSeed.Fields(FindingCommandActions.RecordResponse));
@@ -208,10 +208,13 @@ public sealed class FindingCommandReceiptTests
     else db.EngagementHolds.Add(new(){Id=Guid.NewGuid(),FirmId=f.FirmId,EngagementId=f.EngagementId,HoldKind="Independence",Reason="SYNTHETIC hold",CreatedAt=DateTimeOffset.UtcNow});
     await db.SaveChangesAsync();
     Assert.False((await AuditPlanningService.RecordFindingResponseAsync(db,w.Staff,new(w.FindingId,"Blocked legacy",true))).Succeeded);
+    Assert.False((await AuditPlanningService.DesignateManagementLetterFindingAsync(db,w.Manager,new(w.FindingId,true,"Blocked legacy designation"))).Succeeded);
+    Assert.Equal(freeze ? 2 : 0, await db.FrozenAccessAttempts.CountAsync(x => x.EngagementId == f.EngagementId));
     Assert.False((await FindingCommandWorkspace.ExecuteAsync(db,w.Staff,w.FindingId,fresh)).Succeeded);
     var state=await FindingCommandWorkspace.StateAsync(db,w.Staff,w.FindingId);Assert.True(state.Succeeded,state.Message);Assert.False(state.Value!.CanRecordResponse);Assert.False(state.Value.CanDesignate);
     Assert.Equal(Exact(saved.Value),Exact((await FindingCommandWorkspace.ExecuteAsync(db,w.Staff,w.FindingId,r)).Value));
     Assert.Single(await db.FindingAmendments.ToListAsync());Assert.Single(await db.FindingCommandReceipts.ToListAsync());
+    Assert.Equal(freeze ? 2 : 0, await db.FrozenAccessAttempts.CountAsync(x => x.EngagementId == f.EngagementId));
   }
   [Fact,Trait("Profile","Database")]
   public async Task FirmGuardRevocationWinsBeforePublication()

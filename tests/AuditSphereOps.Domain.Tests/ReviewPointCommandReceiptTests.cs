@@ -71,11 +71,13 @@ public sealed class ReviewPointCommandReceiptTests
     var r=await ReviewPointCommandReceiptSeed.ReviewAsync(db,w.Staff,w.ReviewPointId,ReviewPointCommandActions.Clear);Assert.True((await ReviewPointCommandWorkspace.ExecuteAsync(db,w.Staff,w.ReviewPointId,r)).Succeeded);
     var reopen=await ReviewPointCommandReceiptSeed.ReviewAsync(db,w.Staff,w.ReviewPointId,ReviewPointCommandActions.Reopen);await ReviewPointCommandReceiptSeed.FreezeAsync(db,w);
     Assert.False((await ReviewPointCommandWorkspace.ExecuteAsync(db,w.Staff,w.ReviewPointId,reopen)).Succeeded);
-    Assert.False((await AuditPlanningService.SetReviewPointDispositionAsync(db,w.Staff,w.ReviewPointId,false,2)).Succeeded);
+    Assert.Equal(ErrorCodes.ProtectedState,(await AuditPlanningService.SetReviewPointDispositionAsync(db,w.Staff,w.ReviewPointId,false,2)).ErrorCode);
+    Assert.Single(await db.FrozenAccessAttempts.Where(x=>x.EngagementId==w.Fixture.EngagementId && x.Action=="change review point disposition").ToListAsync());
     Assert.True((await AuditPlanningService.SetReviewPointDispositionAsync(db,w.Staff,w.ReviewPointId,true)).Succeeded);
     var state=await ReviewPointCommandWorkspace.StateAsync(db,w.Staff,w.ReviewPointId);Assert.True(state.Succeeded,state.Message);Assert.False(state.Value!.CanChangeDisposition);
     var record=await AuditRecordQueries.ReviewPointAsync(db,w.Staff,w.ReviewPointId);Assert.True(record.Succeeded,record.Message);Assert.False(record.Value!.CanChangeDisposition);
     Assert.Single(await db.ReviewPointDispositionEvents.ToListAsync());
+    Assert.Single(await db.FrozenAccessAttempts.Where(x=>x.EngagementId==w.Fixture.EngagementId && x.Action=="change review point disposition").ToListAsync());
   }
   [Fact,Trait("Profile","Database")]
   public async Task LegacySignatureKeepsRetryNoOpAndAmbientTransactionOwnerRollsBackEvidence()

@@ -179,13 +179,21 @@ public static class FindingCommandWorkspace
       if (fields.Response is { } response)
       {
         var saved = await AuditPlanningService.RecordFindingResponseAsync(db, a, new(id, response.ManagementResponse, response.Corrected), ct);
-        if (!saved.Succeeded) return Fail<FindingCommandReceiptView>(saved.ErrorCode!, saved.Message!);
+        if (!saved.Succeeded)
+        {
+          if (saved.ErrorCode == ErrorCodes.ProtectedState) await tx.CommitAsync(ct);
+          return Fail<FindingCommandReceiptView>(saved.ErrorCode!, saved.Message!);
+        }
       }
       else
       {
         var saved = await AuditPlanningService.DesignateManagementLetterFindingAsync(db, a,
           new(id, fields.Action == FindingCommandActions.Designate, fields.Designation?.Recommendation), ct);
-        if (!saved.Succeeded) return Fail<FindingCommandReceiptView>(saved.ErrorCode!, saved.Message!);
+        if (!saved.Succeeded)
+        {
+          if (saved.ErrorCode == ErrorCodes.ProtectedState) await tx.CommitAsync(ct);
+          return Fail<FindingCommandReceiptView>(saved.ErrorCode!, saved.Message!);
+        }
       }
       var nextRevision = long.Parse(preview.Value.NextRevision, CultureInfo.InvariantCulture);
       var amendment = await db.FindingAmendments.AsNoTracking().SingleAsync(x => x.FirmId == a.FirmId && x.FindingId == id && x.AfterRevision == nextRevision, ct);

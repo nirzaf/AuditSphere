@@ -235,9 +235,19 @@ public static partial class AuditDeliverableService
       return CommandResult<Guid>.Fail(ErrorCodes.AuditPlanning.Invalid, "Write the reviewer's recommendations for the Partner.");
     var auth = await AuthorizeAsync(db, actor, engagementId, ["Manager", "Partner", "Administrator"], ct);
     if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await LockDeliverableEngagementAsync(db, actor.FirmId, engagementId, ct);
+    auth = await AuthorizeAsync(db, actor, engagementId, ["Manager", "Partner", "Administrator"], ct);
+    if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, engagementId, "generate Summary Review Memorandum", ct);
-    if (!writable.Succeeded) return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
-    return await CompileSummaryAsync(db, actor, engagementId, recommendations, ct);
+    if (!writable.Succeeded)
+    {
+      await tx.CommitAsync(ct); // preserve the recorded refused attempt before refusing
+      return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    }
+    var generated = await CompileSummaryAsync(db, actor, engagementId, recommendations, ct);
+    if (generated.Succeeded) await tx.CommitAsync(ct);
+    return generated;
   }
 
   /// <summary>Called within the authorized final workprogramme review transaction. Compiles facts, never an audit opinion.</summary>
@@ -350,8 +360,16 @@ public static partial class AuditDeliverableService
     if (srm is null) return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     var auth = await AuthorizePartnerAsync(db, actor, srm.EngagementId, ct);
     if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await LockDeliverableEngagementAsync(db, actor.FirmId, srm.EngagementId, ct);
+    auth = await AuthorizePartnerAsync(db, actor, srm.EngagementId, ct);
+    if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, srm.EngagementId, "record Partner completion clearance", ct);
-    if (!writable.Succeeded) return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    if (!writable.Succeeded)
+    {
+      await tx.CommitAsync(ct); // preserve the recorded refused attempt before refusing
+      return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    }
     if (!await IsCurrentAsync(db, actor, srm, ct))
       return CommandResult<Guid>.Fail(ErrorCodes.GenerationStale, "The work changed after this memorandum; generate a current Summary Review Memorandum first.");
     var facts = await FactsAsync(db, actor, srm.EngagementId, ct);
@@ -365,6 +383,7 @@ public static partial class AuditDeliverableService
     };
     db.PartnerCompletionClearances.Add(clearance);
     await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
     return CommandResult<Guid>.Ok(clearance.Id);
   }
 
@@ -382,8 +401,16 @@ public static partial class AuditDeliverableService
         "A modified opinion needs an affected area of up to 200 characters and a basis of up to 4,000 characters.");
     var auth = await AuthorizePartnerAsync(db, actor, engagementId, ct);
     if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await LockDeliverableEngagementAsync(db, actor.FirmId, engagementId, ct);
+    auth = await AuthorizePartnerAsync(db, actor, engagementId, ct);
+    if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, engagementId, "record audit opinion", ct);
-    if (!writable.Succeeded) return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    if (!writable.Succeeded)
+    {
+      await tx.CommitAsync(ct); // preserve the recorded refused attempt before refusing
+      return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    }
     var clearance = await CurrentClearanceAsync(db, actor, engagementId, ct);
     if (clearance is null) return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked, "Partner clearance of a current Summary Review Memorandum is required before the opinion.");
     OpinionFsliOption? selectedArea = null;
@@ -402,6 +429,7 @@ public static partial class AuditDeliverableService
     };
     db.AuditOpinionDecisions.Add(decision);
     await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
     return CommandResult<Guid>.Ok(decision.Id);
   }
 
@@ -443,8 +471,16 @@ public static partial class AuditDeliverableService
       return CommandResult<ReportAttempt>.Fail(ErrorCodes.AuditPlanning.Invalid, "Unsupported deliverable.");
     var auth = await AuthorizeAsync(db, actor, engagementId, PreparerRoles, ct);
     if (!auth.Succeeded) return CommandResult<ReportAttempt>.Fail(auth.ErrorCode!, auth.Message!);
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await LockDeliverableEngagementAsync(db, actor.FirmId, engagementId, ct);
+    auth = await AuthorizeAsync(db, actor, engagementId, PreparerRoles, ct);
+    if (!auth.Succeeded) return CommandResult<ReportAttempt>.Fail(auth.ErrorCode!, auth.Message!);
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, engagementId, $"generate {DeliverableKinds.Title(kind)}", ct);
-    if (!writable.Succeeded) return CommandResult<ReportAttempt>.Fail(writable.ErrorCode!, writable.Message!);
+    if (!writable.Succeeded)
+    {
+      await tx.CommitAsync(ct); // preserve the recorded refused attempt before refusing
+      return CommandResult<ReportAttempt>.Fail(writable.ErrorCode!, writable.Message!);
+    }
     var facts = await FactsAsync(db, actor, engagementId, ct);
     var digest = FactsDigest(facts);
     List<DocumentSection> sections;
@@ -512,6 +548,7 @@ public static partial class AuditDeliverableService
                 critical.Select(c => (IReadOnlyList<string>)[c.Type, c.Respondent, c.BookedAmount.ToString("N2", CultureInfo.InvariantCulture), c.Monitoring, c.DaysSinceDispatch?.ToString(CultureInfo.InvariantCulture) ?? "not dispatched"]).ToList(), [2]))
             ], null, null, ct);
           var dispatch = await HoldingLetterDispatch.QueueAsync(db, actor.FirmId, engagementId, holding.Value, critical.Count, ct);
+          await tx.CommitAsync(ct);
           return CommandResult<ReportAttempt>.Ok(new(null, holding.Value,
             $"The Independent Auditor's Report is held: {critical.Count} critical confirmation(s) remain without a returned and independently evaluated response. A Pending Confirmation / Holding Letter was generated. {dispatch.Message}"));
         }
@@ -522,7 +559,9 @@ public static partial class AuditDeliverableService
         break;
     }
     var stored = await StoreAsync(db, actor, engagementId, kind, digest, new { facts.Blockers.Count }, facts.Client, sections, signature, null, ct);
-    return stored.Succeeded ? CommandResult<ReportAttempt>.Ok(new(stored.Value, null, $"{DeliverableKinds.Title(kind)} generated.")) : CommandResult<ReportAttempt>.Fail(stored.ErrorCode!, stored.Message!);
+    if (!stored.Succeeded) return CommandResult<ReportAttempt>.Fail(stored.ErrorCode!, stored.Message!);
+    await tx.CommitAsync(ct);
+    return CommandResult<ReportAttempt>.Ok(new(stored.Value, null, $"{DeliverableKinds.Title(kind)} generated."));
   }
 
   // ── PNG signatures (4.1-03) ───────────────────────────────────────────────────────────────────────
@@ -895,8 +934,16 @@ public static partial class AuditDeliverableService
     if (deliverable is null || deliverable.Kind is DeliverableKinds.SummaryReviewMemorandum) return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     var auth = await AuthorizeAsync(db, actor, deliverable.EngagementId, ["Manager", "Partner", "Administrator"], ct);
     if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await LockDeliverableEngagementAsync(db, actor.FirmId, deliverable.EngagementId, ct);
+    auth = await AuthorizeAsync(db, actor, deliverable.EngagementId, ["Manager", "Partner", "Administrator"], ct);
+    if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, deliverable.EngagementId, "share a deliverable with the client", ct);
-    if (!writable.Succeeded) return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    if (!writable.Succeeded)
+    {
+      await tx.CommitAsync(ct); // preserve the recorded refused attempt before refusing
+      return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    }
     var existing = await db.ClientDeliverableReviews.AsNoTracking().SingleOrDefaultAsync(x => x.FirmId == actor.FirmId && x.DeliverableId == deliverableId, ct);
     if (existing is not null) return CommandResult<Guid>.Ok(existing.Id);
     var review = new ClientDeliverableReview
@@ -906,6 +953,7 @@ public static partial class AuditDeliverableService
     };
     db.ClientDeliverableReviews.Add(review);
     await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
     return CommandResult<Guid>.Ok(review.Id);
   }
 
@@ -916,52 +964,87 @@ public static partial class AuditDeliverableService
     var requestHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonicalBody))).ToLowerInvariant();
     var review = await db.ClientDeliverableReviews.AsNoTracking().SingleOrDefaultAsync(x => x.Id == reviewId && x.FirmId == actor.FirmId, ct);
     if (review is null) return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+    var fromClient = actor.Roles.Contains("ClientUser", StringComparer.OrdinalIgnoreCase);
+    var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, review.ClientId, review.EngagementId,
+      fromClient ? ["ClientUser"] : ReaderRoles, InternalOnly: !fromClient), ct);
+    if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
     var prior = await db.ClientDeliverableComments.AsNoTracking().SingleOrDefaultAsync(x =>
       x.FirmId == actor.FirmId && x.AuthorUserId == actor.UserId && x.RequestId == requestId, ct);
     if (prior is not null)
       return prior.ReviewId == reviewId && prior.RequestSha256 == requestHash
         ? CommandResult<Guid>.Ok(prior.Id)
         : CommandResult<Guid>.Fail("idempotency.conflict", "This request identity was already used for different comment content or target.");
-    var fromClient = actor.Roles.Contains("ClientUser", StringComparer.OrdinalIgnoreCase);
-    var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, review.ClientId, review.EngagementId,
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await LockDeliverableEngagementAsync(db, actor.FirmId, review.EngagementId, ct);
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, review.ClientId, review.EngagementId,
       fromClient ? ["ClientUser"] : ReaderRoles, InternalOnly: !fromClient), ct);
     if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
+    review = await db.ClientDeliverableReviews.AsNoTracking().SingleOrDefaultAsync(x => x.Id == reviewId && x.FirmId == actor.FirmId, ct);
+    if (review is null) return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, review.EngagementId, "comment on a shared deliverable", ct);
-    if (!writable.Succeeded) return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    if (!writable.Succeeded)
+    {
+      await tx.CommitAsync(ct); // preserve the recorded refused attempt before refusing
+      return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    }
     if (review.AcknowledgedAt is not null) return CommandResult<Guid>.Fail(ErrorCodes.ProtectedState, "The document was already acknowledged.");
     var comment = new ClientDeliverableComment { Id = Guid.CreateVersion7(), FirmId = actor.FirmId, ReviewId = reviewId, Body = canonicalBody, AuthorUserId = actor.UserId, FromClient = fromClient, CreatedAt = DateTimeOffset.UtcNow, RequestId = requestId, RequestSha256 = requestHash };
     db.ClientDeliverableComments.Add(comment);
     await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
     return CommandResult<Guid>.Ok(comment.Id);
   }
 
   public static async Task<CommandResult> ResolveCommentAsync(IAuditSphereDbContext db, ActorContext actor, Guid commentId, string resolution, CancellationToken ct = default)
   {
     if (string.IsNullOrWhiteSpace(resolution)) return CommandResult.Fail(ErrorCodes.AuditPlanning.Invalid, "Explain how the comment was resolved.");
-    var comment = await db.ClientDeliverableComments.SingleOrDefaultAsync(x => x.Id == commentId && x.FirmId == actor.FirmId, ct);
+    var comment = await db.ClientDeliverableComments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == commentId && x.FirmId == actor.FirmId, ct);
     if (comment is null) return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     var review = await db.ClientDeliverableReviews.AsNoTracking().SingleAsync(x => x.Id == comment.ReviewId, ct);
     var auth = await AuthorizeAsync(db, actor, review.EngagementId, PreparerRoles, ct);
     if (!auth.Succeeded) return auth;
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await LockDeliverableEngagementAsync(db, actor.FirmId, review.EngagementId, ct);
+    auth = await AuthorizeAsync(db, actor, review.EngagementId, PreparerRoles, ct);
+    if (!auth.Succeeded) return auth;
+    comment = await db.ClientDeliverableComments.SingleOrDefaultAsync(x => x.Id == commentId && x.FirmId == actor.FirmId, ct);
+    if (comment is null) return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+    review = await db.ClientDeliverableReviews.AsNoTracking().SingleOrDefaultAsync(x => x.Id == comment.ReviewId && x.FirmId == actor.FirmId, ct);
+    if (review is null) return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, review.EngagementId, "resolve a deliverable comment", ct);
-    if (!writable.Succeeded) return writable;
+    if (!writable.Succeeded)
+    {
+      await tx.CommitAsync(ct); // preserve the recorded refused attempt before refusing
+      return writable;
+    }
     if (comment.ResolvedAt is not null) return CommandResult.Ok();
     comment.ResolvedAt = DateTimeOffset.UtcNow;
     comment.ResolvedByUserId = actor.UserId;
     comment.Resolution = resolution.Trim();
     await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
     return CommandResult.Ok();
   }
 
   /// <summary>Client management acknowledges the exact shared version (its SHA-256 is recorded).</summary>
   public static async Task<CommandResult> AcknowledgeAsync(IAuditSphereDbContext db, ActorContext actor, Guid reviewId, string sha256, CancellationToken ct = default)
   {
+    var selected = await db.ClientDeliverableReviews.AsNoTracking().SingleOrDefaultAsync(x => x.Id == reviewId && x.FirmId == actor.FirmId, ct);
+    if (selected is null) return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
+    var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, selected.ClientId, selected.EngagementId, ["ClientUser"]), ct);
+    if (!auth.Succeeded) return auth;
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await LockDeliverableEngagementAsync(db, actor.FirmId, selected.EngagementId, ct);
+    auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, selected.ClientId, selected.EngagementId, ["ClientUser"]), ct);
+    if (!auth.Succeeded) return auth;
     var review = await db.ClientDeliverableReviews.SingleOrDefaultAsync(x => x.Id == reviewId && x.FirmId == actor.FirmId, ct);
     if (review is null) return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
-    var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, review.ClientId, review.EngagementId, ["ClientUser"]), ct);
-    if (!auth.Succeeded) return auth;
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, review.EngagementId, "acknowledge a shared deliverable", ct);
-    if (!writable.Succeeded) return writable;
+    if (!writable.Succeeded)
+    {
+      await tx.CommitAsync(ct); // preserve the recorded refused attempt before refusing
+      return writable;
+    }
     var deliverable = await db.AuditDeliverables.AsNoTracking().SingleAsync(x => x.Id == review.DeliverableId, ct);
     if (!string.Equals(deliverable.ContentSha256, sha256?.Trim(), StringComparison.OrdinalIgnoreCase))
       return CommandResult.Fail(ErrorCodes.GenerationStale, "The acknowledged document does not match the shared version.");
@@ -972,6 +1055,7 @@ public static partial class AuditDeliverableService
     review.AcknowledgedByUserId = actor.UserId;
     review.AcknowledgedSha256 = deliverable.ContentSha256;
     await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
     return CommandResult.Ok();
   }
 
@@ -1006,13 +1090,22 @@ public static partial class AuditDeliverableService
     if (confirmation is null) return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied.");
     var auth = await AuthorizeAsync(db, actor, confirmation.EngagementId, ["Manager", "Partner", "Administrator"], ct);
     if (!auth.Succeeded) return auth;
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    await LockDeliverableEngagementAsync(db, actor.FirmId, confirmation.EngagementId, ct);
+    auth = await AuthorizeAsync(db, actor, confirmation.EngagementId, ["Manager", "Partner", "Administrator"], ct);
+    if (!auth.Succeeded) return auth;
     var writable = await AuditSphereOps.Application.Records.FileFreezeService.RequireWritableAsync(db, actor, confirmation.EngagementId, "set confirmation criticality", ct);
-    if (!writable.Succeeded) return writable;
+    if (!writable.Succeeded)
+    {
+      await tx.CommitAsync(ct); // preserve the recorded refused attempt before refusing
+      return writable;
+    }
     db.ConfirmationCriticalities.Add(new ConfirmationCriticality
     {
       Id = Guid.CreateVersion7(), FirmId = actor.FirmId, ConfirmationCaseId = caseId, Critical = critical, Rationale = rationale.Trim(), SetByUserId = actor.UserId, SetAt = DateTimeOffset.UtcNow
     });
     await db.SaveChangesAsync(ct);
+    await tx.CommitAsync(ct);
     return CommandResult.Ok();
   }
 

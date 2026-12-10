@@ -149,7 +149,11 @@ public static class ReviewPointCommandWorkspace
       if (!preview.Value!.CanProceed) return Fail<ReviewPointCommandReceiptView>(ErrorCodes.GateBlocked, preview.Value.Blockers.First());
       var saved=await AuditPlanningService.SetReviewPointDispositionCoreAsync(db,a,id,fields.Action==ReviewPointCommandActions.Clear,
         long.Parse(request.ExpectedDispositionRevision,CultureInfo.InvariantCulture),true,ct);
-      if(!saved.Succeeded)return Fail<ReviewPointCommandReceiptView>(saved.ErrorCode!,saved.Message!);
+      if(!saved.Succeeded)
+      {
+        if(saved.ErrorCode==ErrorCodes.ProtectedState)await tx.CommitAsync(ct);
+        return Fail<ReviewPointCommandReceiptView>(saved.ErrorCode!,saved.Message!);
+      }
       var nextRevision = long.Parse(preview.Value.NextDispositionRevision, CultureInfo.InvariantCulture);
       var amendment = await db.ReviewPointDispositionEvents.AsNoTracking().SingleAsync(x => x.FirmId == a.FirmId && x.ReviewPointId == id && x.AfterRevision == nextRevision, ct);
       var row = new ReviewPointCommandReceipt { Id = Guid.CreateVersion7(), FirmId = a.FirmId, ClientId = reviewPoint.ClientId, EngagementId = reviewPoint.EngagementId,

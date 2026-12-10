@@ -101,16 +101,28 @@ public static class EngagementActivityQuery
     var auth = await AuthorizationDecision.AuthorizeAsync(db, actor, new AuthorizationRequest(actor.FirmId, engagement.PracticeClientId, engagementId,
       ["Staff", "Senior", "Manager", "Partner", "Administrator"], InternalOnly: true), ct);
     if (!auth.Succeeded) return CommandResult<Guid>.Fail(auth.ErrorCode!, auth.Message!);
+    await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
     var writable = await FileFreezeService.RequireWritableAsync(db, actor, engagementId, $"lock {documentKey.Trim()}", ct);
-    if (!writable.Succeeded) return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    if (!writable.Succeeded)
+    {
+      if (tx is not null) await tx.CommitAsync(ct); // retain the frozen-file access attempt
+      return CommandResult<Guid>.Fail(writable.ErrorCode!, writable.Message!);
+    }
     var existing = await db.DocumentLocks.AsNoTracking().SingleOrDefaultAsync(x => x.FirmId == actor.FirmId && x.EngagementId == engagementId && x.DocumentKey == documentKey.Trim() && x.ReleasedAt == null, ct);
     if (existing is not null)
-      return existing.LockedByUserId == actor.UserId ? CommandResult<Guid>.Ok(existing.Id)
-        : CommandResult<Guid>.Fail(ErrorCodes.ProtectedState, "Another user holds the lock on this document.");
+    {
+      if (existing.LockedByUserId == actor.UserId)
+      {
+        if (tx is not null) await tx.CommitAsync(ct);
+        return CommandResult<Guid>.Ok(existing.Id);
+      }
+      return CommandResult<Guid>.Fail(ErrorCodes.ProtectedState, "Another user holds the lock on this document.");
+    }
     var @lock = new DocumentLock { Id = Guid.CreateVersion7(), FirmId = actor.FirmId, EngagementId = engagementId, DocumentKey = documentKey.Trim(), LockedByUserId = actor.UserId, LockedAt = DateTimeOffset.UtcNow };
     db.DocumentLocks.Add(@lock);
     try { await db.SaveChangesAsync(ct); }
     catch (DbUpdateException) { return CommandResult<Guid>.Fail(ErrorCodes.ProtectedState, "Another user holds the lock on this document."); }
+    if (tx is not null) await tx.CommitAsync(ct);
     return CommandResult<Guid>.Ok(@lock.Id);
   }
 

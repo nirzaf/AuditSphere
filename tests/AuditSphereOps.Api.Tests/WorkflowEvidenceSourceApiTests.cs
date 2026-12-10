@@ -18,6 +18,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AuditSphereOps.Api.Tests;
 
+[Trait("CompletionUnit", "WU-015")]
 public sealed class WorkflowEvidenceSourceApiTests
 {
   [Fact]

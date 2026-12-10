@@ -1,11 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using AuditSphereOps.Api.HttpBoundary;
 using AuditSphereOps.Domain.Tests;
 using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace AuditSphereOps.Api.Tests;
 
@@ -38,6 +43,36 @@ public sealed class HttpBoundarySecurityTests
     using var command = await client.PostAsJsonAsync("/api/ui/portfolio/export", new { search = "" });
     Assert.Equal(HttpStatusCode.Unauthorized, command.StatusCode);
     Assert.DoesNotContain("session.unavailable", await command.Content.ReadAsStringAsync());
+  }
+
+  [Fact]
+  [Trait("CompletionUnit", "WU-015")]
+  public async Task ExpiredCookieTicketIsRefusedByTheHttpAuthenticationBoundary()
+  {
+    // No database is configured: the expired ticket must be rejected by cookie middleware
+    // before a protected endpoint can reach a business handler or workspace query.
+    using var factory = new StandaloneApiApplicationFactory(new Dictionary<string, string?> {
+      ["DevelopmentIdentity:Enabled"] = "true",
+      ["DevelopmentIdentity:Subject"] = "boundary-expired-subject",
+      ["DevelopmentIdentity:TenantId"] = Guid.NewGuid().ToString("D"),
+      ["Application:AllowSimulationAdapters"] = "true",
+      ["ExternalEffects:Enabled"] = "false" });
+    using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+    var cookie = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+      .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+    var now = DateTimeOffset.UtcNow;
+    var expired = new AuthenticationTicket(
+      new ClaimsPrincipal(new ClaimsIdentity(
+        [new Claim(ClaimTypes.NameIdentifier, "boundary-expired-subject")],
+        CookieAuthenticationDefaults.AuthenticationScheme)),
+      new AuthenticationProperties { IssuedUtc = now.AddMinutes(-10), ExpiresUtc = now.AddMinutes(-5) },
+      CookieAuthenticationDefaults.AuthenticationScheme);
+    client.DefaultRequestHeaders.Add("Cookie", $"{cookie.Cookie.Name}={cookie.TicketDataFormat!.Protect(expired)}");
+
+    using var response = await client.GetAsync("/api/ui/session");
+
+    Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    Assert.DoesNotContain("session.unavailable", await response.Content.ReadAsStringAsync());
   }
 
   [Fact]

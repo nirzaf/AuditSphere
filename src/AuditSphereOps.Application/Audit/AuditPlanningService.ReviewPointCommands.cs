@@ -44,7 +44,11 @@ public static partial class AuditPlanningService
     { if(tx is not null)await tx.CommitAsync(ct);return CommandResult.Ok(); }
     if (current.DispositionRevision == long.MaxValue) return CommandResult.Fail(ErrorCodes.ProtectedState,"The disposition revision limit has been reached.");
     var writable=await FileFreezeService.RequireWritableAsync(db,actor,current.EngagementId,"change review point disposition",ct);
-    if(!writable.Succeeded)return writable;
+    if(!writable.Succeeded)
+    {
+      if(writable.ErrorCode==ErrorCodes.ProtectedState && tx is not null)await tx.CommitAsync(ct);
+      return writable;
+    }
     var actorId=actor.UserId.ToString();var epoch=actor.SessionEpoch.ToString(CultureInfo.InvariantCulture);var eventId=Guid.CreateVersion7().ToString();
     var action=cleared?ReviewPointCommandActions.Clear:ReviewPointCommandActions.Reopen;
     await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('audit.review_point_actor_id',{actorId},true), set_config('audit.review_point_actor_epoch',{epoch},true), set_config('audit.review_point_action',{action},true), set_config('audit.review_point_event_id',{eventId},true)",ct);
