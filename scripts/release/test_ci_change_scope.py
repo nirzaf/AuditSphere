@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import tempfile
@@ -8,9 +9,52 @@ from pathlib import Path
 from unittest.mock import patch
 
 import ci_change_scope
+import beta_release_source
 
 
 class CiChangeScopeTests(unittest.TestCase):
+    def test_e2e_timing_profile_uses_helper_checks_without_application_builds(self) -> None:
+        profile = ci_change_scope.E2E_TIMING_PROFILE_PATH
+        paths = [profile, "docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md"]
+        self.assertEqual("e2e-timing-profile-only", ci_change_scope.classify_paths(paths))
+        self.assertFalse(ci_change_scope.requires_application_checks(paths))
+        self.assertFalse(ci_change_scope.requires_dotnet_build(paths))
+        self.assertFalse(ci_change_scope.requires_integrity_checks(paths))
+        self.assertFalse(ci_change_scope.requires_http_boundary_checks(paths))
+        for extra in ("src/AuditSphereOps.Api/Program.cs", ".github/workflows/ci.yml"):
+            with self.subTest(extra=extra):
+                self.assertEqual("application-paths", ci_change_scope.classify_paths([profile, extra]))
+
+    def test_timing_profile_push_outputs_skip_only_unrelated_application_builds(self) -> None:
+        push = {"EVENT_NAME": "push", "REF_NAME": "refs/heads/master",
+                "BEFORE_SHA": "1" * 40, "HEAD_SHA": "2" * 40}
+        diff = ci_change_scope.E2E_TIMING_PROFILE_PATH.encode() + b"\0"
+        commands = [subprocess.CompletedProcess([], 0),
+                    subprocess.CompletedProcess([], 0, stdout=diff)]
+        with tempfile.TemporaryDirectory() as root:
+            output_path = Path(root) / "github-output"
+            with (patch.dict(os.environ, {**push, "GITHUB_OUTPUT": str(output_path)}, clear=True),
+                  patch.object(ci_change_scope.subprocess, "run", side_effect=commands)):
+                self.assertEqual(0, ci_change_scope.main())
+            outputs = output_path.read_text(encoding="utf-8").splitlines()
+        self.assertIn("full_build=false", outputs)
+        self.assertIn("dotnet_build=false", outputs)
+        self.assertIn("classification=e2e-timing-profile-only", outputs)
+        self.assertIn("integrity_checks=false", outputs)
+        self.assertIn("http_boundary_checks=false", outputs)
+
+    def test_timing_profile_is_excluded_from_beta_runtime_fingerprint(self) -> None:
+        application_entry = b"100644 blob " + b"a" * 40 + b"\tsrc/AuditSphereOps.Api/Program.cs\0"
+        profile_entry = (b"100644 blob " + b"b" * 40 + b"\t" +
+                         ci_change_scope.E2E_TIMING_PROFILE_PATH.encode() + b"\0")
+        with patch.object(beta_release_source.subprocess, "check_output", return_value=application_entry + profile_entry):
+            with_profile = beta_release_source.fingerprint("1" * 40)
+        with patch.object(beta_release_source.subprocess, "check_output", return_value=application_entry):
+            without_profile = beta_release_source.fingerprint("2" * 40)
+        expected = hashlib.sha256(application_entry).hexdigest()
+        self.assertEqual(expected, with_profile)
+        self.assertEqual(with_profile, without_profile)
+
     def test_ui_spec_only_runs_full_angular_checks_without_dotnet_build(self) -> None:
         paths = [
             "src/AuditSphereOps.Ui/src/app/features/admin/operations-command-state.spec.ts",
