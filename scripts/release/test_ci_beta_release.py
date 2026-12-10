@@ -85,6 +85,12 @@ case "${0##*/}" in
       authentication:*)
         echo 'Permission denied (publickey).' >> "$diagnostics"
         exit 255 ;;
+      insufficient-capacity:*)
+        echo 'Beta release refused: insufficient free capacity' >&2
+        exit 1 ;;
+      unrelated-refusal:*)
+        echo 'Beta release refused: source is no longer master' >&2
+        exit 1 ;;
       lost-response:*)
         echo 'Connection timed out during banner exchange' >&2
         echo 'Connection closed after request' >> "$diagnostics"
@@ -158,6 +164,24 @@ esac
         self.assertIn("workflow stages (s):", summary)
         self.assertIn(f"Requested source `{SHA}` and observed live source `{SHA}`", summary)
         self.assertIn("hostinger-beta-receipt-23-1", summary)
+
+    def test_capacity_refusal_reports_next_step_without_retry_or_receipt(self):
+        result, requests, summary, _, receipt = self.run_simulated_rollout("insufficient-capacity")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(requests), 1)
+        self.assertIsNone(receipt)
+        self.assertIn("Beta release refused: insufficient free capacity", result.stderr)
+        self.assertIn("BETA_CAPACITY_REFUSED", result.stdout)
+        self.assertIn("docs/release-runbook.md", summary)
+        self.assertNotIn("Outcome `DEPLOYED`", summary)
+
+    def test_unrelated_refusal_is_not_labeled_as_capacity(self):
+        result, requests, summary, _, receipt = self.run_simulated_rollout("unrelated-refusal")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(requests), 1)
+        self.assertIsNone(receipt)
+        self.assertIn("source is no longer master", result.stderr)
+        self.assertNotIn("BETA_CAPACITY_REFUSED", result.stdout + summary)
 
     def test_regression_of_another_resolved_commit_does_not_count(self):
         result, requests, _, _, _ = self.run_simulated_rollout("full-verification-of-other-source")
