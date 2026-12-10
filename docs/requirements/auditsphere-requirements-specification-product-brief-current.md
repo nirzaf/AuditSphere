@@ -102,7 +102,7 @@ Existing audit work on payroll, inventory, tax and loans does not introduce oper
 
 ## Acceptance and delivery priorities
 
-1. Reconcile the current repository with the proposed contract and resolve owner decisions that block the next slice.
+1. Reconcile the current repository with the approved Revision 2.3 contract and resolve owner decisions that block the next slice.
 2. Verify authority, financial ownership, source modes, transactional invariants, concurrency and approval freshness.
 3. Demonstrate one entity from accepted accounting data through financial statements, professional completion, signing and final release.
 4. Verify the already-scoped native-bookkeeping and group-consolidation paths.
@@ -112,13 +112,13 @@ The [54 acceptance scenarios](auditsphere-requirements-specification-complete-pr
 
 ## Decisions and document set
 
-The [D01–D10 decision register](auditsphere-requirements-specification-complete-practice-management-current.md#rev-decisions) identifies the professional, finance, tenant/security and operational owners. It covers package/billing sequencing, archive/retention, service profiles, materiality boundaries, confirmations, signing assurance, finance metrics, external access/operating targets, required quality review and supported consolidation cases.
+The [D01–D10 decision index](auditsphere-requirements-specification-complete-practice-management-current.md#rev-decisions) covers package/billing sequencing, archive/retention, service profiles, materiality boundaries, confirmations, signing assurance, finance metrics, external access/operating targets, required quality review and supported consolidation cases. Current owners, status and interim boundaries are maintained only in the [canonical decision register](../spec/completion-policy-decisions.json).
 
 | File | Purpose |
 | --- | --- |
 | [auditsphere-accounting-module-requirements-current.md](auditsphere-accounting-module-requirements-current.md) | All five modules: functional requirements, financial ownership, lifecycle and related controls. |
-| [auditsphere-m365-onboarding-user-stories.md](auditsphere-m365-onboarding-user-stories.md) | Proposed Microsoft 365 onboarding and access/recovery stories within existing modules. |
+| [auditsphere-m365-onboarding-user-stories.md](auditsphere-m365-onboarding-user-stories.md) | Approved Revision 2.3 identity, SharePoint, access and recovery stories within existing modules; live tenant action remains separately authorized. |
 | [auditsphere-requirements-catalog-domain-glossary-current.md](auditsphere-requirements-catalog-domain-glossary-current.md) | Domain definitions, canonical states, control catalogue, acceptance links and source-workflow index. |
 | [auditsphere-requirements-source-ste-audit-management-specification-v22.md](auditsphere-requirements-source-ste-audit-management-specification-v22.md) | Complete supplied v2.2 source body preserved unchanged beneath an archival wrapper. |
-| [auditsphere-requirements-specification-complete-practice-management-current.md](auditsphere-requirements-specification-complete-practice-management-current.md) | Full proposed v2.3 requirements and architecture, 165 procedures, 54 scenarios and decision register. |
+| [auditsphere-requirements-specification-complete-practice-management-current.md](auditsphere-requirements-specification-complete-practice-management-current.md) | Full approved Revision 2.3 requirements and architecture, 165 procedures, 54 scenarios and unresolved decision boundaries. |
 | [auditsphere-requirements-specification-product-brief-current.md](auditsphere-requirements-specification-product-brief-current.md) | Product objectives, users, boundaries, priorities and package reading guide. |

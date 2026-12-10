@@ -1324,20 +1324,20 @@ Use small, independently reviewable stories under the existing module owner. Eac
 
 ## Decisions standards and source evidence
 
-Revision 2.3 is the approved functional baseline. The following ten policy decisions remain unresolved and require the named qualified owner before the affected behavior can be accepted. Their statuses, owners and safe interim boundaries are maintained only in the [canonical decision register](../spec/completion-policy-decisions.json). Baseline adoption does not approve any of these choices or pause unrelated defined work.
+Revision 2.3 is the approved functional baseline. The following ten decision references identify professional and operational choices for which the canonical register records the qualified owner, current status and safe interim boundary. Baseline adoption does not approve any unresolved choice or pause unrelated defined work.
 
-| Decision | Status |
-| --- | --- |
-| <a id="decision-01"></a>D01 Package and balance-invoice sequence | PENDING — see D01 in the canonical decision register |
-| <a id="decision-02"></a>D02 Assembly clock retention and amendments | PENDING — see D02 in the canonical decision register |
-| <a id="decision-03"></a>D03 Service and reporting profiles | PENDING — see D03 in the canonical decision register |
-| <a id="decision-04"></a>D04 Materiality vocabulary and equality | PENDING — see D04 in the canonical decision register |
-| <a id="decision-05"></a>D05 Critical confirmation policy | PENDING — see D05 in the canonical decision register |
-| <a id="decision-06"></a>D06 Production signing assurance | PENDING — see D06 in the canonical decision register |
-| <a id="decision-07"></a>D07 Firm finance and metric policy | PENDING — see D07 in the canonical decision register |
-| <a id="decision-08"></a>D08 External access and operating targets | PENDING — see D08 in the canonical decision register |
-| <a id="decision-09"></a>D09 Quality-review applicability | PENDING — see D09 in the canonical decision register |
-| <a id="decision-10"></a>D10 Supported consolidation cases | PENDING — see D10 in the canonical decision register |
+| Decision |
+| --- |
+| <a id="decision-01"></a>D01 Package and balance-invoice sequence |
+| <a id="decision-02"></a>D02 Assembly clock retention and amendments |
+| <a id="decision-03"></a>D03 Service and reporting profiles |
+| <a id="decision-04"></a>D04 Materiality vocabulary and equality |
+| <a id="decision-05"></a>D05 Critical confirmation policy |
+| <a id="decision-06"></a>D06 Production signing assurance |
+| <a id="decision-07"></a>D07 Firm finance and metric policy |
+| <a id="decision-08"></a>D08 External access and operating targets |
+| <a id="decision-09"></a>D09 Quality-review applicability |
+| <a id="decision-10"></a>D10 Supported consolidation cases |
 
 ### Standards applicability that changes the design
 
