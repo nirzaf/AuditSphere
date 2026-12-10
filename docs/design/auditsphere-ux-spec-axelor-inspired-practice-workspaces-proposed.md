@@ -987,7 +987,7 @@ A normal rollback restores the prior UI/read code while leaving additive APIs an
 
 Before releasing a component extraction, confirm the previous supported client can still use existing endpoint contracts. If that is impossible, redesign the change additively rather than requiring destructive schema reversal. New read-only projections do not justify a business-data restore.
 
-Any deployment, merge, critical deletion, or production permission change follows the owner's designated authorization. `AUDITSPHERE-MERGE-APPROVED` is the known project merge confirmation codeword; it does not grant unrelated production or tenant authority. No such operation is authorized by creation of this document.
+Any deployment, merge, critical deletion, or production permission change follows the owner's designated authorization. A requested PR is merged and released only after the owner says **“JUST APPROVE & RELEASE”** or **“Approve and Release”** for that PR; this does not grant unrelated production or tenant authority. No such operation is authorized by creation of this document.
 
 <a id="s16"></a>
 ## 16. Deferred changes and decision boundaries

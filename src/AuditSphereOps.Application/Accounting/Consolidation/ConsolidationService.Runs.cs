@@ -87,7 +87,7 @@ public static partial class ConsolidationService
     if (!scopeLock.Succeeded)
       return CommandResult.Fail(scopeLock.ErrorCode!, scopeLock.Message!);
     var scope = scopeLock.Value!.Scope;
-    var run = await db.ConsolidationRuns.FromSqlInterpolated($"""
+    var run = await db.ConsolidationRuns.FromSql($"""
       SELECT * FROM consolidation_runs
       WHERE id = {runId} AND firm_id = {actor.FirmId} AND group_id = {scope.GroupId}
         AND scope_version_id = {scope.Id} FOR UPDATE

@@ -164,7 +164,7 @@ public static partial class AuditFieldworkService
       x.FirmId == actor.FirmId && x.Id == existing.EngagementId, ct);
     if (parent is null || parent.PracticeClientId != existing.ClientId)
       return Denied<BankReconciliationValue>();
-    var live = await db.AuditBankReconciliations.FromSqlInterpolated(
+    var live = await db.AuditBankReconciliations.FromSql(
       $"SELECT * FROM audit_bank_reconciliations WHERE firm_id = {actor.FirmId} AND client_id = {existing.ClientId} AND engagement_id = {existing.EngagementId} AND id = {request.BankReconciliationId} FOR UPDATE")
       .SingleOrDefaultAsync(ct);
     if (live is null) return Denied<BankReconciliationValue>();

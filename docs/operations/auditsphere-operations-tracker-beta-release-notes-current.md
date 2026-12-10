@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## .NET 11 dependency modernization (PR pending)
+
+- The candidate pins .NET SDK/runtime 11.0.101/11.0.1, EF Core and dotnet-ef 11.0.1, Npgsql 11.0.0, and compatible ASP.NET Core, Microsoft.Extensions, identity, cryptography and Serilog packages. EF Core interpolated SQL call sites use the EF 11 APIs with the same SQL and arguments. Locked restore, vulnerability scan, Release build, focused Domain/API tests, migration-model check, OpenAPI verification and Dockerfile checks passed locally. The draft PR is not merged or deployed; exact-source CI is pending. Full database-backed suites and full image builds were not run locally.
+
 ## Beta capacity refusal diagnostics (unreleased)
 
 - The CI wrapper identifies the exact existing beta capacity refusal and points to the [release runbook](../release-runbook.md). It preserves the original failure status, under-lock disk guard, transport retry rules and receipt requirements. No rollout or host change is part of this candidate. The prior symptom is documented in [image run 47604139170](https://github.com/nirzaf/AuditSphere/actions/runs/47604139170).

@@ -38,10 +38,10 @@ public static partial class ConsolidationService
     if (!await LockGroupAuthorityFenceAsync(db, actor.FirmId, ct))
       return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "The firm safety state is unavailable.");
     // Hold current firm authority through the existing group and scope locks.
-    var group = await db.ClientGroups.FromSqlInterpolated(
+    var group = await db.ClientGroups.FromSql(
       $"SELECT * FROM client_groups WHERE id = {scope.GroupId} AND firm_id = {actor.FirmId} FOR UPDATE")
       .AsNoTracking().SingleOrDefaultAsync(ct);
-    scope = await db.ConsolidationScopeVersions.FromSqlInterpolated(
+    scope = await db.ConsolidationScopeVersions.FromSql(
       $"SELECT * FROM consolidation_scope_versions WHERE id = {request.ScopeVersionId} AND firm_id = {actor.FirmId} FOR UPDATE")
       .AsNoTracking().SingleOrDefaultAsync(ct);
     if (scope is null || group is null || scope.GroupId != group.Id)

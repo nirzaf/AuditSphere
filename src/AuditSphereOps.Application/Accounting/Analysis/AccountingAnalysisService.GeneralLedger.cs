@@ -351,7 +351,7 @@ public static partial class AccountingAnalysisService
     if (!locked.Succeeded) return locked;
     var mutable = await GeneralLedgerCompletenessWorkspace.MutablePeriodAsync(db, actor, bridge.ClientId, bridge.EngagementId, bridge.PeriodId, bridge.BookId, ct);
     if (!mutable.Succeeded) return mutable;
-    bridge = await db.GeneralLedgerCompletenessBridges.FromSqlInterpolated($"SELECT * FROM general_ledger_completeness_bridges WHERE firm_id = {actor.FirmId} AND id = {bridgeId} FOR UPDATE").AsNoTracking().SingleAsync(ct);
+    bridge = await db.GeneralLedgerCompletenessBridges.FromSql($"SELECT * FROM general_ledger_completeness_bridges WHERE firm_id = {actor.FirmId} AND id = {bridgeId} FOR UPDATE").AsNoTracking().SingleAsync(ct);
     if (approve && bridge.CalculationVersion == GeneralLedgerCompletenessBridge.LegacyCalculationVersion)
       return CommandResult.Fail(ErrorCodes.GateBlocked, "Historical calculation version 1 evidence cannot receive a new approval. Prepare a version 2 proof for the same source pair.");
     if (reviewRevision is not null)

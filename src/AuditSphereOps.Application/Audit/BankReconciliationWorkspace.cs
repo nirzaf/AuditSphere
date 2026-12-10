@@ -292,7 +292,7 @@ public static class BankReconciliationWorkspace
   {
     var digest = Hashing.Sha256Hex(JsonSerializer.Serialize(new { Namespace = "audit-bank-reconciliation-command-v1", actor.FirmId, actor.UserId, requestId }));
     var key = unchecked((long)Convert.ToUInt64(digest[..16], 16));
-    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", ct);
+    await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({key})", ct);
   }
 
   private sealed class BankReconciliationLockException(string code, string message) : Exception(message)
@@ -326,7 +326,7 @@ public static class BankReconciliationWorkspace
       AuditBankReconciliation? target = null;
       if (targetId is { } id)
       {
-        target = await db.AuditBankReconciliations.FromSqlInterpolated(
+        target = await db.AuditBankReconciliations.FromSql(
           $"SELECT * FROM audit_bank_reconciliations WHERE firm_id = {actor.FirmId} AND client_id = {parent.Value.ClientId} AND engagement_id = {engagementId} AND id = {id} FOR UPDATE")
           .SingleOrDefaultAsync(ct);
         if (target is null) return Fail<BankReconciliationCommandReceiptView>(ErrorCodes.ScopeDenied, "Access denied.");

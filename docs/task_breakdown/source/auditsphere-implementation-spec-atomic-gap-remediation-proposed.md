@@ -3760,7 +3760,7 @@ Report's 91 grouped STE requirement rows, 12 acceptance criteria, 33 gap IDs, T-
 3. Use exact current fast PR CI and full release-verification evidence once for the release candidate; reuse sufficient focused results and close only demonstrated missing invariants. Full automated regression is necessary evidence, not professional or live acceptance.
 4. Complete required accessibility, supported locale/time-zone/browser and source/action/rollback evidence; retain Web until its separate removal gate and explicit authorization permit retirement.
 5. Complete Tasks 40–42's actual identity/provider/recovery/operations packets, preserving failed or unexecuted results. Keep production activation disabled until all applicable mandatory gates and independent owner review are accepted.
-6. Link existing issue/T-card aliases rather than creating a competing task ledger. Use feature branch/PR/review workflow; merge requires AUDITSPHERE-MERGE-APPROVED for the identified PR and action. Deployment/destructive actions require their own explicit authorization, not merely that merge codeword. Its appearance in this specification is not authorization.
+6. Link existing issue/T-card aliases rather than creating a competing task ledger. Use feature branch/PR/review workflow; merge and beta release require the owner's explicit “JUST APPROVE & RELEASE” or “Approve and Release” for the identified PR. Production/destructive actions require their own explicit authorization. These words appearing in this specification are not authorization.
 
 ### 5. Tests and acceptance
 
@@ -4046,7 +4046,7 @@ The release gate occurs **before production promotion**: the sequence above does
 
 Use the existing issue/card aliases and deduplicated backlog. Do not create a parallel ledger with 33 new module claims. Each PR should close one coherent behavior or inseparable dependency group, not contain every task in this specification. No arbitrary file limit overrides a necessary coherent cross-layer change.
 
-This delivery explicitly selects PRs over the root `AGENTS.md` direct-`master` default. Never push directly to master for this work. The designated PR-merge confirmation codeword is **`AUDITSPHERE-MERGE-APPROVED`**, supplied by the owner for AuditSphere. Its occurrence in this file is **not authorization**. Require the owner's explicit authorization/codeword for the identified PR/action, current required review/checks and applicable repository protections. Deployment, production permission/data changes, destructive migrations and other irreversible actions require their own explicit owner authorization. No such action occurs in SPEC_ONLY.
+This delivery explicitly selects PRs over the root `AGENTS.md` direct-`master` default. Never push directly to master for this work. The designated PR merge/release confirmation is **“JUST APPROVE & RELEASE”** or **“Approve and Release”**, supplied by the owner for the identified PR. Its occurrence in this file is **not authorization**. Require the owner's explicit confirmation for the identified PR/action, current required review/checks and applicable repository protections. Deployment to production, permission/data changes, destructive migrations and other irreversible actions require their own explicit owner authorization. No such action occurs in SPEC_ONLY.
 
 ### E2. Practical execution order
 

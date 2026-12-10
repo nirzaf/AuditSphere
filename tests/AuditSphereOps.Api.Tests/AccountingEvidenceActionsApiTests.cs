@@ -71,11 +71,11 @@ public sealed class AccountingEvidenceActionsApiTests
     var linkAction=await db.AccountingEvidenceActions.SingleAsync(x=>x.EvidenceId==id&&x.Action=="LINK");Assert.Contains("7.006173",linkAction.BeforeJson);
     var action=await db.AccountingEvidenceActions.SingleAsync(x=>x.EvidenceId==seed.Evidence["SPECIALIST"]&&x.Action=="REVIEW");
     Assert.Contains("APPROVED",action.AfterJson);Assert.Equal(f.Reviewer.Id,action.ActorId);
-    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlInterpolatedAsync($"UPDATE accounting_evidence_actions SET reason='altered' WHERE id={action.Id}"));
-    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM accounting_evidence_actions WHERE id={action.Id}"));
+    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlAsync($"UPDATE accounting_evidence_actions SET reason='altered' WHERE id={action.Id}"));
+    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlAsync($"DELETE FROM accounting_evidence_actions WHERE id={action.Id}"));
     var linkedId=receipt.GetProperty("linkId").GetGuid();
     var otherTarget=Guid.NewGuid();
-    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlInterpolatedAsync($"UPDATE accounting_evidence_audit_links SET evidence_id={otherTarget} WHERE id={linkedId}"));
+    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlAsync($"UPDATE accounting_evidence_audit_links SET evidence_id={otherTarget} WHERE id={linkedId}"));
   }
 
   [Fact]
@@ -125,7 +125,7 @@ public sealed class AccountingEvidenceActionsApiTests
   {
     private bool fired;
     public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData data,int result,CancellationToken ct=default)
-    {if(!fired){fired=true;await data.Context!.Database.ExecuteSqlInterpolatedAsync($"UPDATE users SET session_epoch=session_epoch+1 WHERE id={userId}",ct);}return result;}
+    {if(!fired){fired=true;await data.Context!.Database.ExecuteSqlAsync($"UPDATE users SET session_epoch=session_epoch+1 WHERE id={userId}",ct);}return result;}
   }
 
   [Fact]

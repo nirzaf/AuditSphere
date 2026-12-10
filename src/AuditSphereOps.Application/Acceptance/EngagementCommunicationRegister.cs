@@ -83,7 +83,7 @@ public static class EngagementCommunicationRegister
     if (clientId is null) return Denied<EngagementCommunicationNoteReceipt>();
 
     await using var tx = await db.Database.BeginTransactionAsync(ct);
-    var locked = await db.Engagements.FromSqlInterpolated(
+    var locked = await db.Engagements.FromSql(
       $"SELECT * FROM engagements WHERE firm_id = {actor.FirmId} AND id = {engagementId} AND practice_client_id = {clientId.Value} FOR UPDATE")
       .AsNoTracking().SingleOrDefaultAsync(ct);
     if (locked is null || await AuthorizedClientAsync(db, actor, engagementId, ct) != clientId)

@@ -3,7 +3,7 @@
 # runtime artifacts, then executed as a Container Apps Job before any new API/worker revision
 # receives traffic. Application containers never apply schema migrations at startup.
 #   docker build -f infra/docker/migrations.Dockerfile -t auditsphere-migrations:<git-sha> .
-FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS bundle
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101 AS bundle
 ARG DOTNET_ROLL_FORWARD=Major
 ENV DOTNET_ROLL_FORWARD=$DOTNET_ROLL_FORWARD
 # Match the bounded Release CI compiler configuration. Keep the processor
@@ -23,7 +23,7 @@ COPY src/AuditSphereOps.Api/ src/AuditSphereOps.Api/
 # EF also generates a RID-specific bundle project and invokes a second `dotnet publish`; pass
 # the same compiler, project-reference, and API-host publication limits through the inherited
 # MSBuild environment.
-RUN dotnet tool install --global dotnet-ef --version 10.0.12 \
+RUN dotnet tool install --global dotnet-ef --version 11.0.1 \
   && dotnet restore src/AuditSphereOps.Api/AuditSphereOps.Api.csproj --locked-mode
 RUN dotnet build src/AuditSphereOps.Api/AuditSphereOps.Api.csproj \
     --configuration Release --no-restore -m:1 -p:BuildInParallel=false \
@@ -40,7 +40,7 @@ RUN PATH="$PATH:/root/.dotnet/tools" \
 # Framework-dependent bundle: the self-contained publish of the full design-time host exceeded
 # the image job budget. The aspnet runtime supplies Microsoft.AspNetCore.App and the .NET 11
 # runtime; the bundle still carries the same migration IL and applies the same SQL.
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS migration-runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1 AS migration-runtime
 WORKDIR /app
 RUN apt-get update \
   && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
