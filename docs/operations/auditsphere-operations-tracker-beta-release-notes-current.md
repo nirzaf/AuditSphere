@@ -2,6 +2,10 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Revision 2.3 requirements baseline (documentation-only)
+
+- Revision 2.3 is now the approved functional requirements baseline, with applicable approved ADRs retaining scoped precedence and qualified professional decisions remaining pending in the canonical register. This update changes documentation and task-board guidance only; it does not change application behavior, beta data, provider configuration, or production state. No software deployment or runtime receipt is associated with this governance update.
+
 ## Beta capacity refusal diagnostics (unreleased)
 
 - The CI wrapper identifies the exact existing beta capacity refusal and points to the [release runbook](../release-runbook.md). It preserves the original failure status, under-lock disk guard, transport retry rules and receipt requirements. No rollout or host change is part of this candidate. The prior symptom is documented in [image run 47604139170](https://github.com/nirzaf/AuditSphere/actions/runs/47604139170).

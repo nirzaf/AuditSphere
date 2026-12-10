@@ -1,12 +1,12 @@
 # AuditSphere PMS open decisions and acceptance
 
-**Status: PROPOSED · Decision aid only · Reviewed 2026-11-21**
+**Status: HISTORICAL_REFERENCE · Evidence snapshot reviewed 2026-11-21 · Not a current decision register**
 
-This document recommends safe defaults and records evidence gaps. It is not an approved requirement, professional decision, records schedule, accounting policy, named appointment, or release authorization. No safeguard is relaxed by this proposal.
+This dated document preserves the source evidence and recommendations observed on 2026-11-21. It is not an approved requirement, professional decision, records schedule, accounting policy, named appointment, or release authorization. Current unresolved decisions are consolidated in [the canonical decision register](../spec/completion-policy-decisions.json); this snapshot does not establish current implementation or acceptance.
 
 ## Evidence and authority
 
-The trigger is the attached `AUDITSPHERE-PMS-COMPLETION-GAPS.md` (SHA-256 `8c98b25323d49a39b1169920b9a9273f93009e9f40d6a433d0a2a9b899c78c0f`). The repository [requirements index](../requirements/auditsphere-requirements-index-current.md) classifies the revision 2.3 product/accounting material and complete PMS specification as proposed. Use the [documentation index](../auditsphere-docs-index.md) and [AGENTS.md](../../AGENTS.md) authority order; this brief does not promote those sources.
+The trigger is the attached `AUDITSPHERE-PMS-COMPLETION-GAPS.md` (SHA-256 `8c98b25323d49a39b1169920b9a9273f93009e9f40d6a433d0a2a9b899c78c0f`). At the time of this review, the requirements package was proposed. The product owner has since adopted Revision 2.3; follow the current [requirements index](../requirements/auditsphere-requirements-index-current.md) and [AGENTS.md](../../AGENTS.md) authority order. This historical brief does not promote its recommendations or alter current decisions.
 
 Relevant approved decisions already constrain implementation:
 

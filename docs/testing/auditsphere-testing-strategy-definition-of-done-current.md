@@ -1,5 +1,7 @@
 # AuditSphere testing strategy and Definition of Done
 
+Functional acceptance expectations come from the [Revision 2.3 approved requirements baseline](../requirements/auditsphere-requirements-index-current.md), subject to applicable approved ADRs and explicitly unresolved qualified decisions in the [canonical decision register](../spec/completion-policy-decisions.json). Passing tests establish only the behavior they exercise; they do not approve a pending professional policy or establish live external acceptance.
+
 **Status: CURRENT · Consolidated testing policy**
 
 `AGENTS.md` controls test selection, safety, and the local/CI boundary. This document combines the strategy, E2E guidance, and test-catalog navigation; it does not authorize full local suites or convert partial evidence into release acceptance.
