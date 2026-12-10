@@ -44,8 +44,7 @@ public sealed partial class ClientAccountingTests
       f.Native.Scope.ClientA, openingId)).Succeeded);
     var migrations = db.Database.GetMigrations().ToArray();
     var previous = migrations.TakeWhile(x => !x.EndsWith("_ClientOpeningSuccessorProof", StringComparison.Ordinal)).Last();
-    var wrapper = await Assert.ThrowsAsync<InvalidOperationException>(() => db.GetService<IMigrator>().MigrateAsync(previous));
-    var rollback = Assert.IsType<PostgresException>(wrapper.InnerException);
+    var rollback = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(previous));
     Assert.Equal("55000", rollback.SqlState);
     Assert.Contains("Cannot remove retained native successor opening evidence", rollback.MessageText, StringComparison.Ordinal);
     Assert.Equal(proof.ProofJson, (await db.ClientOperationalOpeningSuccessorProofs.AsNoTracking()

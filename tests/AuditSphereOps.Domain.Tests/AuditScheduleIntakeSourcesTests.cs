@@ -394,10 +394,12 @@ public sealed class AuditScheduleIntakeSourcesTests
         var captureMigration = repeatCapture.Database.GetMigrations()
           .Single(x => x.EndsWith("_AuditScheduleSourceIntake", StringComparison.Ordinal));
         var prior = repeatCapture.Database.GetMigrations().TakeWhile(x => x != captureMigration).Last();
-        var retainedDown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var databaseRefusal = await Assert.ThrowsAsync<PostgresException>(() =>
           repeatCapture.GetService<IMigrator>().MigrateAsync(prior, ct));
-        var databaseRefusal = Assert.IsType<PostgresException>(retainedDown.InnerException);
         Assert.Equal("55000", databaseRefusal.SqlState);
+        Assert.Equal(remoteOnly
+          ? "Cannot remove PBC storage disposition evidence."
+          : "Retained audit schedule source evidence prevents downgrade.", databaseRefusal.MessageText);
         Assert.Contains(captureMigration, await repeatCapture.Database.GetAppliedMigrationsAsync(ct));
         Assert.Equal(1, await repeatCapture.AuditScheduleSourceCaptures.CountAsync(ct));
         // Later migrations reverted before the refusal are reapplied so the rest of the flow runs on the current schema.

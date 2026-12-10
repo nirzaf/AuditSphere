@@ -764,8 +764,9 @@ public sealed class AuditFieldworkWorkflowTests
     // subsequent assertions must not use that intentionally downgraded schema.
     var migrationIds = db.Database.GetMigrations().ToArray();
     var precedingProofMigration = migrationIds.TakeWhile(x => !x.EndsWith("_ConfirmationBookedSources", StringComparison.Ordinal)).Last();
-    var downRefused = await Assert.ThrowsAsync<InvalidOperationException>(() => db.GetService<IMigrator>().MigrateAsync(precedingProofMigration));
-    Assert.Equal("55000", Assert.IsType<PostgresException>(downRefused.InnerException).SqlState);
+    var downRefused = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(precedingProofMigration));
+    Assert.Equal("55000", downRefused.SqlState);
+    Assert.Equal("Audit bank-reconciliation command receipt history is append-only; downgrade refused.", downRefused.MessageText);
   }
   private sealed class RevokeAfterBankSnapshot(Func<CancellationToken, Task> revoke) : DbTransactionInterceptor
   {

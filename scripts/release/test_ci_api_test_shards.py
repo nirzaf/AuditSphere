@@ -81,6 +81,25 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(expected, shards.partition(list(reversed(rows))))
         self.assertEqual(sorted(r["id"] for r in rows), sorted(x for group in expected for x in group))
 
+    def test_dotnet11_memory_stop_collections_stay_intact_and_separate(self):
+        api = "AuditSphereOps.Api.Tests."
+        classes = (
+            "DirectoryContinuationTests", "StandaloneApiHostTests", "GraphDirectoryReaderTests",
+            "TenantOperationsApiTests", "RequestCorrelationTests",
+        )
+        rows = [{"id": "ordinary", "collection": "ordinary", "className": "Ordinary"}]
+        expected = [["ordinary"]]
+        for i, class_name in enumerate(classes):
+            key = f"fixture-{i}"
+            rows.extend([
+                {"id": key, "collection": key, "className": api + class_name},
+                {"id": key + "-peer", "collection": key, "className": "OtherFixtureMember"},
+            ])
+            expected.append([key, key + "-peer"])
+        self.assertEqual(expected, shards.partition(rows))
+        self.assertEqual(expected, shards.partition(list(reversed(rows))))
+        self.assertEqual(3 * 1024 ** 3, shards.RSS_LIMIT)
+
     def test_trx_and_runner_reconciliation_fail_closed(self):
         rows = shards.inventory(*discoveries())[:2]
         ids = [r["id"] for r in rows]

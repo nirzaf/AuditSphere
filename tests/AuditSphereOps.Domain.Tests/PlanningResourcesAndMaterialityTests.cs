@@ -620,8 +620,10 @@ public sealed partial class PlanningResourcesAndMaterialityTests
     {
       var approval = await immutableDb.MaterialityApprovals.SingleAsync(x => x.MaterialityAssessmentId == assessmentId);
       approval.ApprovedAt = approval.ApprovedAt.AddSeconds(1);
-      var mutation = await Assert.ThrowsAsync<InvalidOperationException>(() => immutableDb.SaveChangesAsync());
-      Assert.Contains("Materiality approvals are immutable evidence.", mutation.ToString(), StringComparison.Ordinal);
+      var mutation = await Assert.ThrowsAsync<DbUpdateException>(() => immutableDb.SaveChangesAsync());
+      var refusal = Assert.IsType<PostgresException>(mutation.InnerException);
+      Assert.Equal("55000", refusal.SqlState);
+      Assert.Equal("Materiality approvals are immutable evidence.", refusal.MessageText);
     }
 
     // A replacement approved mapping makes the approved calculation stale; a fresh one bound to the old source cannot be approved.

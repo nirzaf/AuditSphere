@@ -73,9 +73,7 @@ public sealed partial class ClientAccountingTests
       Assert.Equal("{}", (await db.NativeTrialBalanceSources.SingleAsync(x => x.DatasetId == id)).ManifestJson);
       Assert.Single(await db.TrialBalanceRows.Where(x => x.DatasetId == id).ToListAsync());
       var previous = db.Database.GetMigrations().TakeWhile(x => x != "20261024052643_NativeTrialBalanceSourceHandoff").Last();
-      // Npgsql wraps migration-time object-state errors in its execution-strategy exception.
-      var wrapper = await Assert.ThrowsAsync<InvalidOperationException>(() => db.GetService<IMigrator>().MigrateAsync(previous));
-      var rollback = Assert.IsType<PostgresException>(wrapper.InnerException);
+      var rollback = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(previous));
       Assert.Equal("55000", rollback.SqlState);
       Assert.Contains("Native source history must be retained", rollback.MessageText, StringComparison.Ordinal);
       Assert.Equal(identity, (await db.NativeTrialBalanceSources.AsNoTracking().SingleAsync(x => x.DatasetId == id)).SourceIdentityHash);

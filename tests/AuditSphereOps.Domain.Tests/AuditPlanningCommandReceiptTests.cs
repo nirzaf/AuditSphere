@@ -312,8 +312,9 @@ public sealed class AuditPlanningCommandReceiptTests
     var (a, fields) = await AuditPlanningReceiptSeed.FieldsAsync(pg,w,AuditPlanningActions.CreateRisk);
     var request = await AuditPlanningReceiptSeed.ReviewAsync(db,a,f.EngagementId,fields);
     Assert.True((await AuditPlanningCommandWorkspace.ExecuteAsync(db,a,f.EngagementId,request)).Succeeded);
-    var refusal = await Assert.ThrowsAsync<InvalidOperationException>(()=>db.GetService<IMigrator>().MigrateAsync(migrations[index-1]));
-    Assert.Equal("55000",Assert.IsType<PostgresException>(refusal.GetBaseException()).SqlState);
+    var refusal = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(migrations[index - 1]));
+    Assert.Equal("55000", refusal.SqlState);
+    Assert.Equal("Cannot remove retained reviewed audit planning receipts.", refusal.MessageText);
     await using var verify = new AuditSphereDbContext(pg.Options); Assert.Single(await verify.AuditPlanningCommandReceipts.ToListAsync());
   }
 

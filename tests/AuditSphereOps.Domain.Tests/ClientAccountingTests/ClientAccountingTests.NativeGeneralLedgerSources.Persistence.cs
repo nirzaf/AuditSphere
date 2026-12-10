@@ -96,8 +96,7 @@ public sealed partial class ClientAccountingTests
     var migrations = verify.Database.GetMigrations().ToArray();
     var nativeMigration = migrations.Single(x => x.EndsWith("_NativeGeneralLedgerSourceHandoff", StringComparison.Ordinal));
     var previous = migrations.TakeWhile(x => x != nativeMigration).Last();
-    var wrapper = await Assert.ThrowsAsync<InvalidOperationException>(() => verify.GetService<IMigrator>().MigrateAsync(previous));
-    var rollback = Assert.IsType<PostgresException>(wrapper.InnerException);
+    var rollback = await Assert.ThrowsAsync<PostgresException>(() => verify.GetService<IMigrator>().MigrateAsync(previous));
     Assert.Equal("55000", rollback.SqlState);
     Assert.Contains("Native GL history must be retained", rollback.MessageText, StringComparison.Ordinal);
     Assert.True(await verify.NativeGeneralLedgerSources.AnyAsync(x => x.ImportBatchId == batchId));
@@ -156,9 +155,8 @@ public sealed partial class ClientAccountingTests
         SourceSystem = "AUDITSPHERE_NATIVE", IsManual = null, IsYearEnd = null, CreatedAt = DateTimeOffset.UtcNow
       });
       await loading.SaveChangesAsync();
-      var wrapper = await Assert.ThrowsAsync<InvalidOperationException>(() => loading.SourceImportBatches.Where(x => x.Id == batchId)
+      var refused = await Assert.ThrowsAsync<PostgresException>(() => loading.SourceImportBatches.Where(x => x.Id == batchId)
         .ExecuteUpdateAsync(s => s.SetProperty(x => x.OriginKind, SourceImportOrigins.External)));
-      var refused = Assert.IsType<PostgresException>(wrapper.InnerException);
       Assert.Equal("55000", refused.SqlState);
       Assert.Equal("Source origin cannot be reclassified.", refused.MessageText);
       await tx.RollbackAsync();

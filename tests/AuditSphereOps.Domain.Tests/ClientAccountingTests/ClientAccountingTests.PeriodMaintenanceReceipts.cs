@@ -508,8 +508,9 @@ public sealed partial class ClientAccountingTests
       var r = await ReviewedMaintenanceAsync(db, actor, scope.ClientA, PeriodMaintenanceActions.RollForward,
         new(scope.ClientA, period, "2027", new(2027, 1, 1), new(2027, 12, 31), "STATUTORY", "QAR", new('a', 64), 1m, 1m, "SYNTHETIC opening", ExpectedPriorRevision: 2));
       var saved = await PeriodMaintenanceWorkspace.ExecuteAsync(db, actor, scope.ClientA, r); Assert.True(saved.Succeeded, saved.Message);
-      var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => db.GetService<IMigrator>().MigrateAsync(migrations[index - 1]));
-      Assert.Equal("55000", Assert.IsType<PostgresException>(refusal.GetBaseException()).SqlState);
+      var refusal = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(migrations[index - 1]));
+      Assert.Equal("55000", refusal.SqlState);
+      Assert.Equal("Cannot remove retained reviewed period maintenance receipts.", refusal.MessageText);
     }
     await using var verify = new AuditSphereDbContext(pg.Options); Assert.Single(await verify.PeriodMaintenanceReceipts.ToListAsync());
     Assert.Equal(2, await verify.ClientReportingPeriods.CountAsync());
