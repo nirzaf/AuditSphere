@@ -12,11 +12,12 @@ The product owner adopted Revision 2.3 as AuditSphere's functional requirements 
 | [Requirements catalogue and domain glossary](auditsphere-requirements-catalog-domain-glossary-current.md) | **APPROVED BASELINE · Revision 2.3** | Shared terms, control ownership and traceability |
 | [Microsoft 365 onboarding stories](auditsphere-m365-onboarding-user-stories.md) | **APPROVED BASELINE · Revision 2.3** | Baseline identity, SharePoint, access and recovery stories; live tenant actions still require separate authorization and acceptance |
 
-## Preserved historical requirements source
+## Preserved historical source material
 
 | Source | Classification | Use |
 |---|---|---|
 | [STE audit-management specification v2.2](auditsphere-requirements-source-ste-audit-management-specification-v22.md) | **HISTORICAL_SOURCE · non-authoritative for current requirements** | Preserved for provenance and approved-decision traceability. ADR-0017 remains an approved decision within its explicit scope; the v2.2 source itself is not an active baseline. |
+| [Original combined HTML requirements/architecture atlas](../../architecture_and_requirements.html) | **HISTORICAL_SOURCE · non-authoritative source atlas** | Retained because `scratchpad/build_openui.py` consumes it and the complete specification records its source hash. Its former “proposed Revision 2.3” wording is historical; the five Markdown documents above are the adopted requirements. |
 
 ## Requirements precedence
 

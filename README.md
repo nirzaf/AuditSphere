@@ -369,7 +369,7 @@ See the [tenant automation runbook](docs/operations/auditsphere-operations-runbo
 
 Do not report **100% complete** until the selected service scope satisfies all of the following with dated, exact-commit evidence:
 
-1. **Functional:** authoritative STE v2.2 and applicable approved ADR criteria have connected, authorized UI → API → Application → persistence/worker journeys; the requirement manifest is more than source traced.
+1. **Functional:** the approved Revision 2.3 requirements and applicable ADR criteria have connected, authorized UI → API → Application → persistence/worker journeys; the requirement manifest is supported by source-backed implementation and verification evidence beyond source tracing.
 2. **Financial/audit:** qualified policies and golden examples are approved; client-book, firm-ledger and group boundaries, maker/checker, signing, terminal procedure dependencies and historical evidence behave correctly.
 3. **Security/UI:** client/firm/sibling scope denials, session revocation, direct/deep links, recovery, keyboard access, responsive views and supported assistive technology are accepted. Automated accessibility checks **do not substitute** for any required qualified human review.
 4. **External services:** actual Entra consent, capability-specific credentials, selected-site denial probes, SharePoint copy/grant/hash readback, mail/provider paths and operator custody have been observed in the authorized environment.

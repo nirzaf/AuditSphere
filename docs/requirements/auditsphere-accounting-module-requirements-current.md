@@ -8,9 +8,9 @@
 | Implementation status | Approved functional requirements; implementation and acceptance status are tracked separately in [execution status](../execution/status.json) |
 | Purpose | Operational and accounting requirements across all five existing modules |
 
-> **Authority:** The product owner adopted Revision 2.3 as AuditSphere's functional requirements baseline on 2026-12-10. The precedence is: explicit approved product-owner decisions; current approved ADRs within scope; this Revision 2.3 baseline; aligned technical architecture/contracts; execution records and verification evidence. Qualified professional accounting, auditing, legal and operational decisions remain subject to qualified approval. This status does not establish implementation or external acceptance.
+> **Authority:** Owner-adopted Revision 2.3 approved baseline (2026-12-10). Follow the single authority order in the [requirements index](auditsphere-requirements-index-current.md). Qualified professional accounting, auditing, legal and operational decisions explicitly left open remain subject to qualified approval; adoption does not establish implementation or external acceptance.
 
-The [complete Revision 2.3 specification](auditsphere-requirements-specification-complete-practice-management-current.md) is the detailed functional baseline for this package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) is historical provenance; approved ADR overlays retain their explicit authority. Companion documents use the same control identifiers and do not add product modules.
+The [complete Revision 2.3 specification](auditsphere-requirements-specification-complete-practice-management-current.md) is the detailed functional baseline for this package. The prior v2.2 source is non-authoritative historical provenance, classified in the [requirements index](auditsphere-requirements-index-current.md); approved ADRs retain only their explicit scope. Companion documents use the same control identifiers and do not add product modules.
 
 ## Approved deviations
 
@@ -50,12 +50,10 @@ Existing accounting, consolidation, PBC, workflow, technical-library and platfor
 
 ### Source hierarchy and status
 
-1. The user's scope constraint governs this review: improve the existing product without new modules.
-2. Approved decisions reproduced in the attached v2.2 Markdown control interpretation where older source prose differs. They remain source-reported decisions; this review does not approve new ADRs.
-3. Use v2.2 requirements and their operative overlays together. Keep executed contract terms and historical engagement evidence unchanged.
-4. Use the HTML's existing accounting/consolidation extensions and the audit working process to fill detail inside current capabilities.
-5. Apply this approved Revision 2.3 baseline subject to the authority order in the [requirements index](auditsphere-requirements-index-current.md). Open items in the [decision register](../spec/completion-policy-decisions.json) remain unresolved and do not silently overrule existing policies.
-6. Historical service names, code presence and earlier CI labels provide investigation leads, not proof of current implementation.
+1. Follow the authority order in the [requirements index](auditsphere-requirements-index-current.md): explicitly approved owner decisions, applicable current approved ADRs, this Revision 2.3 baseline, aligned technical architecture/contracts, then execution evidence.
+2. The supplied v2.2 source and the original HTML are historical traceability inputs only. They do not add to or override Revision 2.3. Retained owner-approved decisions apply through their current ADRs and only within each ADR's stated scope.
+3. Keep executed contract terms and historical engagement evidence unchanged. The [canonical decision register](../spec/completion-policy-decisions.json) records unresolved decisions; do not infer approval from the baseline or implementation.
+4. Historical service names, code presence and earlier CI labels provide investigation leads, not proof of current implementation.
 
 ### Existing service routes
 

@@ -1,4 +1,8 @@
-AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.
+## WU-015 focused continuation (2026-12-10)
+
+- SRM/report generation now rechecks current authority after the existing safety lock. The uncommitted slice pins patched `Microsoft.Bcl.Cryptography` 10.0.16; locked restore, the API vulnerability scan, Domain deliverable race/read tests (4/4), and the API WU-015 cohort (48/48) passed on isolated PostgreSQL 19.0. The shared `review-permissions` packet also passed 20/20, but its full-scope criterion and review-specific stale-revision/separation-of-duties criteria remain unverified. This is dirty-worktree evidence, not exact-SHA CI; the full WU-015 matrix, commit, push and beta receipt remain outstanding.
+- Sibling-scope and expired-cookie coverage, separate test attempts, exact source hashes, the scoped packet report and CI timing assessment are recorded in the [source-bound WU-015 continuation](auditsphere-execution-wu015-authorization-continuation-20261210.md).
+- AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.
 
 ## Hostinger GBS beta rollout lane (2026-11-30)
 
@@ -233,3 +237,5 @@ Scoped writes and file transport added. MCP tests, the API review-permissions pa
 ## Revision 2.3 requirements baseline adoption (2026-12-10)
 
 The owner adopted Revision 2.3 as the functional baseline. Current authority, document dispositions, unresolved decisions, and reconciliation limits are recorded in the [adoption handoff](auditsphere-requirements-baseline-adoption-20261210.md). The generated task board remains `PARTIAL_SOURCE`: 75 source cards have `NOT_AUDITED` code verdicts because the current per-item audit JSON is absent. No implementation verdict or production deployment is claimed by this documentation change.
+
+- Follow-up on the workspace based on `4d68cb12`: regenerated and freshness-checked the 75-row board; Markdown health passed for 217 files, 3,168 relative links and 612 repository paths; filename, narrative, source-pack, task-status (21/21), CI-scope (30/30) and diff checks passed. Repaired the archive-index link and pinned the historical forensic report to its dated source path. The full task/status reconciliation remains open because no current source-backed audit input exists.

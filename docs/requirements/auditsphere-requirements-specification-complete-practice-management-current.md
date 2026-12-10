@@ -8,9 +8,9 @@
 | Implementation status | Approved functional requirements; implementation and acceptance status are tracked separately in [execution status](../execution/status.json) |
 | Purpose | Canonical detailed requirements for the Revision 2.3 package |
 
-> **Authority:** The product owner adopted Revision 2.3 as AuditSphere's functional requirements baseline on 2026-12-10. The precedence is: explicit approved product-owner decisions; current approved ADRs within scope; this Revision 2.3 baseline; aligned technical architecture/contracts; execution records and verification evidence. Qualified professional accounting, auditing, legal and operational decisions remain subject to qualified approval. This status does not establish implementation or external acceptance.
+> **Authority:** Owner-adopted Revision 2.3 approved baseline (2026-12-10). Follow the single authority order in the [requirements index](auditsphere-requirements-index-current.md). Qualified professional accounting, auditing, legal and operational decisions explicitly left open remain subject to qualified approval; adoption does not establish implementation or external acceptance.
 
-This complete specification is the detailed functional baseline for the package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) is historical provenance; approved ADR overlays retain their explicit authority. Companion documents use the same control identifiers and do not add product modules.
+This complete specification is the detailed functional baseline for the package. The prior v2.2 source is non-authoritative historical provenance, classified in the [requirements index](auditsphere-requirements-index-current.md); approved ADRs retain only their explicit scope. Companion documents use the same control identifiers and do not add product modules.
 
 ## Package and reading guide
 
@@ -19,11 +19,10 @@ This complete specification is the detailed functional baseline for the package.
 | [auditsphere-accounting-module-requirements-current.md](auditsphere-accounting-module-requirements-current.md) | All five modules: functional requirements, financial ownership, lifecycle and related controls. |
 | [auditsphere-m365-onboarding-user-stories.md](auditsphere-m365-onboarding-user-stories.md) | Revision 2.3 baseline identity, SharePoint, access and recovery stories within existing modules. |
 | [auditsphere-requirements-catalog-domain-glossary-current.md](auditsphere-requirements-catalog-domain-glossary-current.md) | Domain definitions, canonical states, control catalogue, acceptance links and source-workflow index. |
-| [auditsphere-requirements-source-ste-audit-management-specification-v22.md](auditsphere-requirements-source-ste-audit-management-specification-v22.md) | Complete supplied v2.2 source body preserved unchanged beneath an archival wrapper. |
 | [auditsphere-requirements-specification-complete-practice-management-current.md](auditsphere-requirements-specification-complete-practice-management-current.md) | Full approved Revision 2.3 requirements and architecture, 165 procedures and 54 scenarios. Open decisions are maintained in the canonical decision register. |
 | [auditsphere-requirements-specification-product-brief-current.md](auditsphere-requirements-specification-product-brief-current.md) | Product objectives, users, boundaries, priorities and package reading guide. |
 
-Read the product brief for orientation, this complete specification for the full contract, the module requirements for functional work, and the focused onboarding/glossary files as needed. Keep the v2.2 source as provenance. These documents were generated from the reviewed HTML and supplied source files; they are not a fresh repository audit or evidence of implementation.
+Read the product brief for orientation, this complete specification for the full contract, the module requirements for functional work, and the focused onboarding/glossary files as needed. The requirements index separately classifies the preserved v2.2 source as historical provenance. These documents were generated from the reviewed HTML and supplied source files; they are not a fresh repository audit or evidence of implementation.
 
 ## Contents
 

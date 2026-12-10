@@ -4,6 +4,8 @@
 **Audited Git Baseline:** Branch `master`, `HEAD` = `origin/master` = `da9970743432002c3af1be8d35a7fac2d8d56f3e`, **DIRTY working tree**  
 **Mode:** Strictly read-only inspection across persistence/migrations, domain/application services, API endpoints/OpenAPI, worker hosts, Angular UI, M365 scripts, infra/CI, and test suites. No existing code, migrations, configs, tests, or docs were modified.
 
+> **Historical evidence:** This report records observations against the exact 2026-11-28 baseline above. It is not a current implementation assessment or a requirements authority. Revision 2.3 is now the approved functional baseline; any current implementation verdict requires fresh source and verification evidence.
+
 ---
 
 ## Baseline & Automated Phase 2 Preflight Diagnostics
@@ -81,7 +83,7 @@ Per `AGENTS.md` §1, `docs/auditsphere-docs-index.md`, `docs/requirements/audits
 
 ### Separate Classification: Proposed / Historical / Pending-Decision Scope
 - **`ADR-0019` (`PROPOSED`):** SharePoint-primary working-document storage (`docs/architecture/adr/auditsphere-architecture-adr-0019-sharepoint-primary-working-documents-proposed.md`) — backend built, Angular UI missing, activation & cleanup off pending adoption gates.
-- **Proposed Requirement Specifications:** `docs/requirements/auditsphere-accounting-module-requirements-current.md` (rev 2.3 proposed), `docs/requirements/auditsphere-requirements-specification-product-brief-current.md` (rev 2.3 proposed), `docs/requirements/auditsphere-m365-onboarding-user-stories.md` (rev 2.3 proposed), `docs/requirements/auditsphere-requirements-catalog-domain-glossary-current.md` (rev 2.3 proposed), `docs/requirements/auditsphere-requirements-specification-complete-practice-management-proposed.md` (`PROPOSED`), and `docs/requirements/auditsphere-requirements-source-ste-audit-management-specification-v22.md` (`HISTORICAL_SOURCE`).
+- **Proposed Requirement Specifications (status at this audit date):** Revision 2.3 was still proposed on 2026-11-28. The complete specification is preserved at its [immutable source path on the audited commit](https://github.com/nirzaf/AuditSphere/blob/da9970743432002c3af1be8d35a7fac2d8d56f3e/docs/requirements/auditsphere-requirements-specification-complete-practice-management-proposed.md); the v2.2 source was separately classified as `HISTORICAL_SOURCE`. The product owner adopted Revision 2.3 on 2026-12-10; see the [current requirements index](../requirements/auditsphere-requirements-index-current.md).
 - **15 `PENDING` Non-ADR Decisions (`docs/spec/completion-policy-decisions.json`):** `T003`, `POLICY-ALLOCATION-EFFECTIVE-DATE`, `D1`, `POLICY-RENEWAL`, `POLICY-FEE-EXCEPTION`, `POLICY-LEGAL-WORDING`, `GATE-PRODUCTION-SIGNING`, `GATE-M365-LIVE-TARGET`, `GATE-HUMAN-AT`, `GATE-OPERATIONS-TARGETS`, `GATE-PRODUCTION-AUTHORIZATION`, `POLICY-CLIENT-INVOICE-ISSUANCE`, `POLICY-INDEPENDENT-CHECKPOINT-CUSTODY`, `POLICY-ARCHIVE-COUNTDOWN-ANCHOR`, `POLICY-FIRM-INVOICE-RECOGNITION`.
 
 ---

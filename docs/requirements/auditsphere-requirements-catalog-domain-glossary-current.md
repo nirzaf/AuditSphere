@@ -8,9 +8,9 @@
 | Implementation status | Approved terminology and traceability requirements; implementation status is tracked separately in [execution status](../execution/status.json) |
 | Purpose | Common terms, control ownership, lifecycle labels and traceability |
 
-> **Authority:** The product owner adopted Revision 2.3 as AuditSphere's functional requirements baseline on 2026-12-10. The precedence is: explicit approved product-owner decisions; current approved ADRs within scope; this Revision 2.3 baseline; aligned technical architecture/contracts; execution records and verification evidence. Qualified professional accounting, auditing, legal and operational decisions remain subject to qualified approval. This status does not establish implementation or external acceptance.
+> **Authority:** Owner-adopted Revision 2.3 approved baseline (2026-12-10). Follow the single authority order in the [requirements index](auditsphere-requirements-index-current.md). Qualified professional accounting, auditing, legal and operational decisions explicitly left open remain subject to qualified approval; adoption does not establish implementation or external acceptance.
 
-The [complete Revision 2.3 specification](auditsphere-requirements-specification-complete-practice-management-current.md) is the detailed functional baseline for this package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) is historical provenance; approved ADR overlays retain their explicit authority. Companion documents use the same control identifiers and do not add product modules.
+The [complete Revision 2.3 specification](auditsphere-requirements-specification-complete-practice-management-current.md) is the detailed functional baseline for this package. The prior v2.2 source is non-authoritative historical provenance, classified in the [requirements index](auditsphere-requirements-index-current.md); approved ADRs retain only their explicit scope. Companion documents use the same control identifiers and do not add product modules.
 
 ## How to use this catalogue
 

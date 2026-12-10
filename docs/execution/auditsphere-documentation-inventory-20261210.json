@@ -1,0 +1,1598 @@
+{
+  "schemaVersion": 1,
+  "observedOn": "2026-12-10",
+  "inventoryBasisCommit": "4d68cb127d3ae9724dc899172133cc0cd790c543",
+  "scope": "All 221 tracked docs/ Markdown, HTML, and JSON/YAML documents plus tracked root AGENTS.md, CLAUDE.md, README.md, and architecture_and_requirements.html. Application templates and source/configuration files are excluded.",
+  "classificationRule": "Disposition reflects declared authority/currentness, the maintained indexes, exact source provenance and detected dependencies. PROPOSED material remains non-authoritative. It is not an implementation or acceptance verdict.",
+  "counts": {
+    "files": 225,
+    "KEEP": 59,
+    "UPDATE": 24,
+    "CONSOLIDATE": 0,
+    "DELETE": 0,
+    "PRESERVE AS HISTORICAL": 142
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "title": "AuditSphereOps — AGENTS.md",
+      "declaredStatus": "",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "CLAUDE.md",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "README.md",
+      "title": "AuditSphereOps",
+      "declaredStatus": "under active development — not verified as 100% complete or production-ready.** End-to-end acceptance, approved professional policies, live Microsoft 365/SharePoint evidence, operational recovery, and release sign-off remain separate obligations. Do not infer readiness from a route, UI page, focused test, or documentation check. Use the [current execution evidence](docs/execution/status.json), [active handoff](docs/execution/auditsphere-execution-current-slice.md), and [consolidated task board](docs/execution/auditsphere-execution-index-task-board-current.md).",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "architecture_and_requirements.html",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Source atlas retained because scratchpad/build_openui.py consumes it and the complete requirements specification records its source hash; current requirements authority is the five Markdown documents."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0001-modular-monolith-static-capability-services-approved.md",
+      "title": "ADR-0001: One modular monolith with static capability services",
+      "declaredStatus": "APPROVED** (owner-delegated approval recorded 2026-10-10) · Date recorded: 2026-10-08 · Decider: repository owner (authority delegated 2026-10-10)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0002-angular-canonical-ui-blazor-rollback-approved.md",
+      "title": "ADR-0002: Angular is the canonical UI; Blazor Web is a rollback host",
+      "declaredStatus": "APPROVED** (owner-delegated approval recorded 2026-10-10) · Date recorded: 2026-10-08 · Decider: repository owner (authority delegated 2026-10-10)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0003-client-portal-microsoft-sign-in-approved.md",
+      "title": "ADR-0003: Client portal uses Microsoft sign-in instead of emailed temporary passwords",
+      "declaredStatus": "APPROVED** (owner-delegated approval recorded 2026-10-10) · Date recorded: 2026-10-08 · Decider: repository owner (authority delegated 2026-10-10)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0004-engagement-lifecycle-derived-projection-approved.md",
+      "title": "ADR-0004: The engagement lifecycle is a derived projection",
+      "declaredStatus": "APPROVED** (owner-delegated approval recorded 2026-10-10) · Date recorded: 2026-10-08 · Decider: repository owner (authority delegated 2026-10-10)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0005-visual-credentials-no-esignature-purview-approved.md",
+      "title": "ADR-0005: Visual signature and seal credentials; no eSignature or Purview integration",
+      "declaredStatus": "APPROVED** (owner-delegated approval recorded 2026-10-10) · Date recorded: 2026-10-08 · Decider: repository owner (authority delegated 2026-10-10)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0006-client-sharepoint-site-staff-full-control-approved.md",
+      "title": "ADR-0006: One SharePoint site per new client, with Full Control for assigned staff",
+      "declaredStatus": "APPROVED** (owner-delegated approval recorded 2026-10-10) · Date recorded: 2026-10-08 · Decider: repository owner (authority delegated 2026-10-10)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0007-fee-invoice-automation-drafts-only-approved.md",
+      "title": "ADR-0007: Automatic advance and balance invoicing creates drafts only",
+      "declaredStatus": "APPROVED** (owner-delegated approval recorded 2026-10-10) · Date recorded: 2026-10-08 · Decider: repository owner (authority delegated 2026-10-10)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0008-automated-test-suites-temporarily-removed-superseded.md",
+      "title": "ADR-0008: Automated test suites are temporarily removed",
+      "declaredStatus": "SUPERSEDED** by the restoring change (STE-NXT-001, 2026-10-08) · Date recorded: 2026-10-08 · Decider: repository owner",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0009-archive-authority-release-store-approved.md",
+      "title": "ADR-0009: Issued evidence is authoritative in the release and archive store; the SharePoint archive is a working copy",
+      "declaredStatus": "APPROVED** (owner-delegated decision, amended 2026-10-11; provider verification remains separate) · Date: 2026-10-08 · Decider: repository owner (authority delegated 2026-10-10)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0010-end-of-service-accrual-approved.md",
+      "title": "ADR-0010: End-of-service benefits are accrued as a provision entered by a person",
+      "declaredStatus": "APPROVED** for the recording mechanism, confirmed by the repository owner on 2026-10-09. Posting is gated separately on the accounting treatment, which is not yet confirmed (see Consequences). · Date: 2026-10-09 · Decider: repository owner",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0011-materiality-pbt-without-normalization-approved.md",
+      "title": "ADR-0011: Materiality uses profit before tax without normalization",
+      "declaredStatus": "APPROVED**, confirmed by the repository owner on 2026-10-09 · Date: 2026-10-09 · Decider: repository owner",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0012-unconditional-advance-activation-hard-block-current.md",
+      "title": "ADR-0012: The 50% advance is an unconditional activation hard block",
+      "declaredStatus": "ACCEPTED** · Date: 2026-10-09 · Decider: repository owner",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0013-approved-mapping-lineage-for-practice-time-approved.md",
+      "title": "ADR-0013: Pin approved FSLI mapping lineage to engagement work and time",
+      "declaredStatus": "APPROVED** · Date: 2026-10-10 · Decider: repository owner (delegated project decision)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0014-monetary-scale-and-rounding-approved.md",
+      "title": "ADR-0014: Retain six-decimal monetary precision and explicit ToEven rounding",
+      "declaredStatus": "APPROVED** · Date: 2026-10-10 · Decider: repository owner (delegated project decision)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0015-reporting-context-identity-pins-approved.md",
+      "title": "ADR-0015: Reporting contexts pin existing identities and revisions",
+      "declaredStatus": "APPROVED** (owner-delegated technical decision) · Date: 2026-10-10 · Decider: repository owner (authority delegated 2026-10-10)",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0016-certificate-signed-final-report-approved.md",
+      "title": "ADR-0016: The final signed report is certificate-signed with a firm-held certificate",
+      "declaredStatus": "APPROVED** (owner instruction of 2026-10-10 to implement certificate signing of the report) · Date: 2026-10-10 · Decider: repository owner",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0017-ste-v22-delegated-requirement-decisions-approved.md",
+      "title": "ADR-0017: STE v2.2 delegated requirement decisions",
+      "declaredStatus": "APPROVED** (owner-delegated decision recorded 2026-10-12) · Date: 2026-10-12 · Decider: repository owner, who delegated these decisions to the implementing agent on 2026-10-12",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0018-practice-reporting-bases-approved.md",
+      "title": "ADR-0018: Practice reporting bases for time value, utilization and receivables",
+      "declaredStatus": "APPROVED** (owner-delegated decision recorded 2026-10-12) · Date: 2026-10-12 · Decider: repository owner, who told the implementing agent on 2026-10-12 to complete the practice management program after being shown the open decisions",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-adr-0019-sharepoint-primary-working-documents-proposed.md",
+      "title": "ADR-0019: SharePoint-primary working-document storage with functional parity",
+      "declaredStatus": "PROPOSED** · Date: 2026-10-25 · Decider: repository owner · Scope: narrow storage supplement; supersedes nothing",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/adr/auditsphere-architecture-index-adr-register-current.md",
+      "title": "AuditSphere — ADR Register",
+      "declaredStatus": "CURRENT** (register). Individual records carry their own status.",
+      "classification": "KEEP",
+      "basis": "Approved/current ADR or ADR index; authoritative only within its recorded scope."
+    },
+    {
+      "path": "docs/architecture/auditsphere-angular-conventions-current.md",
+      "title": "AuditSphere Angular conventions and safe AI-assisted implementation",
+      "declaredStatus": "CURRENT.** This document codifies the conventions the native Angular",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-angular-migration-current.md",
+      "title": "AuditSphere Angular presentation migration",
+      "declaredStatus": "CURRENT for API/Angular ownership and security boundaries.** Local route cutover and the owner-authorized Blazor-host retirement are recorded in ADR-0002. Dated migration observations below are historical; they are not current CI, browser, parity, rollback, or release evidence. Consult [execution status](../execution/status.json) for the latest bounded observations and the task board for open work.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-architecture-code-map.md",
+      "title": "AuditSphereOps — Current Code Map",
+      "declaredStatus": "CURRENT.** Capability → files. Consult this before changing a business capability.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-architecture-contract-data-model-current.md",
+      "title": "AuditSphere — Data Model Contract",
+      "declaredStatus": "CURRENT.** An index, not a copy. The executable truth is the EF Core model (`src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext*.cs`), the Domain classes (`src/AuditSphereOps.Domain/`) and the migrations (`src/AuditSphereOps.Infrastructure/Persistence/Migrations/`). Read the partial for your capability; do not read the model snapshot.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-architecture-current-architecture.md",
+      "title": "AuditSphereOps — Current Architecture Authority",
+      "declaredStatus": "CURRENT.** This document governs technical architecture; [`AGENTS.md`](../../AGENTS.md)",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/architecture/auditsphere-architecture-document-naming-policy.md",
+      "title": "AuditSphereOps — Markdown Document Naming Policy",
+      "declaredStatus": "CURRENT.** Authoritative policy governing Markdown (`.md`) filenames across the repository.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-architecture-http-boundary-and-contract-current.md",
+      "title": "AuditSphereOps — HTTP Boundary and OpenAPI Contract Architecture",
+      "declaredStatus": "CURRENT architecture and contract reference.** Describes the implemented HTTP",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-architecture-index-agent-context-current.md",
+      "title": "AuditSphere architecture guide",
+      "declaredStatus": "CURRENT · Consolidated architecture navigation · Reconciled 2026-11-26",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-architecture-policy-non-functional-requirements-current.md",
+      "title": "AuditSphere — Non-Functional Requirements",
+      "declaredStatus": "CURRENT** for every limit marked *Enforced* (the value is in code at the cited location). Rows marked *Open* have no agreed target yet; do not invent one in a feature task — raise it.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-architecture-specification-enterprise-target-proposed.md",
+      "title": "AuditSphere — Enterprise Target Architecture Specification",
+      "declaredStatus": "PROPOSED.** This proposal's original stack description was drafted against the October 2026 .NET 10/Angular 22/PostgreSQL 18 baseline; it is historical context, not current implementation status. The repository's verified stack at `ba6c2fb5083b5bb020b88ffe817cb2298996c5a5` is .NET 11/C# 15, ASP.NET Core 11, Angular 22.2.1, EF Core 10.0.12/Npgsql 10.0.0, and PostgreSQL 19.x. This document proposes no framework rewrite and changes no `CURRENT`/`APPROVED` authority. Binding architecture remains [current architecture](auditsphere-architecture-current-architecture.md); binding rules remain [AGENTS.md](../../AGENTS.md); observed state remains [status.json](../execution/status.json). Sections marked *(adopt)* become enforceable only through an approved ADR and a verified slice.",
+      "classification": "KEEP",
+      "basis": "Explicitly proposed design/architecture/work material retained as non-authoritative input; it does not override Revision 2.3."
+    },
+    {
+      "path": "docs/architecture/auditsphere-architecture-user-roles-and-privileges-current.md",
+      "title": "User types, role hierarchy and privileges",
+      "declaredStatus": " CURRENT",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-autonomous-completion-remediation-spec.md",
+      "title": "AuditSphere — Autonomous Completion, Defect Remediation & Acceptance Specification",
+      "declaredStatus": " PROPOSED execution specification adopted 22 October 2026 at `e5c24072`. Paths marked \"(proposed …)\" do not exist until the named work unit creates them.\\",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/architecture/auditsphere-client-sharepoint-sites-current.md",
+      "title": "Client SharePoint sites and assigned staff access",
+      "declaredStatus": "owner-approved scope change; provisioning is enabled by default for clients after an explicit UTC rollout boundary. Live execution still requires separate consent, exact credentials, and Microsoft verification.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-m365-tenant-administration-permissions.md",
+      "title": "Microsoft 365 tenant administration permission decision",
+      "declaredStatus": "APPROVED boundary; optional mutation capabilities IMPLEMENTED and disabled by default.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/architecture/auditsphere-sharepoint-primary-storage-functional-parity-spec-proposed.md",
+      "title": "AuditSphere — SharePoint-Primary Working Storage",
+      "declaredStatus": "PROPOSED — storage-only, functional-parity revision. No implementation or deployment authorized by this document",
+      "classification": "KEEP",
+      "basis": "Explicitly proposed design/architecture/work material retained as non-authoritative input; it does not override Revision 2.3."
+    },
+    {
+      "path": "docs/architecture/auditsphere-sharepoint-primary-storage-implementation-spec-proposed.md",
+      "title": "AuditSphere — SharePoint-Primary Working Documents",
+      "declaredStatus": "SUPERSEDED** by the functional-parity revision; originally PROPOSED",
+      "classification": "KEEP",
+      "basis": "Explicitly proposed design/architecture/work material retained as non-authoritative input; it does not override Revision 2.3."
+    },
+    {
+      "path": "docs/auditsphere-docs-index.md",
+      "title": "AuditSphere documentation index",
+      "declaredStatus": "CURRENT · Navigation only · Reconciled 2026-12-10",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/auditsphere-task-library-index.md",
+      "title": "AuditSphere R2R and audit task library index",
+      "declaredStatus": "CONSOLIDATED HUMAN NAVIGATION · HISTORICAL task source; not current completion status",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/design/auditsphere-design-client-progress-tracker-current.md",
+      "title": "Client progress tracker",
+      "declaredStatus": " CURRENT",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/design/auditsphere-design-index-current.md",
+      "title": "AuditSphere design index",
+      "declaredStatus": "CURRENT · Navigation only",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/design/auditsphere-design-ui-audit-20261201-historical.md",
+      "title": "Initial AuditSphere UI/UX audit",
+      "declaredStatus": " HISTORICAL OBSERVATION · 1 December 2026",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/design/auditsphere-design-ui-visual-foundation-current.md",
+      "title": "Practice workspace visual foundation",
+      "declaredStatus": " CURRENT",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/design/auditsphere-ux-matrix-v3-screen-to-code-proposed.md",
+      "title": "AuditSphere — v3 UI design: screen-to-code implementation matrix",
+      "declaredStatus": " PROPOSED (design-to-code mapping; not acceptance evidence)",
+      "classification": "KEEP",
+      "basis": "Explicitly proposed design/architecture/work material retained as non-authoritative input; it does not override Revision 2.3."
+    },
+    {
+      "path": "docs/design/auditsphere-ux-spec-axelor-inspired-practice-workspaces-proposed.md",
+      "title": "AuditSphere — Axelor-Inspired Practice UX Implementation Specification",
+      "declaredStatus": "PROPOSED — implementation contract for review; not a claim of implemented or verified functionality",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/evidence/auditsphere-evidence-approval-methodology-ste-meth-app-001-addendum-approved.md",
+      "title": "Methodology approval addendum",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/evidence/auditsphere-evidence-approval-methodology-ste-meth-app-001-approved.md",
+      "title": "Methodology approval record",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/evidence/auditsphere-evidence-index-current.md",
+      "title": "AuditSphere evidence index",
+      "declaredStatus": "CURRENT · Navigation only",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/archive/auditsphere-audit-fixes-baseline-status-20261126.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/archive/auditsphere-execution-current-slice-history-20261126.md",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/archive/auditsphere-execution-current-slice-history-20261127.md",
+      "title": "Current-slice handoff history — 2026-11-27",
+      "declaredStatus": " implementation dispositions and dependency gates remained as recorded in [the audit continuation register](../auditsphere-audit-remediation-continuation-20261127.md). Exact-source full verification was required before release review. Five local spec edits had no identified agent owner and remained uncommitted at that checkpoint. The production/external/professional gates remained closed. No deployment, production mutation, merge, provider effect or release occurred; assignment status was `INCOMPLETE`.",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/archive/auditsphere-local-verification-history-20261128.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/archive/auditsphere-observed-ci-docs-consolidation-7784-20261107.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/archive/auditsphere-observed-ci-docs-followup-42acad-20261107.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/archive/scheduled-full-run-83ac-20261108.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-arc05-evidence-20261127.md",
+      "title": "ARC-05 commercial bundle selection for archive builds (2026-11-27)",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-f01-evidence-20261126.md",
+      "title": "F01 consolidation match reservation evidence — 2026-11-26",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-f07-evidence-20261126.md",
+      "title": "F07 / AC-LAY-01 statement-layout producer evidence",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-f12-evidence-20261126.md",
+      "title": "F12 local verification evidence — 2026-11-26",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-f12-evidence-20261127.md",
+      "title": "F12 local verification evidence — 2026-11-27",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-f25-evidence-20261127.md",
+      "title": "F25 / AUTO-020 / M365-022 mail acceptance composition (2026-11-27)",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-f27-evidence-20261126.md",
+      "title": "F27 fiscal month/day validation evidence",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-f28-evidence-20261127.md",
+      "title": "F28 / PRA-007 / PRA-008 client maintenance evidence (2026-11-27)",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-f30-evidence-20261127.md",
+      "title": "F30 source and verification evidence — 2026-11-27",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-f31-evidence-20261126.md",
+      "title": "F31 complete bundle-size evidence",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-fix-history-20261127.md",
+      "title": "Audit-fix continuation history through F01 (2026-11-27)",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-fw-bank-01-evidence-20261127.md",
+      "title": "FW-BANK-01 implementation evidence — 2026-11-27",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-m365-014-evidence-20261126.md",
+      "title": "M365-014 — Graph directory response byte bound",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-pra-015-evidence-20261126.md",
+      "title": "PRA-015 quotation rate lookup evidence — 2026-11-26",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-pra127-evidence-20261127.md",
+      "title": "PRA-127 receipt timestamp capture",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-audit-remediation-continuation-20261127.md",
+      "title": "Audit remediation continuation — 2026-11-27",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "docs/execution/auditsphere-codex-remediation-prompt.md",
+      "title": "",
+      "declaredStatus": "history.md`, affected task cards (`T026`, `T059`), and `docs/execution/status.json`.",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/execution/auditsphere-execution-current-slice.md",
+      "title": "",
+      "declaredStatus": "linked archive to meet the 100 KiB ledger limit.",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/execution/auditsphere-execution-feature-audit-20261128.md",
+      "title": "AuditSphere feature audit and verification · 2026-11-28",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "docs/execution/auditsphere-execution-guide-pms-pending-implementation.md",
+      "title": "AuditSphere practice-management completion guide",
+      "declaredStatus": "implementation guidance.** This guide covers the reviewed R01–R11 work and the prerequisites identified during review. Use the [execution ledger](status.json), under `pmsReassessment20261110.tasks`, for original acceptance criteria, ownership, dependencies and current dispositions. The [current-slice handoff](auditsphere-execution-current-slice.md) records evidence limits. The [documentation index](../auditsphere-docs-index.md) identifies approved authority. Broader proposed features and service routes require their own approved requirements and acceptance evidence.",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/execution/auditsphere-execution-index-task-board-current.md",
+      "title": "AuditSphereOps — Agent task board",
+      "declaredStatus": " PARTIAL_SOURCE. Generated by `scripts/docs/build-task-board.py`; do not edit by hand.",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/execution/auditsphere-forensic-audit-report.md",
+      "title": "AuditSphere Forensic End-to-End Code Audit Report",
+      "declaredStatus": "-short`):",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-20261121-historical.md",
+      "title": "AuditSphere PMS open decisions and acceptance",
+      "declaredStatus": "HISTORICAL_REFERENCE · Evidence snapshot reviewed 2026-11-21 · Not a current decision register",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/execution/auditsphere-requirements-baseline-adoption-20261210.md",
+      "title": "AuditSphere Revision 2.3 requirements baseline adoption",
+      "declaredStatus": "PARTIAL_SOURCE · Adoption authorized 2026-12-10",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/execution/status.json",
+      "title": "",
+      "declaredStatus": "20261126.json\",\"note\":\"Historical source-bound dispositions remain in the dated archive, fix-history and individual evidence files.\"},\"auditFixContinuation20261127\":{\"activeSlice\":\"Code/test fixes are pushed through a4fcd84f; fast CI attempt 2 passed and exact full run 46003539218 is running.\",\"sourceSha\":\"a4fcd84f706ad15d2a0ceb5598564ecb8cef8594\",\"originMasterSha\":\"a4fcd84f706ad15d2a0ceb5598564ecb8cef8594\",\"dispositions\":\"See auditsphere-audit-remediation-continuation-20261127.md for F01-F31 and every scoped requirement disposition.\",\"currentFastCi\":\"Run 45993303218 attempt 2 passed all fast jobs on exact a4fcd84f; attempt 1 Angular timeout failure is retained.\",\"currentFullCi\":\"Run 46003539218 is in progress on exact a4fcd84f; older run 45994068995 was cancelled before full tests.\",\"localVerification\":\"F12 API 3/3, Domain 1/1, E2E 1/1; ARC-05 API 1/1, Angular 22/22 and archive-detail spec 40/40, Playwright E2E 2/2, OpenAPI pass; PRA-127 E2E 6/6; Angular build and docs validators pass.\",\"blocked\":\"PBCX-005 decision; AUTO-025 context and PowerShell runtime; AUTH-006 history/read authority; professional/accounting/records decisions and production external gates.\",\"nextAction\":\"Monitor exact-source full run 46003539218; resolve any in-scope failure, then publish the evidence checkpoint. No release.\",\"concurrentWork\":\"No source edits remain; five local changes are execution/evidence documentation. No unrelated edits overwritten.\",\"release\":\"NOT_RELEASED; assignment incomplete; no deployment or external acceptance.\",\"currentImagesCi\":\"Run 45993313126 SKIPPED on exact a4fcd84f; no image acceptance.\"}},\"observedCi\":{\"docsStalenessSweep51c5e239\":{\"historicalOutcome\":\"Historical successful fast/images where recorded; not full/release acceptance. Detailed job records in evidence.\",\"evidence\":[\"https://github.com/nirzaf/AuditSphere/actions/runs/42396114501\",\".local/autonomous/evidence/docs-staleness-20261107/ci-51c5e239-fast/job-128473800007-docs.log\",\".local/autonomous/evidence/docs-staleness-20261107/ci-51c5e239-fast/job-128473800219-angular.log\",\".local/autonomous/evidence/docs-staleness-20261107/ci-51c5e239-fast/job-128474234973-release.log\",\".local/autonomous/evidence/docs-staleness-20261107/ci-51c5e239-fast/artifact-metadata.json\"],\"identities\":[\"51c5e2393a44711f0cdc5254ad8b76e56cc65dd5\",\"12989ed288858859c682562c52a5b6dd9efabe17ed9fe8b7e573e7e0f5b163c7\",\"52961531d73b2866669f3720a1ee884e25211630c0457c2eeeec9d2103d6e5f4\",\"5b076d5be7bbccf0821a41b6d7152fe980d126532cc2570471f31391b630c94f\",\"f3156b86897bb6f1fed4387c078e5d5b0fe63ee2f1d33f84299cd83637807fdf\"],\"runAndJobIds\":[42396114501,128473800007,128473800219,128474234973],\"outcomesAndLimits\":[\"SUCCESS\",\"METADATA_ONLY_NOT_DOWNLOADED\",\"NOT_DISPATCHED_FOR_DOCS_SLICE\"]},\"fastRun\":{\"runId\":42378137685,\"attempt\":1,\"metadataHeadSha\":\"8722800c9d54d040fb6670ce9f54060eebc0d30f\",\"status\":\"FAILURE\",\"actualCheckoutSha\":\"8722800c9d54d040fb6670ce9f54060eebc0d30f\",\"jobs\":{\"angular\":\"PASS; actual checkout confirmed; 1,998 passed across 196 files\",\"docsHealth\":\"FAILURE at audit-program source manifest because the Word source was absent from this exact commit; the byte-identical Word source is restored in the working tree\",\"dotnetRelease\":\"FAILURE at Release compilation because T09 offboarding edits were not in this commit; exact compiler diagnostics are retained in the terminal job log\"},\"logEvidence\":\".local/autonomous/evidence/docs-consolidation-20261107/ci-fast-angular-128419887978-terminal.log and ci-fast-docs-128419888124-terminal.log and ci-fast-release-128420522828-terminal.log; all identify actual checkout 8722800c\",\"logSha256\":{\"fastAngular\":\"28719ff23daca84ad01294e02f0e8758e083426a39eb32b9dc4a58a8a6b541df\",\"fastDocs\":\"0b2b44fb7a1892ed16d4a6980945e7c43fe0803cc9fc048c8c220e238de9da2d\",\"fastRelease\":\"a73d221c8a0b9d7050387d0faf8de2cfc55a9224964e5b904fb9b59f6cdfe431\",\"imagesApi\":\"b3321b9f28c86180c839447816a0fc5abbdac6fb014c2e024424e122b49d9cc8\",\"imagesMigrations\":\"fbe82411ce4c9d6a75f39a95ab398a233d3c605a2f3983e02954c1d981ca0111\",\"imagesWorker\":\"d44bbc26095cf828169b5612e1e207e707946fc8afd6745f54c79a89cbda119b\"},\"t09CompilerDiagnostics\":[\"OffboardingFinancialCoverage.cs: string cannot convert to decimal\",\"OffboardingReadiness.cs: missing feeReadinessFacts argument\",\"OffboardingReadiness.cs: inferred array type incompatible with IReadOnlyList<ClientOffboardingSection>\"]},\"imageRun\":{\"runId\":42378137701,\"attempt\":1,\"metadataHeadSha\":\"8722800c9d54d040fb6670ce9f54060eebc0d30f\",\"status\":\"FAILURE\",\"actualCheckoutSha\":\"8722800c9d54d040fb6670ce9f54060eebc0d30f\",\"jobs\":{\"api\":\"FAILURE because task pack manifest/source paths required by the Docker build were absent from this exact commit; restored in working tree\",\"migrations\":\"FAILURE because task pack source paths required by the Docker build were absent from this exact commit; restored in working tree\",\"worker\":\"FAILURE at Release compilation because T09 offboarding edits were not in this commit\"},\"logEvidence\":\".local/autonomous/evidence/docs-consolidation-20261107/ci-images-api-128419888406.log, ci-images-migrations-128419888457.log, ci-images-worker-128419888323.log; all identify actual checkout 8722800c\",\"logSha256\":{\"imagesApi\":\"b3321b9f28c86180c839447816a0fc5abbdac6fb014c2e024424e122b49d9cc8\",\"imagesMigrations\":\"fbe82411ce4c9d6a75f39a95ab398a233d3c605a2f3983e02954c1d981ca0111\",\"imagesWorker\":\"d44bbc26095cf828169b5612e1e207e707946fc8afd6745f54c79a89cbda119b\"}},\"fullReleaseVerification\":\"f17 exact full run 43740812290 PASS, 8 jobs: Angular 2138/200 files; Domain 2071/2071; API 441/441; E2E 351/351; no Domain/API/E2E skips. Proof .local/autonomous/evidence/codebase-optimization-20261116/followup-20261116T1642Z/full-terminal-review.json; not release acceptance.\",\"docsConsolidationCandidateA217\":{\"historicalOutcome\":\"Historical successful fast/images where recorded; not full/release acceptance. Detailed job records in evidence.\",\"evidence\":[\"https://github.com/nirzaf/AuditSphere/actions/runs/42390283923\",\".local/autonomous/evidence/docs-consolidation-20261107/ci-a21737ff-fast/job-128456227125-docs.log\",\".local/autonomous/evidence/docs-consolidation-20261107/ci-a21737ff-fast/job-128456227241-angular.log\",\".local/autonomous/evidence/docs-consolidation-20261107/ci-a21737ff-fast/job-128456808859-release.log\",\".local/autonomous/evidence/docs-consolidation-20261107/ci-a21737ff-fast/artifact-metadata.json\"],\"identities\":[\"a21737ffa3ed6cd352ce855a77b6a6ac1b70dfe2\",\"7387ecfbd30dea4b3750dc7dc4405186229223cf96c5a4d3af545fc370a47c26\",\"bc63418b12f620bb606d3a2c26fff0f26b9bfe85ea795444ca19856c4e7513c8\",\"37d37ede0e085f0c0ea57bdecedcfbc5440ad82fe2aa2c6e524722c16312cab2\",\"8b295627eafc08b9a93527362795b48311b4e868d9d170da3cee544b6840771d\"],\"runAndJobIds\":[42390283923,128456227125,128456227241,128456808859],\"outcomesAndLimits\":[\"SUCCESS\",\"NOT_DISPATCHED_FOR_DOCS_FOLLOWUP\"]},\"t18FullRun77985\":{\"runId\":42411559445,\"attempt\":1,\"requestedRef\":\"77985dee8644f422d227c9ec694eac5ff3c8cddf\",\"workflowHeadSha\":\"77985dee8644f422d227c9ec694eac5ff3c8cddf\",\"resolvedSourceSha\":\"77985dee8644f422d227c9ec694eac5ff3c8cddf\",\"aggregate\":\"FAILURE\",\"resolveJob\":{\"id\":128520603105,\"status\":\"PASS\"},\"angularJob\":{\"id\":128520662492,\"status\":\"PASS\",\"tests\":\"1,998 / 196 files\",\"actualCheckout\":\"NOT_INDEPENDENTLY_VERIFIED_FROM_RETAINED_TERMINAL_LOG\"},\"contractsDocsJob\":{\"id\":128521379406,\"status\":\"PASS\",\"actualCheckout\":\"NOT_INDEPENDENTLY_VERIFIED_FROM_RETAINED_TERMINAL_LOG\"},\"domainJob\":{\"id\":128525201555,\"status\":\"FAILURE\",\"actualCheckoutSha\":\"77985dee8644f422d227c9ec694eac5ff3c8cddf\",\"executed\":2009,\"passed\":2006,\"failed\":3,\"logsArtifactId\":13590997433,\"trxArtifactId\":13590139701,\"artifacts\":\"DOWNLOADED_ONCE\"},\"apiJob\":{\"id\":128525201576,\"status\":\"FAILURE\",\"testStepFailedAtUtc\":\"2026-11-07T22:23:11Z\",\"annotation\":\"Hosted runner lost communication with the server.\",\"terminalLogBytes\":0,\"terminalLogSha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"actualCheckout\":\"UNCONFIRMED\"},\"e2eJob\":{\"id\":128525201664,\"status\":\"FAILURE_INCOMPLETE\",\"actualCheckoutSha\":\"77985dee8644f422d227c9ec694eac5ff3c8cddf\",\"completedTests\":335,\"passed\":335,\"assertionFailures\":0,\"inactivityAbortAtUtc\":\"2026-11-07T22:37:46Z\",\"artifactIdsDownloadedOnce\":[13593801900,13594011446],\"rootCause\":\"UNPROVEN\"},\"candidateEvidence\":\".local/autonomous/evidence/practice-gap-t18-20261107/domain-failure-fix-candidate-20261108.json\",\"candidateEvidenceSha256\":\"6311f5e3513b8bc48a3a57a0ba17723b7d0933e34c65169e1893b84de3bb6ff7\",\"observedAtUtc\":\"2026-11-07T23:20:24Z\",\"actualDomainJobCheckout\":\"77985dee8644f422d227c9ec694eac5ff3c8cddf; terminal job log confirms exact checkout.\",\"latestPollEvidence\":{\"path\":\".local/autonomous/evidence/practice-gap-t18-20261107/ci-42411559445/poll-20261107T223902Z.json\",\"sha256\":\"2cdbf5f788b342be831409d780aef0ec8e72e867d5cf7e69019a36058f127b67\"},\"terminalAtUtc\":\"2026-11-07T23:07:23Z\",\"reviewedAtUtc\":\"2026-11-07T23:20:24Z\",\"fullReleaseContractJob\":{\"id\":128557509921,\"status\":\"FAILURE\",\"actualCheckoutSha\":\"77985dee8644f422d227c9ec694eac5ff3c8cddf\",\"reason\":\"One or more required release-verification jobs did not succeed.\"},\"terminalReview\":\".local/autonomous/evidence/practice-gap-t18-20261107/ci-42411559445/terminal-review.json\",\"terminalReviewSha256\":\"6a8c59a03ae59fe2038519c0013eee0a8edf6568912ce09973d2d4025c7d51ad\"},\"t13aBase560005FastImages\":{\"sourceSha\":\"560005a63471e428d7ffc7de16ad5a156b521f65\",\"fastRunId\":42431114445,\"fastAttempt\":1,\"fastStatus\":\"COMPLETED_SUCCESS\",\"fastProof\":\".local/autonomous/evidence/ci-560005a6-current-20261108/fast-terminal-proof.json\",\"fastProofSha256\":\"63910f407874fc2a9dfff5f9b874d9d921470b16d09c5c860968f087e216e0a0\",\"imagesRunId\":42431114440,\"imagesAttempt\":1,\"imagesStatus\":\"COMPLETED_SUCCESS\",\"imagesProof\":\".local/autonomous/evidence/ci-560005a6-current-20261108/images-terminal-proof.json\",\"imagesProofSha256\":\"ece597679720308b318302bc697e115a50f5c1c8aaa564397cd932a19b8d1703\",\"fullStatus\":\"NOT_DISPATCHED_FOR_560005; combine ready T18 Domain fixes first\",\"observedAtUtc\":\"2026-11-08T01:54:54Z\"},\"t13bCurrentBase190213\":{\"observedAtUtc\":\"2026-11-08T03:35:06Z\",\"sourceSha\":\"190213772c932f595b7da74da3c005be3550a18f\",\"fastRun\":{\"id\":42436652036,\"attempt\":1,\"status\":\"SUCCESS\",\"jobs\":{\"docs\":{\"id\":128596815553,\"status\":\"SUCCESS\",\"actualCheckoutSha\":\"190213772c932f595b7da74da3c005be3550a18f\",\"logRetainedOnce\":true},\"angular\":{\"id\":128596815761,\"status\":\"SUCCESS\",\"actualCheckoutSha\":\"UNVERIFIED_LOG_NOT_RETAINED\",\"logFetchedOnce\":true},\"release\":{\"id\":128597375242,\"status\":\"SUCCESS\",\"actualCheckoutSha\":\"UNVERIFIED_LOG_NOT_RETAINED\",\"logFetchedOnce\":true,\"captureIssue\":\"Do not redownload accepted terminal evidence.\"}}},\"imagesRun\":{\"id\":42436651902,\"attempt\":1,\"status\":\"FAILURE\",\"jobs\":{\"api\":{\"id\":128596814945,\"status\":\"CANCELLED\",\"actualCheckoutSha\":\"190213772c932f595b7da74da3c005be3550a18f\",\"pushingManifestPin\":\"NOT_BUILT\",\"startedAtUtc\":\"2026-11-08T02:00:32Z\",\"completedAtUtc\":\"2026-11-08T03:15:51Z\",\"configuredJobTimeoutMinutes\":75,\"cancellationInitiator\":\"UNPROVEN\",\"log\":\".local/autonomous/evidence/ci-19021377-current-20261108/api-job-128596814945-terminal-response.json\",\"logSha256\":\"2c4c232d9bfee1457ad50dd5a3982a57d617e9a2c861a06e749392c099396b0f\"},\"migrations\":{\"id\":128596815172,\"status\":\"SUCCESS_LOG_CAPTURED_ONCE_NOT_RETAINED_CHECKOUT_AND_PIN_UNVERIFIED\",\"actualCheckoutSha\":\"UNVERIFIED_LOG_NOT_RETAINED\",\"manifestPin\":\"UNVERIFIED_LOG_NOT_RETAINED\",\"logFetchedOnce\":true},\"worker\":{\"id\":128596815218,\"status\":\"SUCCESS_LOG_CAPTURED_ONCE_NOT_RETAINED_CHECKOUT_AND_PIN_UNVERIFIED\",\"actualCheckoutSha\":\"UNVERIFIED_LOG_NOT_RETAINED\",\"manifestPin\":\"UNVERIFIED_LOG_NOT_RETAINED\",\"logFetchedOnce\":true},\"summary\":{\"id\":128612920474,\"status\":\"SKIPPED\"}},\"aggregateConclusion\":\"API_JOB_CANCELLED\",\"terminalReviewEvidence\":\".local/autonomous/evidence/ci-19021377-current-20261108/images-terminal-review.json\",\"nextAction\":\"Base image run is terminal. Do not redownload already-fetched logs; publish the reviewed T13-B candidate after docs validation and incoming-path review, then bind exact-source fast/images/full CI.\"},\"evidence\":\".local/autonomous/evidence/ci-19021377-current-20261108/terminal-observation-and-log-capture.json\",\"fullForCurrentT13BCandidate\":\"NOT_DISPATCHED_LOCAL_CANDIDATE_NOT_YET_PUBLISHED\"},\"t13bPublishedCandidate35dc103e\":{\"historicalOutcome\":\"Historical successful fast/images where recorded; not full/release acceptance. Detailed job records in evidence.\",\"evidence\":[\".local/autonomous/evidence/ci-35dc103-current-20261108/fast-terminal/fast-terminal-proof.json\",\".local/autonomous/evidence/ci-35dc103-current-20261108/images-terminal/images-terminal-review.json\"],\"identities\":[\"35dc103e41b0b4f398241a3d393070a1675e3995\",\"b5adbfd11e5a6bff9363c65fa024766d8ac8f45f591c32594011dbdd6cbd6518\",\"cdb977361a92718563bb176689b72705b0685e73e2164f1df5477a0103678b45\",\"d04aaf120d87066c47de46893169d404e3df856256ae1d7e78456d24c9fc6c69\",\"902fe20b670cac3c34ca37ae646f329e9238a72ccfcfd38f395e7db6a1adb54f\",\"48c2d6e4107eb7f7d49efbf8cbc48350fa3916a0e63fe1196eddf0021e793810\"],\"runAndJobIds\":[42443918797,128618745246,128618745309,128619142788,42443918825,128618745270,128618745358,128618745445],\"outcomesAndLimits\":[\"SUCCESS\",\"NOT_DISPATCHED\"]},\"docsConsolidationRecheck20261108\":{\"currentValidation\":{\"observedAtUtc\":\"2026-11-08T04:16:54Z\",\"status\":\"PASS\",\"markdownFiles\":179,\"canonicalDocuments\":22,\"relativeLinks\":2896,\"repositoryPaths\":253,\"deletedReferences\":0,\"filenames\":\"PASS (179; 3 accepted conventions)\",\"narrative\":\"PASS (6 protected documents)\",\"auditSource\":\"PASS (20 sections; 165 exact procedure paragraphs; source SHA verified)\",\"taskBoard\":\"PASS_PARTIAL_SOURCE; 75 available rows; code verdicts NOT_AUDITED\",\"uiInventory\":\"PASS\",\"state\":\"PASS (48 rows; RUN-003/REPAIR)\",\"diffCheck\":\"PASS\"}},\"t12bBaseFastRun42446300667\":{\"runId\":42446300667,\"attempt\":1,\"status\":\"SUCCESS_ALL_3_ACTUAL_CHECKOUTS\",\"sourceSha\":\"702627c14c7832c757f75196b84aff40f24fd7a8\",\"jobs\":{\"angular\":128625839315,\"docs\":128625839511,\"release\":128626389493},\"actualCheckoutSha\":\"702627c14c7832c757f75196b84aff40f24fd7a8\",\"logEvidence\":\".local/autonomous/evidence/ci-702627-base-20261108/fast-run-42446300667-all-jobs.log\",\"logSha256\":\"776dcab4e2c4e3bf1eaa7fa383b91177a807f21a64b42374cbe11172e0164799\",\"candidateCoverage\":\"BASE_ONLY; local T12-B diff not included\",\"images\":\"NOT_RUN_FOR_CANDIDATE\",\"full\":\"NOT_RUN_FOR_CANDIDATE\",\"observedAtUtc\":\"2026-11-08T05:09:45Z\"},\"fbb153ExactFastAndImages20261108\":{\"historicalOutcome\":\"Historical successful fast/images where recorded; not full/release acceptance. Detailed job records in evidence.\",\"evidence\":[\".local/autonomous/evidence/ci-fbb15305-current-20261108/fast-job-128637395360-docs-terminal.log\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/fast-job-128637395467-angular-terminal.log\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/fast-job-128637950484-release-terminal.log\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/fast-terminal-proof.json\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/fast-artifact-metadata.json\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/fast-annotations.json\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/images-job-128637395558-api-terminal.log\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/images-job-128637395344-migrations-terminal.log\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/images-job-128637395489-worker-terminal.log\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/images-terminal-proof.json\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/images-artifact-metadata.json\",\".local/autonomous/evidence/ci-fbb15305-current-20261108/images-annotations.json\"],\"identities\":[\"fbb153055546bf868515704eb310ca979752a396\",\"12d6be5a71556d411f8a2550cccdda960063bf9a2bad2e9425979e0e8f386e20\",\"cbe93ada66990308c583b05c5a456a979d790e2109d94e8384e60e58312750f0\",\"cb213cd3483bb338759720939711371ef06642bd2d2ecb389497289922102a95\",\"e6fe5b3e946200ad783fa0f484bf611d97caeef034da732db26b56a040a5f9da\",\"f26f0664a446f3be0d892841ac6e2e0498c31e468a5d62021729dec4bd342e34\",\"72bc7a87f1116246ad195f1d892cdbd184e94f90f0c7e2070b0829dca3136450\",\"d9c274cc0c5bdcc12b608beb4e7c8a63e7ba1c872353f7da9f279694dc137528\",\"eb758d2050302778501be52fdce95d272217e6290802cd338c396f716d32157c\",\"63bc7f071a9ec813b51332f8319b86b3a532ec0f49d62d888f16269795ade73d\"],\"runAndJobIds\":[42450142142,128637395360,128637395467,128637950484,42450142098,128637395558,128637395344,128637395489,128641534417],\"outcomesAndLimits\":[\"SUCCESS_ALL_3_ACTUAL_CHECKOUTS\",\"SUCCESS\",\"SUCCESS_ALL_3_ACTUAL_CHECKOUTS_AND_PINS\",\"NOT_DISPATCHED\",\"NOT_RUN\",\"NOT_CLAIMED\"]},\"t24FullRun83ac\":{\"runId\":42463038759,\"attempt\":1,\"correlation\":\"t24_83ac_20261108_0829Z\",\"requestedRef\":\"83ac83a630c4b023c9f176a3123436a0489796f8\",\"resolvedSha\":\"83ac83a630c4b023c9f176a3123436a0489796f8\",\"sourceArtifactId\":13610795483,\"sourceArtifactDigest\":\"sha256:2805b355735e3de20137d05d6b2bda49b0ea640bf9f2c4c854bfd682501b7a2b\",\"status\":\"FAILURE\",\"jobs\":{\"resolve\":{\"id\":128676258957,\"status\":\"PASS\"},\"angular\":{\"id\":128676301420,\"status\":\"PASS\",\"actualCheckoutSha\":\"83ac83a630c4b023c9f176a3123436a0489796f8\",\"tests\":\"2029 passed / 196 files\"},\"buildContractsDocs\":{\"id\":128676898314,\"status\":\"PASS\",\"actualCheckoutSha\":\"83ac83a630c4b023c9f176a3123436a0489796f8\",\"releaseBuild\":\"0 warnings / 0 errors\",\"docsHealth\":\"PASS\"},\"domain\":{\"id\":128683997448,\"status\":\"PASS\",\"actualCheckoutSha\":\"UNVERIFIED_LOG_CAPTURE_FAILURE\",\"logFetch\":\"FETCHED_ONCE_NOT_RETAINED_DO_NOT_REDOWNLOAD\"},\"api\":{\"id\":128683997471,\"status\":\"FAILURE\",\"actualCheckoutSha\":\"83ac83a630c4b023c9f176a3123436a0489796f8\",\"failedTest\":\"AngularLegacyRouteInventoryContractTests.EveryDiscoveredLegacyWorkspaceRouteHasExplicitNativeOwnership\",\"failure\":\"FileNotFoundException: intentionally removed docs/execution/angular-source-inventory.json\",\"tests\":\"363 passed / 1 failed; later process exit 143, shutdown cause unconfirmed\",\"log\":\".local/autonomous/evidence/ci-428ad16-current-20261108/full-42463038759-terminal/job-128683997471-api.log\"},\"playwrightPostgresE2e\":{\"id\":128683997450,\"status\":\"FAILURE\",\"actualCheckoutSha\":\"83ac83a630c4b023c9f176a3123436a0489796f8\",\"failedTest\":\"AngularClientScopeEngagementParityJourneyTests.EngagementAndAuditPlanClearOnScopeChangeAndRefuseRevokedWrites\",\"tests\":\"334 passed / 1 failed before 15-minute inactivity abort; total unknown\",\"crashCause\":\"UNCONFIRMED\",\"log\":\".local/autonomous/evidence/ci-428ad16-current-20261108/full-42463038759-terminal/job-128683997450-e2e.log\"}},\"aggregate\":\"FAILURE\",\"observedAtUtc\":\"2026-11-08T12:28:04Z\",\"lastGitHubUpdatedAtUtc\":\"2026-11-08T09:03:19Z\",\"apiLogCapture\":{\"attempts\":2,\"decodedLogFetches\":0,\"retryUntilParentTerminal\":false,\"note\":\"Do not retry the log fetch until this exact run reaches aggregate terminal.\"},\"terminalEvidence\":\".local/autonomous/evidence/ci-428ad16-current-20261108/full-42463038759-terminal/terminal-review.json\"},\"docsFastRun428ad16\":{\"runId\":42468960242,\"attempt\":1,\"headSha\":\"428ad16b904bce309ea06b713d95b958aa6dc3e2\",\"conclusion\":\"SUCCESS\",\"actualCheckoutsVerified\":true,\"jobs\":{\"docs\":128694978149,\"angular\":128694978350,\"release\":128695609463},\"evidence\":\".local/autonomous/evidence/docs-consolidation-20261108/fast-428ad16-terminal-proof.json\",\"evidenceSha256\":\"ec15a2537f20dba0afccf0880188a80c08fb31e2cbbcdda70c11a3137175a533\"},\"docsFastRun61c304e3\":{\"runId\":42475717110,\"attempt\":1,\"sourceSha\":\"61c304e3a4ec92cbdc9147589d304a7e346283da\",\"conclusion\":\"SUCCESS\",\"actualCheckoutsVerified\":true,\"jobs\":{\"docs\":128716515046,\"angular\":128716515279,\"release\":128717012798},\"evidence\":\".local/autonomous/evidence/docs-consolidation-live-refresh-20261108/ci-61c304e3/fast-terminal-proof.json\",\"coverage\":\"PRIOR_BASE_ONLY; does not cover this local test/status candidate\"},\"ciCdAccelerationCandidate20261108\":{\"observedAtUtc\":\"2026-11-08T18:02:29Z\",\"baselineSha\":\"4352b4afd29053df09ee70845aa8c1aebe65d02c\",\"publishedSha\":\"2f713a4cffdc08499b06901af80ff5ec504ba972\",\"status\":\"Historical docs/CI optimization follow-up; fast CI passed.\",\"timings\":\"42502644835:1761s; 42505925107:1350s (release job 1181s); uncontrolled comparison, no causal speedup claim.\",\"outcome\":\"Exact outputs reused; image builds overlapped full-evidence checks; gates and unfiltered suites retained.\",\"validation\":\"PASS; details preserved in Git history and current-slice handoff.\",\"evidence\":\".local/autonomous/evidence/ci-cd-acceleration-20261108/\"},\"ciCdAccelerationParallelFastBuild20261108\":{\"candidateSha\":\"84215010a896ff94089e13751ad89354335d076c\",\"runId\":42529618648,\"attempt\":1,\"conclusion\":\"SUCCESS\",\"wallSeconds\":1208,\"proof\":\".local/autonomous/evidence/ci-cd-acceleration-20261108/fast-84215010-42529618648/fast-terminal-proof.json\",\"proofSha256\":\"3b27f61930fc7ec709043e51228080f4c3063c17d68cd283c0f14d0dd7347037\",\"actualCheckoutJobs\":{\"Docs \\u00b7 Health\":\"84215010a896ff94089e13751ad89354335d076c\",\"Build \\u00b7 .NET Release outputs\":\"84215010a896ff94089e13751ad89354335d076c\",\"Build \\u00b7 Angular\":\"84215010a896ff94089e13751ad89354335d076c\",\"Build \\u00b7 .NET Release\":\"84215010a896ff94089e13751ad89354335d076c\"},\"compileAngularOverlapSeconds\":93,\"artifactId\":13637053881,\"artifactBytes\":439661072,\"artifactDownloadSeconds\":10,\"artifactVerifyRestoreSeconds\":9,\"cleanBuildFallback\":\"SKIPPED\",\"observedPriorRunDifferenceSeconds\":875,\"causalEndToEndSavingsClaimed\":false,\"exactFullCandidateCi\":\"PENDING\",\"activePredecessorFullRunId\":42527196539,\"deploymentTiming\":\"NOT_MEASURED\"},\"ciCdAccelerationCandidate20261109\":{\"observedAtUtc\":\"2026-11-09T00:27:30Z\",\"sourceSha\":\"ccc2e271ba36c88143c70fd4010aadc1eb724115\",\"candidateStatus\":\"PUBLISHED_FAST_CI_PASS_FULL_NOT_DISPATCHED\",\"candidatePath\":\"tests/AuditSphereOps.E2E.Tests/AngularPerformanceBudgetTests.cs\",\"candidateChange\":\"Serialize only the Angular cold-start budget xUnit collection; keep the 12000 ms ceiling and test assertions unchanged.\",\"focusedResult\":\"2 passed, 0 failed, 0 skipped; cold 2309 ms, warm 43 ms, router 85 ms, 60-lead render 87 ms.\",\"focusedEvidence\":\".local/autonomous/evidence/ci-cd-acceleration-20261108/performance-isolation-focused/review.json\",\"predecessorFullRun\":{\"id\":42527196539,\"sourceSha\":\"17e142fea294d574ade773fb075019983dff4877\",\"aggregate\":\"FAILURE\",\"e2e\":\"340/341; cold first paint 12467 ms > 12000 ms\",\"api\":\"runner lost communication; cause unconfirmed; no API log/TRX artifact\",\"terminalEvidence\":\".local/autonomous/evidence/ci-cd-acceleration-20261108/full-17e142fe-42527196539/terminal-review.json\"},\"causality\":\"Isolation addresses possible parallel test contention; root cause and end-to-end speed impact are not proven.\",\"deploymentTiming\":\"NOT_MEASURED\",\"nextAction\":\"Historical; current ledger governs continuation.\",\"candidateCommit\":\"ccc2e271ba36c88143c70fd4010aadc1eb724115\",\"candidateFastRun\":{\"id\":42540220178,\"attempt\":1,\"status\":\"SUCCESS\",\"sourceSha\":\"ccc2e271ba36c88143c70fd4010aadc1eb724115\",\"url\":\"https://github.com/nirzaf/AuditSphere/actions/runs/42540220178\",\"actualCheckouts\":\"ALL_FOUR_CONFIRMED\",\"proofPath\":\".local/autonomous/evidence/ci-cd-acceleration-20261108/fast-ccc2e271-42540220178/fast-terminal-proof.json\"}},\"release95c0c847\":{\"sourceSha\":\"95c0c847ec227f25fa3b5ddf2170d7561477c2dd\",\"fullRunId\":43146248146,\"status\":\"FAILURE\",\"fastRunId\":43146194348,\"fast\":\"PASS\",\"imageRunId\":43151512015,\"images\":\"PASS\",\"api\":\"440/440 passed; independent identity/shard/cleanup review accepted.\",\"domain\":\"2059/2059 passed.\",\"e2e\":\"343/345 passed, two browser completion timeouts, zero skips/aborts.\",\"remaining\":\"Historical failure. 2b8faeb3 full CI passed. Historical ordering timeout cause unproved.\",\"source\":\"Supervisor verified GitHub logs, artifacts and independent reviews.\"},\"historicalE667\":{\"sha\":\"e6670e9617e11823011dbe95580ba5acc39451f7\",\"fast\":{\"runId\":42959694911,\"status\":\"SUCCESS\"},\"images\":{\"runId\":42959695359,\"status\":\"SUCCESS\"},\"full\":{\"runId\":42960048230,\"status\":\"FAILURE\",\"domain\":{\"executed\":2028,\"passed\":1993,\"failed\":35},\"e2e\":{\"executed\":341,\"passed\":336,\"failed\":5},\"api\":{\"jobId\":130332448071,\"exitCode\":143,\"totals\":\"UNAVAILABLE\",\"trx\":\"UNAVAILABLE\",\"observation\":\"Earlier SignIn/redirect cancellation ConsolidationWorkspaceApiTests SignIn1676/caller303; shutdown cause unconfirmed, not labeled timeout.\"}},\"evidence\":\".local/autonomous/evidence/r03-e667-ci-20261111/\",\"correctedSourceCi\":\"NOT_RUN\"},\"pmsCurrentCandidate\":{\"sha\":\"5a12500032b9b840580995ff44cd5ce1f0304747\",\"fastRun\":43710259052,\"fastStatus\":\"SUCCESS_ALL_3_JOBS_ACTUAL_CHECKOUTS\",\"fastProof\":\".local/autonomous/evidence/ci-5a125000-current-20261115/fast/fast-terminal-proof.json\",\"imagesRun\":43710259046,\"imagesStatus\":\"SUCCESS_ALL_3_IMAGE_JOBS_ACTUAL_CHECKOUTS_AND_PINS\",\"imagesProof\":\".local/autonomous/evidence/ci-5a125000-current-20261115/images/images-terminal-proof.json\",\"limitation\":\"Both runs predate the uncommitted Chrome-only policy candidate.\"},\"docsFix36ace\":{\"runId\":44765394995,\"sourceSha\":\"36ace3f23e08c4e9e29a1e54b10bb9690ca5837c\",\"failure\":\"Docs health: stale requirements path\",\"checkout\":\"UNVERIFIED; log not retained\",\"local\":\"Markdown validator PASS, 191 files/3006 links\",\"successorFast\":\"NOT_DISPATCHED\"},\"pg19F42Recovery20261122\":{\"sourceSha\":\"f42de7ee1e463ca79d849fa645226af3316af8e0\",\"docsFastRun\":44889001168,\"docsFast\":\"PASS_DOCS_ONLY_APPLICATION_BUILD_JOBS_SKIPPED\",\"imagesRun\":44890027006,\"images\":\"PASS_ALL_THREE_EXACT_CHECKOUTS_AND_IMMUTABLE_PINS\",\"fullRun\":44890054901,\"attempt1\":\"FAILURE; E2E 350/351; noncanonical contact draft restore timeout; root cause UNCONFIRMED\",\"attempt2\":\"IN_PROGRESS; failed-job-only retry; E2E job 137072280037; aggregate pending\",\"localFocusedTest\":\"PASS 1/1 once on exact f42 with Chrome and isolated disposable PG19; does not prove CI root cause\",\"evidence\":\".local/autonomous/evidence/pg19-f42-recovery-20261122/\"},\"archivedScheduledFullRun83ac\":{\"status\":\"HISTORICAL_FAILURE_ARCHIVED\",\"sourceSha\":\"83ac83a630c4b023c9f176a3123436a0489796f8\",\"runId\":42465046946,\"exactObject\":\"docs/execution/archive/scheduled-full-run-83ac-20261108.json\",\"sha256\":\"48c3ee8d26cfb0ed237f2cb148e1dcf032ca541abf2188e6030cd45405637fb4\"},\"ba6BaselineGateSet20261126\":{\"sourceSha\":\"ba6c2fb5083b5bb020b88ffe817cb2298996c5a5\",\"fast\":{\"sourceSha\":\"ba6c2fb5083b5bb020b88ffe817cb2298996c5a5\",\"runId\":45755904221,\"status\":\"PASS; exact-source fast gate.\",\"evidence\":\".local/autonomous/evidence/release-ba6c2fb5-20261126/release-review.json\"},\"images\":{\"sourceSha\":\"ba6c2fb5083b5bb020b88ffe817cb2298996c5a5\",\"runId\":45758769834,\"status\":\"PASS; API/worker/migrations pins are source-bound.\",\"manifestSha256\":\"f0a6ac62516e64a09ea8beeeb8002e1d5d08d7ef18bade5b1c4e57c206d9681b\",\"evidence\":\".local/autonomous/evidence/release-ba6c2fb5-20261126/images/hostinger-image-manifest.json\"},\"full\":{\"sourceSha\":\"ba6c2fb5083b5bb020b88ffe817cb2298996c5a5\",\"runId\":45755939166,\"attempt\":1,\"status\":\"PASS; Domain 2076, API 444, Chrome/PostgreSQL E2E 351; Angular full specs/build; zero failures or skips.\",\"evidence\":\".local/autonomous/evidence/release-ba6c2fb5-20261126/full/release-verification-evidence.json\",\"evidenceSha256\":\"8292e9c8de325489f65af8e8c17bfa605a0901a2b9dff49dd45667fe3966be6e\"},\"limit\":\"Historical exact-source evidence for ba6; it does not verify baseline 62059aa or the current F29 candidate.\"},\"archivedDocsFollowupBase42acad\":{\"archive\":\"docs/execution/archive/auditsphere-observed-ci-docs-followup-42acad-20261107.json\",\"entrySha256\":\"254d31b2cd13ea3cd26d91e76d39f074f448b45dc12d49456d95b4628ed4875a\",\"entryBytes\":3333,\"sourceSha\":\"42acad66c31a4bad8bb47a19436475030ef4bb86\",\"observedAtUtc\":\"2026-11-07T15:02:34Z\",\"status\":\"HISTORICAL_ARCHIVED\"},\"docsConsolidationCandidate7784\":{\"archive\":\"docs/execution/archive/auditsphere-observed-ci-docs-consolidation-7784-20261107.json\",\"entrySha256\":\"ea760be7f488895f655f486bdeb5124a5c0dc5cb574dfc474c67db7246648b25\",\"entryBytes\":2576,\"sourceSha\":\"7784ea8f415b85f47552971aff89d852c81b6c8a\",\"observedAtUtc\":\"2026-11-07T16:06:31Z\",\"status\":\"HISTORICAL_ARCHIVED\"}},\"externalAndProfessionalAcceptance\":\"OPEN: Q01/Q02, Q05-Q08 decisions/acceptance and Q04 recovery. Nomination tracker: 13 nominees; 0/9 roles approved; 11 exact scope IDs missing; no Fazrin Administrator approval or grants.\",\"ciCdAccelerationCandidate20261110\":{\"sourceSha\":\"214639532f9fb08f9724563b862a8f273896a56f\",\"status\":\"THREE_WORKER_PRODUCER_ACCEPTED_EXACT_FAST_PASS\",\"evidence\":\".local/autonomous/evidence/ci-acceleration-20261110/three-worker-trial/fast-42755407738/three-worker-trial-review.json\",\"deployment\":\"NOT_RUN; timing unmeasured.\"},\"pmsReassessment20261110\":{\"specSha256\":\"ca82ec25ec21398dda3c8c9561ab3c2c42d37be12217782fb676c7e3e74a2788\",\"baselineSha\":\"90aa1010692f09ad177d92ccfb3a1fc8aba3be84\",\"tasks\":{\"R01\":{\"title\":\"Provision approved acceptance questionnaire definitions repeatably\",\"dependencies\":[],\"acceptance\":[\"Empty install returns exact active CE/RV banks.\",\"Replay/concurrency preserves IDs/content and adds no logical duplicates.\",\"Partial/conflicting bank safely completes or refuses; answers unchanged.\",\"Client/staff cannot provision or alter decisions.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"VERIFIED\",\"review\":\"VERIFIED\",\"ci\":\"2B8FAEB3_FAST_FULL_IMAGES_PASS\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[\".local/autonomous/evidence/pms-reassessment-20261110/r01/questionnaire-provisioning-test.json\"],\"nextAction\":\"Retain catalogue proof; exercise enabled-service intake with authorized reviewers in the connected cohort.\",\"sourceRevision\":{\"sha\":\"15bf5fe7d8c45ae22f148e2aaaf455aa7a20cecc\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"owner\":\"assign_auditsphere_spec\"},\"R02\":{\"title\":\"Authorize completion review against the target record exact scope\",\"dependencies\":[],\"acceptance\":[\"Sibling B review denied; B review fields unchanged.\",\"Eligible independent exact-scope review retains reviewer and basis.\",\"Preparer, stale session, or revoked exact grant writes no approval.\",\"Changed basis is rejected as stale.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"VERIFIED\",\"review\":\"VERIFIED_WITH_STATIC_LIMIT\",\"ci\":\"2B8FAEB3_FAST_FULL_IMAGES_PASS\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[\".local/autonomous/evidence/pms-reassessment-20261110/r02/concurrency-review.json\",\".local/autonomous/evidence/pms-reassessment-20261110/r02/finance-profile-prerequisite/verification.json\"],\"nextAction\":\"The 6426 source includes the lock-wait revocation regression and full Domain CI passed; keep professional/release acceptance separate.\",\"sourceRevision\":{\"sha\":\"f81dc3d00f26cd5c94ca32daef9e92ec323bf950\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"candidateManifestSha256\":\"8d20222e3e8a391f0359d1e19ccfa577617afc48ca9341d9bbd8c2af2b95df36\",\"owner\":\"assign_auditsphere_spec\"},\"R03\":{\"title\":\"Variance preparation and review\",\"dependencies\":[\"R02\"],\"acceptance\":[\"Product preparation persists same-scope variance as unreviewed.\",\"Unexplained above-threshold variance remains blocked.\",\"Independent current review clears only its variance blocker.\",\"Context change/unknown response cannot show stale data or replace intent.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"R03_CHROME_RECOVERY_PASS\",\"review\":\"INDEPENDENT_FOCUSED_ACCEPTED\",\"ci\":\"28B4_FAST_PASS; PREDECESSOR_IMAGES_WORKER_OOM; SUCCESSOR_CI_PENDING\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[\".local/autonomous/evidence/pms-reassessment-20261110/r03/focused-verification.json\",\".local/autonomous/evidence/pms-reassessment-20261110/r03/ui/browser-observation-20261110.json\",\".local/autonomous/evidence/pms-r03-variance-chrome-context-28b4/focused-chrome-recovery-review.json\"],\"nextAction\":\"Publish the scoped candidate after fetch/path review; verify exact successor fast/images, then one full run on the immutable passing SHA. Keep real professional acceptance open.\",\"sourceRevision\":{\"sha\":\"aab71dfbe486430abf5ebdf9a475acb275704e9e\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"owner\":\"verify_resource_connected_cohort\",\"repair\":{\"domainOwner\":\"repair_regression_prerequisites\",\"domainState\":\"35/35 original failures: retained focused passes, not full CI. archive-supported-v3:1/1,0failed/skipped,81.96s independently accepted; source/PDB linkage, finance refusal/restore, shared targets/XOR and PG shutdown verified. Historical1/1 accepted80.395s; baseline only.\",\"e2eOwner\":\"repair_browser_regressions\",\"e2eState\":\"Five original failures independently accepted; six rows with Opening companion. Sequential limits, Acceptance prediagnostic patch, Opening Draft-only; original causes unknown.\",\"remainingDomainPrerequisites\":[],\"evidence\":[\".local/autonomous/evidence/r03-e667-supported-repair-20261111\",\".local/autonomous/evidence/r03-e667-e2e-repair-20261111\",\".local/autonomous/evidence/api-ownership-supported-20261111/verified-corrections\"],\"apiState\":\"Historical ownership1/1 accepted; fixture-only, original transport cause unknown; evidence retained.\",\"acceptedLatest\":\"Historical accepted repair scopes and legacy compatibility limits: localVerification.currentSupportedRepair.\",\"archiveActivation\":\"Independent acceptance4/4,0failed/skipped,62.71s; API/emitter0warnings/errors; OpenAPI driftPASS. archive-activation-v1 sources unchanged. Reciprocal working/archive fences, current auth/exact proof/replay and tenant-global semantics preserved; no migration/policy/provider-permission change. Proof/hashes: current-slice checkpoint.\",\"pendingProbe\":\"Historical570 supported probe correction; independent8/8, no failures/skips/retries. Exact proof .local/autonomous/evidence/pending-probe-supported-20261111/. Prior347 failures/aborts remain in publicationProof.\",\"completionOrder\":\"Independent two-file proof: red 1 pass/1 intended order failure; green 2 pass/0 fail/0 skip. Same frozen tests, only ordinal sorting changed; historical trigger unproven.\",\"publicationProof\":{\"domain\":\".local/autonomous/evidence/completion-order-red-green-570-20261111/evidence-hashes.json\",\"sha256\":\"9fde66bf7c62342ec6f37324845773adcc35da734db78055b43f8a0866e14a23\",\"e2e\":\".local/autonomous/evidence/owned-host-cleanup-570-20261111/\",\"trxSha256\":\"ab9406f2aaae025462f7ee4ff67b71f78770a9da1d168ce165da47982a595814\",\"scope\":\"Four E2E cleanup/phase-diagnostic files independently accepted; pure 4/0/0. Unexpected cleanup failures retained; no actual termination/old abort cause claim.\",\"ci\":\"Historical checkpoint: 570 Domain 1 failure, API/E2E in progress; old 347 API infrastructure abort and E2E inactivity after 334 partial passes.\"},\"diagnosticPublication\":{\"e2eSha256\":[\"8b7e28e9dc3e707ca5bc7bcba93f94050c5c7405600f5e795e2a46c386074c47\",\"863372e4427b3a3a09cd6f9aa39455f76bac1517ebe8c5bf8ce3420418056020\",\"014f9baa5717f9b304d0225578bc23a54bd25012d14dbd4f43391c15738b6d34\"],\"apiScriptsSha256\":[\"82d3a8e5cd986b4e56f0a6697678756ca375c8d5dc0214cc84ed41f349c446e0\",\"b8b3566abfbdc7f21a1f747b17800740b62c425c96d71476fd63370e99086efd\",\"503819e3267d1f0550cda7e69a425a109bb8b22960603dddbbfc3ada291d8ac4\"],\"verification\":\"E2E three accepted; Angular True logging extension reverses to four-pass source. API scripts independently accepted: pure5 tests/4.200s, executor fc1894, assertions inspected; no raw log retained. Fixed60s host observations preserve original test exit/timeout/parallelism; no historical-cause claim.\"},\"apiProcessIsolation\":{\"owner\":\"isolate_api_test_processes\",\"sourceRevision\":\"aab71dfbe486430abf5ebdf9a475acb275704e9e\",\"status\":\"REVIEW_REQUIRED\",\"dependencies\":[\"Independent final source/evidence review\",\"Synthetic runner and exact TRX proof\",\"Coordinated publication and exact-source complete CI\"],\"acceptance\":[\"Every compiled API row discovered and assigned exactly once with whole collection semantics.\",\"Every shard exits, passes exact callback/TRX reconciliation and stays within resource/deadline bounds.\",\"No API assertions, production behavior, dependencies or other release gates weakened.\"],\"evidence\":\".local/autonomous/evidence/api-process-isolation/\",\"verification\":\"Existing-binary feasibility:440 exact rows,102 collections,28 sequential shards;5 pure protocol tests pass. SDK synthetic runner3/0/0:two fresh testhosts,real callbacks/TRX reconciled,498 original outputs unchanged and groups drained. Raw-csc host-inference failures retained/superseded by supported SDK fixture. Not fresh API PDB binding or full CI; real Linux supervisor proof CI-only.\",\"remainingGates\":[\"Independent final workflow/source/evidence review\",\"Coordinated publication\",\"Mandatory Linux supervisor self-check and exact-source complete release CI\"],\"documentationRepair\":{\"owner\":\"isolate_api_test_processes\",\"sourceRevision\":\"9ca21a0a46919dd16914ad268b26e3eee1847212\",\"status\":\"REVIEW_REQUIRED\",\"observedFailure\":\"Fast Docs Health job130940111412 rejected nested README.md and duplicate conventional basename.\",\"change\":\"Rename unchanged guide to auditsphere-testing-guide-api-process-isolation.md; no executable changes.\",\"verification\":\"Exact local Docs Health validator passed:180 Markdown files,22 canonical documents,2891 relative links,263 backticked paths. Candidate checked through isolated Git index; no executable changes or full-CI claim.\"}},\"historicalSourceGo\":\"Independent API datasource lifetime/R11 variance+GC2/2 accepted: .local/release-evidence/resource-r11-20261111T212731Z. Six failed E2E cases6/6 accepted after fresh Angular/.NET Rebuild;3035 source paths unchanged: .local/autonomous/evidence/e2e-six-8266-20261111T213117287679Z; TRX99cbc8866426c59b39a0109bc5beb7e4eff8d3d8f0ad795173c48f7f34dccec6. Not proof all memory-pressure causes solved.\",\"historicalDiagnostics\":{\"evidence\":[\".local/autonomous/evidence/bounded-response-707-20261111T142215764554Z/\",\".local/autonomous/evidence/bounded-response-707-remaining-20261111T143418509773Z/\"],\"result\":\"Two pairs, four total focused passes independently accepted; local at that checkpoint, no historical-cause claim.\"}}},\"R04\":{\"title\":\"Connect going-concern preparation and review workflow\",\"dependencies\":[\"R02\"],\"acceptance\":[\"Product preparation persists exact assessment/evidence without approval.\",\"Ineligible conclusion remains unreviewable.\",\"Eligible review clears applicable blockers; short horizon still blocks.\",\"Changed/frozen evidence, revoked scope, or unknown request yields no stale/duplicate review.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"CHROME_FREEZE_LOCK_EXPIRY_AND_NOT_ASSESSED_PASS\",\"review\":\"INDEPENDENT_ACCEPTED_BOUNDED_SCOPE\",\"ci\":\"28B4_FAST_PASS; PREDECESSOR_IMAGES_WORKER_OOM; SUCCESSOR_CI_PENDING\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[\".local/autonomous/evidence/pms-reassessment-20261110/r04/accepted-local-freeze/manifest.json\",\".local/autonomous/evidence/pms-reassessment-20261110/r04/ui/verification.json\",\".local/autonomous/evidence/pms-r04-focused-20261114/focused-r04-review.json\"],\"nextAction\":\"Hold/freeze, same-epoch expiry race and legacy NOT_ASSESSED refusal pass locally; real-evidence professional decisions and exact-source CI remain open.\",\"sourceRevision\":{\"sha\":\"aab71dfbe486430abf5ebdf9a475acb275704e9e\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"owner\":\"integrate_going_concern_slice\",\"preservationManifest\":\".local/autonomous/evidence/r03-e667-regression-preservation-20261111T0845Z/manifest.json\",\"integration\":{\"manifest\":\".local/autonomous/evidence/pms-reassessment-20261110/r04/resume-570-local-integration/verified-manifest.json\",\"sha256\":\"aaaa4b294e91a7a71c05e739ece95713dde33d8e21218b93c269ef22127566a5\",\"reviewer\":\"review_going_concern_integration\",\"browserManifest\":\".local/autonomous/evidence/pms-reassessment-20261110/r04/resume-570-local-integration/browser-manifest.json\",\"browserSha256\":\"005d37cbaf20056a1440f71fb29f089360aa7f1b285512e5892d0d410a48e7c3\",\"verification\":\"API 2/2, Domain 4/4, Angular 25/25/build, EF/OpenAPI accepted; browser preparation to independent review, exact receipts/horizon retained.\",\"limits\":\"Chrome/PostgreSQL freeze, lock-expiry and NOT_ASSESSED scenarios pass focused on 28b4. Prior AX/screenshot/console/network and exact-source CI limits remain; qualified decisions on real evidence are open.\"}},\"R05\":{\"title\":\"Surface existing subsequent-events workflow without blanket gates\",\"dependencies\":[\"R02\"],\"acceptance\":[\"Valid event persists in selected engagement and reads back.\",\"Pending/inconsistent event is refused and never shown reviewed.\",\"Independent review retains evidence; self/wrong-scope review denied.\",\"UI connection adds no blanket report-release gate.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"CHROME_UNKNOWN_RESPONSE_AND_ACTOR_RACE_PASS\",\"review\":\"INDEPENDENT_ACCEPTED_BOUNDED_SCOPE\",\"ci\":\"28B4_FAST_PASS; PREDECESSOR_IMAGES_WORKER_OOM; SUCCESSOR_CI_PENDING\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[\".local/autonomous/evidence/pms-reassessment-20261110/r05/server/freeze/manifest.json\",\".local/autonomous/evidence/pms-reassessment-20261110/r05/ui/freeze/manifest.json\",\".local/autonomous/evidence/pms-r05-chrome-20261114/focused-chrome-recovery-review.json\"],\"nextAction\":\"Chrome recovery/race passed 1/1 on 28b4; exact-source CI pending.\",\"sourceRevision\":{\"sha\":\"aab71dfbe486430abf5ebdf9a475acb275704e9e\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"owner\":\"integrate_subsequent_event_slice\",\"preservationManifest\":\".local/autonomous/evidence/r03-e667-regression-preservation-20261111T0845Z/manifest.json\",\"integration\":{\"manifest\":\".local/autonomous/evidence/pms-reassessment-20261110/r05/resume-570-source-integration/verified-manifest.json\",\"sha256\":\"edb03ed8ed6664e36c68fefc33d7dfb2c8f3a0bb2d9f04927b13489f2788dfe4\",\"verification\":\"22 source/74 output hashes verified; API 1/0/0, Domain 2/0/0, Angular 26/build, EF/OpenAPI passed. Seven new routes, none existing changed. Native two preparations/one independent review; pending unreviewed, same four blockers, exact receipts/cleanup verified.\",\"limits\":\"Chrome/PostgreSQL unknown-outcome and actor-replacement recovery passed 1/1 on 28b4; exact-source CI pending. Embedded PDB, raw AX, console/network trace and unrelated context header remain unverified.\"}},\"R06\":{\"title\":\"Surface existing opening-balances workflow\",\"dependencies\":[],\"acceptance\":[\"Exact-scope preparation persists and reads back.\",\"Unresolved difference cannot be independently cleared.\",\"Independent review remains distinct from preparation.\",\"Wrong scope, stale basis, or barred state cannot approve a record.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"CHROME_POSTGRESQL_FOCUSED_8_PASS\",\"review\":\"INDEPENDENT_BOUNDED_ACCEPTED\",\"ci\":\"28B4_FAST_PASS; PREDECESSOR_IMAGES_WORKER_OOM; SUCCESSOR_CI_PENDING\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[\".local/autonomous/evidence/pms-reassessment-20261110/r06/core/freeze/manifest.json\",\".local/autonomous/evidence/pms-reassessment-20261110/r06/core/independent-review.json\"],\"nextAction\":\"R06 focused Chrome/PostgreSQL cases now pass 8/8, including recovery, downgrade refusal and hold/freeze race. Verify exact successor CI; live/professional acceptance remains open.\",\"sourceRevision\":{\"sha\":\"aab71dfbe486430abf5ebdf9a475acb275704e9e\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"owner\":\"plan_opening_balance_completion\",\"preservationManifest\":\".local/autonomous/evidence/r03-e667-regression-preservation-20261111T0845Z/manifest.json\",\"pausedManifest\":{\"path\":\".local/autonomous/evidence/pms-reassessment-20261110/r06/resume-570-source-integration/paused-source-manifest.json\",\"sha256\":\"213c19418bd0ae9dccb2ee712f95cc91b327461c4aa3c4d01757f972b7986498\"},\"currentVerification\":{\"sourceSha\":\"28b4f938302727d830f94b77cdf9cfa01bbeceec\",\"evidence\":\".local/autonomous/evidence/pms-r06-chrome-28b4/focused-review.json\",\"sha256\":\"09b3f12f139492a529ae992ff45be3abd80a120422c2bc9f85a4ec23f87e4480\",\"result\":\"Domain 5, API 1, Chrome E2E 1 and freeze-race Domain 1 passed; total 8/8, 0 failed, 0 skipped.\",\"browser\":\"Chrome 157.0.8103.79 only; E2E_BROWSER=chrome. Edge was removed and absence verified in .local/autonomous/evidence/pms-r06-chrome-28b4/edge-removal-review.json.\",\"limits\":\"Isolated synthetic fixtures; not full CI, live audit evidence or professional/release acceptance.\"}},\"R07\":{\"title\":\"Parse quoted multiline trial-balance CSV logical records\",\"dependencies\":[],\"acceptance\":[\"Multiline fixture parses one full-name row and exact amount.\",\"Ordinary rows, values, and normalized digests stay unchanged.\",\"Malformed quote/currency/scale/formula input rejects safely.\",\"Oversized input stays within bounded limits.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"FOCUSED_PURE_PARSER_PASS\",\"review\":\"INDEPENDENT_SOURCE_AND_PROOF_ACCEPTED\",\"ci\":\"2B8FAEB3_FAST_FULL_IMAGES_PASS\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[\".local/autonomous/evidence/pms-reassessment-20261110/r07/local-parser-20261111\"],\"nextAction\":\"Retain parser proof and exercise the user-facing TB import path in broader acceptance.\",\"sourceRevision\":{\"sha\":\"aab71dfbe486430abf5ebdf9a475acb275704e9e\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"owner\":\"plan_multiline_csv_repair\",\"review\":{\"owner\":\"review_multiline_csv_repair\",\"sha256\":[\"7f87b0702daa9f64ab742ad0ec1b02227c7e1210e21ddb52087d27ad30e73938\",\"a05aad0fe93bf92d04994d0bef4e7daf9aa176d57cb4d00c6cdb00797ab9355f\"],\"verification\":\"20 passed, 0 failed/skipped, exit 0; pure parser cohort only. Exact command/log/TRX/source and DLL hashes/patch retained. No DB, full CI or publication claim.\",\"evidence\":\".local/autonomous/evidence/pms-reassessment-20261110/r07/local-parser-20261111\"}},\"R08\":{\"title\":\"Resolve engagement archive links to archive identity\",\"dependencies\":[],\"acceptance\":[\"Both handoffs use accessible archive A where A differs from engagement E.\",\"Eligible missing archive resolves one ID and uses returned ID.\",\"Ineligible/no-profile handoff blocks without state or approval changes.\",\"Destination scope hides content; existing archive-ID links still work.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"FOCUSED_CHROME_POSTGRESQL_PASS\",\"review\":\"INDEPENDENT_BOUNDED_ACCEPTED\",\"ci\":\"CURRENT_CANDIDATE_CI_PENDING\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[\".local/autonomous/evidence/practice-r08-chrome-20261114/focused-review.json\"],\"nextAction\":\"Run exact-source CI; eligible creation still awaits Q01/Q02 and T03/T04.\",\"sourceRevision\":{\"sha\":\"387dd3897a76dd7bac9a2cf5f82dbce3ddf91004\",\"state\":\"Uncommitted local candidate on this base; CI not run.\"},\"owner\":\"implement_archive_handoff\",\"verification\":{\"evidence\":\".local/autonomous/evidence/practice-r08-chrome-20261114/focused-review.json\",\"testSha256\":\"7e4c46916df750faac56bba36db4743814547197c8cbd973e207ac6831fa4e9c\",\"uiEvidence\":\".local/autonomous/evidence/pms-reassessment-20261110/r10/ui-cohort/result.json\",\"specSha256\":\"1d12f539eda0200979836e6c0518fa7750a93713aca7f5901b0739923cf74404\",\"limits\":[\"Existing-archive Chrome proof only.\",\"Exact-source CI pending.\",\"New archive creation waits on Q01/Q02 and T03/T04.\"]}},\"R09\":{\"title\":\"Return retained exact archive-build outcomes on retries\",\"dependencies\":[],\"acceptance\":[\"Advanced archive retry returns original manifest without new manifest.\",\"Changed intent under same key conflicts, not replacement success.\",\"Incomplete committed build recovers exact incomplete manifest only.\",\"Ineligible new write refuses without inventing prior outcome.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"FOCUSED_AND_AUTOMATED_ARCHIVE_ACCEPTED_WITH_LIMITS\",\"review\":\"INDEPENDENT_BOUNDED_ACCEPTED\",\"ci\":\"2B8FAEB3_FAST_FULL_IMAGES_PASS\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[],\"nextAction\":\"Prove persisted INCOMPLETE over HTTP with a supported fixture or justified fault boundary. Retain legacy race and supported-cohort proof separately.\",\"sourceRevision\":{\"sha\":\"aab71dfbe486430abf5ebdf9a475acb275704e9e\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"owner\":\"repair_archive_build_replay\",\"verification\":{\"evidence\":\".local/autonomous/evidence/r09-archive-replay-20261111/corrected-supported/result.json\",\"trxSha256\":\"3e8519e7f802b2e1cb858248d4706499d873710ea9d43233c20091f56faed2cd\",\"sourceHashes\":{\"src/AuditSphereOps.Application/Records/RecordsArchiveService.cs\":\"429d9bb4b36e1cd923f9f060249a2d98b258c234f721a725fad853fb01c2a828\",\"tests/AuditSphereOps.Domain.Tests/RecordsArchiveTests.cs\":\"e64faff0128f772c6714b7a23575ed7e61c78f08dea99fa16c6a83284637886f\"},\"limits\":\"Original five-case PlanningSeed run NONCOMPLIANT, not acceptance. Corrected4/4 supported commands accepted. Missing eligible archive creation NOT_RUN: no supported Completed transition. INCOMPLETE uses exact retained-read fault, not physical persistence/HTTP. Wrong-scope denial conflates Staff role; lock-wait race not covered.\"}},\"R10\":{\"title\":\"Persist and recover native client build/review intent\",\"dependencies\":[\"R09\"],\"acceptance\":[\"Unknown response survives reload and blocks replacement action.\",\"Same authorized context clears only exact reference and refreshes data.\",\"Changed actor/scope/basis or receipt shows no stale success or unrelated clear.\",\"Terminal outcome resolves matching request; new action needs fresh read/assent.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"NATIVE_CHROME_ACTOR_SESSION_REPLAY_PASS\",\"review\":\"INDEPENDENT_BOUNDED_ACCEPTED\",\"ci\":\"CURRENT_CANDIDATE_CI_PENDING\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[\".local/autonomous/evidence/practice-r10-chrome-20261114/focused-review.json\"],\"nextAction\":\"Run exact-source fast/full/images; external acceptance remains separate.\",\"eligibility\":\"LOCAL_PROOF_PASS_CI_PENDING\",\"sourceRevision\":{\"sha\":\"aab71dfbe486430abf5ebdf9a475acb275704e9e\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"owner\":\"verify_archive_browser_recovery\",\"verification\":{\"evidence\":\".local/autonomous/evidence/practice-r10-chrome-20261114/focused-review.json\",\"result\":\"Chrome E2E 1/1; Angular archive 39/39. Lost response, epoch re-auth, actor swap, exact replay; one manifest.\",\"sourceHashes\":{\"tests/AuditSphereOps.E2E.Tests/AngularArchiveCompletenessJourneyTests.cs\":\"a6a92d6d0243ad8f7c0d7a5ec70b1aaf2c561d9ffd40b1e6af00c30b49651167\",\"src/AuditSphereOps.Ui/src/app/features/audit/archive-record.spec.ts\":\"627a4bb79de6f2d48a107e6407089a7838d166c054bc1f91f8d760d43c8ac588\"},\"limits\":\"Synthetic identities/test DB; no real tenant/professional acceptance. Exact-source CI pending.\"},\"automated\":{\"manifest\":\".local/autonomous/evidence/pms-reassessment-20261110/r10/resume-826-automated/proof-03-artifact-sha256.json\",\"sha256\":\"9fc39c6cc0ceb5e12d86413db278debd341265eeb968194941f60e96f6ade8bb\",\"result\":\"Older proof-03/execution-03 covers synthetic archive flows; native Chrome is separately proven.\",\"limits\":\"Chrome now proves reauth, actor fencing and exact replay. Real SSO, professional approval and exact-source CI remain open.\"}},\"R11\":{\"title\":\"Connect acceptance end-to-end workflow through product/API\",\"dependencies\":[\"R01\",\"R03\",\"R04\",\"R05\",\"R06\",\"R08\",\"R10\"],\"acceptance\":[\"Connected cohort creates records/reviews through product boundaries.\",\"Missing/ineligible evidence blocks; task check alone never satisfies.\",\"Eligible evidence advances readiness without bypassing unrelated gates.\",\"Archive/request recovery uses exact identities; unresolved prerequisites remain open.\",\"Each check records SHA/command/result/scope; omitted gates stay unverified.\"],\"status\":\"PUBLISHED_ACCEPTANCE_OPEN\",\"dimensions\":{\"impl\":\"PUBLISHED_INTEGRATED\",\"local\":\"CONNECTED_VARIANCE_GC_PASS\",\"review\":\"INDEPENDENT_BOUNDED_ACCEPTED\",\"ci\":\"2B8FAEB3_FAST_FULL_IMAGES_PASS\",\"release\":\"TEST_DEPLOYED_TASK_ACCEPTANCE_OPEN\"},\"evidence\":[],\"nextAction\":\"After listed producer dependencies, run the full connected product cohort with archive recovery and retain unrelated blockers.\",\"eligibility\":\"WAITING_DEPENDENCIES\",\"sourceRevision\":{\"sha\":\"aab71dfbe486430abf5ebdf9a475acb275704e9e\",\"state\":\"Published in 2b8faeb3 ancestry\"},\"owner\":\"verify_resource_connected_cohort\",\"proofAssessment\":\"Connected variance+GC cohort accepted2/2 with datasource lifetime: .local/release-evidence/resource-r11-20261111T212731Z. Other reusable proofs: R04/R05 native flows, R06 automated review, R08/R09/R10 archive recovery. Not a whole connected application/professional completion pass; missing archive creation/upstream links/incomplete persistence/session races and external leaves remain.\"}},\"externalAcceptance\":\"Test smoke passed. Professional, provider, custody, human and production acceptance open.\",\"evidence\":\".local/autonomous/evidence/pms-reassessment-20261110/r03/focused-verification.json\",\"r02Ci\":{\"baseSha\":\"f81dc3d00f26cd5c94ca32daef9e92ec323bf950\",\"status\":\"PREDECESSOR_FAST_OPENAPI_DRIFT_IMAGES_PASS\",\"fastRunId\":42813168050,\"imageRunId\":42813168032,\"imageStatus\":\"SUCCESS\",\"fullRun\":\"NOT_DISPATCHED\"},\"acceptanceTarget\":\"https://audit.steaudit.com (existing Hostinger test/acceptance site; not production-ready)\",\"r01Ci\":{\"fastRunId\":42785836187,\"fastStatus\":\"historical_success\",\"imageRunId\":42785836442,\"imageStatus\":\"historical_failure\",\"api\":\"success\",\"worker\":\"historical: apt mirror size mismatch\",\"migrations\":\"cancelled\",\"historical\":true},\"r02Verification\":\"Historical f81 review was static-only. Exact source 6426 includes VarianceReview_WaitingOnCommittedRevocation_WritesNoApproval; full Domain 2070/2070 passed (run 43573669530, attempt 2).\",\"r02Review\":{\"status\":\"HISTORICAL_VERIFIED_WITH_STATIC_LIMIT\",\"finalTestHashes\":{\"tests/AuditSphereOps.Domain.Tests/AuditCompletionTests.cs\":\"6adfb4aace46968c9f481e9ed28365600aee5c5245f5d7f2f6dbc5b2a94eda58\",\"tests/AuditSphereOps.Domain.Tests/SupportedAuditCompletionWorld.cs\":\"81fa6488ee3c676fab4e63d8cdcc540db103230da1edcb1d2a1e2fb18aa044e2\"},\"verdict\":\"R02 review accepted; lock-wait revocation is static-only. Its f81 fast run failed OpenAPI drift and image run passed. R03 regenerates the missing finance-profile contract entries.\",\"limitation\":\"Revocation during completion-review lock wait was reviewed statically, not dynamically exercised; no race-test coverage claimed.\",\"evidence\":\".local/autonomous/evidence/pms-reassessment-20261110/r02/concurrency-review.json\",\"candidateManifestSha256\":\"8d20222e3e8a391f0359d1e19ccfa577617afc48ca9341d9bbd8c2af2b95df36\",\"sourceOnlyManifestPath\":\".local/autonomous/evidence/pms-reassessment-20261110/r02/source-only-manifest.json\",\"sourceOnlyManifestSha256\":\"8d20222e3e8a391f0359d1e19ccfa577617afc48ca9341d9bbd8c2af2b95df36\"},\"taskOwner\":\"AuditSphere engineering\",\"taskSpec\":{\"path\":\".local/spec-inputs/AUDITSPHERE-PMS-REASSESSMENT-SPEC.md\",\"sha256\":\"ca82ec25ec21398dda3c8c9561ab3c2c42d37be12217782fb676c7e3e74a2788\"},\"taskDimensionKeys\":{\"impl\":\"implementation\",\"local\":\"localVerification\",\"review\":\"independentReview\",\"ci\":\"exactCandidateCi\",\"release\":\"release\"},\"sourceOnlyManifestPath\":\".local/autonomous/evidence/pms-reassessment-20261110/r02/source-only-manifest.json\",\"sourceOnlyManifestSha256\":\"8d20222e3e8a391f0359d1e19ccfa577617afc48ca9341d9bbd8c2af2b95df36\",\"preservation\":{\"manifest\":\".local/autonomous/evidence/r03-e667-regression-preservation-20261111T0845Z/manifest.json\",\"isolationResult\":\".local/autonomous/evidence/r03-e667-regression-preservation-20261111T0845Z/isolation-result.json\",\"verification\":\"49/49 preserved source copies match hashes; no restoration performed\",\"scope\":\"R04 composite R03+R04; later R05/R06 deltas. Local acceptance is not current-source/release proof.\"},\"releaseGate\":{\"owner\":\"AuditSphere release operator and owner\",\"revisionSha\":\"2b8faeb31ba134c2d80e6f69b6b0fb1d2bf97343\",\"status\":\"DEPLOYED_TEST_VERIFIED\",\"dependencies\":[\"reviewed immutable successor\",\"exact-source full CI\",\"isolated restored-copy rehearsal\",\"backups\",\"postdeploy smoke\"],\"acceptance\":[\"Deploy only verified immutable successor to existing authorized test VPS.\",\"Rehearse on isolated restored copy with retained evidence.\",\"Verify backups and postdeploy smoke; no production acceptance claim.\"],\"target\":\"https://audit.steaudit.com\",\"liveRevision\":\"2b8faeb31ba134c2d80e6f69b6b0fb1d2bf97343\",\"plan\":\".local/autonomous/evidence/dotnet-11-upgrade-20261112/ci-2b8faeb3/test-site-rollout-proposal/rollout-proposal.json\",\"planState\":\"EXECUTED_WITH_OWNER_TEST_EXCEPTION\",\"nextAction\":\"For a separate release, operator and owner verify applicable recovery, exact-source and acceptance gates.\",\"D-OV04\":\"Indefinite retention/no automatic deletion, honor holds, independent existing Staff Administrator: human operational policy only. No designated hold-release/disposal authority or implemented action; no production-policy/signoff claim.\",\"dependencyResolution\":\"CI and smoke passed; backup and rehearsal excepted for this test rollout only.\"},\"repairPreservation\":{\"manifest\":\".local/autonomous/evidence/diagnostic-freeze-707-20261111T140916321407Z/manifest.json\",\"sha256\":\"cc86e5db8923de4f613fbfbfe96622f37b9487c34b1af5c45fe5473d84d8b9fa\",\"candidateVerification\":\".local/autonomous/evidence/diagnostic-transition-707-20261111T141638299312Z/candidate-verification-receipt.json\",\"candidateVerificationSha256\":\"dfaa76291b7fdaa526bde4cf6b00ff5c88ab6dd1b4f64da7d7787c789d688319\",\"scope\":\"Historical authoritative freeze, now restored through verified8266 receipt; do not overwrite current integration/docs.\"},\"restoration\":{\"manifest\":\".local/autonomous/evidence/feature-restoration-8266-20261111T185900906144Z/restoration-receipt.json\",\"sha256\":\"06db0d15d6300b32290fdd8e4a80d691119267e6cdc3427c6d963fa4fc77cbe9\",\"scope\":\"59 paths restored and independently verified on8266; preserve current integration paths/newer docs.\"},\"currentReleaseObservation\":{\"sha\":\"2b8faeb31ba134c2d80e6f69b6b0fb1d2bf97343\",\"fast\":43218153763,\"full\":43220515429,\"images\":43218153623,\"status\":\"FAST_FULL_IMAGES_PASS_DEPLOYED_TEST_VERIFIED\",\"ciEvidence\":{\"path\":\".local/autonomous/evidence/dotnet-11-upgrade-20261112/ci-2b8faeb3/terminal-ci-review.json\",\"sha256\":\"991971e3b375d8fa04be2da00e44454b49a49fe3beafb79a74049a4c2b2e652b\"},\"receipt\":{\"path\":\".local/autonomous/evidence/dotnet-11-upgrade-20261112/ci-2b8faeb3/test-site-rollout-proposal/approved-boundary-20261112T163853Z/test-release-receipt.json\",\"sha256\":\"0096ff5689e10523eb7afca0f96cdcf32daebd76d6560750ae6783b9cb3294d0\"},\"runtime\":\".NET 11.0.0 API/three workers; mail paused; 39 applied/327 exact history.\",\"smoke\":\"Public TLS live/ready 200 and authenticated Portfolio. Earlier Python 403 unexplained.\",\"scope\":\"Exact test rollout exception for backup and restored-copy rehearsal. Broader acceptance open.\"},\"historicalReleaseObservation8266\":{\"source\":\"8266e5904ef692eb692b9f8d3e4b80a456caebe3\",\"fullRun\":43082345923,\"status\":\"FAILURE\",\"priorRecord\":\"2b8faeb31ba134c2d80e6f69b6b0fb1d2bf97343:docs/execution/status.json#pmsReassessment20261110.currentReleaseObservation\",\"evidence\":\".local/autonomous/evidence/repair-candidate-8266e5904ef692eb692b9f8d3e4b80a456caebe3-ci/\"}},\"pmsCompletionGapsFollowup\":{\"specSha256\":\"8c98b25323d49a39b1169920b9a9273f93009e9f40d6a433d0a2a9b899c78c0f\",\"sourceSha\":\"9245f337ab0a943fa37aa39eb9e59ec34337ee59\",\"status\":\"T01/T02 IMPLEMENTED; Q03 EXACT 9245 FULL CI PASS; T03/T04 WAITING FOR Q01/Q02; T05 DEPENDS ON T03/T04; Q04 RELEASE EVIDENCE OPEN; Q05-Q08 POLICY/ACCEPTANCE OPEN; WHOLE PMS INCOMPLETE\",\"tasks\":{\"T01\":\"IMPLEMENTED; exact full suite passed on descendant candidate 2c; focused implementation evidence retained at 6426\",\"T02\":\"IMPLEMENTED; exact full suite passed on descendant candidate 2c; focused implementation evidence retained at 6426\",\"T03\":\"WAITING_Q01\",\"T04\":\"WAITING_Q02\",\"T05\":\"DEPENDS_T03_T04\"},\"q03\":{\"status\":\"PASS_FOR_EXACT_SOURCE\",\"run\":44876075907,\"attempt\":1,\"fastRun\":44875320945,\"imagesRun\":44875825037,\"sourceSha\":\"9245f337ab0a943fa37aa39eb9e59ec34337ee59\",\"jobs\":8,\"actualCheckouts\":8,\"angular\":\"2138 passed across 200 files\",\"domain\":\"2071/2071\",\"api\":\"441/441\",\"chromeE2e\":\"351/351; zero failures or skips\",\"fullReleaseContract\":\"PASS\"},\"otherGates\":{\"Q01\":\"OWNER_DECISION_REQUIRED\",\"Q02\":\"OWNER_DECISION_REQUIRED\",\"Q04\":\"PRODUCTION_RELEASE_BLOCKED_PENDING_OPERATOR_EVIDENCE\",\"Q05\":\"POLICY_ACCEPTANCE_OPEN\",\"Q06\":\"POLICY_ACCEPTANCE_OPEN\",\"Q07\":\"ACCOUNTING_POLICY_OPEN\",\"Q08\":\"ROUTE_HUMAN_AND_OPERATIONS_ACCEPTANCE_OPEN\"},\"actualNamedRoleHolder\":\"Mohamed Fazrin \\u2014 Firm Methodology Owner only; no broader appointment inferred\",\"actualOtherRoleHolders\":\"No actual individuals for Q01/Q02/Q04-Q08 role seats are named in reviewed approved repository sources\",\"decisionBrief\":\"docs/execution/auditsphere-pms-open-decisions-and-acceptance-proposed.md\",\"evidence\":{\"fast\":{\"path\":\".local/autonomous/evidence/ci-9245f337-current-20261121/fast/fast-terminal-proof.json\",\"sha256\":\"05db05ba7ed86e12b5712c3c91e98a99a45a168f156aef7d507209aa4f164671\",\"sizeBytes\":3637},\"images\":{\"path\":\".local/autonomous/evidence/ci-9245f337-current-20261121/images/image-terminal-proof.json\",\"sha256\":\"8fd6f6ffae0cdc42d5a3c5e8aab0d97292f13bde135d8b1b348a30d0253b84fe\",\"sizeBytes\":4069},\"full\":{\"path\":\".local/autonomous/evidence/ci-9245f337-current-20261121/full/full-terminal-review.json\",\"sha256\":\"e36620f49da7fe0d640345346f18143ad3359150c3388b5d7c043bd62c99d57f\",\"sizeBytes\":21331}},\"roleNominationTracker\":{\"populatedRows\":13,\"approvedRoles\":\"0/9\",\"missingExactClientOrEngagementIds\":11,\"fazrinAdministratorApproved\":false,\"grantsApplied\":0,\"evidence\":\".local/autonomous/evidence/pg19-live-readonly-5d38e40e-20261121T061336Z/role-sheet-readonly-summary.json\"}},\"release\":\"NOT_RELEASED; exact current-source full CI and owner/external acceptance gates remain open; no deployment.\",\"currentFullCi\":{\"sourceSha\":\"f00f923bf427a0cb215249d6bce6ec6b9d2f54c6\",\"runId\":46062526987,\"status\":\"FAILURE f00: API 430 passed; shard-034 RSS 3225968640 > 3 GiB, exit -9; release build, Angular, contracts, Domain and E2E passed; aggregate failed.\"},\"currentFastCi\":{\"sourceSha\":\"f00f923bf427a0cb215249d6bce6ec6b9d2f54c6\",\"runId\":46062452230,\"status\":\"CANCELLED aggregate after docs push; listed jobs succeeded. Docs-only run 46063711358 PASS on 51e; build skipped.\"},\"currentImagesCi\":{\"sourceSha\":\"104281c06c63f8899ee05a3bd65d10d36fab2f6d\",\"runId\":46053306787,\"status\":\"SUCCESS API/migration/worker images and manifest; no deployment; f00 image run pending.\"},\"updatedAtUtc\":\"2026-12-10T12:51:36Z\",\"mcpVerification20261124\":{\"base\":\"a96af9ff\",\"local\":\"4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.\",\"candidateCI\":\"NOT_RUN\"},\"f03\":{\"local\":\"F-03/REG-01 local pass: Domain 13/13, Chrome E2E 1/1; context Domain 2/2, API 1/1, Angular 66/66, build/OpenAPI pass. Exact CI pending; evidence .local/autonomous/evidence/materiality-context-20261124/local-review.json.\"},\"documentationAudit20261126\":{\"status\":\"PASS\",\"observedAtUtc\":\"2026-11-26T08:06:55Z\",\"reviewedHead\":\"ba6c2fb5083b5bb020b88ffe817cb2298996c5a5\",\"manifest\":\".local/autonomous/evidence/docs-audit-20261126/documentation-action-manifest.csv\",\"tree\":\".local/autonomous/evidence/docs-audit-20261126/documentation-tree.txt\",\"trackedArtifactsAtReviewHead\":251,\"remainingTrackedArtifacts\":209,\"ignoredArtifactsAtScan\":3780,\"trackedFilesRemoved\":42,\"consolidatedExports\":41,\"checks\":\"193 Markdown; 3073 relative links; 285 repository paths; 2304 internal anchors with 0 failures; filenames/narrative/UI inventory PASS; task board PASS_PARTIAL_SOURCE.\"},\"auditFixContinuation20261126\":{\"activeSlice\":\"F12 pushed dd8278e8; focused API/domain/Angular/browser checks pass; fast run 45968438963 pending. F03 E2E assertion remains.\",\"nextAction\":\"Verify the F03 boundary journey, monitor 45968438963, continue READY slices; no release before exact full CI and owner/external gates.\",\"pra127Status\":\"IMPLEMENTED at 469a7cd9; API PostgreSQL 2/2, Domain PostgreSQL 5/5, invoice Angular 31/31, fee-agreement Angular 25/25, Angular build, OpenAPI and docs gates pass. Exact-SHA CI pending; no migration or live acceptance. Evidence: auditsphere-audit-pra127-evidence-20261127.md.\",\"arc05Status\":\"IMPLEMENTED at 5ac788e0; isolated PostgreSQL RecordsArchiveRecoveryApiTests 2/2 pass. Exact Release build passed; full Angular failed with 16 tests in resources/plan-command/tenant; full Domain/API/E2E skipped. Docs-only fast CI passed; browser NOT_RUN; F21 BLOCKED_DECISION.\",\"f25Status\":\"IMPLEMENTED at pushed bc102808; exact fast run 45905263044 completed FAILURE: .NET Release and other completed jobs passed; Angular failed with nine 5-second timeouts in unchanged practice/resources.spec.ts. Live acceptance BLOCKED_EXTERNAL.\",\"f12Status\":\"IMPLEMENTED containment at dd8278e8: API 2/2, Domain 1/1, API currentness 1/1, Angular 1/1, browser 3/3. Evidence: auditsphere-audit-f12-evidence-20261127.md. AC-REC-07\\u201310 BLOCKED_DECISION.\",\"f28Status\":\"IMPLEMENTED 7008e337; focused PostgreSQL 2/2; fast CI 45965451564 still running at observation; no full/release acceptance.\"},\"auditFixes20261126Archive\":\"archive/auditsphere-audit-fixes-baseline-status-20261126.json\",\"mcpTools20261128\":{\"base\":\"6601f25f4cd229073cc2c0b7339ef4d9cf750d3d\",\"mcpTestsPassed\":8,\"agentCheckApiTestsPassed\":2,\"signedInTestPostgres\":\"PASS\",\"deployedAcceptance\":\"BLOCKED_EXTERNAL\",\"fullRelease\":\"NOT_RUN\"},\"audit65\":\".local/autonomous/AUDITSPHER-65.json\",\"auditRemediation20261128\":{\"observedAtUtc\":\"2026-11-28T19:42:40Z\",\"auditedHead\":\"65a01004f88fbf3aa9740da761d2fe87d4d1fa7f\",\"branch\":\"codex/audit-remediation-20261128\",\"originMasterSha\":\"65a01004f88fbf3aa9740da761d2fe87d4d1fa7f\",\"upstreamCommits\":0,\"forensicInputSha\":\"ee94725c5ddf58fc0eae1b0f0b594ec12bb802a0\",\"workingTree\":\"Local documentation-only corrections. Preserved the pre-existing staged DeveloperTools/deviceid deletion and unrelated edits to RecordsArchiveRecoveryApiTests.cs and ClientAccountingTests.SalesInvoiceDrafts.cs.\",\"wholeAssignment\":\"INCOMPLETE\",\"dispositions\":{\"P0-01 F01/TD-01/AUTH-006\":{\"status\":\"BLOCKED_CONTEXT\",\"evidence\":\"Split firm-client and firm-engagement foreign keys remain. EngagementGrantMustMatchItsStoredClientParent passed on disposable PG19. Retained-target identity, read authority and all-history mismatch preview remain outstanding. No retained-data read or new migration.\"},\"P0-02 F04\":{\"status\":\"BLOCKED_DECISION\",\"evidence\":\"Records profile creation returns Approved=false; EnsureArchiveAsync requires Completed/Closed and an approved exact-route profile. Q01 terminal policy and Q02 records jurisdiction, retention, holds and disposition authority remain unapproved.\"},\"P0-03 F03\":{\"status\":\"BLOCKED_DECISION/BLOCKED_EXTERNAL\",\"evidence\":\"ReleaseService retains exact artifact/checkpoint and a durable ReleaseDelivery.v1 operation in PROVIDER_BLOCKED/LOCAL with release.delivery.awaiting.authorization. Approved recipient/channel, provider authority and exact delivery readback policy are absent.\"},\"P0-04 TD-03\":{\"status\":\"BLOCKED_EXTERNAL\",\"evidence\":\"Read-only GitHub check: master protected=false and no effective rulesets returned; issue 24 remains the owner governance gate. No repository setting was changed.\"},\"P0-05 OPS-03\":{\"status\":\"BLOCKED_EXTERNAL\",\"evidence\":\"Q04/WU-038/N11 target, custody, independent backup/restore, RPO/RTO and rollback evidence are absent. Restore drill was not run: it targets the local auditsphere database, requires PostgreSQL 19 tools and creates/drops a restore database; neither an owned synthetic source nor verified connection is established.\"},\"P0-06 TD-04\":{\"status\":\"PARTIAL\",\"evidence\":\"Fixed stale backticked UX-harness references in docs/execution/auditsphere-codex-remediation-prompt.md after exact-SHA fast run 46178027709 failed Docs Health on 65a01004. Local docs validators pass; no exact-source CI rerun is available without publication. Full API RSS failure 46062526987 was on older f00f923b, shard 034 exceeded 3 GiB and exited -9; not a current-source product failure.\"},\"P1-01 F02/TD-02\":{\"status\":\"BLOCKED_DECISION\",\"evidence\":\"Existing Begin/Append chunk services and persisted chunk schema exist; current API/Angular upload uses bounded whole-file preview/import/reconcile. No resumable producer is exposed. AC-GL-03/T018 adoption, F23 byte custody/retention, exact resume ownership and abandoned-load/cancellation rules are missing.\"},\"P1-02 F05/TD-07\":{\"status\":\"NO_CHANGE_REQUIRED\",\"dependency\":\"BLOCKED_DECISION\",\"evidence\":\"SMTP, Resend and useSend explicitly refuse non-null attachments; controlled sender/worker tests passed 23/23. A supported attachment transport/provider decision remains absent; no provider was called.\"},\"P1-03 AC-REC-07/08/09/10\":{\"status\":\"BLOCKED_DECISION\",\"evidence\":\"Approved independent source/control pairing, adjustment-reflection basis, carry semantics and review applicability are absent. F12 generic source-only containment remains in place.\"},\"P1-04 AC-NAT-02\":{\"status\":\"BLOCKED_DECISION\",\"evidence\":\"No approved existing-client source-mode boundary, opening population, residual, source freeze, reviewer or recovery decision.\"},\"P1-05 T003/T029/T030\":{\"status\":\"BLOCKED_DECISION\",\"evidence\":\"Qualified cash-flow method, source roles, FX/rounding, comparatives, canonical statement set and reviewed golden fixtures are not approved.\"},\"P1-06 Q07\":{\"status\":\"BLOCKED_DECISION\",\"evidence\":\"Controller-approved recognition events/timing/accounts/currency/FX/cutover/reversal and independent review policy are absent; automatic recognition remains off.\"},\"P2-01 OPS-02\":{\"status\":\"BLOCKED_DECISION\",\"evidence\":\"Approved workload sizes, concurrency, latency/throughput, failure/recovery thresholds and RPO/RTO are absent; no capacity claim or production workload was made.\"},\"P2-02 UX-01\":{\"status\":\"PARTIAL\",\"evidence\":\"engagement-ui packet preflight was ready and engagement-workspace.spec.ts passed 8/8. Full scoped role/browser/revocation journey, accessibility review and Q08 route acceptance remain unverified; review-permissions preflight is blocked by the unverified PostgreSQL 19 test connection.\"},\"P2-03 TD-05/TD-06\":{\"status\":\"NO_CHANGE_REQUIRED\",\"evidence\":\"Manifest declares HISTORICAL_SOURCE at d210d301. Git show confirms pinned line 218 is the ACCREQ-3.1 heading; current line 218 differs, as expected. No executable consumer of the manifest/policy JSON was found in scripts/src/tests. Policy JSON says Blazor RETIRED at e7ebe27c; approved ADR and API routing tests preserve this. No historical metadata rewritten.\"},\"P2-04 ADR-0019\":{\"status\":\"BLOCKED_DECISION\",\"evidence\":\"ADR-0019 remains PROPOSED. Remote reads and staging cleanup stay disabled pending retention/recovery/outage parity, custody and pilot/rollback approval.\"},\"TD-08 NuGet branch\":{\"status\":\"NO_CHANGE_REQUIRED\",\"evidence\":\"PR 57 is CLOSED, draft and DIRTY; head 68741a8d is 1 ahead/102 behind origin/master. No merge, rebase, dependency or lockfile change was made.\"}},\"checks\":[{\"command\":\"python3 scripts/docs/validate-markdown-documentation.py\",\"result\":\"PASS\",\"details\":\"213 repository Markdown files; 3112 relative links; 618 backticked paths; zero deleted references.\"},{\"command\":\"python3 scripts/docs/validate-markdown-filenames.py\",\"result\":\"PASS\",\"details\":\"213 files; 3 documented conventional exceptions.\"},{\"command\":\"python3 scripts/docs/validate-narrative-metrics.py\",\"result\":\"PASS\",\"details\":\"6 protected narrative documents.\"},{\"command\":\"python3 scripts/docs/build-task-board.py --check\",\"result\":\"PASS\",\"details\":\"Generated board consistent; source state remains PARTIAL_SOURCE.\"},{\"command\":\"python3 scripts/docs/verify-audit-program-source.py\",\"result\":\"PASS\",\"details\":\"20 ordered sections and 165 exact procedure paragraphs.\"},{\"command\":\"python3 -m unittest discover -s docs/task_breakdown/tools -p 'test_*.py'\",\"result\":\"PASS\",\"details\":\"21 tests.\"},{\"command\":\"npm --prefix src/AuditSphereOps.Ui run test:ci -- --include 'src/app/features/engagements/engagement-workspace.spec.ts'\",\"result\":\"PASS\",\"details\":\"8/8 tests.\"},{\"command\":\"dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj --no-restore -c Release --maxcpucount:1 --filter 'FullyQualifiedName~GraphPbcMailSenderTests",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/operations/auditsphere-deployment-guide-production-current.md",
+      "title": "Production Configuration Guide",
+      "declaredStatus": "",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/operations/auditsphere-deployment-index-current.md",
+      "title": "AuditSphere production deployment",
+      "declaredStatus": "",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/operations/auditsphere-deployment-readiness-checklist-current.md",
+      "title": "Production Readiness Checklist",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-entra-registration-automation.md",
+      "title": "Entra registration and public-certificate automation",
+      "declaredStatus": " CURRENT — operator procedure; live acceptance remains separate.",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "docs/operations/auditsphere-m365-development-verification-historical.md",
+      "title": "Development tenant and local verification",
+      "declaredStatus": "HISTORICAL development record.** The pinned source/commands below predate Blazor retirement. Read current repository AGENTS.md and the [client-tenant CLI guide](auditsphere-m365-runbook-client-tenant-current.md) for operative instructions. Do not recreate the retired host or run complete local regressions from this dated record.",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/operations/auditsphere-m365-purview-configuration-historical.md",
+      "title": "Purview provider integration — out of scope",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/operations/auditsphere-m365-reference-production-environment-current.md",
+      "title": "Production Environment Settings",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-m365-runbook-client-tenant-current.md",
+      "title": "Production Microsoft Entra ID Configuration",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-m365-sharepoint-runbook-current.md",
+      "title": "Customer SharePoint and Microsoft Graph setup",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-decision-connection-capacity.md",
+      "title": "PostgreSQL connection-capacity decision",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-guide-telemetry.md",
+      "title": "AuditSphere operational telemetry",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-guide-terminal-driven-microsoft365-setup-current.md",
+      "title": "Terminal-driven Microsoft 365 setup for AuditSphere",
+      "declaredStatus": "CURRENT operator overview.** This guide explains which parts of an AuditSphere customer-tenant setup can be scripted and where a tenant administrator or browser callback remains part of the supported flow. It is an orientation and decision guide; the detailed commands and change sequence remain in the [client-tenant Microsoft 365 CLI runbook](auditsphere-operations-runbook-client-tenant-microsoft365-current.md).",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-guide-workflow-reminders-current.md",
+      "title": "AuditSphere — Reviewed workflow reminders",
+      "declaredStatus": " CURRENT operating guidance for the matching migrated release. Implementation and acceptance evidence remain in [status.json](../execution/status.json); this guide does not authorize deployment or enable execution.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-guide-workflow-template-evidence-current.md",
+      "title": "Workflow template evidence prerequisites",
+      "declaredStatus": " CURRENT implementation guide; current-source release and browser acceptance are recorded separately in [execution status](../execution/status.json). This guide does not authorize deployment, configuration changes or professional approval.",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Dated evidence, immutable task/source snapshot, or historical decision record; current indexes distinguish it from present authority and status."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-index-current.md",
+      "title": "AuditSphere operations index",
+      "declaredStatus": "CURRENT · Navigation only",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-reference-microsoft365-configuration-current.md",
+      "title": "Microsoft 365 deployment configuration reference",
+      "declaredStatus": "CURRENT source/configuration reference.** Use with the [client-tenant CLI runbook](auditsphere-operations-runbook-client-tenant-microsoft365-current.md). Values are examples or key names, not live tenant settings. The repository now retains the migrated [client-tenant runbook](auditsphere-m365-runbook-client-tenant-current.md) and [production environment reference](auditsphere-m365-reference-production-environment-current.md) as Markdown under `docs/operations`.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-runbook-client-tenant-microsoft365-current.md",
+      "title": "Client tenant Microsoft 365, SharePoint and email setup",
+      "declaredStatus": "CURRENT operator procedure; live customer acceptance must be recorded separately.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-runbook-postgresql-major-upgrade.md",
+      "title": "PostgreSQL 18 to 19 major-version upgrade",
+      "declaredStatus": " CURRENT operator plan for any separately authorized PostgreSQL 18-to-19 migration on self-managed Hostinger. The recorded GBS beta already runs PostgreSQL 19.0; the separate retained-data stack's observed PG18.6 migration remains unqualified and has not been run.",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-runbook-restore-drill.md",
+      "title": "AuditSphereOps development restore rehearsal",
+      "declaredStatus": " CURRENT",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md",
+      "title": "AuditSphere beta release notes",
+      "declaredStatus": "",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/release-runbook.md",
+      "title": "AuditSphere release runbook",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Current technical, operational, test, architecture, or navigation guidance aligned to the requirements index and applicable ADRs."
+    },
+    {
+      "path": "docs/requirements/auditsphere-accounting-module-requirements-current.md",
+      "title": "AuditSphere — Five-Module Functional Requirements",
+      "declaredStatus": "Approved functional requirements; implementation and acceptance status are tracked separately in [execution status](../execution/status.json)",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/requirements/auditsphere-m365-onboarding-user-stories.md",
+      "title": "AuditSphere — Microsoft 365 Onboarding User Stories",
+      "declaredStatus": "Approved baseline stories; implementation and acceptance are tracked separately in [execution status](../execution/status.json)",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/requirements/auditsphere-requirements-catalog-domain-glossary-current.md",
+      "title": "AuditSphere — Requirements Catalogue and Domain Glossary",
+      "declaredStatus": "Approved terminology and traceability requirements; implementation status is tracked separately in [execution status](../execution/status.json)",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/requirements/auditsphere-requirements-index-current.md",
+      "title": "AuditSphere requirements index",
+      "declaredStatus": "CURRENT · Revision 2.3 approved baseline navigation",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/requirements/auditsphere-requirements-source-ste-audit-management-specification-v22.md",
+      "title": "AuditSphere — Preserved STE Audit Management Specification v2.2",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Pinned source required by traceability material and approved ADR-0017 provenance; explicitly non-authoritative under the current requirements index."
+    },
+    {
+      "path": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md",
+      "title": "AuditSphere — Complete Practice Management Requirements and Architecture",
+      "declaredStatus": "Approved functional requirements; implementation and acceptance status are tracked separately in [execution status](../execution/status.json)",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/requirements/auditsphere-requirements-specification-product-brief-current.md",
+      "title": "AuditSphere — Product Brief",
+      "declaredStatus": "Approved functional requirements; implementation and acceptance status are tracked separately in [execution status](../execution/status.json)",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/spec/completion-operational-evidence.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "docs/spec/completion-policy-decisions.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    },
+    {
+      "path": "docs/spec/completion-requirement-manifest.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Machine-consumed traceability source pins source commit, line hashes, and source-era authority; its currentness note explicitly identifies Revision 2.3 as current authority."
+    },
+    {
+      "path": "docs/spec/completion-source-inventory.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "docs/task_breakdown/auditsphere-r2r-index-task-breakdown.md",
+      "title": "STEAuditSphere — R2R Task Breakdown",
+      "declaredStatus": "rules) · [Dependencies and parallel work](#dependencies) · [Complete task order](#task-order) · [Module map](#module-map) · [Source and coverage](#source-coverage) · [Agent instructions](#agent-instructions)",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/coverage/auditsphere-r2r-tracker-acceptance-criteria.md",
+      "title": "Acceptance Criteria Tracking Ledger",
+      "declaredStatus": "Criterion",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/coverage/auditsphere-r2r-tracker-command-query-ownership.md",
+      "title": "Command and Query Ownership Registry",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/coverage/auditsphere-r2r-tracker-golden-fixtures.md",
+      "title": "Golden Fixture Tracking Ledger",
+      "declaredStatus": "Fixture ID",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/coverage/auditsphere-r2r-tracker-integration-journeys.md",
+      "title": "Integration Journey Tracking Ledger",
+      "declaredStatus": "Journey ID",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/modules/auditsphere-r2r-module-20-accounting-workspace-contract.md",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/modules/auditsphere-r2r-module-21-trial-balance-gl-contract.md",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/modules/auditsphere-r2r-module-22-adjustments-journals-contract.md",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/modules/auditsphere-r2r-module-23-reconciliations-specialist-schedules-contract.md",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/modules/auditsphere-r2r-module-24-financial-statements-contract.md",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/modules/auditsphere-r2r-module-25-financial-packages-contract.md",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/modules/auditsphere-r2r-module-26-consolidation-contract.md",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-audit-workflow-consolidation-clarifications.md",
+      "title": "Audit Workflow Consolidation Clarifications",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-baseline-architecture-and-adrs.md",
+      "title": "Baseline, architecture transition and decisions",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-contract-clarifications-and-resource-limits.md",
+      "title": "Contract clarifications and bounded resource policy",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-execution-coordination-and-handover.md",
+      "title": "Original work packages, agent coordination and handover",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-golden-fixtures-and-integration-journeys.md",
+      "title": "Golden fixtures, integrated journeys and verification layers",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-lifecycle-lineage-and-module-ports.md",
+      "title": "End-to-end lifecycle, invalidation and module ports",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-original-52-acceptance-criteria.md",
+      "title": "Preserved original acceptance criteria and production interpretations",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-scope-and-evidence-boundaries.md",
+      "title": "Scope and evidence boundaries",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-shared-domain-persistence-cqrs-blazor.md",
+      "title": "Shared domain, persistence, CQRS and Blazor rules",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/reference/auditsphere-r2r-reference-standards-and-source-register.md",
+      "title": "Source research and provenance",
+      "declaredStatus": " HISTORICAL_REFERENCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/source/auditsphere-audit-source-workflow-gap-closure-user-stories-historical.md",
+      "title": "AuditSphere — Audit Workflow Gap Closure",
+      "declaredStatus": "HISTORICAL_SOURCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/source/auditsphere-audit-specification-working-process-atomic-proposed.md",
+      "title": "AuditSphere — Atomic Implementation Specification",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/source/auditsphere-audit-working-process-procedures-source.md",
+      "title": "1. Planning & Risk Assessment",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/source/auditsphere-implementation-spec-atomic-gap-remediation-proposed.md",
+      "title": "AuditSphere — Atomic Implementation Specification for the Identified Gaps",
+      "declaredStatus": " SPECIFIED, with explicitly blocked decision, context and external-acceptance portions.",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/source/auditsphere-r2r-source-blueprint-modules-20-26-historical.md",
+      "title": "STEAuditSphere — Record-to-Report Implementation Blueprint",
+      "declaredStatus": "HISTORICAL_SOURCE",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/00_Baseline/auditsphere-r2r-task-t002-architecture-contracts-transaction-ownership.md",
+      "title": "",
+      "declaredStatus": "\"COMPLETED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/00_Baseline/auditsphere-r2r-task-t003-accounting-policies-resource-bounds-golden-fixtures.md",
+      "title": "",
+      "declaredStatus": "\"BLOCKED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/01_CQRS/auditsphere-r2r-task-t004-command-query-boundary.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/01_CQRS/auditsphere-r2r-task-t005-asynchronous-validation-dto-mapping.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/01_CQRS/auditsphere-r2r-task-t006-bunit-verification-harness.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/02_Shared_Foundation/auditsphere-r2r-task-t007-reporting-scope-actor-shared-identities.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/02_Shared_Foundation/auditsphere-r2r-task-t008-dependency-manifests-atomic-stale-propagation.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/02_Shared_Foundation/auditsphere-r2r-task-t009-idempotency-concurrency-persistence-discipline.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/02_Shared_Foundation/auditsphere-r2r-task-t010-shared-blazor-forms-state-dirty-guards.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/03_M20_Setup/auditsphere-r2r-task-t011-accounting-profiles-fiscal-periods-books.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/03_M20_Setup/auditsphere-r2r-task-t012-chart-taxonomy-revision-authoring.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/03_M20_Setup/auditsphere-r2r-task-t013-multidimensional-accounting-schema-revisions.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/03_M20_Setup/auditsphere-r2r-task-t014-reporting-contexts-module-20-setup.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/04_M21_TB/auditsphere-r2r-task-t015-import-receipts-chunks-column-profiles.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/04_M21_TB/auditsphere-r2r-task-t016-csv-xlsx-validation-safe-previews.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/04_M21_TB/auditsphere-r2r-task-t017-seal-accept-tb-revisions.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/05_M21_GL_Mapping/auditsphere-r2r-task-t018-resumable-gl-intake-journal-drilldown.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/05_M21_GL_Mapping/auditsphere-r2r-task-t019-versioned-account-mappings-splits-review.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/05_M21_GL_Mapping/auditsphere-r2r-task-t020-opening-completeness-proofs-scoped-exports.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/06_M22_Adjustments/auditsphere-r2r-task-t021-arbitrary-line-adjustment-drafts-submission.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/06_M22_Adjustments/auditsphere-r2r-task-t022-adjustment-decisions-revisions-reversals.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/06_M22_Adjustments/auditsphere-r2r-task-t023-reflection-treatment-adjusted-tb-snapshots.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/07_M23_Reconciliations/auditsphere-r2r-task-t024-reconciliation-schedules-typed-source-items.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/07_M23_Reconciliations/auditsphere-r2r-task-t025-reconciliation-proof-correction-journals.md",
+      "title": "",
+      "declaredStatus": "\"BLOCKED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/07_M23_Reconciliations/auditsphere-r2r-task-t026-reconciliation-review-rework-export.md",
+      "title": "",
+      "declaredStatus": "\"BLOCKED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/08_M24_Statements/auditsphere-r2r-task-t027-statement-layout-definitions-publication.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/08_M24_Statements/auditsphere-r2r-task-t028-comparative-basis-selection-differences.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/08_M24_Statements/auditsphere-r2r-task-t029-canonical-statement-sets-line-drilldown.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/09_M24_Supplements/auditsphere-r2r-task-t030-source-backed-cash-flow-schedules.md",
+      "title": "",
+      "declaredStatus": "\"BLOCKED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/09_M24_Supplements/auditsphere-r2r-task-t031-equity-movement-schedules.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/09_M24_Supplements/auditsphere-r2r-task-t032-disclosure-notes-reviewed-applicability.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/09_M24_Supplements/auditsphere-r2r-task-t033-statement-review-restatement-lifecycle.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/10_M25_Packages/auditsphere-r2r-task-t034-financial-package-composition-revisions.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/10_M25_Packages/auditsphere-r2r-task-t035-render-xlsx-docx-pdf-durable-operations.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/10_M25_Packages/auditsphere-r2r-task-t036-validate-artifact-sets-seal-packages.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/10_M25_Packages/auditsphere-r2r-task-t037-package-decisions-downloads-release-readiness.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/11_Entity_Close/auditsphere-r2r-task-t038-close-readiness-controlled-period-close.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/11_Entity_Close/auditsphere-r2r-task-t039-period-amendments-opening-rollforward.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/11_Entity_Close/auditsphere-r2r-task-t040-entity-package-release-logical-archive.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/12_M26_Perimeter/auditsphere-r2r-task-t041-group-perimeters-authorization.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/12_M26_Perimeter/auditsphere-r2r-task-t042-pin-replace-component-packages.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/13_M26_FX/auditsphere-r2r-task-t043-rate-policies-reproducible-fx-translation.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/13_M26_FX/auditsphere-r2r-task-t044-manual-intercompany-pair-review-exceptions.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/14_M26_Output/auditsphere-r2r-task-t045-balanced-elimination-journals-review.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/14_M26_Output/auditsphere-r2r-task-t046-deterministic-consolidation-results-review.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/14_M26_Output/auditsphere-r2r-task-t047-assemble-group-packages-artifact-kernel.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/15_Acceptance/auditsphere-r2r-task-t048-cross-module-authority-replay-race-conditions.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/15_Acceptance/auditsphere-r2r-task-t049-entity-group-accounting-acceptance-journeys.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/15_Acceptance/auditsphere-r2r-task-t050-schema-upgrades-restore-bounded-performance.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/15_Acceptance/auditsphere-r2r-task-t051-freeze-verified-release-candidate.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/16_Deployment/auditsphere-r2r-task-t052-rehearse-staged-deployment-migrations.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/16_Deployment/auditsphere-r2r-task-t053-verify-microsoft-dependencies-operator-handover.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/16_Deployment/auditsphere-r2r-task-t054-production-acceptance-handover.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/17_Audit_Foundation/auditsphere-audit-task-t055-audit-program-library.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/17_Audit_Foundation/auditsphere-audit-task-t056-engagement-audit-programs.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/17_Audit_Foundation/auditsphere-audit-task-t057-lead-schedules-source-populations.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/17_Audit_Foundation/auditsphere-audit-task-t058-sampling-item-testing.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/17_Audit_Foundation/auditsphere-audit-task-t059-confirmations-alternative-procedures.md",
+      "title": "",
+      "declaredStatus": "\"BLOCKED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/18_Audit_Fieldwork_Core/auditsphere-audit-task-t060-opening-balance-verification.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/18_Audit_Fieldwork_Core/auditsphere-audit-task-t061-cash-bank-workpapers.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/18_Audit_Fieldwork_Core/auditsphere-audit-task-t062-receivables-allowance-workpapers.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/18_Audit_Fieldwork_Core/auditsphere-audit-task-t063-inventory-count-costing-nrv.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/18_Audit_Fieldwork_Core/auditsphere-audit-task-t064-revenue-testing-cutoff.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/18_Audit_Fieldwork_Core/auditsphere-audit-task-t065-payables-unrecorded-liabilities.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/19_Audit_Fieldwork_Extended/auditsphere-audit-task-t066-fixed-assets-workpapers.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/19_Audit_Fieldwork_Extended/auditsphere-audit-task-t067-expenses-vouching-cutoff.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/19_Audit_Fieldwork_Extended/auditsphere-audit-task-t068-payroll-workpapers.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/19_Audit_Fieldwork_Extended/auditsphere-audit-task-t069-loans-borrowings-covenants.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/19_Audit_Fieldwork_Extended/auditsphere-audit-task-t070-related-parties-workpapers.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/19_Audit_Fieldwork_Extended/auditsphere-audit-task-t071-tax-statutory-liabilities.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/19_Audit_Fieldwork_Extended/auditsphere-audit-task-t072-journal-entries-fraud-risk.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/20_Audit_Completion/auditsphere-audit-task-t073-substantive-final-analytical-review.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/20_Audit_Completion/auditsphere-audit-task-t074-going-concern-evaluation.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/20_Audit_Completion/auditsphere-audit-task-t075-subsequent-events-review.md",
+      "title": "",
+      "declaredStatus": "\"NOT_STARTED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tasks/archive/auditsphere-r2r-task-t001-baseline-current-state-inventory.md",
+      "title": "",
+      "declaredStatus": "\"COMPLETED\"",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tracking/auditsphere-audit-tracker-workflow-traceability.md",
+      "title": "Audit Workflow Gap-Closure Traceability Ledger",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tracking/auditsphere-r2r-report-pack-validation.md",
+      "title": "Task-pack validation record",
+      "declaredStatus": "All 75 NOT_STARTED; no invented completed work or executed application acceptance",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tracking/auditsphere-r2r-tracker-architecture-transaction-ownership.md",
+      "title": "T002 architecture and transaction ownership review ledger",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tracking/auditsphere-r2r-tracker-current-baseline-inventory.md",
+      "title": "R2R current-code baseline and scope decision",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tracking/auditsphere-r2r-tracker-status-history.md",
+      "title": "Status change history",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/task_breakdown/tracking/pack_manifest.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "PRESERVE AS HISTORICAL",
+      "basis": "Task/source corpus retained at expected paths for the progress API, task-status helper, manifests, or generated task board; source-card status is not implementation evidence."
+    },
+    {
+      "path": "docs/testing/agent-check-capabilities.json",
+      "title": "",
+      "declaredStatus": "",
+      "classification": "KEEP",
+      "basis": "Retained distinct source or guidance; dependency/reference review did not establish safe deletion or consolidation."
+    },
+    {
+      "path": "docs/testing/auditsphere-testing-strategy-definition-of-done-current.md",
+      "title": "AuditSphere testing strategy and Definition of Done",
+      "declaredStatus": "CURRENT · Consolidated testing policy",
+      "classification": "UPDATE",
+      "basis": "Updated during Revision 2.3 adoption or this follow-up to align authority, status, navigation, or historical-context wording."
+    }
+  ],
+  "taskReconciliation": {
+    "status": "PARTIAL_SOURCE",
+    "sourceCardCount": 75,
+    "currentCodeVerdicts": "NOT_AUDITED for all 75; the generator input docs/execution/auditsphere-execution-report-task-codebase-audit-current.json is absent.",
+    "rule": "Source-card status is not implementation evidence. Do not fabricate IMPLEMENTED/PARTIALLY_IMPLEMENTED/NOT_IMPLEMENTED or decision/external blockers without a current source audit."
+  }
+}
