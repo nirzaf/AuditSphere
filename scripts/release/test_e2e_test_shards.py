@@ -5,7 +5,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from api_test_shards import NS, digest, inventory, write
-from e2e_test_shards import aggregate, assignments, load, SHARD_COUNT
+from e2e_test_shards import aggregate, assignments, load, load_duration_profile, SHARD_COUNT
 from test_ci_api_test_shards import discoveries
 
 
@@ -21,6 +21,42 @@ class BrowserCoverageTests(unittest.TestCase):
             self.assertEqual(1, sum(ids <= set(s) for s in shards))
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             assignments(rows[:2])
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            assignments(rows + [rows[0]])
+
+    def test_duration_profile_requires_source_bound_measurements(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "profile.json"
+            write(path, dict(schemaVersion=1, fallbackSecondsPerTest=1,
+                             secondsPerTestByClass={"Example": dict(testCount=1, seconds=1)},
+                             observations=[dict(runId=1, sourceSha="not-a-commit", conclusion="success",
+                                                testCount=1)]))
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                load_duration_profile(path)
+
+    def test_duration_weighting_balances_measured_work_without_splitting_collections(self):
+        weights = [1000, 900, 800, 700, 600, 10, 10, 10]
+        rows = [dict(id=f"test{i}", collection=f"collection{i}", className=f"Class{i}")
+                for i in range(len(weights))]
+        profile = dict(schemaVersion=1, fallbackSecondsPerTest=1.0, observations=[],
+                       secondsPerTestByClass={
+                           f"Class{i}": dict(testCount=1, seconds=weight)
+                           for i, weight in enumerate(weights)
+                       })
+
+        shards = assignments(rows, profile)
+        self.assertEqual([["test0"], ["test1"], ["test2", "test5", "test6", "test7"],
+                          ["test3", "test4"]], shards)
+        self.assertEqual(shards, assignments(list(reversed(rows)), profile))
+        weighted_loads = [sum(weights[int(test_id.removeprefix("test"))] for test_id in shard)
+                          for shard in shards]
+        count_balanced_loads = [weights[i] + weights[i + 4] for i in range(4)]
+        self.assertEqual(1300, max(weighted_loads))
+        self.assertEqual(1600, max(count_balanced_loads))
+        self.assertEqual(sorted(row["id"] for row in rows), sorted(i for shard in shards for i in shard))
+        for collection in {row["collection"] for row in rows}:
+            ids = {row["id"] for row in rows if row["collection"] == collection}
+            self.assertEqual(1, sum(ids <= set(shard) for shard in shards))
 
     def fixture(self, root):
         xunit, vstest = discoveries()
@@ -61,7 +97,13 @@ class BrowserCoverageTests(unittest.TestCase):
             output = root / "verified"
             aggregate(src, output, "a"*40, "owner/repo", 10, 2)
             self.assertEqual(4, len(list(output.glob("*.trx"))))
-            self.assertEqual(8, load(output / "coverage.json")["passed"])
+            coverage = load(output / "coverage.json")
+            profile = load_duration_profile()
+            self.assertEqual(8, coverage["passed"])
+            self.assertEqual(profile["observations"][0]["runId"], coverage["durationProfileRunId"])
+            self.assertEqual(profile["observations"][0]["sourceSha"], coverage["durationProfileSourceSha"])
+            self.assertEqual(SHARD_COUNT, len(coverage["estimatedSecondsByShard"]))
+            self.assertTrue(all(seconds > 0 for seconds in coverage["estimatedSecondsByShard"]))
 
     def test_aggregate_refuses_missing_failed_repeated_or_mismatched_evidence(self):
         for fault in ("missing", "failure", "wrong assignment", "wrong source", "wrong binary", "wrong digest"):

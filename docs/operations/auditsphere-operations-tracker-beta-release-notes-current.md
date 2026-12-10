@@ -13,6 +13,7 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 ## CI critical-path assessment
 
 - Exact full-verification run [48327761959](https://github.com/nirzaf/AuditSphere/actions/runs/48327761959) took 4,308 seconds from resolver start to terminal gate. Its four browser shard jobs took 1,428, 1,583, 1,682 and 2,391 seconds; the current partitioner balances xUnit collection sizes, so the slowest shard was 963 seconds slower than the fastest. No coverage gate or shard algorithm changed in this correctness slice. Duration-weighted collection grouping is the next evidence-based optimization to evaluate against exact collection timings after this rollout.
+- A replay using the passing TRX artifacts from full-verification run [47680537200](https://github.com/nirzaf/AuditSphere/actions/runs/47680537200) kept all 357 tests and 156 xUnit collections intact across the same four shards. Recorded per-test execution totals rebalance from 6,245.4 / 5,216.7 / 5,468.5 / 5,097.5 to 5,518.7 / 5,501.3 / 5,508.6 / 5,499.5 seconds; the maximum accumulated test time is 11.6% lower in this replay. The source-bound class timing profile and deterministic longest-processing-time assignment are covered by 5/5 focused tests. This is test-time replay evidence, not a wall-clock savings claim; exact-source full verification must measure the live effect. Runner count, test inventory, collection boundaries and gates are unchanged.
 
 ## WU-015 protected-read authorization fences — local verification
 

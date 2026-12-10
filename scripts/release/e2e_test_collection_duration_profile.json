@@ -1,0 +1,640 @@
+{
+  "fallbackSecondsPerTest": 52.608,
+  "observations": [
+    {
+      "basis": "Mean TRX test duration by class; missing classes use median individual test duration.",
+      "classCount": 156,
+      "conclusion": "success",
+      "runId": 47680537200,
+      "sourceSha": "e043d149d41026a60c8a26f351e701db07390ec5",
+      "testCount": 357
+    }
+  ],
+  "schemaVersion": 1,
+  "secondsPerTestByClass": {
+    "AuditSphereOps.E2E.Tests.AcceptanceJourneyTests": {
+      "seconds": 35.178,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAcceptanceChecklistWorkspaceJourneyTests": {
+      "seconds": 184.544,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAcceptanceCrossFirmIsolationJourneyTests": {
+      "seconds": 44.595,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAccessibilityDeepAcceptanceTests": {
+      "seconds": 54.649,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularAccessibilitySweepTests": {
+      "seconds": 70.764,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAccountingEvidenceQueueJourneyTests": {
+      "seconds": 55.945,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularAccountingJourneyTests": {
+      "seconds": 98.181,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAccountingPreparationCreationJourneyTests": {
+      "seconds": 53.306,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAccountingScopeParityJourneyTests": {
+      "seconds": 54.958,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAccountingTaskOwnerScopeJourneyTests": {
+      "seconds": 45.065,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAdjustmentPlanJourneyTests": {
+      "seconds": 60.312,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularAdministrationJourneyTests": {
+      "seconds": 48.349,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAdvancedConsolidationAuthorizationJourneyTests": {
+      "seconds": 107.51,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularAnalysisReviewJourneyTests": {
+      "seconds": 44.824,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAnalyticalPreparationJourneyTests": {
+      "seconds": 55.156,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAnalyticsPagingJourneyTests": {
+      "seconds": 172.01,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAnnualContinuanceJourneyTests": {
+      "seconds": 50.606,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAnnualEngagementJourneyTests": {
+      "seconds": 51.864,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularArchiveCompletenessJourneyTests": {
+      "seconds": 51.52,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularAssessmentDecisionRouteJourneyTests": {
+      "seconds": 53.87,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularAssessmentParityJourneyTests": {
+      "seconds": 58.796,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularAttributeSamplingExecutionJourneyTests": {
+      "seconds": 79.429,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularAuditFieldworkParityJourneyTests": {
+      "seconds": 52.767,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularAuditPlanningCommandJourneyTests": {
+      "seconds": 56.685,
+      "testCount": 18
+    },
+    "AuditSphereOps.E2E.Tests.AngularAuditProgramLibraryJourneyTests": {
+      "seconds": 46.167,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularAuditRevocationParityJourneyTests": {
+      "seconds": 55.379,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularBillingWorkspaceJourneyTests": {
+      "seconds": 60.204,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularBudgetApprovalJourneyTests": {
+      "seconds": 50.635,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularBudgetPreparationJourneyTests": {
+      "seconds": 45.812,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularCashFlowPackageJourneyTests": {
+      "seconds": 91.46,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularChartAliasDimensionJourneyTests": {
+      "seconds": 45.025,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientAccountRoleJourneyTests": {
+      "seconds": 67.961,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientContactCreationJourneyTests": {
+      "seconds": 50.32,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientConversionJourneyTests": {
+      "seconds": 54.709,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientOperationalJournalJourneyTests": {
+      "seconds": 92.893,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientOperationalOpeningBalanceJourneyTests": {
+      "seconds": 61.282,
+      "testCount": 3
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientPortalJourneyTests": {
+      "seconds": 54.297,
+      "testCount": 5
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientPortalUploadRecoveryJourneyTests": {
+      "seconds": 184.372,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientProfileJourneyTests": {
+      "seconds": 62.774,
+      "testCount": 3
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientSalesInvoiceDraftJourneyTests": {
+      "seconds": 58.64,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientSalesInvoiceWorkflowJourneyTests": {
+      "seconds": 79.633,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientScopeAuditDetailJourneyTests": {
+      "seconds": 180.471,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularClientScopeEngagementParityJourneyTests": {
+      "seconds": 73.023,
+      "testCount": 5
+    },
+    "AuditSphereOps.E2E.Tests.AngularCommercialJourneyTests": {
+      "seconds": 64.272,
+      "testCount": 9
+    },
+    "AuditSphereOps.E2E.Tests.AngularCompletionFileRecordsJourneyTests": {
+      "seconds": 79.347,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularConfirmationJourneyTests": {
+      "seconds": 51.927,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularConsolidationComponentReadinessJourneyTests": {
+      "seconds": 75.088,
+      "testCount": 6
+    },
+    "AuditSphereOps.E2E.Tests.AngularConsolidationIntercompanyJourneyTests": {
+      "seconds": 60.98,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularCrossFirmOperationsIsolationJourneyTests": {
+      "seconds": 44.836,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularCurrencyConfigurationJourneyTests": {
+      "seconds": 69.196,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularCurrencyReviewJourneyTests": {
+      "seconds": 50.31,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularEngagementActivationJourneyTests": {
+      "seconds": 55.307,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularEngagementCreationJourneyTests": {
+      "seconds": 52.223,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularEngagementDeadlineReminderJourneyTests": {
+      "seconds": 48.383,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularEngagementProfileJourneyTests": {
+      "seconds": 46.412,
+      "testCount": 7
+    },
+    "AuditSphereOps.E2E.Tests.AngularEvidenceActionsJourneyTests": {
+      "seconds": 62.227,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularExpiredOperationsGrantJourneyTests": {
+      "seconds": 45.521,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFeeSettlementJourneyTests": {
+      "seconds": 65.718,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFinancialArtifactParityJourneyTests": {
+      "seconds": 63.344,
+      "testCount": 6
+    },
+    "AuditSphereOps.E2E.Tests.AngularFindingCommandJourneyTests": {
+      "seconds": 45.884,
+      "testCount": 10
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmBooksBoundaryJourneyTests": {
+      "seconds": 160.909,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmBooksJourneyTests": {
+      "seconds": 85.769,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmExpenseActionRecoveryJourneyTests": {
+      "seconds": 65.397,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmExpenseCreationRecoveryJourneyTests": {
+      "seconds": 78.649,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmLedgerBoundaryJourneyTests": {
+      "seconds": 59.962,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmLedgerCloseOutcomeRecoveryJourneyTests": {
+      "seconds": 49.125,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmLedgerRoleMatrixJourneyTests": {
+      "seconds": 86.052,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmLedgerScopedReviewerJourneyTests": {
+      "seconds": 49.051,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmLedgerSetupJourneyTests": {
+      "seconds": 67.93,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmManualJournalJourneyTests": {
+      "seconds": 75.254,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmScopeRevocationParityJourneyTests": {
+      "seconds": 136.74,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularFirmWideScopeJourneyTests": {
+      "seconds": 146.412,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularGeneralLedgerAcceptanceJourneyTests": {
+      "seconds": 38.886,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularGeneralLedgerCompletenessJourneyTests": {
+      "seconds": 74.747,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularGeneralLedgerJourneyTests": {
+      "seconds": 45.131,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularGeneralLedgerUploadJourneyTests": {
+      "seconds": 100.021,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularInstallationBootstrapJourneyTests": {
+      "seconds": 44.757,
+      "testCount": 3
+    },
+    "AuditSphereOps.E2E.Tests.AngularInvoiceBillingScopeJourneyTests": {
+      "seconds": 46.014,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularInvoiceOutcomeRecoveryJourneyTests": {
+      "seconds": 83.275,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularInvoiceScopeJourneyTests": {
+      "seconds": 213.376,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularInvoiceWorkflowJourneyTests": {
+      "seconds": 69.783,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularJournalCreationJourneyTests": {
+      "seconds": 58.428,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularJournalManagementJourneyTests": {
+      "seconds": 61.43,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularJournalReviewJourneyTests": {
+      "seconds": 101.516,
+      "testCount": 3
+    },
+    "AuditSphereOps.E2E.Tests.AngularMappingApprovalJourneyTests": {
+      "seconds": 56.951,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularMappingDraftJourneyTests": {
+      "seconds": 50.617,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularMicrosoftDirectoryJourneyTests": {
+      "seconds": 46.014,
+      "testCount": 3
+    },
+    "AuditSphereOps.E2E.Tests.AngularNativeGeneralLedgerSourceJourneyTests": {
+      "seconds": 80.481,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularNavigationJourneyTests": {
+      "seconds": 49.44,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularNestedOverlayAcceptanceTests": {
+      "seconds": 44.337,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularOpeningBalanceReviewRecoveryJourneyTests": {
+      "seconds": 26.534,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularOperationsCommandJourneyTests": {
+      "seconds": 37.965,
+      "testCount": 8
+    },
+    "AuditSphereOps.E2E.Tests.AngularOperationsRecoveryJourneyTests": {
+      "seconds": 80.011,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularPbcScopeParityJourneyTests": {
+      "seconds": 85.547,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularPbcStaffJourneyTests": {
+      "seconds": 108.061,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularPbcUncertainOutcomeJourneyTests": {
+      "seconds": 59.521,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularPendingOutcomeReconciliationTests": {
+      "seconds": 50.299,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularPerformanceBudgetTests": {
+      "seconds": 27.723,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularPeriodMaintenanceJourneyTests": {
+      "seconds": 37.765,
+      "testCount": 6
+    },
+    "AuditSphereOps.E2E.Tests.AngularPlanningAssentJourneyTests": {
+      "seconds": 47.493,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularPlanningNavigationJourneyTests": {
+      "seconds": 49.369,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularPortfolioJourneyTests": {
+      "seconds": 60.71,
+      "testCount": 8
+    },
+    "AuditSphereOps.E2E.Tests.AngularPracticeAnalyticsCurrencyJourneyTests": {
+      "seconds": 51.145,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularPracticeBillingLedgerParityTests": {
+      "seconds": 68.044,
+      "testCount": 3
+    },
+    "AuditSphereOps.E2E.Tests.AngularPracticeProductivityJourneyTests": {
+      "seconds": 110.218,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularPracticeTimeScopeParityJourneyTests": {
+      "seconds": 64.637,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularPricingAndAccrualJourneyTests": {
+      "seconds": 67.711,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularProcedureCommandJourneyTests": {
+      "seconds": 105.622,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularProcedureWorkpaperJourneyTests": {
+      "seconds": 49.814,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularProjectProgressAuthorizationJourneyTests": {
+      "seconds": 77.474,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularProposalWorkflowJourneyTests": {
+      "seconds": 73.889,
+      "testCount": 3
+    },
+    "AuditSphereOps.E2E.Tests.AngularReconciliationJourneyTests": {
+      "seconds": 56.719,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularReleaseParityJourneyTests": {
+      "seconds": 50.186,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularRemeasurementJourneyTests": {
+      "seconds": 67.969,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularResourcePlanningJourneyTests": {
+      "seconds": 48.387,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularReviewPointCommandJourneyTests": {
+      "seconds": 49.514,
+      "testCount": 9
+    },
+    "AuditSphereOps.E2E.Tests.AngularRouteAndShellMigrationSweepTests": {
+      "seconds": 71.17,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularScopedAssessmentDecisionJourneyTests": {
+      "seconds": 51.939,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularSearchShortcutAcceptanceTests": {
+      "seconds": 47.055,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularSharePointJourneyTests": {
+      "seconds": 48.051,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularShellNavigationJourneyTests": {
+      "seconds": 72.625,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularSourceAcceptanceJourneyTests": {
+      "seconds": 57.067,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularStaffingChangeJourneyTests": {
+      "seconds": 54.517,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularStatementReviewJourneyTests": {
+      "seconds": 48.934,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularSteCommercialAcceptanceJourneyTests": {
+      "seconds": 65.16,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularSubsequentEventRecoveryJourneyTests": {
+      "seconds": 177.287,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularTechnicalLibraryParityJourneyTests": {
+      "seconds": 99.206,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularTenantConnectionJourneyTests": {
+      "seconds": 156.901,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularTenantOperationsJourneyTests": {
+      "seconds": 58.697,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularTenantSetupEditJourneyTests": {
+      "seconds": 44.391,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularTenantSetupMetadataJourneyTests": {
+      "seconds": 51.117,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularTrialBalanceUploadJourneyTests": {
+      "seconds": 47.321,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.AngularValuationPreparationJourneyTests": {
+      "seconds": 52.673,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularVariancePreparationRecoveryJourneyTests": {
+      "seconds": 48.017,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularWorkflowEvidenceJourneyTests": {
+      "seconds": 75.572,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.AngularWorkflowOrderingJourneyTests": {
+      "seconds": 167.341,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularWorkflowTaskCreationJourneyTests": {
+      "seconds": 49.128,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AngularWorkpaperCommandJourneyTests": {
+      "seconds": 46.375,
+      "testCount": 7
+    },
+    "AuditSphereOps.E2E.Tests.AngularWorkpaperSaveRecoveryJourneyTests": {
+      "seconds": 51.447,
+      "testCount": 5
+    },
+    "AuditSphereOps.E2E.Tests.AngularWorkspaceAdministrationJourneyTests": {
+      "seconds": 46.171,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.AuditProgramLibraryScopeJourneyTests": {
+      "seconds": 33.429,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.ClientPortalOnboardingJourneyTests": {
+      "seconds": 46.187,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.ClientSharePointSitesJourneyTests": {
+      "seconds": 52.047,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.CommercialJourneyTests": {
+      "seconds": 67.546,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.CompletionDeliverablesJourneyTests": {
+      "seconds": 158.884,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.FieldworkConnectionsJourneyTests": {
+      "seconds": 99.164,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.FirmOperationsJourneyTests": {
+      "seconds": 227.849,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.GlobalSearchJourneyTests": {
+      "seconds": 57.559,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.LivePbcBrowserJourneyTests": {
+      "seconds": 0.015,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.OwnedHostCleanupTests": {
+      "seconds": 0.005,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.PassiveSessionRevocationJourneyTests": {
+      "seconds": 43.191,
+      "testCount": 4
+    },
+    "AuditSphereOps.E2E.Tests.PeriodWorkbenchScopeJourneyTests": {
+      "seconds": 52.753,
+      "testCount": 6
+    },
+    "AuditSphereOps.E2E.Tests.PlanningAndResourcesJourneyTests": {
+      "seconds": 108.985,
+      "testCount": 1
+    },
+    "AuditSphereOps.E2E.Tests.PlaywrightResponseCaptureTests": {
+      "seconds": 1.788,
+      "testCount": 2
+    },
+    "AuditSphereOps.E2E.Tests.SiblingClientIsolationJourneyTests": {
+      "seconds": 66.756,
+      "testCount": 5
+    },
+    "AuditSphereOps.E2E.Tests.SyntheticWorkspaceLauncherTests": {
+      "seconds": 0.008,
+      "testCount": 1
+    }
+  }
+}
