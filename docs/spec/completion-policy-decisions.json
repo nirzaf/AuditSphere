@@ -291,12 +291,122 @@
       "consequence": "Final enabling rule waits; PBC, time, staffing, invoice and document workflows are not blocked. Terminal procedures are never auto-completed."
     },
     {
+      "decisionId": "D01",
+      "title": "D01: Package and balance-invoice sequence",
+      "ownerRole": "Engagement Partner + finance owner + technical owner",
+      "scope": "Financial package publication, balance-invoice drafting/approval/posting and final client-bundle release",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-01",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Define financial-package publication separately from final client-bundle release; balance draft after published package and paid advance, finance approval/posting before bundle assembly. Preserve ADR-0007 and existing executed contracts; block ambiguous final bundles."
+    },
+    {
+      "decisionId": "D02",
+      "title": "D02: Assembly clock retention and amendments",
+      "ownerRole": "Qualified audit/records owner",
+      "scope": "Report/signature dates, assembly deadline, retention, holds and corrections",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-02",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Align report/signature dates and assembly deadline under applicable rules; approve retention/holds and supplementary correction/reissue procedure. Keep the approved signature-based timer; flag earlier report-date deadline risk; no deletion or hidden reset."
+    },
+    {
+      "decisionId": "D03",
+      "title": "D03: Service and reporting profiles",
+      "ownerRole": "Qualified audit/accounting owner",
+      "scope": "Supported service routes and their reporting/completion profiles",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-03",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Approve supported service routes, framework/edition/adoption, templates, disclosures and non-audit completion semantics; separate AUP from internal audit. Unsupported combinations remain unavailable; never fake an audit approval or opinion."
+    },
+    {
+      "decisionId": "D04",
+      "title": "D04: Materiality vocabulary and equality",
+      "ownerRole": "Engagement methodology owner",
+      "scope": "Materiality definitions and threshold equality",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-04",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Distinguish overall/performance/sample/trivial concepts and approve the exact existing-compatible rule. Preserve current approved percentages, ±5% rounding, unnormalized PBT and risk overrides; equality must not fall through an unclassified branch."
+    },
+    {
+      "decisionId": "D05",
+      "title": "D05: Critical confirmation policy",
+      "ownerRole": "Qualified audit owner",
+      "scope": "Critical confirmation nonresponse and alternative procedures",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-05",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Keep the present stricter release gate. Any alternative/opinion consequence requires precise reviewed policy. Critical nonresponse remains blocked; no generic override or silent downgrade."
+    },
+    {
+      "decisionId": "D06",
+      "title": "D06: Production signing assurance",
+      "ownerRole": "Firm signing authority + qualified legal/professional owner + security owner",
+      "scope": "Production certificate-signing requirements and validation",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-06",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Decide when certificate signing is mandatory and specify format, chain, expiry/revocation, validation, custody and legal acceptance. Required missing or any configured unusable certificate blocks; optional unconfigured alone permits visual-only. Make no implied PAdES/LTV claim."
+    },
+    {
+      "decisionId": "D07",
+      "title": "D07: Firm finance and metric policy",
+      "ownerRole": "Finance owner",
+      "scope": "Advance recognition, fee adjustments, revenue, actual-cost visibility and metric definitions",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-07",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Confirm advance recognition, credits/refunds/write-offs, revenue basis, actual-cost visibility and exact realization numerators without changing accepted contracts. Preserve ADR-0018; missing rates/cost figures stay unavailable; no charge-out-as-profit display."
+    },
+    {
+      "decisionId": "D08",
+      "title": "D08: External access and operating targets",
+      "ownerRole": "Firm owner + tenant administrator + operations/security owner",
+      "scope": "External site access, hosting/custody, provider permissions and operating targets",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-08",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Accept or explicitly narrow site-wide staff Full Control; agree production hosting/custody, provider permissions, load, RPO/RTO and acceptance owners. Preserve ADR-0006; claim no unverified external immutability or capacity."
+    },
+    {
+      "decisionId": "D09",
+      "title": "D09: Quality-review applicability",
+      "ownerRole": "Firm quality-management owner",
+      "scope": "EQR criteria, reviewer independence, evidence and report-date gate",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-09",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Approve required-engagement criteria, independent reviewer eligibility, evidence and sign-date gate within existing governance/review. A required review without an eligible independent reviewer blocks signing."
+    },
+    {
+      "decisionId": "D10",
+      "title": "D10: Supported consolidation cases",
+      "ownerRole": "Qualified group-reporting owner",
+      "scope": "Group control/method, acquisition/NCI/CTA, FX and complex ownership cases",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md#decision-10",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Approve control/method, dates/policy alignment, acquisition/NCI/CTA treatment, FX rate bases and complex ownership handling. Unsupported cases stay explicit; no ownership-only or default-rate approximation."
+    },
+    {
       "decisionId": "POLICY-RENEWAL",
       "title": "Recurring-engagement renewal and handover policy",
       "ownerRole": "Partner / commercial owner",
       "scope": "recurring work",
       "effectiveFrom": null,
-      "evidenceReference": "docs/requirements/auditsphere-accounting-module-requirements-current.md \u00a76.5",
+      "evidenceReference": "docs/requirements/auditsphere-accounting-module-requirements-current.md §6.5",
       "status": "PENDING",
       "dependentWorkUnits": [
         "WU-010"
@@ -322,7 +432,7 @@
       "ownerRole": "Partner / legal adviser",
       "scope": "issued documents",
       "effectiveFrom": null,
-      "evidenceReference": "docs/requirements/auditsphere-accounting-module-requirements-current.md \u00a74.1.4",
+      "evidenceReference": "docs/requirements/auditsphere-accounting-module-requirements-current.md §4.1.4",
       "status": "PENDING",
       "dependentWorkUnits": [
         "WU-035"
@@ -395,7 +505,7 @@
       "ownerRole": "Owner",
       "scope": "production",
       "effectiveFrom": null,
-      "evidenceReference": "AGENTS.md \u00a76",
+      "evidenceReference": "AGENTS.md §6",
       "status": "PENDING",
       "dependentWorkUnits": [
         "WU-040"
@@ -464,7 +574,7 @@
       "ownerRole": "Qualified firm accounting/finance owner and independent reviewer",
       "scope": "Technical Stories C02 billing-to-firm-ledger integration; existing invoice approval/post/send and separate journal workflows retained",
       "effectiveFrom": null,
-      "evidenceReference": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-proposed.md (Q07 pending decision checklist)",
+      "evidenceReference": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-20261121-historical.md (Q07 pending decision checklist)",
       "status": "PENDING",
       "dependentWorkUnits": [],
       "observedAtSource": "a53ff729ed91e14753a78a60eff037f309b526a6",
@@ -475,6 +585,50 @@
         "Independent approval, source identity, retry and unknown-outcome acceptance fixtures"
       ],
       "consequence": "Existing posting freezes the billing invoice only. No automatic revenue recognition, new journal or invented accounting entries are enabled."
+    },
+    {
+      "decisionId": "Q01",
+      "title": "Q01: Engagement completion and terminal eligibility",
+      "ownerRole": "Product/practice owner + responsible Engagement Partner for each enabled service route",
+      "scope": "Service-specific completion, terminal eligibility, archive prerequisites and authority",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-20261121-historical.md#q01",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Keep existing gates and archive refusal. No generic stage setter; task completion, report download, freeze or archive creation does not imply completion. Define exact route evidence, actor, independent review, hold/freeze behavior, amendment and recovery rules before accepting affected behavior."
+    },
+    {
+      "decisionId": "Q02",
+      "title": "Q02: Records-profile policy and approval",
+      "ownerRole": "Records owner/custodian + qualified practice owner",
+      "scope": "Records-profile content, jurisdiction, retention, legal holds, approval and amendment",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-20261121-historical.md#q02",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "New profiles remain unapproved and archive creation stays blocked without an approved exact-scope version. Do not invent retention periods, disposal or hold-release authority, auto-approve, or rewrite versions bound to archives."
+    },
+    {
+      "decisionId": "Q05",
+      "title": "Q05: Client and engagement offboarding",
+      "ownerRole": "Engagement/practice leadership + records/compliance, finance and access owners",
+      "scope": "Mandate, balance/dispute, retention, access revocation/reactivation and closeout",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-20261121-historical.md#q05",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Preserve unresolved mandate, balance, dispute and retention distinctions. Do not write off balances, delete identities or records, silently restore access, or mark closure complete while required decisions remain unresolved."
+    },
+    {
+      "decisionId": "Q06",
+      "title": "Q06: Effective-dated time rating",
+      "ownerRole": "Practice/resource management + finance owner",
+      "scope": "Approved time categories/rates, currency, effective intervals, staff eligibility and overrides",
+      "effectiveFrom": null,
+      "evidenceReference": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-20261121-historical.md#q06",
+      "status": "PENDING",
+      "dependentWorkUnits": [],
+      "consequence": "Require an explicitly approved effective-dated category/rate mapping. Missing or stale rates make dependent values unavailable; do not infer rates from title, role, cost or examples. Preserve captured historical mapping identity."
     }
   ],
   "serviceProfiles": [
@@ -491,12 +645,12 @@
     {
       "profile": "native-client-bookkeeping",
       "status": "SEPARATELY_AUTHORIZED",
-      "reason": "Requires an explicitly approved service/cutover per client (AGENTS.md \u00a72)"
+      "reason": "Requires an explicitly approved service/cutover per client (AGENTS.md §2)"
     },
     {
       "profile": "vat-tax",
       "status": "SEPARATELY_AUTHORIZED",
-      "reason": "Separately scoped (AGENTS.md \u00a72)"
+      "reason": "Separately scoped (AGENTS.md §2)"
     },
     {
       "profile": "group-consolidation",
@@ -506,37 +660,126 @@
     {
       "profile": "payroll-execution",
       "status": "NOT_APPLICABLE",
-      "reason": "Not implied by requirements (AGENTS.md \u00a72)"
+      "reason": "Not implied by requirements (AGENTS.md §2)"
     },
     {
       "profile": "inventory-procurement-operations",
       "status": "NOT_APPLICABLE",
-      "reason": "Not implied by requirements (AGENTS.md \u00a72)"
+      "reason": "Not implied by requirements (AGENTS.md §2)"
     },
     {
       "profile": "payment-initiation",
       "status": "NOT_APPLICABLE",
-      "reason": "Not implied by requirements (AGENTS.md \u00a72)"
+      "reason": "Not implied by requirements (AGENTS.md §2)"
     },
     {
       "profile": "external-tax-filing",
       "status": "NOT_APPLICABLE",
-      "reason": "Not implied by requirements (AGENTS.md \u00a72)"
+      "reason": "Not implied by requirements (AGENTS.md §2)"
     },
     {
       "profile": "microsoft-purview",
       "status": "NOT_APPLICABLE",
-      "reason": "Provider integration out of scope (AGENTS.md \u00a75, ADR-0005)"
+      "reason": "Provider integration out of scope (AGENTS.md §5, ADR-0005)"
     },
     {
       "profile": "esignature-provider",
       "status": "NOT_APPLICABLE",
-      "reason": "Provider integration out of scope (AGENTS.md \u00a75, ADR-0005)"
+      "reason": "Provider integration out of scope (AGENTS.md §5, ADR-0005)"
     },
     {
       "profile": "whatsapp-dispatch",
       "status": "NOT_APPLICABLE",
       "reason": "Lead-channel label only; nothing ingested or sent (ADR-0017)"
+    }
+  ],
+  "requirementsBaseline": {
+    "revision": "2.3",
+    "status": "APPROVED BASELINE",
+    "adoptedOn": "2026-12-10",
+    "functionalSources": [
+      "docs/requirements/auditsphere-requirements-specification-product-brief-current.md",
+      "docs/requirements/auditsphere-accounting-module-requirements-current.md",
+      "docs/requirements/auditsphere-requirements-specification-complete-practice-management-current.md",
+      "docs/requirements/auditsphere-requirements-catalog-domain-glossary-current.md",
+      "docs/requirements/auditsphere-m365-onboarding-user-stories.md"
+    ],
+    "precedence": [
+      "Explicitly approved product-owner decisions; qualified professional decisions remain subject to qualified approval.",
+      "Current approved ADRs within their explicit scope; an ADR conflicting with Revision 2.3 controls within that scope.",
+      "Revision 2.3 functional requirements.",
+      "Current technical architecture and implementation contracts aligned with Revision 2.3.",
+      "Execution records, task boards and verification evidence describe implementation and do not alter requirements authority."
+    ],
+    "scopeNote": "Adoption establishes functional requirements authority only; it does not establish implementation, professional acceptance, tenant/provider acceptance or production readiness."
+  },
+  "decisionSourceCrosswalk": [
+    {
+      "sourceId": "Q01",
+      "registerIds": [
+        "Q01",
+        "D1",
+        "D03"
+      ],
+      "sourceDisposition": "Historical evidence snapshot; canonical decisions remain pending."
+    },
+    {
+      "sourceId": "Q02",
+      "registerIds": [
+        "Q02",
+        "D02",
+        "POLICY-ARCHIVE-COUNTDOWN-ANCHOR"
+      ],
+      "sourceDisposition": "Historical evidence snapshot; canonical decisions remain pending."
+    },
+    {
+      "sourceId": "Q03",
+      "registerIds": [],
+      "sourceDisposition": "Closed only for its named historical SHA; not a policy decision or current-source CI evidence."
+    },
+    {
+      "sourceId": "Q04",
+      "registerIds": [
+        "GATE-OPERATIONS-TARGETS",
+        "GATE-PRODUCTION-AUTHORIZATION",
+        "GATE-M365-LIVE-TARGET",
+        "GATE-PRODUCTION-SIGNING"
+      ],
+      "sourceDisposition": "Historical evidence snapshot; external acceptance remains separate."
+    },
+    {
+      "sourceId": "Q05",
+      "registerIds": [
+        "Q05"
+      ],
+      "sourceDisposition": "Historical evidence snapshot; canonical decision remains pending."
+    },
+    {
+      "sourceId": "Q06",
+      "registerIds": [
+        "Q06",
+        "T003"
+      ],
+      "sourceDisposition": "Historical evidence snapshot; qualified rate policy remains pending."
+    },
+    {
+      "sourceId": "Q07",
+      "registerIds": [
+        "POLICY-FIRM-INVOICE-RECOGNITION"
+      ],
+      "sourceDisposition": "Historical evidence snapshot; canonical decision remains pending."
+    },
+    {
+      "sourceId": "Q08",
+      "registerIds": [
+        "D03",
+        "D06",
+        "D08",
+        "D09",
+        "GATE-HUMAN-AT",
+        "GATE-OPERATIONS-TARGETS"
+      ],
+      "sourceDisposition": "Acceptance evidence checklist, not a single policy decision."
     }
   ]
 }

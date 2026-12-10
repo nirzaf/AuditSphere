@@ -8,6 +8,10 @@ This record starts with the December 2026 sidebar rollout. It covers the enrolle
 - Exact-source fast CI for code commit [`188a013`](https://github.com/nirzaf/AuditSphere/commit/188a013af3379550e1b4151edbdcba9c6c6ae029) passed in [run 48489745025](https://github.com/nirzaf/AuditSphere/actions/runs/48489745025). Observed wall time was 22m37s; .NET Release took 17m56s, Angular 4m20s, and Docs Health 2m8s. The .NET build step took 15m58s after a 13s restore. The parallel .NET Release outputs job was skipped as expected for a pull request; no release images or deployment were produced by this run.
 - CI acceleration assessment: compilation is the measured critical-path bottleneck. The .NET job consumes the Angular bundle for its publication check, so splitting that job to run earlier would require redesigning the artifact/publication dependency. The current run restored once and reused the exact pinned SDK/cache; this dependency-only change provides no evidence for safely reducing compilation or changing resource limits. No pipeline optimization was justified. The PR is not merged or deployed; local database-dependent verification and full image builds remain unverified.
 
+## Revision 2.3 requirements baseline (documentation-only)
+
+- Revision 2.3 is now the approved functional requirements baseline, with applicable approved ADRs retaining scoped precedence and qualified professional decisions remaining pending in the canonical register. This update changes documentation and task-board guidance only; it does not change application behavior, beta data, provider configuration, or production state. No software deployment or runtime receipt is associated with this governance update.
+
 ## Beta capacity refusal diagnostics (unreleased)
 
 - The CI wrapper identifies the exact existing beta capacity refusal and points to the [release runbook](../release-runbook.md). It preserves the original failure status, under-lock disk guard, transport retry rules and receipt requirements. No rollout or host change is part of this candidate. The prior symptom is documented in [image run 47604139170](https://github.com/nirzaf/AuditSphere/actions/runs/47604139170).

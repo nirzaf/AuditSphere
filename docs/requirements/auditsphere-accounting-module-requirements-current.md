@@ -2,15 +2,15 @@
 
 | Attribute | Value |
 | --- | --- |
-| Revision | 2.3 — proposed for adoption |
+| Revision | 2.3 — APPROVED BASELINE |
 | Prepared | 24 October 2026 |
 | Scope | Five existing modules; seven display phases; eleven derived audit lifecycle states |
-| Implementation status | This requirements source is not a status ledger; see [execution status](../execution/status.json) |
+| Implementation status | Approved functional requirements; implementation and acceptance status are tracked separately in [execution status](../execution/status.json) |
 | Purpose | Operational and accounting requirements across all five existing modules |
 
-> **Authority:** This is a review-derived revision candidate. A filename ending in `current` is a naming convention; it does not establish approval or implementation. Source-reported approved ADRs and executed contracts remain controlling until an authorized change is adopted. Proposed changes and D01–D10 decisions do not silently override them. Current source and verification observations are recorded separately in the execution ledger.
+> **Authority:** The product owner adopted Revision 2.3 as AuditSphere's functional requirements baseline on 2026-12-10. The precedence is: explicit approved product-owner decisions; current approved ADRs within scope; this Revision 2.3 baseline; aligned technical architecture/contracts; execution records and verification evidence. Qualified professional accounting, auditing, legal and operational decisions remain subject to qualified approval. This status does not establish implementation or external acceptance.
 
-The [complete proposed specification](auditsphere-requirements-specification-complete-practice-management-proposed.md) governs the proposed design across this package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) supplies historical requirements and approved source overlays. Companion documents use the same control identifiers and do not add product modules.
+The [complete Revision 2.3 specification](auditsphere-requirements-specification-complete-practice-management-current.md) is the detailed functional baseline for this package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) is historical provenance; approved ADR overlays retain their explicit authority. Companion documents use the same control identifiers and do not add product modules.
 
 ## Approved deviations
 
@@ -28,7 +28,7 @@ The entries below preserve approved decision overlays from the supplied v2.2 sou
 
 The supplied material uses this filename for the broader STE requirements. This revision therefore retains all five modules. Client bookkeeping, audit execution, financial reporting, consolidation and the firm's internal books retain their existing owners; “accounting module” in the filename does not introduce a sixth module or narrow the product to bookkeeping.
 
-Use this file for functional implementation planning. Use the complete proposed specification for the full architecture, security/operations, 165 procedures, 54 acceptance scenarios and owner decisions. Repeated control text is synchronized from that same reviewed source.
+Use this file for functional implementation planning. Use the complete Revision 2.3 specification for the full architecture, security/operations, 165 procedures and 54 acceptance scenarios. Unresolved owner decisions are kept in the canonical decision register. Repeated control text is synchronized from that same baseline source.
 
 <a id="rev-scope"></a>
 
@@ -54,7 +54,7 @@ Existing accounting, consolidation, PBC, workflow, technical-library and platfor
 2. Approved decisions reproduced in the attached v2.2 Markdown control interpretation where older source prose differs. They remain source-reported decisions; this review does not approve new ADRs.
 3. Use v2.2 requirements and their operative overlays together. Keep executed contract terms and historical engagement evidence unchanged.
 4. Use the HTML's existing accounting/consolidation extensions and the audit working process to fill detail inside current capabilities.
-5. Apply this proposed revision after owner adoption. Entries in [the decision register](auditsphere-requirements-specification-complete-practice-management-proposed.md#rev-decisions) do not silently overrule existing policies.
+5. Apply this approved Revision 2.3 baseline subject to the authority order in the [requirements index](auditsphere-requirements-index-current.md). Open items in the [decision register](../spec/completion-policy-decisions.json) remain unresolved and do not silently overrule existing policies.
 6. Historical service names, code presence and earlier CI labels provide investigation leads, not proof of current implementation.
 
 ### Existing service routes
@@ -174,7 +174,7 @@ For a QAR 20,000 agreement the required advance is QAR 10,000. A QAR 6,000 recei
 
 Expose exact blockers for absent client consent, stale risk approval, unsigned/unagreed terms, unallocated receipts, identity provisioning or provider failure. Keep business readiness separate from technical provisioning. Use one authorized activation receipt; retries reuse it. If provisioning partially succeeds, retain remote IDs and reconcile before another create. Client access remains limited until its full activation conditions are satisfied.
 
-Traceability: v2.2 §§3.1, 4.1, 6.3; ADR-0003/0007/0012/0017; HTML M1 baseline (original HTML source) and commercial flow (original HTML source). Terms-evidence and recovery detail are proposed clarifications; executed contracts are not changed.
+Traceability: v2.2 §§3.1, 4.1, 6.3; ADR-0003/0007/0012/0017; HTML M1 baseline (original HTML source) and commercial flow (original HTML source). Terms-evidence and recovery detail are Revision 2.3 clarifications; executed contracts are not changed.
 
 
 <a id="rev-m2"></a>
@@ -203,7 +203,7 @@ Prevent self-review of workpapers, adjustments and protected approvals where ind
 
 ### M2-03 Quality-review applicability
 
-Replace stale ISQC 1 references with the applicable ISQM 1, ISQM 2 and ISA 220 (Revised) context. Add an engagement-level decision recording whether an engagement quality review is required, why, the eligible independent reviewer and completion evidence. When required, incomplete review blocks report dating/signing. This is an applicability control in existing governance/review, not a new module. The application does not, by itself, constitute the firm's whole quality-management system. [R4](auditsphere-requirements-specification-complete-practice-management-proposed.md#ref-quality)
+Replace stale ISQC 1 references with the applicable ISQM 1, ISQM 2 and ISA 220 (Revised) context. Add an engagement-level decision recording whether an engagement quality review is required, why, the eligible independent reviewer and completion evidence. When required, incomplete review blocks report dating/signing. This is an applicability control in existing governance/review, not a new module. The application does not, by itself, constitute the firm's whole quality-management system. [R4](auditsphere-requirements-specification-complete-practice-management-current.md#ref-quality)
 
 <a id="M2-04"></a>
 
@@ -227,7 +227,7 @@ Version technical-library content, task templates, workprograms and industry var
 
 Retain the approved unnormalized PBT benchmark (mapped balances excluding tax), Revenue, Assets and Equity/Net Assets alternatives. Require an accepted dataset, reproducible benchmark account membership, rationale for the selected base/percentage and assigned-Partner approval. Zero, negative or inappropriate bases require selection of another professionally justified benchmark; do not silently take an absolute PBT or normalize it.
 
-| Existing policy value | Proposed precise interpretation |
+| Existing policy value | Revision 2.3 interpretation |
 | --- | --- |
 | PBT 5–10%; revenue 0.5–2%; assets 0.5–1%; equity/net assets 1–2% | Firm policy ranges requiring documented judgment; not percentages mandated by ISA. |
 | PM | Use the source abbreviation for overall/planning materiality; label it clearly to avoid confusion with performance materiality. |
@@ -291,7 +291,7 @@ Reconcile bank, AR, AP, inventory and fixed-asset schedules to the applicable GL
 
 ### M3-05 Workprogram evidence and sampling
 
-Implement all [20 source areas and 165 procedures](auditsphere-requirements-specification-complete-practice-management-proposed.md#rev-workprograms) as reusable workprogram content. Each procedure records applicability, assertion/risk, objective, method/population, selection method where applicable, work performed, evidence, exception, conclusion, preparer, reviewer and version. N/A requires authorized reasoning; “done” without evidence or a documented conclusion is insufficient. Preserve digital and physical-binder references, including location and custody where relevant.
+Implement all [20 source areas and 165 procedures](auditsphere-requirements-specification-complete-practice-management-current.md#rev-workprograms) as reusable workprogram content. Each procedure records applicability, assertion/risk, objective, method/population, selection method where applicable, work performed, evidence, exception, conclusion, preparer, reviewer and version. N/A requires authorized reasoning; “done” without evidence or a documented conclusion is insufficient. Preserve digital and physical-binder references, including location and custody where relevant.
 
 MUS, systematic random and stratified methods retain population hash/version, units, parameters, seed or deterministic selection basis, selected IDs, exclusions and judgment. Validate zero/negative amounts and duplicated population items according to the method. Do not substitute an unsupported sample formula for professional assessment. Full-population testing is allowed with documented judgment. Altering a population or sample invalidates the affected testing conclusion.
 
@@ -305,7 +305,7 @@ Each PBC request identifies requested item, entity/period, owner, due date and a
 
 Track confirmation target, independent contact verification, dispatch evidence, response source, differences, reminders, alternative procedures and reviewer conclusion. Auditor-controlled routing and original evidence must not be replaced by an unchecked client-forwarded response. Preserve the approved Critical flag and its holding-letter/release block until the critical requirement is satisfied. Holding-letter generation does not mean it was sent or received.
 
-ISA 505 distinguishes nonresponses requiring alternative work from cases where a necessary positive confirmation cannot be replaced by alternatives. The existing Critical rule is a stricter firm release policy; changing it needs D05. Do not silently downgrade a Critical item to bypass a block. [R5](auditsphere-requirements-specification-complete-practice-management-proposed.md#ref-handbook)
+ISA 505 distinguishes nonresponses requiring alternative work from cases where a necessary positive confirmation cannot be replaced by alternatives. The existing Critical rule is a stricter firm release policy; changing it needs D05. Do not silently downgrade a Critical item to bypass a block. [R5](auditsphere-requirements-specification-complete-practice-management-current.md#ref-handbook)
 
 <a id="M3-07"></a>
 
@@ -319,13 +319,13 @@ Compile the SRM from the actual current risk, workpaper, confirmation, misstatem
 
 ### M3-08 Group consolidation without component mutation
 
-Retain group/perimeter, ownership, component reporting packs, currency translation, intercompany matching and group-only journals. Approve the control/consolidation assessment; ownership percentage alone does not prove control. Pin component entity/book/period, framework/policies, currency, source and mapping versions, authorization and reviewed external-pack provenance. Reject incompatible periods or provide the professionally approved alignment evidence. [R11](auditsphere-requirements-specification-complete-practice-management-proposed.md#ref-ifrs10)
+Retain group/perimeter, ownership, component reporting packs, currency translation, intercompany matching and group-only journals. Approve the control/consolidation assessment; ownership percentage alone does not prove control. Pin component entity/book/period, framework/policies, currency, source and mapping versions, authorization and reviewed external-pack provenance. Reject incompatible periods or provide the professionally approved alignment evidence. [R11](auditsphere-requirements-specification-complete-practice-management-current.md#ref-ifrs10)
 
-Use reviewed purpose-specific FX rates and dates; closing, transaction, average and historical rates are not interchangeable. Any permitted average must be justified by the applicable policy. Reconcile CTA, equity and NCI from approved ownership/rate information; do not default every equity movement to a closing rate. [R12](auditsphere-requirements-specification-complete-practice-management-proposed.md#ref-ias21)
+Use reviewed purpose-specific FX rates and dates; closing, transaction, average and historical rates are not interchangeable. Any permitted average must be justified by the applicable policy. Reconcile CTA, equity and NCI from approved ownership/rate information; do not default every equity movement to a closing rate. [R12](auditsphere-requirements-specification-complete-practice-management-current.md#ref-ias21)
 
 Intercompany matches consume identified source exposures once; partial matches track remaining quantities/amounts. Differences route for resolution rather than an unexplained plug. Balance elimination journals and record the approved run inputs. Changes create a new run; no elimination or consolidation workflow writes to a component client ledger. Preserve before/after component financial-data hashes and version counts as acceptance evidence.
 
-Traceability: v2.2 §4.3 and client-accounting boundary; HTML EXT-ACC-01–06, EXT-CON-01–05, 07 (original HTML source), 08 (original HTML source), 09 (original HTML source); complete DOCX workflow. The detailed failure contracts are proposed clarifications of these existing capabilities.
+Traceability: v2.2 §4.3 and client-accounting boundary; HTML EXT-ACC-01–06, EXT-CON-01–05, 07 (original HTML source), 08 (original HTML source), 09 (original HTML source); complete DOCX workflow. The detailed failure contracts are Revision 2.3 clarifications of these existing capabilities.
 
 
 <a id="rev-m4"></a>
@@ -375,7 +375,7 @@ Pin rendering inputs and preserve the exact issued bytes/hash. Re-rendering may 
 
 Before the Partner dates/signs the final auditor's report, require current completed procedures/reviews, resolved Critical-confirmation blockers, final materiality/misstatement conclusions, current SRM and Partner clearance, completed required EQR, management authorization of the exact financial statements, verified signed management representations, and current going-concern/subsequent-event work. Check signatories, periods, financial figures and evidence versions.
 
-Written representations must be dated close to, and no later than, the auditor's report date. A representation-letter template awaiting signature is not the required signed evidence. Generate templates early; include the completed representation evidence in the final package. This moves a critical check ahead of signing and repeats it at release. [R5](auditsphere-requirements-specification-complete-practice-management-proposed.md#ref-handbook)
+Written representations must be dated close to, and no later than, the auditor's report date. A representation-letter template awaiting signature is not the required signed evidence. Generate templates early; include the completed representation evidence in the final package. This moves a critical check ahead of signing and repeats it at release. [R5](auditsphere-requirements-specification-complete-practice-management-current.md#ref-handbook)
 
 <a id="M4-04"></a>
 
@@ -423,7 +423,7 @@ Allow only authorized recipients/download grants; expire/revoke access under pol
 
 Retain ADR-0009: the authoritative append-only release/archive store holds issued evidence, and the SharePoint archive is a separate secondary copy. `OBSERVED` applies only after exact hashes and expected grants are read back; otherwise preserve its blocked/pending condition. Read-only grants are not a guarantee against a privileged administrator. Hashes detect changed content; they do not prevent all deletion or tampering.
 
-Retain the approved signature-based 60-day timer pending D02. Record report date separately and flag any discrepancy affecting professional assembly timing. ISA 230 describes final-file assembly ordinarily within 60 days after the report date; this is distinct from retention. During assembly, do not treat new audit work or new conclusions as routine administrative cleanup. [R5](auditsphere-requirements-specification-complete-practice-management-proposed.md#ref-handbook)
+Retain the approved signature-based 60-day timer pending D02. Record report date separately and flag any discrepancy affecting professional assembly timing. ISA 230 describes final-file assembly ordinarily within 60 days after the report date; this is distinct from retention. During assembly, do not treat new audit work or new conclusions as routine administrative cleanup. [R5](auditsphere-requirements-specification-complete-practice-management-current.md#ref-handbook)
 
 Timer expiry requests a freeze; only a successful committed freeze produces `ARCHIVED_READ_ONLY`. A failed/overdue freeze is visible and escalated. Do not invent `ARCHIVED_LOCKED`. Retention duration, legal holds and disposal authorization need a qualified jurisdiction/firm policy; sixty days is not deletion eligibility. Preserve the original frozen version. Later permitted additions/corrections record why, who, when and review, with a linked supplementary record or superseding issue; ordinary users cannot edit the original.
 
@@ -528,7 +528,7 @@ Document error codes for `AUTHENTICATION_REQUIRED`, `FORBIDDEN`, `INPUT_INVALID`
 
 ### ARCH-06 Transactions and recoverable external effects
 
-Commit the local mutation, audit evidence and operation intent in one local transaction. Perform email, Graph, SharePoint and remote publication outside that transaction. Use scoped, payload-bound idempotency: the same key and same payload returns the prior operation; the same key with a different payload is rejected. Leases need fencing so an expired worker cannot publish after a successor takes ownership. These contracts refine the source's existing operation/outbox design. [R8](auditsphere-requirements-specification-complete-practice-management-proposed.md#ref-ef-transactions) [R9](auditsphere-requirements-specification-complete-practice-management-proposed.md#ref-ef-concurrency)
+Commit the local mutation, audit evidence and operation intent in one local transaction. Perform email, Graph, SharePoint and remote publication outside that transaction. Use scoped, payload-bound idempotency: the same key and same payload returns the prior operation; the same key with a different payload is rejected. Leases need fencing so an expired worker cannot publish after a successor takes ownership. These contracts refine the source's existing operation/outbox design. [R8](auditsphere-requirements-specification-complete-practice-management-current.md#ref-ef-transactions) [R9](auditsphere-requirements-specification-complete-practice-management-current.md#ref-ef-concurrency)
 
 | Failure | Required result and recovery |
 | --- | --- |
@@ -543,14 +543,14 @@ Do not promise exactly-once delivery across remote services. Distinguish queued,
 
 ## Supporting controls and evidence
 
-| Concern | Authoritative proposed controls |
+| Concern | Authoritative Revision 2.3 controls |
 | --- | --- |
-| Runtime boundaries and compatible stack | [ARCH-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#ARCH-01) · [ARCH-02](auditsphere-requirements-specification-complete-practice-management-proposed.md#ARCH-02) |
-| Identity, scoped access and external access boundaries | [SEC-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-01) · [SEC-02](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-02) · [SEC-03](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-03) |
-| Deployment, operating targets, restore and monitoring | [OPS-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#OPS-01) · [OPS-02](auditsphere-requirements-specification-complete-practice-management-proposed.md#OPS-02) · [OPS-03](auditsphere-requirements-specification-complete-practice-management-proposed.md#OPS-03) · [OPS-04](auditsphere-requirements-specification-complete-practice-management-proposed.md#OPS-04) |
-| Accessible and recoverable user workflows | [UX-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#UX-01) |
-| All source procedures | [rev-workprograms](auditsphere-requirements-specification-complete-practice-management-proposed.md#rev-workprograms) |
-| Acceptance evidence and delivery sequence | [rev-acceptance](auditsphere-requirements-specification-complete-practice-management-proposed.md#rev-acceptance) |
-| Owner adoption decisions and checked primary references | [rev-decisions](auditsphere-requirements-specification-complete-practice-management-proposed.md#rev-decisions) |
+| Runtime boundaries and compatible stack | [ARCH-01](auditsphere-requirements-specification-complete-practice-management-current.md#ARCH-01) · [ARCH-02](auditsphere-requirements-specification-complete-practice-management-current.md#ARCH-02) |
+| Identity, scoped access and external access boundaries | [SEC-01](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-01) · [SEC-02](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-02) · [SEC-03](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-03) |
+| Deployment, operating targets, restore and monitoring | [OPS-01](auditsphere-requirements-specification-complete-practice-management-current.md#OPS-01) · [OPS-02](auditsphere-requirements-specification-complete-practice-management-current.md#OPS-02) · [OPS-03](auditsphere-requirements-specification-complete-practice-management-current.md#OPS-03) · [OPS-04](auditsphere-requirements-specification-complete-practice-management-current.md#OPS-04) |
+| Accessible and recoverable user workflows | [UX-01](auditsphere-requirements-specification-complete-practice-management-current.md#UX-01) |
+| All source procedures | [rev-workprograms](auditsphere-requirements-specification-complete-practice-management-current.md#rev-workprograms) |
+| Acceptance evidence and delivery sequence | [rev-acceptance](auditsphere-requirements-specification-complete-practice-management-current.md#rev-acceptance) |
+| Owner adoption decisions and checked primary references | [rev-decisions](auditsphere-requirements-specification-complete-practice-management-current.md#rev-decisions) |
 
 Requirement ownership and acceptance mappings are indexed in the [domain and requirements catalogue](auditsphere-requirements-catalog-domain-glossary-current.md).

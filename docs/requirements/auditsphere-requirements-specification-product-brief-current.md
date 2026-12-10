@@ -2,15 +2,15 @@
 
 | Attribute | Value |
 | --- | --- |
-| Revision | 2.3 — proposed for adoption |
+| Revision | 2.3 — APPROVED BASELINE |
 | Prepared | 24 October 2026 |
 | Scope | Five existing modules; seven display phases; eleven derived audit lifecycle states |
-| Implementation status | This proposed brief is not a status ledger; see [execution status](../execution/status.json) |
+| Implementation status | Approved functional requirements; implementation and acceptance status are tracked separately in [execution status](../execution/status.json) |
 | Purpose | Executive scope, objectives, users, delivery priorities and acceptance boundaries |
 
-> **Authority:** This is a review-derived revision candidate. A filename ending in `current` is a naming convention; it does not establish approval or implementation. Source-reported approved ADRs and executed contracts remain controlling until an authorized change is adopted. Proposed changes and D01–D10 decisions do not silently override them. Current source and verification observations are recorded separately in the execution ledger.
+> **Authority:** The product owner adopted Revision 2.3 as AuditSphere's functional requirements baseline on 2026-12-10. The precedence is: explicit approved product-owner decisions; current approved ADRs within scope; this Revision 2.3 baseline; aligned technical architecture/contracts; execution records and verification evidence. Qualified professional accounting, auditing, legal and operational decisions remain subject to qualified approval. This status does not establish implementation or external acceptance.
 
-The [complete proposed specification](auditsphere-requirements-specification-complete-practice-management-proposed.md) governs the proposed design across this package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) supplies historical requirements and approved source overlays. Companion documents use the same control identifiers and do not add product modules.
+The [complete Revision 2.3 specification](auditsphere-requirements-specification-complete-practice-management-current.md) is the detailed functional baseline for this package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) is historical provenance; approved ADR overlays retain their explicit authority. Companion documents use the same control identifiers and do not add product modules.
 
 ## Product objective
 
@@ -83,18 +83,18 @@ These are display phases over the eleven existing derived audit states. Task com
 - Authoritative append-only issued/archive evidence, with secondary SharePoint verification tracked separately.
 - Client accounting, component books, group-only journals and the firm's own ledger remain isolated financial domains.
 
-## Principal improvements in proposed revision 2.3
+## Principal improvements in the Revision 2.3 baseline
 
 | Improvement | Resulting behavior | Controls |
 | --- | --- | --- |
-| Correct completion/signing order | Verify management representations and statement authorization before final report dating/signing. | [M4-03](auditsphere-requirements-specification-complete-practice-management-proposed.md#M4-03) |
-| Precise financial chain | Source, mapping, adjustments, comparatives, movement schedules, statements and notes reconcile reproducibly. | [M3-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#M3-01) · [M3-02](auditsphere-requirements-specification-complete-practice-management-proposed.md#M3-02) · [M4-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#M4-01) |
-| Separate package and invoice events | Resolve the balance-draft/final-bundle circular prerequisite through an adopted D01 decision. | [M4-06](auditsphere-requirements-specification-complete-practice-management-proposed.md#M4-06) · [D01](auditsphere-requirements-specification-complete-practice-management-proposed.md#decision-01) |
-| Approval freshness | Changed inputs make only affected pending decisions stale; issued history remains preserved. | [CTRL-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#CTRL-01) |
-| Complete source-workprogram traceability | Preserve all 165 source procedures with phase-appropriate completion and review. | [rev-workprograms](auditsphere-requirements-specification-complete-practice-management-proposed.md#rev-workprograms) |
-| Recoverable external operations | Reauthorize workers, reconcile unknown outcomes and prevent duplicate accepted local effects. | [ARCH-06](auditsphere-requirements-specification-complete-practice-management-proposed.md#ARCH-06) · [SEC-02](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-02) |
-| Clear archive guarantees | Distinguish deadline, committed freeze, secondary-copy observation and retention. | [M4-08](auditsphere-requirements-specification-complete-practice-management-proposed.md#M4-08) |
-| Accurate practice metrics | Separate charge-out value, actual cost, billing, cash, utilization and firm accounting profit. | [M5-02](auditsphere-requirements-specification-complete-practice-management-proposed.md#M5-02) |
+| Correct completion/signing order | Verify management representations and statement authorization before final report dating/signing. | [M4-03](auditsphere-requirements-specification-complete-practice-management-current.md#M4-03) |
+| Precise financial chain | Source, mapping, adjustments, comparatives, movement schedules, statements and notes reconcile reproducibly. | [M3-01](auditsphere-requirements-specification-complete-practice-management-current.md#M3-01) · [M3-02](auditsphere-requirements-specification-complete-practice-management-current.md#M3-02) · [M4-01](auditsphere-requirements-specification-complete-practice-management-current.md#M4-01) |
+| Separate package and invoice events | Resolve the balance-draft/final-bundle circular prerequisite through an adopted D01 decision. | [M4-06](auditsphere-requirements-specification-complete-practice-management-current.md#M4-06) · [D01](auditsphere-requirements-specification-complete-practice-management-current.md#decision-01) |
+| Approval freshness | Changed inputs make only affected pending decisions stale; issued history remains preserved. | [CTRL-01](auditsphere-requirements-specification-complete-practice-management-current.md#CTRL-01) |
+| Complete source-workprogram traceability | Preserve all 165 source procedures with phase-appropriate completion and review. | [rev-workprograms](auditsphere-requirements-specification-complete-practice-management-current.md#rev-workprograms) |
+| Recoverable external operations | Reauthorize workers, reconcile unknown outcomes and prevent duplicate accepted local effects. | [ARCH-06](auditsphere-requirements-specification-complete-practice-management-current.md#ARCH-06) · [SEC-02](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-02) |
+| Clear archive guarantees | Distinguish deadline, committed freeze, secondary-copy observation and retention. | [M4-08](auditsphere-requirements-specification-complete-practice-management-current.md#M4-08) |
+| Accurate practice metrics | Separate charge-out value, actual cost, billing, cash, utilization and firm accounting profit. | [M5-02](auditsphere-requirements-specification-complete-practice-management-current.md#M5-02) |
 
 ## Boundaries
 
@@ -102,23 +102,23 @@ Existing audit work on payroll, inventory, tax and loans does not introduce oper
 
 ## Acceptance and delivery priorities
 
-1. Reconcile the current repository with the proposed contract and resolve owner decisions that block the next slice.
+1. Reconcile the current repository with the approved Revision 2.3 contract and resolve owner decisions that block the next slice.
 2. Verify authority, financial ownership, source modes, transactional invariants, concurrency and approval freshness.
 3. Demonstrate one entity from accepted accounting data through financial statements, professional completion, signing and final release.
 4. Verify the already-scoped native-bookkeeping and group-consolidation paths.
 5. Demonstrate provider recovery, archive/correction behavior, genuine output formats, operational targets and coordinated restore on the same release candidate.
 
-The [54 acceptance scenarios](auditsphere-requirements-specification-complete-practice-management-proposed.md#rev-acceptance) define observable outcomes; they have not been executed against the application. The [operating targets](auditsphere-requirements-specification-complete-practice-management-proposed.md#OPS-02) are proposed values for owner adoption and measurement. No completion percentage, measured capacity or production-readiness claim is made.
+The [54 acceptance scenarios](auditsphere-requirements-specification-complete-practice-management-current.md#rev-acceptance) define observable outcomes; they have not been executed against the application. The [operating targets](auditsphere-requirements-specification-complete-practice-management-current.md#OPS-02) are proposed values for owner adoption and measurement. No completion percentage, measured capacity or production-readiness claim is made.
 
 ## Decisions and document set
 
-The [D01–D10 decision register](auditsphere-requirements-specification-complete-practice-management-proposed.md#rev-decisions) identifies the professional, finance, tenant/security and operational owners. It covers package/billing sequencing, archive/retention, service profiles, materiality boundaries, confirmations, signing assurance, finance metrics, external access/operating targets, required quality review and supported consolidation cases.
+The [D01–D10 decision index](auditsphere-requirements-specification-complete-practice-management-current.md#rev-decisions) covers package/billing sequencing, archive/retention, service profiles, materiality boundaries, confirmations, signing assurance, finance metrics, external access/operating targets, required quality review and supported consolidation cases. Current owners, status and interim boundaries are maintained only in the [canonical decision register](../spec/completion-policy-decisions.json).
 
 | File | Purpose |
 | --- | --- |
 | [auditsphere-accounting-module-requirements-current.md](auditsphere-accounting-module-requirements-current.md) | All five modules: functional requirements, financial ownership, lifecycle and related controls. |
-| [auditsphere-m365-onboarding-user-stories.md](auditsphere-m365-onboarding-user-stories.md) | Proposed Microsoft 365 onboarding and access/recovery stories within existing modules. |
+| [auditsphere-m365-onboarding-user-stories.md](auditsphere-m365-onboarding-user-stories.md) | Approved Revision 2.3 identity, SharePoint, access and recovery stories within existing modules; live tenant action remains separately authorized. |
 | [auditsphere-requirements-catalog-domain-glossary-current.md](auditsphere-requirements-catalog-domain-glossary-current.md) | Domain definitions, canonical states, control catalogue, acceptance links and source-workflow index. |
 | [auditsphere-requirements-source-ste-audit-management-specification-v22.md](auditsphere-requirements-source-ste-audit-management-specification-v22.md) | Complete supplied v2.2 source body preserved unchanged beneath an archival wrapper. |
-| [auditsphere-requirements-specification-complete-practice-management-proposed.md](auditsphere-requirements-specification-complete-practice-management-proposed.md) | Full proposed v2.3 requirements and architecture, 165 procedures, 54 scenarios and decision register. |
+| [auditsphere-requirements-specification-complete-practice-management-current.md](auditsphere-requirements-specification-complete-practice-management-current.md) | Full approved Revision 2.3 requirements and architecture, 165 procedures, 54 scenarios and unresolved decision boundaries. |
 | [auditsphere-requirements-specification-product-brief-current.md](auditsphere-requirements-specification-product-brief-current.md) | Product objectives, users, boundaries, priorities and package reading guide. |

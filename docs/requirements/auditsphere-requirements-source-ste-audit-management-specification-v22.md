@@ -9,7 +9,7 @@
 | Original body SHA-256 | `678d6edea7a82a390a1a6cd78c7961814682b1e52dedc1986fd1877459b1f48b` |
 | Package prepared | 24 October 2026 |
 
-> **Read this status before the source body.** The text below is the full supplied v2.2 Markdown, unchanged, including its formatting escapes, historical `CURRENT` label, earlier code claims and original relative references. Those labels describe the supplied snapshot; they do not verify today's implementation. Its source-reported approved ADR overlays remain controlling until an authorized change is adopted. The [complete proposed revision 2.3](auditsphere-requirements-specification-complete-practice-management-proposed.md) records proposed improvements separately and does not silently amend this source.
+> **Read this status before the source body.** The text below is the full supplied v2.2 Markdown, unchanged, including its formatting escapes, historical `CURRENT` label, earlier code claims and original relative references. Those labels describe the supplied snapshot; they do not verify today's implementation. This source is historical provenance, not the current functional baseline. Apply the [owner-adopted Revision 2.3 requirements baseline](auditsphere-requirements-index-current.md), subject to current approved ADRs within their explicit scope. The original v2.2 text below is preserved and does not override that authority.
 
 The six screenshot filenames establish the requested output naming. This body is recovered from the actual supplied attachment; the other five documents are review-derived candidates rather than recovered repository originals. Original references outside this six-file package are retained as source history and are not represented as available package files.
 

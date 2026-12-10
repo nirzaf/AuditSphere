@@ -5,7 +5,7 @@
     "path": "docs/requirements/auditsphere-accounting-module-requirements-current.md",
     "status": "HISTORICAL_SOURCE",
     "sourceCommit": "d210d301dd98590ab0ce6606b0336f3d448726b6",
-    "currentness": "All sourceLine/sourceTextSha256/authorityStatus values below describe the pinned sourceCommit, not the present contents of the same path. Current v2.3 requirements at that path are PROPOSED; checked-in APPROVED ADRs and executed contracts remain controlling.",
+    "currentness": "All sourceLine/sourceTextSha256/authorityStatus values below describe the pinned sourceCommit, not the present contents of the same path. The current file at this path is the owner-adopted Revision 2.3 APPROVED BASELINE (2026-12-10); the pinned line data remains historical provenance. Applicable approved ADRs have higher precedence within their explicit scope. The current authority hierarchy is recorded in docs/requirements/auditsphere-requirements-index-current.md.",
     "overlays": "Approved deviations section (ADR-0002\u2026ADR-0018) controls interpretation"
   },
   "currentCompletionRegister": "docs/execution/status.json",
@@ -10109,7 +10109,7 @@
       "scope": "Refine the existing seven enhanced-dual-key parent criteria into independently reviewable subclauses; preserve every historical parent and its pinned authority. Not the whole product denominator.",
       "sourcePath": "docs/requirements/auditsphere-requirements-source-ste-audit-management-specification-v22.md",
       "sourceSha256": "41559ec66b090b86a97d9aacc84a3be5e312dbaf0ffec3c04ca3ee02384b9c9c",
-      "authority": "Preserved v2.2 statements interpreted with approved ADRs; the similarly named accounting-module current file is a proposed v2.3 candidate, not automatic adoption.",
+      "authority": "Pinned source-trace row retained for v2.2 provenance. Revision 2.3 at the current requirements path is the owner-adopted approved functional baseline; applicable approved ADRs control within their scope. The historical source trace does not set current requirements authority.",
       "sourceTextHashConvention": "SHA-256 of the exact UTF-8 source line, preserving indentation and excluding its line terminator.",
       "criteria": [
         {

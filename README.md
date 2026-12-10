@@ -9,6 +9,8 @@
 
 See [User Types, Role Hierarchy & Access Privileges](#user-types-role-hierarchy--access-privileges) below for a summary, and the [detailed roles and privileges reference](docs/architecture/auditsphere-architecture-user-roles-and-privileges-current.md) for guard-level capabilities, grant scopes and approval boundaries.
 
+Functional requirements follow the [Revision 2.3 approved baseline](docs/requirements/auditsphere-requirements-index-current.md), subject to applicable approved ADRs and unresolved qualified decisions. Implementation and acceptance evidence are tracked separately.
+
 > **Release status: under active development — not verified as 100% complete or production-ready.** End-to-end acceptance, approved professional policies, live Microsoft 365/SharePoint evidence, operational recovery, and release sign-off remain separate obligations. Do not infer readiness from a route, UI page, focused test, or documentation check. Use the [current execution evidence](docs/execution/status.json), [active handoff](docs/execution/auditsphere-execution-current-slice.md), and [consolidated task board](docs/execution/auditsphere-execution-index-task-board-current.md).
 >
 

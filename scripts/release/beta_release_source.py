@@ -132,7 +132,7 @@ def fingerprint(sha):
             continue
         if (
             classify_paths([path])
-            not in {"docs-content-only", "local-packet-only", "ui-tests-only"}
+            not in {"docs-content-only", "local-packet-only", "ui-tests-only", "e2e-timing-profile-only"}
             and path not in {"AGENTS.md", "README.md"}
         ):
             digest.update(entry + b"\0")

@@ -2,28 +2,28 @@
 
 | Attribute | Value |
 | --- | --- |
-| Revision | 2.3 — proposed for adoption |
+| Revision | 2.3 — APPROVED BASELINE |
 | Prepared | 24 October 2026 |
 | Scope | Five existing modules; seven display phases; eleven derived audit lifecycle states |
-| Implementation status | This proposed specification is not a status ledger; see [execution status](../execution/status.json) |
-| Purpose | Canonical proposed specification for the six-file Markdown package |
+| Implementation status | Approved functional requirements; implementation and acceptance status are tracked separately in [execution status](../execution/status.json) |
+| Purpose | Canonical detailed requirements for the Revision 2.3 package |
 
-> **Authority:** This is a review-derived revision candidate. A filename ending in `current` is a naming convention; it does not establish approval or implementation. Source-reported approved ADRs and executed contracts remain controlling until an authorized change is adopted. Proposed changes and D01–D10 decisions do not silently override them. Current source and verification observations are recorded separately in the execution ledger.
+> **Authority:** The product owner adopted Revision 2.3 as AuditSphere's functional requirements baseline on 2026-12-10. The precedence is: explicit approved product-owner decisions; current approved ADRs within scope; this Revision 2.3 baseline; aligned technical architecture/contracts; execution records and verification evidence. Qualified professional accounting, auditing, legal and operational decisions remain subject to qualified approval. This status does not establish implementation or external acceptance.
 
-The [complete proposed specification](auditsphere-requirements-specification-complete-practice-management-proposed.md) governs the proposed design across this package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) supplies historical requirements and approved source overlays. Companion documents use the same control identifiers and do not add product modules.
+This complete specification is the detailed functional baseline for the package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) is historical provenance; approved ADR overlays retain their explicit authority. Companion documents use the same control identifiers and do not add product modules.
 
 ## Package and reading guide
 
 | File | Purpose |
 | --- | --- |
 | [auditsphere-accounting-module-requirements-current.md](auditsphere-accounting-module-requirements-current.md) | All five modules: functional requirements, financial ownership, lifecycle and related controls. |
-| [auditsphere-m365-onboarding-user-stories.md](auditsphere-m365-onboarding-user-stories.md) | Proposed Microsoft 365 onboarding and access/recovery stories within existing modules. |
+| [auditsphere-m365-onboarding-user-stories.md](auditsphere-m365-onboarding-user-stories.md) | Revision 2.3 baseline identity, SharePoint, access and recovery stories within existing modules. |
 | [auditsphere-requirements-catalog-domain-glossary-current.md](auditsphere-requirements-catalog-domain-glossary-current.md) | Domain definitions, canonical states, control catalogue, acceptance links and source-workflow index. |
 | [auditsphere-requirements-source-ste-audit-management-specification-v22.md](auditsphere-requirements-source-ste-audit-management-specification-v22.md) | Complete supplied v2.2 source body preserved unchanged beneath an archival wrapper. |
-| [auditsphere-requirements-specification-complete-practice-management-proposed.md](auditsphere-requirements-specification-complete-practice-management-proposed.md) | Full proposed v2.3 requirements and architecture, 165 procedures, 54 scenarios and decision register. |
+| [auditsphere-requirements-specification-complete-practice-management-current.md](auditsphere-requirements-specification-complete-practice-management-current.md) | Full approved Revision 2.3 requirements and architecture, 165 procedures and 54 scenarios. Open decisions are maintained in the canonical decision register. |
 | [auditsphere-requirements-specification-product-brief-current.md](auditsphere-requirements-specification-product-brief-current.md) | Product objectives, users, boundaries, priorities and package reading guide. |
 
-Read the product brief for orientation, this complete specification for the full contract, the module requirements for functional work, and the focused onboarding/glossary files as needed. Keep the v2.2 source as provenance. These documents were generated from the reviewed HTML and supplied source files; they are not a fresh repository audit.
+Read the product brief for orientation, this complete specification for the full contract, the module requirements for functional work, and the focused onboarding/glossary files as needed. Keep the v2.2 source as provenance. These documents were generated from the reviewed HTML and supplied source files; they are not a fresh repository audit or evidence of implementation.
 
 ## Contents
 
@@ -45,7 +45,7 @@ Read the product brief for orientation, this complete specification for the full
 
 ## Practice management requirements and architecture
 
-Retain the existing architecture and complete the controls within its five modules. This proposed revision consolidates the attached requirements, resolves contradictory workflow descriptions, and defines evidence needed to accept the system.
+Retain the existing architecture and complete the controls within its five modules. This Revision 2.3 baseline consolidates the supplied requirements, resolves contradictory workflow descriptions, and defines evidence needed to accept the system.
 
 **Recommendation.** Continue with ASP.NET Core, Angular, EF Core and PostgreSQL as a modular monolith. The attachments support this architecture. They do not establish a need for a framework migration, additional product modules, a second database, a generic workflow engine, or microservices. The most valuable improvements are precise business rules, versioned financial evidence, coherent approval gates and verifiable recovery.
 
@@ -55,7 +55,7 @@ Retain the existing architecture and complete the controls within its five modul
 
 | Priority | Finding in the supplied design | Correction in this revision | Evidence |
 | --- | --- | --- | --- |
-| High | Historical wording, current ADR overlays and previous code claims coexist. | One proposed operative reading, source hierarchy, dated historical pages and separate design versus implementation evidence. | HTML overview (original HTML source), extensions (original HTML source), code alignment (original HTML source) |
+| High | Historical wording, current ADR overlays and previous code claims coexist. | One operative reading, source hierarchy, dated historical pages and separate design versus implementation evidence. | HTML overview (original HTML source), extensions (original HTML source), code alignment (original HTML source) |
 | High | Representation-letter verification appears as a bundle dependency after report signing. | Verify signed representations, management authorization of statements and completion evidence before final report dating/signing; recheck their exact revisions at release. | Diagram 12 (original HTML source); v2.2 §4.4.2; workflow area 20 |
 | High | The five-part bundle includes a final invoice, while ADR-0007 makes its draft eligible after financial-package release. | Distinguish financial-package publication, balance-invoice approval/posting and final bundle release; keep automation draft-only. Confirm precise command semantics before implementation. | ADR-0007; Diagram 06 (original HTML source); §4.4.2; [D01](#decision-01) |
 | High | Approval freshness is specified locally but not as one complete dependency contract. | Pin inputs and invalidate only affected pending approvals when source data, mappings, adjustments, evidence or policy changes. | Diagram 07 (original HTML source), 08 (original HTML source), 14 (original HTML source); [revised gate model](#rev-lifecycle) |
@@ -72,7 +72,7 @@ Retain the existing architecture and complete the controls within its five modul
 
 ### How to use this document
 
-Read this complete proposed specification first, followed by the focused companion files. Retained means the supplied requirements already establish the rule; clarified makes it testable; proposed identifies a change awaiting adoption. The source v2.2 file preserves the original text. The decision register does not silently override approved source decisions.
+Read this complete Revision 2.3 specification first, followed by the focused companion files. Retained means the supplied requirements already establish the rule; clarified makes it testable; added identifies a baseline requirement. The source v2.2 file preserves the original text. The canonical decision register records unresolved choices and does not override approved ADRs.
 
 
 <a id="rev-scope"></a>
@@ -95,11 +95,11 @@ Existing accounting, consolidation, PBC, workflow, technical-library and platfor
 
 ### Source hierarchy and status
 
-1. The user's scope constraint governs this review: improve the existing product without new modules.
-2. Approved decisions reproduced in the attached v2.2 Markdown control interpretation where older source prose differs. They remain source-reported decisions; this review does not approve new ADRs.
-3. Use v2.2 requirements and their operative overlays together. Keep executed contract terms and historical engagement evidence unchanged.
-4. Use the HTML's existing accounting/consolidation extensions and the audit working process to fill detail inside current capabilities.
-5. Apply this proposed revision after owner adoption. Entries in [the decision register](#rev-decisions) do not silently overrule existing policies.
+1. Explicitly approved product-owner decisions, except qualified professional accounting, auditing, legal and operational decisions remain with their qualified owners.
+2. Current approved ADRs control within their explicit scope; where an ADR conflicts with this baseline, preserve the ADR and interpret or reconcile the requirement accordingly.
+3. This Revision 2.3 specification and its four companion documents form the approved functional requirements baseline.
+4. Current technical architecture and implementation contracts apply when aligned with the baseline and higher-priority authority.
+5. Execution status, task boards and tests report implementation and verification; they do not change requirements or approve pending decisions.
 6. Historical service names, code presence and earlier CI labels provide investigation leads, not proof of current implementation.
 
 ### Existing service routes
@@ -158,9 +158,9 @@ Preserve the repository's established project-reference pattern when implementin
 
 ### ARCH-02 Version baseline and compatibility
 
-This section's original .NET 10 / C# 14, Angular 22 and PostgreSQL 18 version baseline is a proposal-era compatibility note prepared on 24 October 2026, not current implementation status or an approved framework target. The verified repository stack at `ba6c2fb5083b5bb020b88ffe817cb2298996c5a5` is .NET 11 / C# 15, ASP.NET Core 11, EF Core 10.0.12 / Npgsql 10.0.0, Angular 22.2.1 and PostgreSQL 19.x; see [current architecture](../architecture/auditsphere-architecture-current-architecture.md) and [README](../../README.md). The proposed behavior remains unapproved. Pin exact compatible dependencies only through an authorized source change and prove them in CI. [R1](#ref-dotnet) [R2](#ref-angular) [R3](#ref-postgres)
+The version strings and compatibility details in this section are source-era context, not current dependency pins or a requirement to upgrade. Use the versions pinned by the repository toolchain and lockfiles, summarized in [AGENTS.md](../../AGENTS.md) and the [current technical architecture](../architecture/auditsphere-architecture-current-architecture.md). Revision 2.3 does not authorize dependency changes; validate compatibility against current official sources when a separately scoped toolchain change is made. [R1](#ref-dotnet) [R2](#ref-angular) [R3](#ref-postgres)
 
-At this review date the official Angular compatibility table lists Angular 22.0.x with Node `^22.22.3 || ^24.15.0 || ^26.0.0`, TypeScript `>=6.0.0 <6.1.0` and RxJS `^6.5.3 || ^7.4.0`. Use the row matching the exact installed Angular minor; these are compatibility ranges, not observed repository versions. Lock releases and prove the combination in CI.
+The original compatibility ranges were recorded against a dated Angular release table. They are not active version requirements; consult the current official compatibility source together with the checked-in toolchain pins before a separately scoped upgrade.
 
 <a id="ARCH-03"></a>
 
@@ -228,7 +228,7 @@ Keep the eleven canonical audit states and seven display phases. Tasks support w
 | 7 Archive and close | `COMPLIANCE_COUNTDOWN` | Authorized early freeze or due freeze completes successfully. Secondary SharePoint observation is a separate condition, not inferred from the timer. |
 | 7 Archive and close | `ARCHIVED_READ_ONLY` | Terminal for the frozen engagement version; authorized read/export remains. Corrections use explicit linked amendments/reissues, never overwrite the original. |
 
-This is a proposed normalized gate reading, not a claim about current code. D01 covers package/billing semantics, D02 the archive clock and D03 non-audit routes. Gate changes require review rather than inferred implementation. Preserve ADR-0004's projection: no editable stage column and no task completion API that directly sets a lifecycle state.
+This Revision 2.3 gate interpretation is a requirement, not a claim about current code. D01 covers package/billing semantics, D02 the archive clock and D03 non-audit routes. Unresolved choices remain in the canonical decision register. Preserve ADR-0004's projection: no editable stage column and no task completion API that directly sets a lifecycle state.
 
 <a id="CTRL-01"></a>
 
@@ -308,7 +308,7 @@ For a QAR 20,000 agreement the required advance is QAR 10,000. A QAR 6,000 recei
 
 Expose exact blockers for absent client consent, stale risk approval, unsigned/unagreed terms, unallocated receipts, identity provisioning or provider failure. Keep business readiness separate from technical provisioning. Use one authorized activation receipt; retries reuse it. If provisioning partially succeeds, retain remote IDs and reconcile before another create. Client access remains limited until its full activation conditions are satisfied.
 
-Traceability: v2.2 §§3.1, 4.1, 6.3; ADR-0003/0007/0012/0017; HTML M1 baseline (original HTML source) and commercial flow (original HTML source). Terms-evidence and recovery detail are proposed clarifications; executed contracts are not changed.
+Traceability: v2.2 §§3.1, 4.1, 6.3; ADR-0003/0007/0012/0017; HTML M1 baseline (original HTML source) and commercial flow (original HTML source). Terms-evidence and recovery detail are Revision 2.3 clarifications; executed contracts are not changed.
 
 
 <a id="rev-m2"></a>
@@ -361,7 +361,7 @@ Version technical-library content, task templates, workprograms and industry var
 
 Retain the approved unnormalized PBT benchmark (mapped balances excluding tax), Revenue, Assets and Equity/Net Assets alternatives. Require an accepted dataset, reproducible benchmark account membership, rationale for the selected base/percentage and assigned-Partner approval. Zero, negative or inappropriate bases require selection of another professionally justified benchmark; do not silently take an absolute PBT or normalize it.
 
-| Existing policy value | Proposed precise interpretation |
+| Existing policy value | Revision 2.3 interpretation |
 | --- | --- |
 | PBT 5–10%; revenue 0.5–2%; assets 0.5–1%; equity/net assets 1–2% | Firm policy ranges requiring documented judgment; not percentages mandated by ISA. |
 | PM | Use the source abbreviation for overall/planning materiality; label it clearly to avoid confusion with performance materiality. |
@@ -459,7 +459,7 @@ Use reviewed purpose-specific FX rates and dates; closing, transaction, average 
 
 Intercompany matches consume identified source exposures once; partial matches track remaining quantities/amounts. Differences route for resolution rather than an unexplained plug. Balance elimination journals and record the approved run inputs. Changes create a new run; no elimination or consolidation workflow writes to a component client ledger. Preserve before/after component financial-data hashes and version counts as acceptance evidence.
 
-Traceability: v2.2 §4.3 and client-accounting boundary; HTML EXT-ACC-01–06, EXT-CON-01–05, 07 (original HTML source), 08 (original HTML source), 09 (original HTML source); complete DOCX workflow. The detailed failure contracts are proposed clarifications of these existing capabilities.
+Traceability: v2.2 §4.3 and client-accounting boundary; HTML EXT-ACC-01–06, EXT-CON-01–05, 07 (original HTML source), 08 (original HTML source), 09 (original HTML source); complete DOCX workflow. The detailed failure contracts are Revision 2.3 clarifications of these existing capabilities.
 
 
 <a id="rev-m4"></a>
@@ -1324,20 +1324,20 @@ Use small, independently reviewable stories under the existing module owner. Eac
 
 ## Decisions standards and source evidence
 
-The design work is complete for review. The following policy choices need their named owners before the affected production behavior can be accepted. They do not require pausing implementation of unrelated, already-defined work.
+Revision 2.3 is the approved functional baseline. The following ten decision references identify professional and operational choices for which the canonical register records the qualified owner, current status and safe interim boundary. Baseline adoption does not approve any unresolved choice or pause unrelated defined work.
 
-| Decision | Recommended resolution | Owner and safe rule until adopted |
-| --- | --- | --- |
-| <a id="decision-01"></a>D01 Package and balance-invoice sequence | Define financial-package publication separately from final client-bundle release; balance draft after published package and paid advance, finance approval/posting before bundle assembly. | Engagement Partner + finance owner + technical owner. Preserve ADR-0007 and existing executed contracts; block ambiguous final bundles. |
-| <a id="decision-02"></a>D02 Assembly clock retention and amendments | Align report/signature dates and assembly deadline under the applicable rules; approve retention/holds and supplementary correction/reissue procedure. | Qualified audit/records owner. Keep the approved signature-based timer; flag earlier report-date deadline risk; no deletion or hidden reset. |
-| <a id="decision-03"></a>D03 Service and reporting profiles | Approve supported service routes, framework/edition/adoption, templates, disclosures and non-audit completion semantics; separate AUP from internal audit. | Qualified audit/accounting owner. Unsupported combinations remain unavailable; never fake an audit approval/opinion. |
-| <a id="decision-04"></a>D04 Materiality vocabulary and equality | Distinguish overall/performance/sample/trivial concepts. Recommend Red ≥PM, Amber ≥TE and <PM, with qualitative overrides; approve exact existing-compatible rule. | Engagement methodology owner. Preserve current approved percentages, ±5% rounding, unnormalized PBT and risk overrides. |
-| <a id="decision-05"></a>D05 Critical confirmation policy | Keep the present stricter release gate. Only if the firm wants alternatives/opinion consequences to resolve a Critical case, adopt a precise reviewed policy. | Qualified audit owner. Critical nonresponse remains blocked; no generic override or silent downgrade. |
-| <a id="decision-06"></a>D06 Production signing assurance | Decide when certificate signing is mandatory and specify supported signature format, chain, expiry/revocation, validation, custody and legal acceptance. | Firm signing authority + qualified legal/professional owner + security owner. Required missing or any configured unusable certificate blocks; optional unconfigured alone permits visual-only. No implied PAdES/LTV claim. |
-| <a id="decision-07"></a>D07 Firm finance and metric policy | Confirm advance recognition, credits/refunds/write-offs, revenue basis, actual-cost visibility and exact realization numerators, without changing accepted contracts. | Finance owner. Preserve ADR-0018 and show missing rates/cost figures unavailable; no charge-out-as-profit display. |
-| <a id="decision-08"></a>D08 External access and operating targets | Accept or explicitly narrow site-wide staff Full Control; agree production hosting/custody, provider permissions, load, RPO/RTO and acceptance owners. | Firm owner + tenant administrator + operations/security owner. Preserve ADR-0006; no unverified external immutability or capacity claim. |
-| <a id="decision-09"></a>D09 Quality-review applicability | Approve required-engagement criteria, independent reviewer eligibility, evidence and sign-date gate inside existing governance/review. | Firm quality-management owner. A required review without an eligible independent reviewer blocks signing. |
-| <a id="decision-10"></a>D10 Supported consolidation cases | Approve control/method, dates/policy alignment, acquisition/NCI/CTA treatment, FX rate bases and handling of complex ownership structures. | Qualified group-reporting owner. Unsupported complex cases are explicit; no ownership-only or default-rate approximation. |
+| Decision |
+| --- |
+| <a id="decision-01"></a>D01 Package and balance-invoice sequence |
+| <a id="decision-02"></a>D02 Assembly clock retention and amendments |
+| <a id="decision-03"></a>D03 Service and reporting profiles |
+| <a id="decision-04"></a>D04 Materiality vocabulary and equality |
+| <a id="decision-05"></a>D05 Critical confirmation policy |
+| <a id="decision-06"></a>D06 Production signing assurance |
+| <a id="decision-07"></a>D07 Firm finance and metric policy |
+| <a id="decision-08"></a>D08 External access and operating targets |
+| <a id="decision-09"></a>D09 Quality-review applicability |
+| <a id="decision-10"></a>D10 Supported consolidation cases |
 
 ### Standards applicability that changes the design
 

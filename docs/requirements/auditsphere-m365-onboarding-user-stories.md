@@ -2,27 +2,27 @@
 
 | Attribute | Value |
 | --- | --- |
-| Revision | 2.3 — proposed for adoption |
+| Revision | 2.3 — APPROVED BASELINE |
 | Prepared | 24 October 2026 |
 | Scope | Five existing modules; seven display phases; eleven derived audit lifecycle states |
-| Implementation status | Proposed stories are not a status ledger; see [execution status](../execution/status.json) |
+| Implementation status | Approved baseline stories; implementation and acceptance are tracked separately in [execution status](../execution/status.json) |
 | Purpose | Design-level identity, SharePoint, access and recovery stories within existing modules |
 
-> **Authority:** This is a review-derived revision candidate. A filename ending in `current` is a naming convention; it does not establish approval or implementation. Source-reported approved ADRs and executed contracts remain controlling until an authorized change is adopted. Proposed changes and D01–D10 decisions do not silently override them. Current source and verification observations are recorded separately in the execution ledger.
+> **Authority:** The product owner adopted Revision 2.3 as AuditSphere's functional requirements baseline on 2026-12-10. The precedence is: explicit approved product-owner decisions; current approved ADRs within scope; this Revision 2.3 baseline; aligned technical architecture/contracts; execution records and verification evidence. Qualified professional accounting, auditing, legal and operational decisions remain subject to qualified approval. This status does not establish implementation or external acceptance.
 
-The [complete proposed specification](auditsphere-requirements-specification-complete-practice-management-proposed.md) governs the proposed design across this package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) supplies historical requirements and approved source overlays. Companion documents use the same control identifiers and do not add product modules.
+The [complete Revision 2.3 specification](auditsphere-requirements-specification-complete-practice-management-current.md) is the detailed functional baseline for this package. The [preserved v2.2 source](auditsphere-requirements-source-ste-audit-management-specification-v22.md) is historical provenance; approved ADR overlays retain their explicit authority. Companion documents use the same control identifiers and do not add product modules.
 
 ## Story status and integration boundary
 
-These are proposed stories derived from the reviewed requirements. Story identifiers are newly assigned for this package; they are not claimed to be existing repository issues, endpoints, classes or completed features. The supplied source and the complete proposed specification remain authoritative for scope and owner decisions. Technical implementation should follow existing repository conventions after inspection.
+These Revision 2.3 baseline stories provide traceability for the approved requirements. Their identifiers are not claims about existing repository issues, endpoints, classes or completed features. The canonical requirements and applicable ADRs govern scope and owner decisions. Technical implementation should follow existing repository conventions after inspection.
 
 ## Scope and authority
 
-These **proposed implementation stories** complete the existing Microsoft identity, tenant administration, client-site, PBC, correspondence and archive capabilities. They do not introduce another product module or assert that any capability is implemented. The master specification and retained ADRs control interpretation; unresolved decisions remain visible.
+These **baseline implementation stories** specify the existing Microsoft identity, tenant administration, client-site, PBC, correspondence and archive capabilities. They do not introduce another product module or assert that any capability is implemented. The master specification and retained ADRs control interpretation; unresolved decisions remain visible.
 
 Preserve Microsoft sign-in without local portal passwords, one SharePoint site per client, assigned-staff Full Control under ADR-0006, the isolated privileged provisioner exception, selected-site document access, the unconditional paid-advance activation gate and ADR-0009 archive authority. Identity provisioning, professional acceptance, payment, portal activation, remote access and archive observation are separate facts.
 
-All stories inherit the [protected-command contract](auditsphere-requirements-specification-complete-practice-management-proposed.md#ARCH-05), [recovery contract](auditsphere-requirements-specification-complete-practice-management-proposed.md#ARCH-06) and [authorization coverage](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-01). Fit changes into the actual repository owners after inspection; these stories prescribe no new API paths or class names.
+All stories inherit the [protected-command contract](auditsphere-requirements-specification-complete-practice-management-current.md#ARCH-05), [recovery contract](auditsphere-requirements-specification-complete-practice-management-current.md#ARCH-06) and [authorization coverage](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-01). Fit changes into the actual repository owners after inspection; these stories prescribe no new API paths or class names.
 
 ## M365-S01 Tenant binding and capability verification
 
@@ -34,7 +34,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** Reject replayed, expired, mismatched or ambiguous callbacks. Missing consent, excessive/unexpected permissions or unverifiable configuration blocks the affected capability. A retry reconciles the original request; it does not enable unrelated capabilities.
 
-**Acceptance.** Wrong-tenant callback, replay and unexpected permissions cannot activate a capability; valid consent without the required site grant still cannot access that site. Evidence identifies the policy revision and observed identity without secrets. Trace to [SEC-02](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-02) and [AC-46](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-46).
+**Acceptance.** Wrong-tenant callback, replay and unexpected permissions cannot activate a capability; valid consent without the required site grant still cannot access that site. Evidence identifies the policy revision and observed identity without secrets. Trace to [SEC-02](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-02) and [AC-46](auditsphere-requirements-specification-complete-practice-management-current.md#AC-46).
 
 ## M365-S02 Server-owned staff and client sign-in
 
@@ -46,7 +46,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** Invalid callback, wrong tenant, disabled local identity or revoked session denies access. Failed sign-in does not create an active client association. Preserve a safe return destination and actionable failure message without leaking account details.
 
-**Acceptance.** Unactivated clients cannot reach protected engagement data; authenticated technical administrators cannot perform Partner decisions; CSRF failures cause no mutation. Check scoped lists, previews and downloads as well as command routes. Trace to [SEC-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-01), [AC-06](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-06) and [AC-43](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-43).
+**Acceptance.** Unactivated clients cannot reach protected engagement data; authenticated technical administrators cannot perform Partner decisions; CSRF failures cause no mutation. Check scoped lists, previews and downloads as well as command routes. Trace to [SEC-01](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-01), [AC-06](auditsphere-requirements-specification-complete-practice-management-current.md#AC-06) and [AC-43](auditsphere-requirements-specification-complete-practice-management-current.md#AC-43).
 
 ## M365-S03 Idempotent client-site provisioning
 
@@ -58,7 +58,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** A name/URL collision without matching ownership is blocked for investigation. After timeout or a crash, reconcile the original remote effect before another create. Preserve partial remote results and the original operation; no blind destructive cleanup.
 
-**Acceptance.** Double submission and crash-after-create produce one verified local site binding; an unrelated matching-name site is not adopted; another annual engagement reuses the client site. Trace to [M2-05](auditsphere-requirements-specification-complete-practice-management-proposed.md#M2-05), [ARCH-06](auditsphere-requirements-specification-complete-practice-management-proposed.md#ARCH-06), [AC-06](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-06) and [AC-45](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-45).
+**Acceptance.** Double submission and crash-after-create produce one verified local site binding; an unrelated matching-name site is not adopted; another annual engagement reuses the client site. Trace to [M2-05](auditsphere-requirements-specification-complete-practice-management-current.md#M2-05), [ARCH-06](auditsphere-requirements-specification-complete-practice-management-current.md#ARCH-06), [AC-06](auditsphere-requirements-specification-complete-practice-management-current.md#AC-06) and [AC-45](auditsphere-requirements-specification-complete-practice-management-current.md#AC-45).
 
 ## M365-S04 Scoped document grants and staff access
 
@@ -70,7 +70,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** Wrong tenant, wrong site, unexpected broad access or incomplete grant readback leaves the capability blocked/unverified. Reconcile requested versus observed membership after partial failure or drift; avoid duplicate grants and unrelated membership removal.
 
-**Acceptance.** The ordinary worker cannot access an ungranted site; grants resolve to the intended identities; application access remains engagement-scoped despite broader staff site rights. Trace to [SEC-02](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-02), [AC-43](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-43) and [AC-46](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-46). Any narrowing of Full Control requires D08 adoption.
+**Acceptance.** The ordinary worker cannot access an ungranted site; grants resolve to the intended identities; application access remains engagement-scoped despite broader staff site rights. Trace to [SEC-02](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-02), [AC-43](auditsphere-requirements-specification-complete-practice-management-current.md#AC-43) and [AC-46](auditsphere-requirements-specification-complete-practice-management-current.md#AC-46). Any narrowing of Full Control requires D08 adoption.
 
 ## M365-S05 Gated client activation
 
@@ -82,7 +82,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** Changed quotation, stale risk, reversed allocation or failed provisioning causes current eligibility to be reevaluated. Preserve earlier valid decisions and activation history; do not manufacture a paid state or erase already-issued evidence.
 
-**Acceptance.** For QAR 20,000 fees, QAR 9,999.99 allocated advance blocks activation; QAR 10,000 permits activation only with all other gates. Concurrent retries produce one receipt. Trace to [M1-05](auditsphere-requirements-specification-complete-practice-management-proposed.md#M1-05), [M1-06](auditsphere-requirements-specification-complete-practice-management-proposed.md#M1-06), [AC-04](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-04) and [AC-05](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-05).
+**Acceptance.** For QAR 20,000 fees, QAR 9,999.99 allocated advance blocks activation; QAR 10,000 permits activation only with all other gates. Concurrent retries produce one receipt. Trace to [M1-05](auditsphere-requirements-specification-complete-practice-management-current.md#M1-05), [M1-06](auditsphere-requirements-specification-complete-practice-management-current.md#M1-06), [AC-04](auditsphere-requirements-specification-complete-practice-management-current.md#AC-04) and [AC-05](auditsphere-requirements-specification-complete-practice-management-current.md#AC-05).
 
 ## M365-S06 Verified PBC document transfer
 
@@ -94,7 +94,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** Interrupted transfer, lost response, hash mismatch or changed destination cannot produce an approved evidence status. Resume/reconcile using the existing operation and exact target; stale worker leases cannot publish. Recheck scope and release fence before publication.
 
-**Acceptance.** Retry does not create duplicate accepted evidence; mismatched bytes remain blocked; another client's request ID is denied; replacing evidence makes dependent approvals stale. Trace to [M3-06](auditsphere-requirements-specification-complete-practice-management-proposed.md#M3-06), [SEC-03](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-03), [AC-24](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-24), [AC-43](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-43) and [AC-47](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-47).
+**Acceptance.** Retry does not create duplicate accepted evidence; mismatched bytes remain blocked; another client's request ID is denied; replacing evidence makes dependent approvals stale. Trace to [M3-06](auditsphere-requirements-specification-complete-practice-management-current.md#M3-06), [SEC-03](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-03), [AC-24](auditsphere-requirements-specification-complete-practice-management-current.md#AC-24), [AC-43](auditsphere-requirements-specification-complete-practice-management-current.md#AC-43) and [AC-47](auditsphere-requirements-specification-complete-practice-management-current.md#AC-47).
 
 ## M365-S07 Controlled outbound correspondence
 
@@ -106,7 +106,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** Known transient failures use bounded retries. Timeout after a possible send requires reconciliation using supported provider evidence. If the isolated capability cannot determine the outcome, keep it uncertain for an authorized decision; do not broaden mail permissions or blindly resend.
 
-**Acceptance.** Revoked recipient authority blocks dispatch; changed attachments require renewed validation; same-key/same-payload recovery reuses the original operation, while changed payload is rejected. Trace to [ARCH-06](auditsphere-requirements-specification-complete-practice-management-proposed.md#ARCH-06), [M1-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#M1-01), [AC-32](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-32) and [AC-50](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-50).
+**Acceptance.** Revoked recipient authority blocks dispatch; changed attachments require renewed validation; same-key/same-payload recovery reuses the original operation, while changed payload is rejected. Trace to [ARCH-06](auditsphere-requirements-specification-complete-practice-management-current.md#ARCH-06), [M1-01](auditsphere-requirements-specification-complete-practice-management-current.md#M1-01), [AC-32](auditsphere-requirements-specification-complete-practice-management-current.md#AC-32) and [AC-50](auditsphere-requirements-specification-complete-practice-management-current.md#AC-50).
 
 ## M365-S08 Revocation reassignment and grant drift
 
@@ -118,7 +118,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** Revocation during an in-flight operation prevents subsequent unauthorized publication. An already-completed provider effect remains recorded for authorized reconciliation; do not erase it or repeat it. Unobserved remote removal stays visibly pending/blocked. Do not promise instantaneous detection of external Entra changes.
 
-**Acceptance.** A revoked local actor cannot use an old tab, export link or queued job to perform a new protected action. Expired-lease workers cannot publish. Remote removal failures are distinguishable from successful local denial. Trace to [SEC-01](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-01), [ARCH-06](auditsphere-requirements-specification-complete-practice-management-proposed.md#ARCH-06) and [AC-44](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-44).
+**Acceptance.** A revoked local actor cannot use an old tab, export link or queued job to perform a new protected action. Expired-lease workers cannot publish. Remote removal failures are distinguishable from successful local denial. Trace to [SEC-01](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-01), [ARCH-06](auditsphere-requirements-specification-complete-practice-management-current.md#ARCH-06) and [AC-44](auditsphere-requirements-specification-complete-practice-management-current.md#AC-44).
 
 ## M365-S09 Release access and engagement upload freeze
 
@@ -130,7 +130,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** Failed transmission does not remove the fence or create a different issued bundle. Reconcile the original send. Transfers racing release cannot silently become post-release accepted evidence; preserve their outcome for authorized handling. Corrections use a linked supplement/reissue rather than overwriting issued bytes.
 
-**Acceptance.** Released-engagement uploads are denied, approved downloads remain policy-controlled, and next-year authorized PBC/bookkeeping works. Trace to [M4-07](auditsphere-requirements-specification-complete-practice-management-proposed.md#M4-07), [SEC-03](auditsphere-requirements-specification-complete-practice-management-proposed.md#SEC-03), [AC-32](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-32) and [AC-33](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-33).
+**Acceptance.** Released-engagement uploads are denied, approved downloads remain policy-controlled, and next-year authorized PBC/bookkeeping works. Trace to [M4-07](auditsphere-requirements-specification-complete-practice-management-current.md#M4-07), [SEC-03](auditsphere-requirements-specification-complete-practice-management-current.md#SEC-03), [AC-32](auditsphere-requirements-specification-complete-practice-management-current.md#AC-32) and [AC-33](auditsphere-requirements-specification-complete-practice-management-current.md#AC-33).
 
 ## M365-S10 Secondary archive-copy observation
 
@@ -142,7 +142,7 @@ All stories inherit the [protected-command contract](auditsphere-requirements-sp
 
 **Failures and recovery.** Missing file, hash mismatch or unexpected grant leaves observation blocked/pending under the existing status vocabulary. Retry/reconcile the same copy operation; do not overwrite or invalidate the authoritative issued record. Restore/recovery must revalidate identities and jobs before further external effects.
 
-**Acceptance.** Copying can be verified before the 60-day deadline; failed copy does not fabricate local-freeze failure or OBSERVED status. Exact hash/grant mismatch is visible; recovery preserves source hashes and issue history. Trace to [M4-08](auditsphere-requirements-specification-complete-practice-management-proposed.md#M4-08), [AC-34](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-34), [AC-35](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-35) and [AC-49](auditsphere-requirements-specification-complete-practice-management-proposed.md#AC-49).
+**Acceptance.** Copying can be verified before the 60-day deadline; failed copy does not fabricate local-freeze failure or OBSERVED status. Exact hash/grant mismatch is visible; recovery preserves source hashes and issue history. Trace to [M4-08](auditsphere-requirements-specification-complete-practice-management-current.md#M4-08), [AC-34](auditsphere-requirements-specification-complete-practice-management-current.md#AC-34), [AC-35](auditsphere-requirements-specification-complete-practice-management-current.md#AC-35) and [AC-49](auditsphere-requirements-specification-complete-practice-management-current.md#AC-49).
 
 ## Delivery order and acceptance evidence
 
@@ -157,4 +157,4 @@ For each story retain the release commit, adopted policy, exact test scope, non-
 - **D02 records/professional owner:** confirm assembly-clock alignment, retention/holds and permitted supplementary records. Preserve existing archive authority and timer while flagging discrepancies.
 - **D03 professional/product owner:** confirm service-specific portal access and closure behavior. Non-audit services must not acquire fabricated audit approvals.
 
-These decisions qualify affected behavior only; they do not authorize new modules or require unrelated defined work to stop. See the [master decision register](auditsphere-requirements-specification-complete-practice-management-proposed.md#rev-decisions).
+These decisions qualify affected behavior only; they do not authorize new modules or require unrelated defined work to stop. See the [master decision register](auditsphere-requirements-specification-complete-practice-management-current.md#rev-decisions).

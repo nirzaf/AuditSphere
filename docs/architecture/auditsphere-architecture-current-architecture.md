@@ -1,11 +1,14 @@
 # AuditSphereOps — Current Architecture Authority
 
-**Status: CURRENT.** This document and [`AGENTS.md`](../../AGENTS.md) are the architectural
-implementation authority for this repository. Historical task and requirement
-sources are linked from the [consolidated task library](../task_breakdown/auditsphere-r2r-index-task-breakdown.md)
-at their exact source revision; they never override this document. Verified
-project state (test counts, verified SHA, migration count, external blockers)
-is recorded only in [`docs/execution/status.json`](../execution/status.json).
+**Status: CURRENT.** This document governs technical architecture; [`AGENTS.md`](../../AGENTS.md)
+governs engineering and safety rules. Functional behavior follows explicit approved
+product-owner decisions, applicable approved ADRs, and the Revision 2.3 approved
+requirements baseline in the [requirements index](../requirements/auditsphere-requirements-index-current.md).
+Where an ADR conflicts with Revision 2.3, the ADR controls only within its explicit
+scope and the requirements are interpreted accordingly. Historical task/source
+material remains provenance, not current requirements authority. Verified project
+state (test counts, verified SHA, migration count, external blockers) is recorded
+in [`docs/execution/status.json`](../execution/status.json).
 
 ## Document authority vocabulary
 
@@ -19,8 +22,10 @@ Every architecture-sensitive document carries one status:
 | `HISTORICAL_SOURCE` | Preserved original requirements or blueprint text. Not implementation authority. |
 | `SUPERSEDED` | Replaced by a later decision; kept for lineage only. |
 
-When preserved source text disagrees with this document (for example "add MediatR facades"),
-this document wins and the source text remains a historical requirement record.
+For technical architecture, this document and applicable approved ADRs control over
+historical implementation proposals. For functional behavior, Revision 2.3 controls
+below explicit owner decisions and approved ADRs. Preserved source text is provenance;
+it does not override that hierarchy.
 
 ## The architecture
 
@@ -54,7 +59,7 @@ flowchart TB
         STAFF_UI["Staff portal: practice, audit, accounting, consolidation"]
         CLIENT_UI["Client portal: PBC, finance documents, responses"]
         ADMIN_UI["Admin: users, tenant, permissions, operations"]
-        UX["Seven-phase engagement tracker and task queues — v2.2"]
+        UX["Seven-phase engagement tracker and task queues — Revision 2.3"]
     end
 
     subgraph API["AuditSphereOps.Api — ASP.NET Core 11"]

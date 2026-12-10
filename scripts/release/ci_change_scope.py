@@ -19,6 +19,8 @@ FAST_GATE_PATHS = frozenset({"scripts/release/ci_change_scope.py", ".github/work
 TASK_BOARD_GENERATOR = "scripts/docs/build-task-board.py"
 LOCAL_PACKET_PATHS = frozenset({"scripts/agent/agent-check.py", "scripts/agent/test_agent_check.py"})
 UI_APP_SPEC_PREFIX = "src/AuditSphereOps.Ui/src/app/"
+# This timing input is validated by the always-on release-helper test cohort and is not shipped.
+E2E_TIMING_PROFILE_PATH = "scripts/release/e2e_test_collection_duration_profile.json"
 
 
 def classify_paths(paths: list[str], *, preflight_files_present: bool = True) -> str:
@@ -29,6 +31,7 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
     has_pg19_preflight = False
     has_local_packet = False
     has_ui_specs = False
+    has_e2e_timing_profile = False
     for raw_path in paths:
         path = PurePosixPath(raw_path)
         if path.is_absolute() or ".." in path.parts or "\\" in raw_path:
@@ -41,6 +44,9 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         if raw_path in LOCAL_PACKET_PATHS:
             has_local_packet = True
             continue
+        if raw_path == E2E_TIMING_PROFILE_PATH:
+            has_e2e_timing_profile = True
+            continue
         if raw_path.startswith(UI_APP_SPEC_PREFIX) and raw_path.endswith(".spec.ts"):
             has_ui_specs = True
             continue
@@ -48,7 +54,9 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         if raw_path.startswith("docs/task_breakdown/tasks/"):
             return "application-paths"
         docs_markdown = path.suffix.lower() == ".md" and (
-            raw_path.startswith("docs/") or path.parts[:2] == ("infra", "hostinger-acceptance")
+            raw_path == "README.md"
+            or raw_path.startswith("docs/")
+            or path.parts[:2] == ("infra", "hostinger-acceptance")
         )
         if not docs_markdown:
             return "application-paths"
@@ -60,6 +68,8 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         return "local-packet-only"
     if has_ui_specs:
         return "ui-tests-only"
+    if has_e2e_timing_profile:
+        return "e2e-timing-profile-only"
     return "docs-content-only"
 
 
