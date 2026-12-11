@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 1,
+  "sourceSha": "37be471d685cca94bacddff3a5b3ff70d79118df",
+  "scope": "Static path reconciliation for the six approved M1 commercial controls. File identities are checked against sourceSha. Test paths identify existing coverage candidates; no test execution or acceptance is implied.",
+  "traces": [
+    {
+      "id": "M1-01",
+      "ui": [
+        "src/AuditSphereOps.Ui/src/app/features/clients/client.ts",
+        "src/AuditSphereOps.Ui/src/app/features/clients/client-relationships.ts",
+        "src/AuditSphereOps.Ui/src/app/features/commercial/leads.ts",
+        "src/AuditSphereOps.Ui/src/app/features/commercial/opportunities.ts"
+      ],
+      "api": [
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.ClientRelationships.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.Commercial.cs"
+      ],
+      "services": [
+        "src/AuditSphereOps.Application/Practice/PracticeCrmService.cs",
+        "src/AuditSphereOps.Application/Practice/PracticeCrmService.Relationships.cs",
+        "src/AuditSphereOps.Application/Practice/PracticeCrmService.Routing.cs",
+        "src/AuditSphereOps.Application/Practice/CommercialPipelineQuery.cs",
+        "src/AuditSphereOps.Application/Practice/CommercialWorkspaceQuery.cs"
+      ],
+      "data": [
+        "src/AuditSphereOps.Domain/Practice/Crm.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Practice.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261006151009_ClientRelationshipsAndRouting.cs"
+      ],
+      "tests": [
+        "tests/AuditSphereOps.Domain.Tests/ClientProfileWorkspaceTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/ClientRelationshipsAndRoutingTests.cs",
+        "tests/AuditSphereOps.Api.Tests/ClientProfileWorkspaceApiTests.cs",
+        "src/AuditSphereOps.Ui/src/app/features/clients/client.spec.ts",
+        "src/AuditSphereOps.Ui/src/app/features/clients/client-relationships.spec.ts",
+        "tests/AuditSphereOps.E2E.Tests/AngularClientProfileJourneyTests.cs"
+      ]
+    },
+    {
+      "id": "M1-02",
+      "ui": [
+        "src/AuditSphereOps.Ui/src/app/features/commercial/quotation.ts",
+        "src/AuditSphereOps.Ui/src/app/features/commercial/proposal.ts",
+        "src/AuditSphereOps.Ui/src/app/features/commercial/documents.ts"
+      ],
+      "api": [
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.Commercial.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.Quotation.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.CommercialDocuments.cs"
+      ],
+      "services": [
+        "src/AuditSphereOps.Application/Practice/QuotationCalculator.cs",
+        "src/AuditSphereOps.Application/Practice/QuotationService.cs",
+        "src/AuditSphereOps.Application/Practice/CommercialDocumentService.cs",
+        "src/AuditSphereOps.Application/Practice/CommercialPipelineQuery.cs"
+      ],
+      "data": [
+        "src/AuditSphereOps.Domain/Practice/Commercial.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20260929221858_CommercialQuotationsAndFeeAgreements.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261006163448_CommercialDispatchEvidence.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261006215802_ProposalDispatchQuotationBinding.cs"
+      ],
+      "tests": [
+        "tests/AuditSphereOps.Domain.Tests/QuotationCalculatorTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
+        "src/AuditSphereOps.Ui/src/app/features/commercial/quotation.spec.ts",
+        "src/AuditSphereOps.Ui/src/app/features/commercial/proposal.spec.ts",
+        "tests/AuditSphereOps.E2E.Tests/AngularCommercialJourneyTests.cs",
+        "tests/AuditSphereOps.E2E.Tests/AngularProposalWorkflowJourneyTests.cs",
+        "tests/AuditSphereOps.E2E.Tests/CommercialJourneyTests.cs"
+      ]
+    },
+    {
+      "id": "M1-03",
+      "ui": [
+        "src/AuditSphereOps.Ui/src/app/features/commercial/proposal.ts",
+        "src/AuditSphereOps.Ui/src/app/features/commercial/documents.ts",
+        "src/AuditSphereOps.Ui/src/app/features/engagements/engagement-lifecycle.ts"
+      ],
+      "api": [
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.Commercial.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.CommercialDocuments.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.EngagementActivation.cs"
+      ],
+      "services": [
+        "src/AuditSphereOps.Application/Practice/PracticeCrmService.cs",
+        "src/AuditSphereOps.Application/Acceptance/EngagementRiskEvidence.cs",
+        "src/AuditSphereOps.Application/Acceptance/EngagementLifecycleService.cs",
+        "src/AuditSphereOps.Application/Practice/EngagementLetterTermsService.cs"
+      ],
+      "data": [
+        "src/AuditSphereOps.Domain/Practice/Commercial.cs",
+        "src/AuditSphereOps.Domain/Acceptance/Acceptance.cs",
+        "src/AuditSphereOps.Domain/Engagements/Engagements.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261124214423_AcceptanceFirstCommercialOnboarding.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261211132719_EngagementLetterTermsLifecycle.cs"
+      ],
+      "tests": [
+        "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/EngagementActivationAdvanceGateTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/EngagementLifecycleQueryTests.cs",
+        "src/AuditSphereOps.Ui/src/app/features/commercial/proposal.spec.ts",
+        "tests/AuditSphereOps.E2E.Tests/AngularSteCommercialAcceptanceJourneyTests.cs",
+        "tests/AuditSphereOps.E2E.Tests/AngularEngagementActivationJourneyTests.cs"
+      ]
+    },
+    {
+      "id": "M1-04",
+      "ui": [
+        "src/AuditSphereOps.Ui/src/app/features/commercial/documents.ts"
+      ],
+      "api": [
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.CommercialDocuments.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.EngagementActivation.cs"
+      ],
+      "services": [
+        "src/AuditSphereOps.Application/Practice/EngagementLetterTermsService.cs",
+        "src/AuditSphereOps.Application/Practice/CommercialDocumentService.cs",
+        "src/AuditSphereOps.Application/Practice/CommercialDocumentWorkspaceQuery.cs"
+      ],
+      "data": [
+        "src/AuditSphereOps.Domain/Practice/Commercial.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261211132719_EngagementLetterTermsLifecycle.cs"
+      ],
+      "tests": [
+        "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/EngagementActivationAdvanceGateTests.cs",
+        "tests/AuditSphereOps.Api.Tests/EngagementActivationReviewApiTests.cs",
+        "src/AuditSphereOps.Ui/src/app/features/commercial/documents.spec.ts",
+        "tests/AuditSphereOps.E2E.Tests/AngularCommercialJourneyTests.cs"
+      ]
+    },
+    {
+      "id": "M1-05",
+      "ui": [
+        "src/AuditSphereOps.Ui/src/app/features/commercial/fee-agreement.ts",
+        "src/AuditSphereOps.Ui/src/app/features/finance/invoice.ts",
+        "src/AuditSphereOps.Ui/src/app/features/engagements/activation.ts"
+      ],
+      "api": [
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.FeeAgreement.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.Finance.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.EngagementActivation.cs"
+      ],
+      "services": [
+        "src/AuditSphereOps.Application/Practice/FeeAgreementService.cs",
+        "src/AuditSphereOps.Application/Practice/BillingService.cs",
+        "src/AuditSphereOps.Application/Acceptance/EngagementActivationWorkspace.cs",
+        "src/AuditSphereOps.Application/Acceptance/EngagementRiskEvidence.cs"
+      ],
+      "data": [
+        "src/AuditSphereOps.Domain/Practice/Commercial.cs",
+        "src/AuditSphereOps.Domain/Practice/Billing.cs",
+        "src/AuditSphereOps.Domain/Practice/BillingCommandReceipt.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.BillingCommands.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20260929221858_CommercialQuotationsAndFeeAgreements.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261017140000_BillingCommandReceipts.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261124214423_AcceptanceFirstCommercialOnboarding.cs"
+      ],
+      "tests": [
+        "tests/AuditSphereOps.Domain.Tests/EngagementActivationAdvanceGateTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/BillingTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
+        "tests/AuditSphereOps.Api.Tests/BillingWorkspaceApiTests.cs",
+        "tests/AuditSphereOps.E2E.Tests/AngularBillingWorkspaceJourneyTests.cs",
+        "tests/AuditSphereOps.E2E.Tests/AngularEngagementActivationJourneyTests.cs"
+      ]
+    },
+    {
+      "id": "M1-06",
+      "ui": [
+        "src/AuditSphereOps.Ui/src/app/features/engagements/activation.ts",
+        "src/AuditSphereOps.Ui/src/app/features/engagements/engagement-onboarding-readiness.ts",
+        "src/AuditSphereOps.Ui/src/app/features/clients/engagement-create.ts",
+        "src/AuditSphereOps.Ui/src/app/features/portal/home.ts"
+      ],
+      "api": [
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.EngagementActivation.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.ClientRelationships.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.Portal.cs",
+        "src/AuditSphereOps.Api/Ui/UiEndpoints.Pbc.cs"
+      ],
+      "services": [
+        "src/AuditSphereOps.Application/Acceptance/EngagementActivationWorkspace.cs",
+        "src/AuditSphereOps.Application/Acceptance/EngagementLifecycleService.cs",
+        "src/AuditSphereOps.Application/Acceptance/ClientOnboardingReadinessQuery.cs",
+        "src/AuditSphereOps.Application/Documents/EngagementWorkspaceProvisioning.cs",
+        "src/AuditSphereOps.Application/Documents/ClientPortalService.cs",
+        "src/AuditSphereOps.Application/Microsoft365/Microsoft365OnboardingService.cs"
+      ],
+      "data": [
+        "src/AuditSphereOps.Domain/Acceptance/Acceptance.cs",
+        "src/AuditSphereOps.Domain/Engagements/Engagements.cs",
+        "src/AuditSphereOps.Domain/Documents/ClientPortal.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.ClientPortal.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Microsoft365.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20260922112303_Microsoft365OnboardingControlPlane.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20260929235833_ClientPortalOnboardingAndDelegation.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261003052805_NativeEngagementActivationReview.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261124214423_AcceptanceFirstCommercialOnboarding.cs"
+      ],
+      "tests": [
+        "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/EngagementActivationReviewTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/ClientPortalOnboardingTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/Microsoft365OnboardingTests.cs",
+        "tests/AuditSphereOps.Api.Tests/EngagementActivationReviewApiTests.cs",
+        "tests/AuditSphereOps.E2E.Tests/ClientPortalOnboardingJourneyTests.cs",
+        "tests/AuditSphereOps.E2E.Tests/AngularEngagementActivationJourneyTests.cs"
+      ]
+    }
+  ]
+}

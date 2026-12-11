@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Build the source-pinned Revision 2.3 requirement census.
+"""Build the source-pinned Revision 2.3 census and static code-path trace.
 
 The older completion-requirement-manifest.json remains a historical v2.2
-inventory. This generator indexes stable IDs in the adopted Revision 2.3
-specification and M365 companion without claiming any implementation trace.
+inventory. Requirement text is pinned to its approved source commit; the
+separate trace overlay records hashed owning paths without claiming behavioral,
+professional, browser, database, CI, or live-provider acceptance.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ DOMAIN_GLOSSARY = Path("docs/requirements/auditsphere-requirements-catalog-domai
 M365 = Path("docs/requirements/auditsphere-m365-onboarding-user-stories.md")
 DECISIONS = Path("docs/spec/completion-policy-decisions.json")
 OUTPUT = Path("docs/spec/completion-requirement-manifest-r2.3.json")
+TRACE_OVERLAY = Path("docs/spec/completion-requirement-traces-r2.3.json")
 # Advance this only when an approved canonical requirements or ADR source changes.
 PINNED_SOURCE_SHA = "37be471d685cca94bacddff3a5b3ff70d79118df"
 
@@ -77,6 +79,78 @@ def source_commit(adr_sources: list[Path]) -> tuple[str, str]:
 
 def read_lines(path: Path) -> list[str]:
     return (ROOT / path).read_text(encoding="utf-8").splitlines()
+
+
+def apply_source_traces(
+    rows: list[dict[str, object]], source_sha: str
+) -> dict[str, object]:
+    overlay_bytes = (ROOT / TRACE_OVERLAY).read_bytes()
+    overlay = json.loads(overlay_bytes)
+    if overlay.get("schemaVersion") != 1 or overlay.get("sourceSha") != source_sha:
+        raise ValueError("source trace overlay schema or sourceSha does not match the pinned baseline")
+    if not isinstance(overlay.get("traces"), list):
+        raise ValueError("source trace overlay must contain a traces array")
+
+    by_id = {str(item["id"]): item for item in rows}
+    traced_ids: set[str] = set()
+    all_source_paths: set[str] = set()
+    path_reference_count = 0
+    for trace in overlay["traces"]:
+        requirement_id = trace.get("id")
+        if requirement_id in traced_ids or requirement_id not in by_id:
+            raise ValueError(f"duplicate or unknown source trace ID: {requirement_id}")
+        traced_ids.add(requirement_id)
+        row_item = by_id[requirement_id]
+        if row_item.get("kind") != "control" or not requirement_id.startswith("M1-"):
+            raise ValueError(f"only approved M1 control rows may use this source trace overlay: {requirement_id}")
+
+        source_paths: list[str] = []
+        path_hashes: dict[str, str] = {}
+        for field in ("ui", "api", "services", "data", "tests"):
+            paths = trace.get(field)
+            if not isinstance(paths, list) or not paths or any(not isinstance(path, str) for path in paths):
+                raise ValueError(f"{requirement_id}: {field} must be a non-empty path list")
+            if len(paths) != len(set(paths)):
+                raise ValueError(f"{requirement_id}: duplicate paths in {field}")
+            path_reference_count += len(paths)
+            for path in paths:
+                if path.startswith("/") or ".." in Path(path).parts:
+                    raise ValueError(f"{requirement_id}: unsafe repository path {path}")
+                try:
+                    pinned_bytes = subprocess.run(
+                        ["git", "show", f"{source_sha}:{path}"],
+                        cwd=ROOT,
+                        check=True,
+                        capture_output=True,
+                    ).stdout
+                except subprocess.CalledProcessError as exc:
+                    raise ValueError(f"{requirement_id}: {path} is absent from pinned source {source_sha}") from exc
+                source_paths.append(path)
+                all_source_paths.add(path)
+                path_hashes[path] = hashlib.sha256(pinned_bytes).hexdigest()
+            row_item[field] = paths
+
+        row_item["status"] = "SOURCE_TRACED"
+        row_item["traceDisposition"] = "STATIC_PATHS_RECONCILED_ONLY"
+        row_item["evidence"] = [
+            {
+                "kind": "PINNED_SOURCE_FILE_SHA256",
+                "path": path,
+                "sha256": path_hashes[path],
+            }
+            for path in dict.fromkeys(source_paths)
+        ]
+
+    deltas = {
+        "path": str(TRACE_OVERLAY),
+        "sha256": hashlib.sha256(overlay_bytes).hexdigest(),
+        "sourceSha": source_sha,
+        "tracedRequirementIds": sorted(traced_ids),
+        "pathReferenceCount": path_reference_count,
+        "uniqueSourceFileCount": len(all_source_paths),
+        "limitations": overlay["scope"],
+    }
+    return deltas
 
 
 def row(
@@ -252,6 +326,7 @@ def build() -> dict[str, object]:
         if str(item.get("decisionId", "")).startswith("ADR-")
     ]
     commit, tree = source_commit(adr_sources)
+    trace_summary = apply_source_traces(rows, commit)
     overlays = [
         {
             "id": item["decisionId"],
@@ -307,7 +382,11 @@ def build() -> dict[str, object]:
             "SOURCE_TRACED": "Owning implementation paths were reconciled to a pinned source; behavior, current CI and professional/live acceptance are not established by this status.",
         },
         "counts": {"total": len(rows), **counts},
-        "traceabilityStatus": "SOURCE_CENSUS_COMPLETE; IMPLEMENTATION_AND_WORK_UNIT_OWNERSHIP_NOT_AUDITED",
+        "traceabilityStatus": (
+            f"SOURCE_CENSUS_COMPLETE; {len(trace_summary['tracedRequirementIds'])} M1 CONTROL PATH SETS "
+            "SOURCE_TRACED; behavior, acceptance, and work-unit ownership remain unverified"
+        ),
+        "sourceTraceOverlay": trace_summary,
         "approvedAdrOverlays": overlays,
         "unresolvedDecisions": open_decisions,
         "requirements": rows,

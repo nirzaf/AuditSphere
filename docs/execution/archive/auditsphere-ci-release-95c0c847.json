@@ -1,0 +1,20 @@
+{
+  "archiveVersion": 1,
+  "archivedAtUtc": "2026-12-11T18:30:00Z",
+  "source": "docs/execution/status.json#observedCi.release95c0c847",
+  "entrySha256": "934e49a28df6bd95d8bdd4191f8ffe954b304892fe1af2255e53d070b4e61727",
+  "entry": {
+    "sourceSha": "95c0c847ec227f25fa3b5ddf2170d7561477c2dd",
+    "fullRunId": 43146248146,
+    "status": "FAILURE",
+    "fastRunId": 43146194348,
+    "fast": "PASS",
+    "imageRunId": 43151512015,
+    "images": "PASS",
+    "api": "440/440 passed; independent identity/shard/cleanup review accepted.",
+    "domain": "2059/2059 passed.",
+    "e2e": "343/345 passed, two browser completion timeouts, zero skips/aborts.",
+    "remaining": "Historical failure. 2b8faeb3 full CI passed. Historical ordering timeout cause unproved.",
+    "source": "Supervisor verified GitHub logs, artifacts and independent reviews."
+  }
+}
