@@ -62,7 +62,7 @@ Closed execution and release observations are preserved in the [history archive]
 
 - The Rev 2.3 requirement census remains pinned to the approved requirement source `37be471d685cca94bacddff3a5b3ff70d79118df`; the M1 path overlay now separately pins implementation file hashes to the exact M1-04 code source `a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23`.
 - Refreshed all six existing M1 control path sets at that source and added M1-04’s signed-PDF service, OpenAPI contract, persistence contracts/context, evidence migration/model snapshot, and focused seed/test paths. The generated manifest now records 140 path references across 98 unique files. All six rows remain `SOURCE_TRACED` for static ownership only; no new behavioral, PostgreSQL, browser, professional, CI, or release acceptance is claimed.
-- Verification: `build-r23-requirement-manifest.py --check` confirms the pinned 299-row source census and all 140 file identities at the independent trace source. The focused M1-04 PostgreSQL test, authenticated browser journey, and exact-source CI remain blocked or unrun as documented above. No push, merge, Plane update, or deployment occurred.
+- Verification: `build-r23-requirement-manifest.py --check` confirms the pinned 299-row source census and all 140 file identities at the independent trace source. The Angular production build passed with pinned Node 26.13.0/npm 11.20.0 in 24.697 seconds. The focused M1-04 PostgreSQL test, authenticated browser journey, and exact-source CI remain blocked or unrun as documented above. No push, merge, Plane update, or deployment occurred.
 
 ---
 

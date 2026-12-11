@@ -702,10 +702,10 @@
       "dockerCli": "docker 29.7.2; Compose 2.40.3; Buildx 0.39.1",
       "dockerDaemon": "BLOCKED_ENVIRONMENT: current session lacks the docker supplemental group; account membership is present in the group database."
     },
-    "verification": "Manifest generator check, JSON syntax, documentation health, filename policy, narrative metrics, and diff checks passed. Trace status is static path ownership only; no behavior or acceptance is inferred.",
+    "verification": "Manifest generator check, JSON syntax, documentation health, filename policy, narrative metrics, and diff checks passed. Angular production build passed at source 342a8ec6 with pinned Node 26.13.0/npm 11.20.0 in 24.697 seconds. Trace status is static path ownership only; no behavior or acceptance is inferred.",
     "collaborationReview": "Read-only GitHub searches returned no open repository PRs or issues. Plane project AuditSphere is present; the prior PRA-028 identifier returned 404. AUDITSPHER-8 remains Backlog for a separate authenticated onboarding browser journey. No Plane changes were made.",
     "evidencePath": ".local/autonomous/evidence/r23-m1-trace-and-toolchain-20261212.json",
-    "evidenceSha256": "21a908a0306340e593a7db089b6c188376e5d9993f4c615f1166a4a61001eb07",
+    "evidenceSha256": "589563b2a8d8ea8593d3e6ef576d7b2f36b408c385667c5e8017c319ee8c2878",
     "nextAction": "Continue WU-001 requirement-to-code ownership audits; preserve the independent M1-06 edits and resolve runtime/browser gates separately."
   }
 }
