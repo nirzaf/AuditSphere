@@ -1,9 +1,12 @@
 using AuditSphereOps.Application.Acceptance;
+using AuditSphereOps.Application.Accounting;
 using AuditSphereOps.Application.Practice;
+using AuditSphereOps.Domain.Accounting;
 using AuditSphereOps.Domain.Practice;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -55,6 +58,78 @@ public sealed class EngagementActivationAdvanceGateTests
     Assert.False(conflictingReplay.Succeeded);
     Assert.Equal(ErrorCodes.IdempotencyConflict, conflictingReplay.ErrorCode);
     Assert.True((await EngagementLifecycleService.ActivateAsync(db, partner, f.EngagementId)).Succeeded);
+  }
+
+  [Fact]
+  public async Task SignedLetterAcceptanceRequiresExactUploadedPdfAndHumanPartnerVerification()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var decisionId = await EngagementActivationReviewSeed.PopulateAsync(db, f, includeLetterTerms: false);
+    var evidence = await EngagementActivationReviewSeed.SeedCurrentLetterTermsAsync(db, f, decisionId,
+      ProposalResponseChannels.SignedLetter);
+    var partner = PbcSeed.Actor(f.Staff, "Partner");
+    var proposal = await db.Proposals.AsNoTracking().SingleAsync(x => x.FirmId == f.FirmId && x.PracticeClientId == f.ClientId);
+    var document = await db.CommercialDocuments.AsNoTracking().SingleAsync(x => x.FirmId == f.FirmId && x.Id == evidence.DocumentId);
+
+    Assert.False(await EngagementLetterTermsService.HasCurrentAcceptanceAsync(db, f.FirmId, proposal.Id, decisionId));
+    var pending = await EngagementLetterTermsService.WorkspaceAsync(db, partner, proposal.Id);
+    Assert.Equal("SIGNED_PDF_PENDING", pending.Status);
+    Assert.Equal(evidence.AcceptanceId, pending.AcceptanceEvidenceId);
+    Assert.True(pending.CanUploadSignedPdf);
+    Assert.False(pending.CanVerifySignedPdf);
+
+    var pdf = FinancialPackageOfficeRenderer.Render(FinancialPackageArtifactVersions.Pdf,
+      "Synthetic management-signed engagement letter for exact-evidence verification.").ArtifactBytes;
+    var reviewer = PbcSeed.Actor(f.Reviewer, "Reviewer");
+    var deniedUpload = await EngagementLetterTermsService.UploadSignedAcceptancePdfAsync(db, reviewer, proposal.Id,
+      document.Id, evidence.AcceptanceId, document.Sha256Hex, "management-signed-terms.pdf", pdf);
+    Assert.False(deniedUpload.Succeeded);
+    Assert.Equal(ErrorCodes.ScopeDenied, deniedUpload.ErrorCode);
+
+    var uploaded = await EngagementLetterTermsService.UploadSignedAcceptancePdfAsync(db, partner, proposal.Id,
+      document.Id, evidence.AcceptanceId, document.Sha256Hex, "management-signed-terms.pdf", pdf);
+    Assert.True(uploaded.Succeeded, uploaded.Message);
+    var uploadReplay = await EngagementLetterTermsService.UploadSignedAcceptancePdfAsync(db, partner, proposal.Id,
+      document.Id, evidence.AcceptanceId, document.Sha256Hex, "management-signed-terms.pdf", pdf);
+    Assert.Equal(uploaded.Value, uploadReplay.Value);
+    Assert.False(await EngagementLetterTermsService.HasCurrentAcceptanceAsync(db, f.FirmId, proposal.Id, decisionId));
+
+    var candidateWorkspace = await EngagementLetterTermsService.WorkspaceAsync(db, partner, proposal.Id);
+    Assert.True(candidateWorkspace.CanVerifySignedPdf);
+    var candidate = Assert.Single(candidateWorkspace.SignedPdfEvidence!);
+    Assert.Equal(Hashing.Sha256Hex(pdf), candidate.Sha256);
+    var download = await EngagementLetterTermsService.GetSignedAcceptancePdfAsync(db, partner, proposal.Id,
+      document.Id, evidence.AcceptanceId, uploaded.Value!);
+    Assert.True(download.Succeeded, download.Message);
+    Assert.Equal(pdf, download.Value!.Content);
+    Assert.Equal(Hashing.Sha256Hex(download.Value.Content), download.Value.Sha256);
+
+    var wrongDigest = await EngagementLetterTermsService.VerifySignedAcceptancePdfAsync(db, partner, proposal.Id,
+      document.Id, evidence.AcceptanceId, uploaded.Value!, document.Sha256Hex, new string('f', 64),
+      "Reviewed the wrong digest", reviewed: true);
+    Assert.False(wrongDigest.Succeeded);
+    Assert.Equal(ErrorCodes.GenerationStale, wrongDigest.ErrorCode);
+    var verified = await EngagementLetterTermsService.VerifySignedAcceptancePdfAsync(db, partner, proposal.Id,
+      document.Id, evidence.AcceptanceId, uploaded.Value!, document.Sha256Hex, candidate.Sha256,
+      "Compared signatory, complete signed terms and the exact retained PDF.", reviewed: true);
+    Assert.True(verified.Succeeded, verified.Message);
+    var replay = await EngagementLetterTermsService.VerifySignedAcceptancePdfAsync(db, partner, proposal.Id,
+      document.Id, evidence.AcceptanceId, uploaded.Value!, document.Sha256Hex, candidate.Sha256,
+      "Compared signatory, complete signed terms and the exact retained PDF.", reviewed: true);
+    Assert.Equal(verified.Value, replay.Value);
+    Assert.True(await EngagementLetterTermsService.HasCurrentAcceptanceAsync(db, f.FirmId, proposal.Id, decisionId));
+    var accepted = await EngagementLetterTermsService.WorkspaceAsync(db, partner, proposal.Id);
+    Assert.Equal("ACCEPTED", accepted.Status);
+    var verifiedPdf = Assert.Single(accepted.SignedPdfEvidence!);
+    Assert.Equal(partner.UserId, verifiedPdf.VerifiedByUserId);
+    Assert.NotNull(verifiedPdf.VerifiedAt);
+
+    await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
+      $"UPDATE engagement_letter_signed_pdf_evidence SET file_name = 'tampered.pdf' WHERE id = {uploaded.Value}"));
+    await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
+      $"DELETE FROM engagement_letter_signed_pdf_verifications WHERE id = {verified.Value}"));
   }
 
   [Fact]

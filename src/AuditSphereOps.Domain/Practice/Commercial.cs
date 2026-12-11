@@ -238,6 +238,36 @@ public sealed class EngagementLetterAcceptanceEvidence
   public string RequestHash { get; set; } = string.Empty;
 }
 
+/// <summary>Exact management-signed PDF bytes uploaded for one retained signed-letter response.</summary>
+public sealed class EngagementLetterSignedPdfEvidence
+{
+  public Guid Id { get; set; }
+  public Guid FirmId { get; set; }
+  public Guid PracticeClientId { get; set; }
+  public Guid AcceptanceEvidenceId { get; set; }
+  public string FileName { get; set; } = string.Empty;
+  public byte[] Content { get; set; } = [];
+  public string ContentSha256 { get; set; } = string.Empty;
+  public Guid UploadedByUserId { get; set; }
+  public DateTimeOffset UploadedAt { get; set; }
+}
+
+/// <summary>Append-only human Partner verification of one exact signed Engagement Letter PDF.</summary>
+public sealed class EngagementLetterSignedPdfVerification
+{
+  public Guid Id { get; set; }
+  public Guid FirmId { get; set; }
+  public Guid PracticeClientId { get; set; }
+  public Guid AcceptanceEvidenceId { get; set; }
+  public Guid SignedPdfEvidenceId { get; set; }
+  public string LetterSha256 { get; set; } = string.Empty;
+  public string SignedPdfSha256 { get; set; } = string.Empty;
+  public Guid VerifiedByUserId { get; set; }
+  public DateTimeOffset VerifiedAt { get; set; }
+  public string Reason { get; set; } = string.Empty;
+  public string RequestHash { get; set; } = string.Empty;
+}
+
 /// <summary>The agreed fee for an accepted proposal, split into an advance and a balance milestone.</summary>
 public sealed class EngagementFeeAgreement
 {

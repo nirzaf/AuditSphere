@@ -740,6 +740,8 @@ public sealed class AuthorizationDecisionTests
     public DbSet<CommercialDocument> CommercialDocuments => db.CommercialDocuments;
     public DbSet<EngagementLetterAuthorizationEvidence> EngagementLetterAuthorizationEvidence => db.EngagementLetterAuthorizationEvidence;
     public DbSet<EngagementLetterAcceptanceEvidence> EngagementLetterAcceptanceEvidence => db.EngagementLetterAcceptanceEvidence;
+    public DbSet<EngagementLetterSignedPdfEvidence> EngagementLetterSignedPdfEvidences => db.EngagementLetterSignedPdfEvidences;
+    public DbSet<EngagementLetterSignedPdfVerification> EngagementLetterSignedPdfVerifications => db.EngagementLetterSignedPdfVerifications;
     public DbSet<EngagementFeeAgreement> EngagementFeeAgreements => db.EngagementFeeAgreements;
     public DbSet<FeeMilestone> FeeMilestones => db.FeeMilestones;
     public DbSet<CommercialNotification> CommercialNotifications => db.CommercialNotifications;

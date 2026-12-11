@@ -134,6 +134,8 @@ public sealed partial class AuditSphereDbContext(DbContextOptions<AuditSphereDbC
   public DbSet<CommercialDocument> CommercialDocuments => Set<CommercialDocument>();
   public DbSet<EngagementLetterAuthorizationEvidence> EngagementLetterAuthorizationEvidence => Set<EngagementLetterAuthorizationEvidence>();
   public DbSet<EngagementLetterAcceptanceEvidence> EngagementLetterAcceptanceEvidence => Set<EngagementLetterAcceptanceEvidence>();
+  public DbSet<EngagementLetterSignedPdfEvidence> EngagementLetterSignedPdfEvidences => Set<EngagementLetterSignedPdfEvidence>();
+  public DbSet<EngagementLetterSignedPdfVerification> EngagementLetterSignedPdfVerifications => Set<EngagementLetterSignedPdfVerification>();
 
   public DbSet<EngagementFeeAgreement> EngagementFeeAgreements => Set<EngagementFeeAgreement>();
 

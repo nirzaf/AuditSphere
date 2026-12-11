@@ -35,6 +35,7 @@ const workspace = {
     acceptanceEvidenceId: null, acceptedAt: null,
     channel: null, evidenceReference: null, blocker: 'Generate the current engagement letter.',
     canRecordAuthorization: false, canRecordDispatch: false, canRecordAcceptance: false,
+    signedPdfEvidence: null, canUploadSignedPdf: false, canVerifySignedPdf: false,
   },
 };
 describe('Commercial document contract', () => {
@@ -70,6 +71,20 @@ describe('Commercial document contract', () => {
     expect(accepted.terms.dispatchChannel).toBe('SIGNED_LETTER');
     expect(accepted.terms.dispatchEvidenceReference).toBe('outbound-register-17');
     expect(() => decodeDocuments({ ...workspace, terms: { ...workspace.terms, dispatchChannel: 'FAX' } })).toThrow();
+  });
+  it('decodes bounded exact signed-PDF evidence and rejects an incomplete digest or forged user', () => {
+    const pending = {
+      ...workspace.terms, status: 'SIGNED_PDF_PENDING', acceptanceEvidenceId: id,
+      acceptedAt: '2026-10-02T00:00:00Z', channel: 'SIGNED_LETTER', evidenceReference: 'signed-letter-register-17',
+      signedPdfEvidence: [{ id, fileName: 'signed-letter.pdf', sha256: 'c'.repeat(64),
+        uploadedAt: '2026-10-02T00:00:00Z', uploadedByUserId: id, verifiedByUserId: null,
+        verifiedAt: null, verificationReason: null }], canUploadSignedPdf: true, canVerifySignedPdf: true,
+    };
+    expect(decodeDocuments({ ...workspace, terms: pending }).terms.signedPdfEvidence?.[0].sha256).toBe('c'.repeat(64));
+    expect(() => decodeDocuments({ ...workspace, terms: { ...pending,
+      signedPdfEvidence: [{ ...pending.signedPdfEvidence[0], sha256: 'short' }] } })).toThrow();
+    expect(() => decodeDocuments({ ...workspace, terms: { ...pending,
+      signedPdfEvidence: [{ ...pending.signedPdfEvidence[0], uploadedByUserId: 'forged' }] } })).toThrow();
   });
 });
 
@@ -143,6 +158,61 @@ describe('Commercial document command focus recovery', () => {
       dispatchChannel: 'EMAIL', dispatchEvidenceReference: 'outbound-register-17', canRecordDispatch: false,
       canRecordAcceptance: true,
     } });
+  });
+
+  it('uploads the exact signed PDF and separately records Partner verification against its digest', () => {
+    const fixture = TestBed.createComponent(CommercialDocuments);
+    fixture.componentRef.setInput('proposalId', id);
+    fixture.detectChanges(); TestBed.tick();
+    const pendingTerms = decodeDocuments({ ...workspace, documents: [], terms: {
+      ...workspace.terms, status: 'SIGNED_PDF_PENDING', documentId: id, documentSha256: 'b'.repeat(64),
+      acceptanceEvidenceId: id, acceptedAt: '2026-10-02T00:00:00Z', channel: 'SIGNED_LETTER',
+      evidenceReference: 'signed-letter-register-17', canUploadSignedPdf: true, canVerifySignedPdf: false,
+      signedPdfEvidence: [],
+    } }).terms;
+    http.expectOne(workspaceUrl).flush({ ...workspace, documents: [], terms: pendingTerms });
+    fixture.detectChanges(); TestBed.tick();
+
+    const file = new File(['%PDF-synthetic'], 'signed-terms.pdf', { type: 'application/pdf' });
+    fixture.componentInstance.selectedSignedPdf = file;
+    fixture.componentInstance.uploadSignedPdf(id, pendingTerms);
+    const upload = http.expectOne(`/api/ui/proposals/${id}/documents/${id}/acceptance/${id}/signed-pdf`);
+    expect(upload.request.method).toBe('POST');
+    expect((upload.request.body as FormData).get('letterSha256')).toBe('b'.repeat(64));
+    expect((upload.request.body as FormData).get('file')).toMatchObject({ name: 'signed-terms.pdf' });
+    upload.flush({ id });
+    fixture.detectChanges(); TestBed.tick();
+
+    const candidate = { id, fileName: 'signed-terms.pdf', sha256: 'c'.repeat(64),
+      uploadedAt: '2026-10-02T00:00:00Z', uploadedByUserId: id,
+      verifiedByUserId: null, verifiedAt: null, verificationReason: null };
+    const reviewTerms = decodeDocuments({ ...workspace, documents: [], terms: {
+      ...pendingTerms, canUploadSignedPdf: true, canVerifySignedPdf: true, signedPdfEvidence: [candidate],
+    } }).terms;
+    http.expectOne(workspaceUrl).flush({ ...workspace, documents: [], terms: reviewTerms });
+    fixture.detectChanges(); TestBed.tick();
+
+    fixture.componentInstance.selectedSignedPdfEvidenceId = id;
+    fixture.componentInstance.signedPdfVerificationReason = 'Compared signatory, complete terms and the exact retained bytes.';
+    fixture.componentInstance.signedPdfVerificationReviewed = true;
+    fixture.componentInstance.verifySignedPdf(id, reviewTerms);
+    const verification = http.expectOne(`/api/ui/proposals/${id}/documents/${id}/acceptance/${id}/signed-pdfs/${id}/verification`);
+    expect(verification.request.body).toEqual({
+      letterSha256: 'b'.repeat(64), pdfSha256: 'c'.repeat(64),
+      reason: 'Compared signatory, complete terms and the exact retained bytes.', reviewed: true,
+    });
+    verification.flush({ id });
+    fixture.detectChanges(); TestBed.tick();
+    http.expectOne(workspaceUrl).flush({ ...workspace, documents: [], terms: {
+      ...reviewTerms, status: 'ACCEPTED', canVerifySignedPdf: false,
+      signedPdfEvidence: [{ ...candidate, verifiedByUserId: id, verifiedAt: '2026-10-02T00:01:00Z',
+        verificationReason: 'Compared signatory, complete terms and the exact retained bytes.' }],
+    } });
+    fixture.detectChanges(); TestBed.tick();
+    expect(fixture.nativeElement.textContent).toContain('Partner verified the management-signed PDF');
+    expect(fixture.nativeElement.querySelector('a[download="signed-terms.pdf"]')?.getAttribute('href'))
+      .toContain(`/acceptance/${id}/signed-pdfs/${id}`);
+    fixture.destroy();
   });
 
   it('focuses tender refusal status for retry and preserves later body interaction', () => {

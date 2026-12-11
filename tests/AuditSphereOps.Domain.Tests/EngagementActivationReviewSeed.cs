@@ -32,7 +32,7 @@ internal static class EngagementActivationReviewSeed
   }
 
   internal static async Task<(Guid DocumentId,Guid DispatchId,Guid AcceptanceId)> SeedCurrentLetterTermsAsync(
-    AuditSphereDbContext db,PbcSeed.Fixture f,Guid decisionId)
+    AuditSphereDbContext db,PbcSeed.Fixture f,Guid decisionId,string responseChannel=ProposalResponseChannels.Email)
   {
     var proposal=await db.Proposals.AsNoTracking().SingleAsync(x=>x.FirmId==f.FirmId&&x.PracticeClientId==f.ClientId);
     var quotation=await db.QuotationVersions.AsNoTracking().SingleAsync(x=>x.FirmId==f.FirmId&&x.ProposalId==proposal.Id);
@@ -62,7 +62,7 @@ internal static class EngagementActivationReviewSeed
     var acceptedAtTicks = DateTimeOffset.UtcNow.UtcTicks;
     var acceptedAt = new DateTimeOffset(acceptedAtTicks - acceptedAtTicks % 10 + 7, TimeSpan.Zero);
     var accepted=await EngagementLetterTermsService.RecordAcceptanceAsync(db,partner,proposal.Id,document.Id,
-      new(dispatched.Value!,document.Sha256Hex,ProposalResponseChannels.Email,"Synthetic signed terms acceptance",
+      new(dispatched.Value!,document.Sha256Hex,responseChannel,"Synthetic signed terms acceptance",
         acceptedAt,Reviewed:true));
     Assert.True(accepted.Succeeded,accepted.Message);
     return(document.Id,dispatched.Value!,accepted.Value!);

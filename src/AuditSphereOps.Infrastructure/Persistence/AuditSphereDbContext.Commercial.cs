@@ -113,6 +113,8 @@ public sealed partial class AuditSphereDbContext
     });
     b.Entity<EngagementLetterAcceptanceEvidence>(e =>
     {
+      e.HasAlternateKey(x => new { x.FirmId, x.PracticeClientId, x.Id })
+        .HasName("ak_engagement_letter_acceptance_scope");
       e.Property(x => x.LetterSha256).HasMaxLength(64);
       e.Property(x => x.RespondentName).HasMaxLength(200);
       e.Property(x => x.RespondentEmail).HasMaxLength(320);
@@ -137,6 +139,58 @@ public sealed partial class AuditSphereDbContext
         "letter_sha256 ~ '^[a-f0-9]{64}$' AND length(trim(respondent_name)) > 0 AND length(trim(respondent_email)) > 0 AND " +
         "length(trim(respondent_authority_basis)) > 0 AND length(trim(evidence_reference)) > 0 AND " +
         "channel IN ('EMAIL','SIGNED_LETTER','IN_PERSON','PHONE') AND request_hash ~ '^[a-f0-9]{64}$'"));
+    });
+    b.Entity<EngagementLetterSignedPdfEvidence>(e =>
+    {
+      e.HasAlternateKey(x => new { x.FirmId, x.PracticeClientId, x.AcceptanceEvidenceId, x.Id })
+        .HasName("ak_engagement_letter_signed_pdf_acceptance_scope");
+      e.Property(x => x.FileName).HasMaxLength(255);
+      e.Property(x => x.Content).HasColumnType("bytea");
+      e.Property(x => x.ContentSha256).HasMaxLength(64);
+      e.HasIndex(x => new { x.FirmId, x.AcceptanceEvidenceId, x.ContentSha256 }).IsUnique()
+        .HasDatabaseName("ix_el_signed_pdf_acceptance_hash");
+      e.HasIndex(x => new { x.FirmId, x.PracticeClientId, x.AcceptanceEvidenceId })
+        .HasDatabaseName("ix_el_signed_pdf_acceptance_scope");
+      e.HasIndex(x => new { x.FirmId, x.UploadedByUserId }).HasDatabaseName("ix_el_signed_pdf_uploader_scope");
+      e.HasOne<EngagementLetterAcceptanceEvidence>().WithMany()
+        .HasForeignKey(x => new { x.FirmId, x.PracticeClientId, x.AcceptanceEvidenceId })
+        .HasPrincipalKey(x => new { x.FirmId, x.PracticeClientId, x.Id }).OnDelete(DeleteBehavior.Restrict)
+        .HasConstraintName("fk_engagement_letter_signed_pdf_acceptance_scope");
+      e.HasOne<AppUser>().WithMany()
+        .HasForeignKey(x => new { x.FirmId, x.UploadedByUserId })
+        .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict)
+        .HasConstraintName("fk_engagement_letter_signed_pdf_uploader_scope");
+      e.ToTable("engagement_letter_signed_pdf_evidence", t => t.HasCheckConstraint(
+        "ck_engagement_letter_signed_pdf_evidence_values",
+        "length(trim(file_name)) > 0 AND right(lower(file_name), 4) = '.pdf' AND " +
+        "octet_length(content) BETWEEN 1 AND 10485760 AND content_sha256 ~ '^[a-f0-9]{64}$'"));
+    });
+    b.Entity<EngagementLetterSignedPdfVerification>(e =>
+    {
+      e.Property(x => x.LetterSha256).HasMaxLength(64);
+      e.Property(x => x.SignedPdfSha256).HasMaxLength(64);
+      e.Property(x => x.Reason).HasMaxLength(2000);
+      e.Property(x => x.RequestHash).HasMaxLength(64);
+      e.HasIndex(x => new { x.FirmId, x.AcceptanceEvidenceId }).IsUnique()
+        .HasDatabaseName("ix_el_signed_pdf_verification_acceptance");
+      e.HasIndex(x => new { x.FirmId, x.VerifiedByUserId, x.RequestHash }).IsUnique()
+        .HasDatabaseName("ix_el_signed_pdf_verification_request");
+      e.HasIndex(x => new { x.FirmId, x.PracticeClientId, x.AcceptanceEvidenceId, x.SignedPdfEvidenceId })
+        .HasDatabaseName("ix_el_signed_pdf_verification_evidence_scope");
+      e.HasIndex(x => new { x.FirmId, x.VerifiedByUserId }).HasDatabaseName("ix_el_signed_pdf_verification_user_scope");
+      e.HasOne<EngagementLetterSignedPdfEvidence>().WithMany()
+        .HasForeignKey(x => new { x.FirmId, x.PracticeClientId, x.AcceptanceEvidenceId, x.SignedPdfEvidenceId })
+        .HasPrincipalKey(x => new { x.FirmId, x.PracticeClientId, x.AcceptanceEvidenceId, x.Id })
+        .OnDelete(DeleteBehavior.Restrict)
+        .HasConstraintName("fk_engagement_letter_signed_pdf_verification_evidence_scope");
+      e.HasOne<AppUser>().WithMany()
+        .HasForeignKey(x => new { x.FirmId, x.VerifiedByUserId })
+        .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict)
+        .HasConstraintName("fk_engagement_letter_signed_pdf_verification_user_scope");
+      e.ToTable("engagement_letter_signed_pdf_verifications", t => t.HasCheckConstraint(
+        "ck_engagement_letter_signed_pdf_verification_values",
+        "letter_sha256 ~ '^[a-f0-9]{64}$' AND signed_pdf_sha256 ~ '^[a-f0-9]{64}$' AND " +
+        "length(trim(reason)) BETWEEN 10 AND 2000 AND request_hash ~ '^[a-f0-9]{64}$'"));
     });
     b.Entity<EngagementLetterAuthorizationEvidence>(e =>
     {

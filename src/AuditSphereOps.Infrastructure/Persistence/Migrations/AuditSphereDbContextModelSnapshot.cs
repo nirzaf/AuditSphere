@@ -26851,6 +26851,9 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasAlternateKey("FirmId", "PracticeClientId", "Id")
+                        .HasName("ak_engagement_letter_acceptance_scope");
+
                     b.HasIndex("FirmId", "CommercialDocumentId")
                         .IsUnique();
 
@@ -26862,6 +26865,148 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                     b.ToTable("engagement_letter_acceptance_evidence", null, t =>
                         {
                             t.HasCheckConstraint("ck_engagement_letter_acceptance_evidence_values", "letter_sha256 ~ '^[a-f0-9]{64}$' AND length(trim(respondent_name)) > 0 AND length(trim(respondent_email)) > 0 AND length(trim(respondent_authority_basis)) > 0 AND length(trim(evidence_reference)) > 0 AND channel IN ('EMAIL','SIGNED_LETTER','IN_PERSON','PHONE') AND request_hash ~ '^[a-f0-9]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.EngagementLetterSignedPdfEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcceptanceEvidenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("acceptance_evidence_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<Guid>("FirmId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firm_id");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<Guid>("PracticeClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_client_id");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UploadedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("FirmId", "PracticeClientId", "AcceptanceEvidenceId", "Id")
+                        .HasName("ak_engagement_letter_signed_pdf_acceptance_scope");
+
+                    b.HasIndex("FirmId", "AcceptanceEvidenceId", "ContentSha256")
+                        .IsUnique()
+                        .HasDatabaseName("ix_el_signed_pdf_acceptance_hash");
+
+                    b.HasIndex("FirmId", "PracticeClientId", "AcceptanceEvidenceId")
+                        .HasDatabaseName("ix_el_signed_pdf_acceptance_scope");
+
+                    b.HasIndex("FirmId", "UploadedByUserId")
+                        .HasDatabaseName("ix_el_signed_pdf_uploader_scope");
+
+                    b.ToTable("engagement_letter_signed_pdf_evidence", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engagement_letter_signed_pdf_evidence_values", "length(trim(file_name)) > 0 AND right(lower(file_name), 4) = '.pdf' AND octet_length(content) BETWEEN 1 AND 10485760 AND content_sha256 ~ '^[a-f0-9]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.EngagementLetterSignedPdfVerification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcceptanceEvidenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("acceptance_evidence_id");
+
+                    b.Property<Guid>("FirmId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firm_id");
+
+                    b.Property<string>("LetterSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("letter_sha256");
+
+                    b.Property<Guid>("PracticeClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_client_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("SignedPdfSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("signed_pdf_sha256");
+
+                    b.Property<Guid>("SignedPdfEvidenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signed_pdf_evidence_id");
+
+                    b.Property<DateTimeOffset>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at");
+
+                    b.Property<Guid>("VerifiedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("verified_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FirmId", "AcceptanceEvidenceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_el_signed_pdf_verification_acceptance");
+
+                    b.HasIndex("FirmId", "PracticeClientId", "AcceptanceEvidenceId", "SignedPdfEvidenceId")
+                        .HasDatabaseName("ix_el_signed_pdf_verification_evidence_scope");
+
+                    b.HasIndex("FirmId", "VerifiedByUserId")
+                        .HasDatabaseName("ix_el_signed_pdf_verification_user_scope");
+
+                    b.HasIndex("FirmId", "VerifiedByUserId", "RequestHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_el_signed_pdf_verification_request");
+
+                    b.ToTable("engagement_letter_signed_pdf_verifications", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engagement_letter_signed_pdf_verification_values", "letter_sha256 ~ '^[a-f0-9]{64}$' AND signed_pdf_sha256 ~ '^[a-f0-9]{64}$' AND length(trim(reason)) BETWEEN 10 AND 2000 AND request_hash ~ '^[a-f0-9]{64}$'");
                         });
                 });
 
@@ -34627,6 +34772,7 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FirmId", "ClientId", "EngagementId")
                         .HasPrincipalKey("FirmId", "PracticeClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_engagement_letter_signed_pdf_acceptance_scope")
                         .IsRequired();
 
                     b.HasOne("AuditSphereOps.Domain.Accounting.AnalyticalReview", null)
@@ -34644,6 +34790,7 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FirmId", "ClientId")
                         .HasPrincipalKey("FirmId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_engagement_letter_signed_pdf_uploader_scope")
                         .IsRequired();
                 });
 
@@ -40450,6 +40597,42 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FirmId", "PracticeClientId", "CorrespondenceDispatchRecordId", "RespondentContactId")
                         .HasPrincipalKey("FirmId", "PracticeClientId", "Id", "RecipientContactId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.EngagementLetterSignedPdfEvidence", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Practice.EngagementLetterAcceptanceEvidence", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "PracticeClientId", "AcceptanceEvidenceId")
+                        .HasPrincipalKey("FirmId", "PracticeClientId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "UploadedByUserId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.EngagementLetterSignedPdfVerification", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Practice.EngagementLetterSignedPdfEvidence", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "PracticeClientId", "AcceptanceEvidenceId", "SignedPdfEvidenceId")
+                        .HasPrincipalKey("FirmId", "PracticeClientId", "AcceptanceEvidenceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_engagement_letter_signed_pdf_verification_evidence_scope")
+                        .IsRequired();
+
+                    b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "VerifiedByUserId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_engagement_letter_signed_pdf_verification_user_scope")
                         .IsRequired();
                 });
 

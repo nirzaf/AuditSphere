@@ -17,18 +17,24 @@ public sealed record EngagementLetterAuthorizationRequest(Guid DocumentId, strin
 public sealed record EngagementLetterTermsAcceptanceRequest(Guid DispatchRecordId, string LetterSha256, string Channel,
   string EvidenceReference, DateTimeOffset AcceptedAt, bool Reviewed);
 
+public sealed record EngagementLetterSignedPdfCandidate(Guid Id, string FileName, string Sha256,
+  DateTimeOffset UploadedAt, Guid UploadedByUserId, Guid? VerifiedByUserId, DateTimeOffset? VerifiedAt,
+  string? VerificationReason);
+
 public sealed record EngagementLetterTermsWorkspace(string Status, Guid? DocumentId, string? DocumentSha256,
   Guid? AuthorizationEvidenceId, DateTimeOffset? AuthorizedAt, Guid? DispatchRecordId, string? RecipientName,
   string? RecipientEmail, string? RecipientAuthorityBasis, DateTimeOffset? DispatchedAt,
   Guid? AcceptanceEvidenceId, DateTimeOffset? AcceptedAt, string? Channel, string? EvidenceReference,
   string? Blocker, bool CanRecordAuthorization, bool CanRecordDispatch, bool CanRecordAcceptance,
-  string? DispatchChannel = null, string? DispatchEvidenceReference = null);
+  string? DispatchChannel = null, string? DispatchEvidenceReference = null,
+  IReadOnlyList<EngagementLetterSignedPdfCandidate>? SignedPdfEvidence = null,
+  bool CanUploadSignedPdf = false, bool CanVerifySignedPdf = false);
 
 /// <summary>
 /// Records the firm's Partner authorization, manual dispatch and the client's response to one immutable letter.
 /// It never sends correspondence, signs for the client, invokes a signature provider or decides legal sufficiency.
 /// </summary>
-public static class EngagementLetterTermsService
+public static partial class EngagementLetterTermsService
 {
   private const string DocumentType = "ENGAGEMENT_LETTER";
   private const string StateNotGenerated = "NOT_GENERATED";
@@ -37,6 +43,7 @@ public static class EngagementLetterTermsService
   private const string StateAuthorized = "PARTNER_AUTHORIZED";
   private const string StateDispatched = "DISPATCHED";
   private const string StateAccepted = "ACCEPTED";
+  private const string StateSignedPdfPending = "SIGNED_PDF_PENDING";
 
   private sealed record CurrentLetter(Proposal Proposal, Opportunity Opportunity, PracticeClient Client,
     QuotationVersion Quotation, AcceptanceDecision RiskDecision, CommercialDocument Document);
@@ -115,7 +122,7 @@ public static class EngagementLetterTermsService
     return evidence;
   }
 
-  private static async Task<EngagementLetterAcceptanceEvidence?> CurrentAcceptanceAsync(
+  private static async Task<EngagementLetterAcceptanceEvidence?> AcceptanceEvidenceAsync(
     IAuditSphereDbContext db, Guid firmId, CurrentLetter letter, CorrespondenceDispatchRecord? dispatch,
     CancellationToken ct)
   {
@@ -309,7 +316,7 @@ public static class EngagementLetterTermsService
     if (prior is not null)
     {
       if (prior.RequestHash != requestHash ||
-          await CurrentAcceptanceAsync(db, actor.FirmId, letter, dispatch, ct) is null)
+          await AcceptanceEvidenceAsync(db, actor.FirmId, letter, dispatch, ct) is null)
         return CommandResult<Guid>.Fail(ErrorCodes.IdempotencyConflict,
           "This exact engagement letter already has different retained acceptance evidence; reconcile it before proceeding.");
       await tx.CommitAsync(ct);
@@ -400,20 +407,68 @@ public static class EngagementLetterTermsService
         dispatch.Id, dispatch.RecipientName, dispatch.RecipientEmail, dispatch.RecipientAuthorityBasis,
         dispatch.DispatchedAt, null, null, null, null,
         "This dispatch lacks the current designated signatory evidence required for engagement terms.", false, false, false);
+    var acceptanceEvidence = await AcceptanceEvidenceAsync(db, actor.FirmId, letter, dispatch, ct);
     var acceptance = await CurrentAcceptanceAsync(db, actor.FirmId, letter, dispatch, ct);
     var anyAcceptance = await db.EngagementLetterAcceptanceEvidence.AsNoTracking().AnyAsync(
       x => x.FirmId == actor.FirmId && x.CommercialDocumentId == letter.Document.Id, ct);
-    if (anyAcceptance && acceptance is null)
+    if (acceptanceEvidence is { Channel: ProposalResponseChannels.SignedLetter } && acceptance is null)
+    {
+      var verification = await db.EngagementLetterSignedPdfVerifications.AsNoTracking().SingleOrDefaultAsync(
+        x => x.FirmId == actor.FirmId && x.AcceptanceEvidenceId == acceptanceEvidence.Id, ct);
+      var candidateRows = await db.EngagementLetterSignedPdfEvidences.AsNoTracking()
+        .Where(x => x.FirmId == actor.FirmId && x.PracticeClientId == letter.Client.Id &&
+          x.AcceptanceEvidenceId == acceptanceEvidence.Id)
+        .OrderByDescending(x => x.UploadedAt).ThenBy(x => x.Id).Take(21)
+        .Select(x => new { x.Id, x.FileName, x.ContentSha256, x.UploadedAt, x.UploadedByUserId })
+        .ToListAsync(ct);
+      var candidates = candidateRows.Select(x => new EngagementLetterSignedPdfCandidate(x.Id, x.FileName,
+        x.ContentSha256, x.UploadedAt, x.UploadedByUserId,
+        verification?.SignedPdfEvidenceId == x.Id ? verification.VerifiedByUserId : null,
+        verification?.SignedPdfEvidenceId == x.Id ? verification.VerifiedAt : null,
+        verification?.SignedPdfEvidenceId == x.Id ? verification.Reason : null)).ToArray();
+      if (verification is not null || candidates.Length > 20)
+        return new(StateStale, letter.Document.Id, letter.Document.Sha256Hex, authorization.Id, authorization.AuthorizedAt,
+          dispatch.Id, dispatch.RecipientName, dispatch.RecipientEmail, dispatch.RecipientAuthorityBasis,
+          dispatch.DispatchedAt, acceptanceEvidence.Id, acceptanceEvidence.AcceptedAt, acceptanceEvidence.Channel,
+          acceptanceEvidence.EvidenceReference,
+          verification is not null
+            ? "Retained signed-PDF verification no longer matches the exact uploaded bytes; preserve it and resolve the integrity exception."
+            : "Too many signed-PDF candidates exist for this response; resolve the evidence history before proceeding.",
+          false, false, false, dispatch.DispatchChannel, dispatch.DispatchEvidenceReference, candidates.Take(20).ToArray());
+      return new(StateSignedPdfPending, letter.Document.Id, letter.Document.Sha256Hex, authorization.Id, authorization.AuthorizedAt,
+        dispatch.Id, dispatch.RecipientName, dispatch.RecipientEmail, dispatch.RecipientAuthorityBasis,
+        dispatch.DispatchedAt, acceptanceEvidence.Id, acceptanceEvidence.AcceptedAt, acceptanceEvidence.Channel,
+        acceptanceEvidence.EvidenceReference,
+        "The signed-letter response is recorded. Upload the exact signed PDF, then have a Partner review and verify that retained file before engagement work can begin.",
+        false, false, false, dispatch.DispatchChannel, dispatch.DispatchEvidenceReference, candidates,
+        CanUploadSignedPdf: hasPartner, CanVerifySignedPdf: hasPartner && candidates.Length > 0);
+    }
+    if (anyAcceptance && (acceptanceEvidence is null || acceptance is null))
       return new(StateStale, letter.Document.Id, letter.Document.Sha256Hex, authorization.Id, authorization.AuthorizedAt,
         dispatch.Id, dispatch.RecipientName, dispatch.RecipientEmail, dispatch.RecipientAuthorityBasis,
         dispatch.DispatchedAt, null, null, null, null, "Retained client response evidence does not match this exact dispatch or letter.",
         false, false, false);
     if (acceptance is not null)
+    {
+      IReadOnlyList<EngagementLetterSignedPdfCandidate>? signedPdfEvidence = null;
+      if (acceptance.Channel == ProposalResponseChannels.SignedLetter)
+      {
+        var verification = await CurrentSignedPdfVerificationAsync(db, letter, acceptance, ct);
+        if (verification is not null)
+        {
+          var pdf = await db.EngagementLetterSignedPdfEvidences.AsNoTracking().SingleAsync(x =>
+            x.FirmId == actor.FirmId && x.PracticeClientId == letter.Client.Id &&
+            x.AcceptanceEvidenceId == acceptance.Id && x.Id == verification.SignedPdfEvidenceId, ct);
+          signedPdfEvidence = [new(pdf.Id, pdf.FileName, pdf.ContentSha256, pdf.UploadedAt, pdf.UploadedByUserId,
+            verification.VerifiedByUserId, verification.VerifiedAt, verification.Reason)];
+        }
+      }
       return new(StateAccepted, letter.Document.Id, letter.Document.Sha256Hex, authorization.Id, authorization.AuthorizedAt,
         dispatch.Id, dispatch.RecipientName, dispatch.RecipientEmail, dispatch.RecipientAuthorityBasis,
         dispatch.DispatchedAt, acceptance.Id, acceptance.AcceptedAt, acceptance.Channel, acceptance.EvidenceReference,
         "Client terms acceptance is recorded against this exact letter. Staff evidence does not establish external signature-provider acceptance or legal validity.",
-        false, false, false, dispatch.DispatchChannel, dispatch.DispatchEvidenceReference);
+        false, false, false, dispatch.DispatchChannel, dispatch.DispatchEvidenceReference, signedPdfEvidence);
+    }
     return new(StateDispatched, letter.Document.Id, letter.Document.Sha256Hex, authorization.Id, authorization.AuthorizedAt,
       dispatch.Id, dispatch.RecipientName, dispatch.RecipientEmail, dispatch.RecipientAuthorityBasis,
       dispatch.DispatchedAt, null, null, null, null,

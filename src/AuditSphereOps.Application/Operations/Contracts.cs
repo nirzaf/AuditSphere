@@ -272,6 +272,8 @@ public interface IAuditSphereDbContext : IAsyncDisposable
   DbSet<CommercialDocument> CommercialDocuments { get; }
   DbSet<EngagementLetterAuthorizationEvidence> EngagementLetterAuthorizationEvidence { get; }
   DbSet<EngagementLetterAcceptanceEvidence> EngagementLetterAcceptanceEvidence { get; }
+  DbSet<EngagementLetterSignedPdfEvidence> EngagementLetterSignedPdfEvidences { get; }
+  DbSet<EngagementLetterSignedPdfVerification> EngagementLetterSignedPdfVerifications { get; }
   DbSet<EngagementFeeAgreement> EngagementFeeAgreements { get; }
   DbSet<FeeMilestone> FeeMilestones { get; }
   DbSet<CommercialNotification> CommercialNotifications { get; }
