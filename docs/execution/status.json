@@ -706,6 +706,22 @@
     "collaborationReview": "Read-only GitHub searches returned no open repository PRs or issues. Plane project AuditSphere is present; the prior PRA-028 identifier returned 404. AUDITSPHER-8 remains Backlog for a separate authenticated onboarding browser journey. No Plane changes were made.",
     "evidencePath": ".local/autonomous/evidence/r23-m1-trace-and-toolchain-20261212.json",
     "evidenceSha256": "589563b2a8d8ea8593d3e6ef576d7b2f36b408c385667c5e8017c319ee8c2878",
+    "credentialPatternScan": {
+      "status": "PARTIAL; generic sensitive assignments remain unclassified",
+      "sourceSha": "fadb895eb8e564002edd63a6068a08f583d3c7c8",
+      "sourceTree": "2f449bfeae25ce4f640585a55bc41c86341d2b15",
+      "textFilesScanned": 3159,
+      "binaryFilesSkipped": 3,
+      "findings": {
+        "syntheticPemFixture": "scripts/agent/test_agent_check.py:163",
+        "syntheticUrlUserInfoFixtures": 4,
+        "scannedCommonTokenFamilyMatches": 0
+      },
+      "outOfScopeConfigurationObservation": "infra/modules/postgres.bicep:32 receives administratorPasswordSecretUri for administratorLoginPassword; infra/modules/stack.bicep:192 constructs the Key Vault secret URI. Not changed because Azure PostgreSQL templates are prohibited under this scope.",
+      "evidencePath": ".local/autonomous/evidence/wu-001-credential-pattern-scan-20261212.json",
+      "evidenceSha256": "17a763ee3fd90021781bf327374948329e4dfa5a47d9c15341784ad6833a5ad7",
+      "nextAction": "Classify generic sensitive assignments and production configuration; complete adapter, query-bound, and marker-context inventories."
+    },
     "nextAction": "Continue WU-001 requirement-to-code ownership audits; preserve the independent M1-06 edits and resolve runtime/browser gates separately."
   }
 }

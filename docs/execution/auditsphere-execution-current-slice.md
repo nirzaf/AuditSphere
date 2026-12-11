@@ -64,6 +64,12 @@ Closed execution and release observations are preserved in the [history archive]
 - Refreshed all six existing M1 control path sets at that source and added M1-04’s signed-PDF service, OpenAPI contract, persistence contracts/context, evidence migration/model snapshot, and focused seed/test paths. The generated manifest now records 140 path references across 98 unique files. All six rows remain `SOURCE_TRACED` for static ownership only; no new behavioral, PostgreSQL, browser, professional, CI, or release acceptance is claimed.
 - Verification: `build-r23-requirement-manifest.py --check` confirms the pinned 299-row source census and all 140 file identities at the independent trace source. The Angular production build passed with pinned Node 26.13.0/npm 11.20.0 in 24.697 seconds. The focused M1-04 PostgreSQL test, authenticated browser journey, and exact-source CI remain blocked or unrun as documented above. No push, merge, Plane update, or deployment occurred.
 
+## WU-001 credential-pattern scan — 2026-12-12
+
+- A redacted scan of `git archive HEAD` at source `fadb895eb8e564002edd63a6068a08f583d3c7c8` inspected 3,159 text files and skipped three binary files. It found one PEM header in the test harness's synthetic sanitizer input, four URL-userinfo strings in test/spec fixtures, and no matches for the scanned GitHub, AWS, Slack, Google API key, JWT, or Azure SAS token formats. No matched values were emitted.
+- This is a partial credential-pattern pass: generic sensitive assignments and production configuration literals are not fully classified, so the inventory still lists credential patterns as pending. A source review also observed the Azure PostgreSQL module passing a `administratorPasswordSecretUri` value to `administratorLoginPassword`; this is recorded as an out-of-scope template concern and was not changed under the Azure PostgreSQL prohibition.
+- Evidence: ignored `.local/autonomous/evidence/wu-001-credential-pattern-scan-20261212.json`. GitHub open PR/issue searches were empty; Plane's AuditSphere board showed unrelated active items. No application code, Azure template, or Plane item was changed. The preserved M1-06 test edits remain unstaged.
+
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.
