@@ -127,6 +127,8 @@ internal static class SupportedAuditCompletionWorldBuilder
         CompletionTestFixtures.Png(100, 100))).Succeeded);
       var letter = await CommercialDocumentService.GenerateEngagementLetterAsync(letterDb, partner.Actor, primaryProposal);
       Assert.True(letter.Succeeded, letter.Message);
+      await CommercialAcceptanceTestSupport.RecordCurrentEngagementLetterTermsAsync(letterDb,
+        admin.FirmId, clientId, partner.Actor.UserId, primaryProposal);
     }
     else
     {

@@ -1257,12 +1257,13 @@ public sealed class CommercialWorkflowTests
     Assert.Equal((CommercialDocumentKinds.Quotation, CommercialDocumentKinds.EngagementLetter), (q.Kind, letter.Kind));
     // STE 4.1.4: the statutory route selects its own governed template, and the stored identity is the exact template used.
     Assert.Equal((CommercialDocumentRenderer.QuotationTemplate, EngagementLetterTemplates.Statutory), (q.TemplateVersion, letter.TemplateVersion));
-    // STE 4.1.5: while automatic drafting is off, the advance invoice is explicitly pending, never presented as prepared.
+    // A generated letter alone cannot authorize a fee draft; the client must accept its exact current terms.
     var pending = (await FeeAgreementWorkspaceQuery.GetAsync(db, w.Partner, proposalId)).Value!;
-    Assert.Equal(AdvanceInvoicePreparationStates.PendingAutomationDisabled, pending.AdvancePreparation.State);
-    Assert.Contains("Finance must prepare the draft manually", pending.AdvancePreparation.Message);
+    Assert.Equal(AdvanceInvoicePreparationStates.AwaitingTermsAcceptance, pending.AdvancePreparation.State);
+    Assert.Equal(ErrorCodes.GateBlocked,
+      (await FeeAgreementService.IssueAdvanceInvoiceAsync(db, w.FinanceManager, agreementBeforeLetter.Value)).ErrorCode);
     var automated = (await FeeAgreementWorkspaceQuery.GetAsync(db, w.Partner, proposalId, default, automaticDraftingEnabled: true)).Value!;
-    Assert.Equal(AdvanceInvoicePreparationStates.AwaitingAutomation, automated.AdvancePreparation.State);
+    Assert.Equal(AdvanceInvoicePreparationStates.AwaitingTermsAcceptance, automated.AdvancePreparation.State);
     var engagement = await EngagementLifecycleService.CreateDraftAsync(db, w.Partner,
       new(clientId, "FinancialStatementAudit", "2026-01-01", "2026-12-31", "AUDIT-2026"));
     Assert.True(engagement.Succeeded, engagement.Message);
@@ -1271,11 +1272,11 @@ public sealed class CommercialWorkflowTests
     Assert.True((await FeeAgreementService.LinkEngagementAsync(db, w.Prep, feeAgreementId, engagement.Value)).Succeeded);
     var readinessDisabled = await ClientOnboardingReadinessQuery.GetAsync(db, w.Prep, engagement.Value);
     Assert.True(readinessDisabled.Succeeded, readinessDisabled.Message);
-    Assert.Equal(AdvanceInvoicePreparationStates.PendingAutomationDisabled, readinessDisabled.Value!.AdvancePayment.PreparationState);
+    Assert.Equal(AdvanceInvoicePreparationStates.AwaitingTermsAcceptance, readinessDisabled.Value!.AdvancePayment.PreparationState);
     var readinessEnabled = await ClientOnboardingReadinessQuery.GetAsync(db, w.Prep, engagement.Value,
       automaticDraftingEnabled: true);
     Assert.True(readinessEnabled.Succeeded, readinessEnabled.Message);
-    Assert.Equal(AdvanceInvoicePreparationStates.AwaitingAutomation, readinessEnabled.Value!.AdvancePayment.PreparationState);
+    Assert.Equal(AdvanceInvoicePreparationStates.AwaitingTermsAcceptance, readinessEnabled.Value!.AdvancePayment.PreparationState);
     Assert.All(new[] { q, letter }, d =>
     {
       Assert.Equal(Hashing.Sha256Hex(d.Bytes), d.Sha256Hex);
@@ -1359,6 +1360,16 @@ public sealed class CommercialWorkflowTests
       await db.SaveChangesAsync();
     }
     var handler = new AutomaticFeeInvoiceHandler(policy);
+    var beforeTermsDiscovery = new AutomaticFeeInvoiceDiscovery(factory, store, handler, options, policy);
+    Assert.Equal(0, await beforeTermsDiscovery.EnqueuePendingAsync(default));
+    await CommercialAcceptanceTestSupport.RecordCurrentEngagementLetterTermsAsync(db,
+      w.FirmId, clientId, w.Partner.UserId, proposalId);
+    var acceptedTermsPreparation = (await FeeAgreementWorkspaceQuery.GetAsync(db, w.Partner, proposalId)).Value!;
+    Assert.Equal(AdvanceInvoicePreparationStates.PendingAutomationDisabled, acceptedTermsPreparation.AdvancePreparation.State);
+    Assert.Contains("Finance must prepare the draft manually", acceptedTermsPreparation.AdvancePreparation.Message);
+    var acceptedTermsAutomation = (await FeeAgreementWorkspaceQuery.GetAsync(db, w.Partner, proposalId,
+      default, automaticDraftingEnabled: true)).Value!;
+    Assert.Equal(AdvanceInvoicePreparationStates.AwaitingAutomation, acceptedTermsAutomation.AdvancePreparation.State);
     var discovery = new AutomaticFeeInvoiceDiscovery(factory, store, handler, options, policy);
     Assert.Equal(0, await new AutomaticFeeInvoiceDiscovery(factory, store, handler, options, policy with { Enabled = false }).EnqueuePendingAsync(default));
     Assert.Equal(0, await new AutomaticFeeInvoiceDiscovery(factory, store, handler, options, policy with { ApprovingAdministratorId = w.Prep.UserId }).EnqueuePendingAsync(default));

@@ -30,6 +30,8 @@ const messages: Record<string, string> = {
   NOT_APPLICABLE: 'No advance milestone exists until the Engagement Letter is generated.',
   AWAITING_ENGAGEMENT_LETTER:
     'Generate the current approved Engagement Letter before the advance invoice can be prepared.',
+  AWAITING_ENGAGEMENT_TERMS_ACCEPTANCE:
+    'Review and record client acceptance of the current approved Engagement Letter terms before preparing the advance invoice.',
   PENDING_AUTOMATION_DISABLED:
     'Advance-invoice preparation is pending: automatic drafting is disabled, so Finance must prepare the draft manually.',
   AWAITING_AUTOMATION: 'Automatic drafting is enabled and will create one advance invoice draft.',

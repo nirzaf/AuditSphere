@@ -46,9 +46,10 @@ interface Workspace {
   engagements: Engagement[];
   advancePreparation: AdvancePreparation;
 }
-/** The nine states of the 50% advance invoice; mirrors AdvanceInvoicePreparationStates on the server (STE 4.1.5). */
+/** Advance-invoice states mirror AdvanceInvoicePreparationStates on the server (STE 4.1.5). */
 export const advancePreparationStates = [
-  'NOT_APPLICABLE', 'AWAITING_ENGAGEMENT_LETTER', 'PENDING_AUTOMATION_DISABLED', 'AWAITING_AUTOMATION', 'QUEUED',
+  'NOT_APPLICABLE', 'AWAITING_ENGAGEMENT_LETTER', 'AWAITING_ENGAGEMENT_TERMS_ACCEPTANCE',
+  'PENDING_AUTOMATION_DISABLED', 'AWAITING_AUTOMATION', 'QUEUED',
   'BLOCKED', 'DRAFT_CREATED', 'CANCELLED', 'OFFICIAL_INVOICE',
 ] as const;
 export type AdvancePreparationState = (typeof advancePreparationStates)[number];

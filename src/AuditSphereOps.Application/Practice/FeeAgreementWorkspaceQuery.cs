@@ -20,6 +20,7 @@ public static class AdvanceInvoicePreparationStates
 {
   public const string NotApplicable = "NOT_APPLICABLE";
   public const string AwaitingLetter = "AWAITING_ENGAGEMENT_LETTER";
+  public const string AwaitingTermsAcceptance = "AWAITING_ENGAGEMENT_TERMS_ACCEPTANCE";
   public const string PendingAutomationDisabled = "PENDING_AUTOMATION_DISABLED";
   public const string AwaitingAutomation = "AWAITING_AUTOMATION";
   public const string Queued = "QUEUED";
@@ -143,8 +144,8 @@ public static class FeeAgreementWorkspaceQuery
 
   /// <summary>
   /// Derives the advance-invoice state from authoritative records only: the advance milestone, its invoice status, the current
-  /// letter, and the automatic-drafting operations. When automatic drafting is off the state says so explicitly, so the
-  /// preparation is never presented as complete.
+  /// accepted Engagement Letter terms, and the automatic-drafting operations. When automatic drafting is off the state says so
+  /// explicitly, so the preparation is never presented as complete.
   /// </summary>
   internal static async Task<AdvanceInvoicePreparation> AdvancePreparationAsync(IAuditSphereDbContext db, Guid firmId,
     FeeAgreementView? view, bool automaticDraftingEnabled, CancellationToken ct)
@@ -169,6 +170,9 @@ public static class FeeAgreementWorkspaceQuery
     if (!await AutomaticFeeInvoiceHandler.HasCurrentLetterAsync(db, view.Agreement, ct))
       return new(AdvanceInvoicePreparationStates.AwaitingLetter,
         "Generate the current approved Engagement Letter before the advance invoice can be prepared.");
+    if (!await AutomaticFeeInvoiceHandler.HasCurrentAcceptedTermsAsync(db, view.Agreement, ct))
+      return new(AdvanceInvoicePreparationStates.AwaitingTermsAcceptance,
+        "Review and record client acceptance of the current approved Engagement Letter terms before preparing the advance invoice.");
 
     var statuses = await db.DurableOperations.AsNoTracking()
       .Where(x => x.FirmId == firmId && x.TargetId == advance.Milestone.Id && x.OperationKind == AutomaticFeeInvoiceHandler.Kind)

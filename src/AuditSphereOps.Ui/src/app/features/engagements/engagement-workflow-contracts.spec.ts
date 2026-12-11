@@ -252,7 +252,7 @@ describe('Dual-Key onboarding readiness contract (WF-03)', () => {
       advancePayment: {
         status: 'NOT_LINKED', label: 'The fee agreement is not linked to this engagement.', amount: '25000.000000',
         allocated: '0.000000', outstanding: '25000.000000', invoiceStatus: null, currency: 'QAR', advancePercent: '50.000000',
-        preparationState: 'AWAITING_ENGAGEMENT_LETTER',
+        preparationState: 'AWAITING_ENGAGEMENT_TERMS_ACCEPTANCE',
       },
     }));
     expect(decoded.advancePayment.status).toBe('NOT_LINKED');

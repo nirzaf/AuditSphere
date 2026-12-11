@@ -76,6 +76,90 @@ internal static class CommercialAcceptanceTestSupport
       });
     }
     await db.SaveChangesAsync();
+    await RecordCurrentEngagementLetterTermsAsync(db, firmId, clientId, createdByUserId, proposalIds);
+  }
+
+  public static async Task RecordCurrentEngagementLetterTermsAsync(AuditSphereDbContext db, Guid firmId,
+    Guid clientId, Guid partnerUserId, params Guid[] proposalIds)
+  {
+    if (proposalIds.Length == 0 || proposalIds.Distinct().Count() != proposalIds.Length)
+      throw new ArgumentException("At least one distinct proposal is required.", nameof(proposalIds));
+
+    var partnerUser = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.FirmId == firmId && x.Id == partnerUserId);
+    if (partnerUser is null)
+      throw new InvalidOperationException("The synthetic terms fixture requires a Partner user in the selected firm.");
+    var partner = PbcSeed.Actor(partnerUser, "Partner");
+    var asOf = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
+    var route = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, clientId,
+      CorrespondencePurposes.Commercial, asOf);
+    var hasCurrentSignatory = false;
+    if (route.Status == RecipientResolutionStatus.Resolved && route.RoutingId is not null &&
+        route.ClientContactId is { } routedContactId)
+    {
+      hasCurrentSignatory = await db.ClientContacts.AsNoTracking().AnyAsync(x => x.FirmId == firmId &&
+        x.PracticeClientId == clientId && x.Id == routedContactId && x.IsActive &&
+        !string.IsNullOrWhiteSpace(x.SignatoryAuthority));
+    }
+
+    if (!hasCurrentSignatory)
+    {
+      var syntheticEmail = $"synthetic-letter-signatory-{clientId:N}@example.test";
+      var contact = await db.ClientContacts.SingleOrDefaultAsync(x => x.FirmId == firmId &&
+        x.PracticeClientId == clientId && x.Email == syntheticEmail);
+      if (contact is null)
+      {
+        contact = new ClientContact
+        {
+          Id = Guid.CreateVersion7(), FirmId = firmId, PracticeClientId = clientId,
+          FullName = "Synthetic engagement signatory", Email = syntheticEmail, Role = "Director",
+          SignatoryAuthority = "DIRECTOR", IsActive = true
+        };
+        db.ClientContacts.Add(contact);
+        await db.SaveChangesAsync();
+      }
+      else if (!contact.IsActive || string.IsNullOrWhiteSpace(contact.SignatoryAuthority))
+      {
+        throw new InvalidOperationException("The synthetic signatory contact is inactive or lacks authority evidence.");
+      }
+
+      var assigned = await PracticeCrmService.AssignContactRoutingAsync(db, partner,
+        new(clientId, contact.Id, CorrespondencePurposes.Commercial));
+      if (!assigned.Succeeded)
+        throw new InvalidOperationException($"Synthetic commercial signatory routing failed: {assigned.ErrorCode} {assigned.Message}");
+    }
+
+    foreach (var proposalId in proposalIds)
+    {
+      if (!await db.Proposals.AsNoTracking().AnyAsync(x => x.FirmId == firmId &&
+          x.PracticeClientId == clientId && x.Id == proposalId))
+        throw new InvalidOperationException("The synthetic terms fixture requires a proposal in the selected firm and client scope.");
+      var letter = await db.CommercialDocuments.AsNoTracking().Where(x => x.FirmId == firmId &&
+          x.ProposalId == proposalId &&
+          x.Kind == CommercialDocumentKinds.EngagementLetter)
+        .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).FirstOrDefaultAsync();
+      if (letter?.AcceptanceDecisionId is not { } decisionId)
+        throw new InvalidOperationException("The synthetic terms fixture requires a current engagement letter with its Partner clearance.");
+
+      if (await EngagementLetterTermsService.HasCurrentAcceptanceAsync(db, firmId, proposalId, decisionId))
+        continue;
+
+      var authorized = await EngagementLetterTermsService.RecordAuthorizationAsync(db, partner, proposalId,
+        new(letter.Id, letter.Sha256Hex, Reviewed: true));
+      if (!authorized.Succeeded)
+        throw new InvalidOperationException($"Synthetic Partner letter authorization failed: {authorized.ErrorCode} {authorized.Message}");
+
+      var dispatchEvidence = $"SYNTHETIC-TERMS-DISPATCH-{letter.Id:D}";
+      var dispatch = await EngagementLetterTermsService.RecordDispatchAsync(db, partner, proposalId,
+        letter.Id, letter.Sha256Hex, ProposalResponseChannels.Email, dispatchEvidence, reviewed: true);
+      if (!dispatch.Succeeded)
+        throw new InvalidOperationException($"Synthetic letter dispatch failed: {dispatch.ErrorCode} {dispatch.Message}");
+
+      var accepted = await EngagementLetterTermsService.RecordAcceptanceAsync(db, partner, proposalId,
+        letter.Id, new(dispatch.Value!, letter.Sha256Hex, ProposalResponseChannels.Email,
+          $"SYNTHETIC-TERMS-ACCEPTANCE-{letter.Id:D}", DateTimeOffset.UtcNow, Reviewed: true));
+      if (!accepted.Succeeded)
+        throw new InvalidOperationException($"Synthetic client terms acceptance failed: {accepted.ErrorCode} {accepted.Message}");
+    }
   }
 
   public static CreateOpportunityRequest DiscoveryRequest(Guid leadId, string serviceRoute, string legalName,
