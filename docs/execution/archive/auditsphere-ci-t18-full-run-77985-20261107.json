@@ -1,0 +1,81 @@
+{
+  "archiveVersion": 1,
+  "archivedAtUtc": "2026-12-11T18:20:21Z",
+  "source": "docs/execution/status.json#observedCi.t18FullRun77985",
+  "entrySha256": "0e89ac29d16b159a02f22bf06c81fbfd855195ea4248a7cfa2f09f34c7959f76",
+  "entry": {
+    "runId": 42411559445,
+    "attempt": 1,
+    "requestedRef": "77985dee8644f422d227c9ec694eac5ff3c8cddf",
+    "workflowHeadSha": "77985dee8644f422d227c9ec694eac5ff3c8cddf",
+    "resolvedSourceSha": "77985dee8644f422d227c9ec694eac5ff3c8cddf",
+    "aggregate": "FAILURE",
+    "resolveJob": {
+      "id": 128520603105,
+      "status": "PASS"
+    },
+    "angularJob": {
+      "id": 128520662492,
+      "status": "PASS",
+      "tests": "1,998 / 196 files",
+      "actualCheckout": "NOT_INDEPENDENTLY_VERIFIED_FROM_RETAINED_TERMINAL_LOG"
+    },
+    "contractsDocsJob": {
+      "id": 128521379406,
+      "status": "PASS",
+      "actualCheckout": "NOT_INDEPENDENTLY_VERIFIED_FROM_RETAINED_TERMINAL_LOG"
+    },
+    "domainJob": {
+      "id": 128525201555,
+      "status": "FAILURE",
+      "actualCheckoutSha": "77985dee8644f422d227c9ec694eac5ff3c8cddf",
+      "executed": 2009,
+      "passed": 2006,
+      "failed": 3,
+      "logsArtifactId": 13590997433,
+      "trxArtifactId": 13590139701,
+      "artifacts": "DOWNLOADED_ONCE"
+    },
+    "apiJob": {
+      "id": 128525201576,
+      "status": "FAILURE",
+      "testStepFailedAtUtc": "2026-11-07T22:23:11Z",
+      "annotation": "Hosted runner lost communication with the server.",
+      "terminalLogBytes": 0,
+      "terminalLogSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "actualCheckout": "UNCONFIRMED"
+    },
+    "e2eJob": {
+      "id": 128525201664,
+      "status": "FAILURE_INCOMPLETE",
+      "actualCheckoutSha": "77985dee8644f422d227c9ec694eac5ff3c8cddf",
+      "completedTests": 335,
+      "passed": 335,
+      "assertionFailures": 0,
+      "inactivityAbortAtUtc": "2026-11-07T22:37:46Z",
+      "artifactIdsDownloadedOnce": [
+        13593801900,
+        13594011446
+      ],
+      "rootCause": "UNPROVEN"
+    },
+    "candidateEvidence": ".local/autonomous/evidence/practice-gap-t18-20261107/domain-failure-fix-candidate-20261108.json",
+    "candidateEvidenceSha256": "6311f5e3513b8bc48a3a57a0ba17723b7d0933e34c65169e1893b84de3bb6ff7",
+    "observedAtUtc": "2026-11-07T23:20:24Z",
+    "actualDomainJobCheckout": "77985dee8644f422d227c9ec694eac5ff3c8cddf; terminal job log confirms exact checkout.",
+    "latestPollEvidence": {
+      "path": ".local/autonomous/evidence/practice-gap-t18-20261107/ci-42411559445/poll-20261107T223902Z.json",
+      "sha256": "2cdbf5f788b342be831409d780aef0ec8e72e867d5cf7e69019a36058f127b67"
+    },
+    "terminalAtUtc": "2026-11-07T23:07:23Z",
+    "reviewedAtUtc": "2026-11-07T23:20:24Z",
+    "fullReleaseContractJob": {
+      "id": 128557509921,
+      "status": "FAILURE",
+      "actualCheckoutSha": "77985dee8644f422d227c9ec694eac5ff3c8cddf",
+      "reason": "One or more required release-verification jobs did not succeed."
+    },
+    "terminalReview": ".local/autonomous/evidence/practice-gap-t18-20261107/ci-42411559445/terminal-review.json",
+    "terminalReviewSha256": "6a8c59a03ae59fe2038519c0013eee0a8edf6568912ce09973d2d4025c7d51ad"
+  }
+}

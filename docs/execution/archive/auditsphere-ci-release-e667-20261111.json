@@ -1,0 +1,40 @@
+{
+  "archiveVersion": 1,
+  "archivedAtUtc": "2026-12-11T18:20:21Z",
+  "source": "docs/execution/status.json#observedCi.historicalE667",
+  "entrySha256": "572f49772f7f6d487ac65e44dcaf7bf02adc6144b2513f4e5b5948cf68d1b8af",
+  "entry": {
+    "sha": "e6670e9617e11823011dbe95580ba5acc39451f7",
+    "fast": {
+      "runId": 42959694911,
+      "status": "SUCCESS"
+    },
+    "images": {
+      "runId": 42959695359,
+      "status": "SUCCESS"
+    },
+    "full": {
+      "runId": 42960048230,
+      "status": "FAILURE",
+      "domain": {
+        "executed": 2028,
+        "passed": 1993,
+        "failed": 35
+      },
+      "e2e": {
+        "executed": 341,
+        "passed": 336,
+        "failed": 5
+      },
+      "api": {
+        "jobId": 130332448071,
+        "exitCode": 143,
+        "totals": "UNAVAILABLE",
+        "trx": "UNAVAILABLE",
+        "observation": "Earlier SignIn/redirect cancellation ConsolidationWorkspaceApiTests SignIn1676/caller303; shutdown cause unconfirmed, not labeled timeout."
+      }
+    },
+    "evidence": ".local/autonomous/evidence/r03-e667-ci-20261111/",
+    "correctedSourceCi": "NOT_RUN"
+  }
+}
