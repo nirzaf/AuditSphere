@@ -23,6 +23,20 @@ def discoveries():
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_vstest_shard_execution_requests_serial_collections(self):
+        source = (Path(__file__).parent / "api-test-shards" / "VsDiscover.cs").read_text()
+        settings = source.split("static string Settings(", 1)[1].split("sealed class RunSink", 1)[0]
+        self.assertIn('<RunConfiguration><MaxCpuCount>1</MaxCpuCount>', settings)
+        self.assertEqual(settings.count('<ParallelizeTestCollections>'), 1)
+        self.assertIn(
+            '(results == null ? "" : "<ParallelizeTestCollections>false</ParallelizeTestCollections>")',
+            settings,
+        )
+        self.assertLess(settings.index('<PreEnumerateTheories>true</PreEnumerateTheories>'),
+                        settings.index('<ParallelizeTestCollections>false</ParallelizeTestCollections>'))
+        self.assertLess(settings.index('<ParallelizeTestCollections>false</ParallelizeTestCollections>'),
+                        settings.index('</xUnit>'))
+
     def test_exact_rows_and_fixture_groups_deterministic(self):
         x, v = discoveries()
         rows = shards.inventory(x, v)
