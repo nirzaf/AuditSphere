@@ -9,6 +9,15 @@
 - **Not pushed:** a successful `master` CI push triggers the existing Hostinger `deploy-beta` job. GitHub readback found no repository/environment `AUDITSPHERE_BETA_HOLD` and no environment reviewer or wait timer. The deployment has not been separately authorized; PR #63 remains separate.
 - Next: restore isolated PostgreSQL 19 and an authenticated local session, run the blocked persistence/migration/browser checks, resolve the beta rollout gate before pushing, then audit the next ready commercial requirement.
 
+
+## Commercial advance draft gate (M1-05)
+
+- Code commit `afe0d22625c0fe07f7d75f1aaac414b277df3f43` on local `master`, based on merge `199d110fb4ef99052f1bd3fba9d27b57eae2851d` integrating upstream `0a75eff86fe132edf84ae012eddd5e477ace7a1f` (PR #63 was already merged upstream). Evidence: `status.json#advanceInvoiceLetterGate20261211`.
+- Manual `ADVANCE` drafting now reuses the current-letter predicate after authorization, firm lock and idempotent replay; new drafts require a current letter. Existing linked retries, separate finance actions, 50% payment and activation gates remain intact. Client terms response remains separate from invoice drafting.
+- Shared test support reuses current accepted decisions, refuses stale or declined decisions, and adds synthetic letter evidence only in test fixtures. Direct-draft fixtures were updated. The remaining EF Core 11 obsolete lock-query API was migrated so the Release build passes.
+- Tool and locked solution restores, API Release build, and Domain/API/E2E test-assembly builds passed (zero warnings/errors). `git diff --check` passed. The focused test's three cases were blocked before assertions: PostgreSQL refused `127.0.0.1:5433`. No browser journey; authenticated session unavailable. Full suites remain in CI.
+- **Not pushed or deployed:** database behavior remains unverified locally; no external effect occurred.
+- Next: test on isolated PostgreSQL 19 and an authenticated session, then audit M1-06.
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.
