@@ -308,16 +308,28 @@ def aggregate_groups(root, output, repository, source, run_id, attempt, *, expec
     return retained_count(output, repository, source, run_id, attempt, **toolchain)
 
 
-def group_state(pgid):
+def process_group_entry(stat, pgid, page_size):
+    fields = stat.rsplit(")", 1)[1].split()
+    if int(fields[2]) == pgid:
+        return int(fields[21]) * page_size, fields[0] != "Z"
+    return None
+
+
+def group_state(pgid, sample=None):
     """Linux runner only; count every member of our owned process group."""
     total, alive = 0, []
+    page_size = os.sysconf("SC_PAGE_SIZE")
     for proc in Path("/proc").glob("[0-9]*"):
         try:
-            fields = (proc / "stat").read_text().rsplit(")", 1)[1].split()
-            if int(fields[2]) == pgid:
-                total += int(fields[21]) * os.sysconf("SC_PAGE_SIZE")
-                if fields[0] != "Z":
-                    alive.append(int(proc.name))
+            entry = process_group_entry((proc / "stat").read_text(), pgid, page_size)
+            if entry is not None:
+                rss, running = entry
+                pid = int(proc.name)
+                total += rss
+                if running:
+                    alive.append(pid)
+                if sample is not None:
+                    sample.append({"pid": pid, "rssBytes": rss, "leader": pid == pgid})
         except (FileNotFoundError, ProcessLookupError):
             pass
     return total, alive
@@ -331,12 +343,19 @@ def bounded(command, log, timeout, env):
         stream.flush()
         process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         reason, peak, drained = None, 0, False
+        memory_breakdown = None
         try:
             while process.poll() is None:
-                rss, _ = group_state(process.pid)
+                sample = []
+                rss, _ = group_state(process.pid, sample)
                 peak = max(peak, rss)
                 if peak > RSS_LIMIT or time.monotonic() - start > timeout:
                     reason = "RSS limit" if peak > RSS_LIMIT else "Deadline"
+                    if reason == "RSS limit":
+                        memory_breakdown = {
+                            "processCount": len(sample),
+                            "topProcesses": sorted(sample, key=lambda row: (-row["rssBytes"], row["pid"]))[:8],
+                        }
                     break
                 time.sleep(0.25)
         except BaseException as error:
@@ -365,7 +384,8 @@ def bounded(command, log, timeout, env):
             finally:
                 write(log.with_suffix(".exit.json"), {"exit": process.returncode, "reason": reason, "peakRssBytes": peak,
                                                       "seconds": time.monotonic() - start, "processGroup": process.pid,
-                                                      "groupDrained": drained})
+                                                      "groupDrained": drained,
+                                                      **({"memoryBreakdown": memory_breakdown} if memory_breakdown is not None else {})})
                 for sig, handler in handlers.items():
                     signal.signal(sig, handler)
         require(reason is None and process.returncode == 0 and drained,

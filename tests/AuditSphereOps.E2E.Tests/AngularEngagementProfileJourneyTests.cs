@@ -266,10 +266,12 @@ public sealed class AngularEngagementProfileJourneyTests
       async () =>
       {
         await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(path));
-        await page.GetByText("Communications", new() { Exact = true }).ScrollIntoViewIfNeededAsync();
-        await Assertions.Expect(communications).ToContainTextAsync("Showing the newest 200 of 202 recorded communications.");
+        var messagesLink = page.GetByRole(AriaRole.Navigation, new() { Name = "Engagement sections" })
+          .GetByRole(AriaRole.Link, new() { Name = "Messages", Exact = true });
+        await messagesLink.ClickAsync();
       });
     Assert.Equal(200, status);
+    await Assertions.Expect(communications).ToContainTextAsync("Showing the newest 200 of 202 recorded communications.");
     Assert.DoesNotContain("Synthetic body excluded from the timeline", responseBody, StringComparison.Ordinal);
     await Assertions.Expect(communications.Locator("tbody tr")).ToHaveCountAsync(200);
     await Assertions.Expect(communications).ToContainTextAsync("SYNTHETIC-COMMUNICATION-200");

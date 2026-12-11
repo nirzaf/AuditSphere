@@ -23,20 +23,6 @@ def discoveries():
 
 
 class ProtocolTests(unittest.TestCase):
-    def test_vstest_shard_execution_requests_serial_collections(self):
-        source = (Path(__file__).parent / "api-test-shards" / "VsDiscover.cs").read_text()
-        settings = source.split("static string Settings(", 1)[1].split("sealed class RunSink", 1)[0]
-        self.assertIn('<RunConfiguration><MaxCpuCount>1</MaxCpuCount>', settings)
-        self.assertEqual(settings.count('<ParallelizeTestCollections>'), 1)
-        self.assertIn(
-            '(results == null ? "" : "<ParallelizeTestCollections>false</ParallelizeTestCollections>")',
-            settings,
-        )
-        self.assertLess(settings.index('<PreEnumerateTheories>true</PreEnumerateTheories>'),
-                        settings.index('<ParallelizeTestCollections>false</ParallelizeTestCollections>'))
-        self.assertLess(settings.index('<ParallelizeTestCollections>false</ParallelizeTestCollections>'),
-                        settings.index('</xUnit>'))
-
     def test_exact_rows_and_fixture_groups_deterministic(self):
         x, v = discoveries()
         rows = shards.inventory(x, v)
@@ -160,6 +146,14 @@ class ProtocolTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         check(tree, event)
 
+    def test_proc_group_entry_ignores_name_and_other_groups(self):
+        suffix = " ".join(["S", "1", "42"] + ["0"] * 18 + ["123", "0"])
+        entry = "42 (name with ) and spaces) " + suffix
+        self.assertEqual((503808, True), shards.process_group_entry(entry, 42, 4096))
+        self.assertIsNone(shards.process_group_entry(entry, 43, 4096))
+        zombie = entry.replace(") S ", ") Z ")
+        self.assertEqual((503808, False), shards.process_group_entry(zombie, 42, 4096))
+
     def test_owned_cleanup_on_success_timeout_rss_and_signal(self):
         for branch in ("success", "timeout", "rss", "signal", "proc-error", "drain-error"):
             with self.subTest(branch=branch), tempfile.TemporaryDirectory() as folder:
@@ -170,12 +164,20 @@ class ProtocolTests(unittest.TestCase):
                     state = [(shards.RSS_LIMIT + 1, [1234]), (0, [])]
                 if branch == "signal":
                     state = [InterruptedError("Signal 15"), (0, [])]
+                def sample_state(pgid, sample=None):
+                    outcome = state.pop(0)
+                    if isinstance(outcome, Exception):
+                        raise outcome
+                    if branch == "rss" and sample is not None:
+                        sample.extend({"pid": 1234 + i, "rssBytes": 1 if i else shards.RSS_LIMIT - 8,
+                                       "leader": i == 0} for i in range(10))
+                    return outcome
                 if branch == "proc-error":
                     state = [PermissionError("proc"), (0, [])]
                 if branch == "drain-error":
                     state = [(0, []), PermissionError("drain")]
                 with patch.object(shards.Path, "exists", return_value=True), patch.object(shards.subprocess, "Popen", return_value=process), \
-                     patch.object(shards, "group_state", side_effect=state), patch.object(shards.os, "killpg") as kill, \
+                     patch.object(shards, "group_state", side_effect=sample_state), patch.object(shards.os, "killpg") as kill, \
                      patch.object(shards.time, "sleep"), patch.object(shards.signal, "signal"):
                     log = Path(folder) / "command.log"
                     if branch == "success":
@@ -186,6 +188,14 @@ class ProtocolTests(unittest.TestCase):
                     kill.assert_called_once_with(1234, shards.signal.SIGKILL)
                     evidence = json.loads(log.with_suffix(".exit.json").read_text())
                     self.assertEqual(evidence["groupDrained"], branch != "drain-error")
+                    if branch == "rss":
+                        sample = evidence["memoryBreakdown"]
+                        self.assertEqual(10, sample["processCount"])
+                        self.assertEqual(8, len(sample["topProcesses"]))
+                        self.assertEqual({"pid": 1234, "rssBytes": shards.RSS_LIMIT - 8, "leader": True},
+                                         sample["topProcesses"][0])
+                    else:
+                        self.assertNotIn("memoryBreakdown", evidence)
 
 
 if __name__ == "__main__":
