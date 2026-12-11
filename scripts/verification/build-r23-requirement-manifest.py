@@ -30,6 +30,8 @@ OUTPUT = Path("docs/spec/completion-requirement-manifest-r2.3.json")
 TRACE_OVERLAY = Path("docs/spec/completion-requirement-traces-r2.3.json")
 # Advance this only when an approved canonical requirements or ADR source changes.
 PINNED_SOURCE_SHA = "37be471d685cca94bacddff3a5b3ff70d79118df"
+# Requirement text and implementation traces have separate immutable sources.
+TRACE_SOURCE_SHA = "a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23"
 
 CONTROL_HEADING = re.compile(r"^###\s+(?P<id>(?:ARCH|CTRL|M[1-5]|SEC|OPS|UX)-\d{2})\s+(?P<title>.+?)\s*$")
 WF_HEADING = re.compile(r"^###\s+(?P<id>WF-\d{2})\s+·\s+(?P<title>.+?)\s+\((?P<detail>[^)]*)\)\s*$")
@@ -82,12 +84,13 @@ def read_lines(path: Path) -> list[str]:
 
 
 def apply_source_traces(
-    rows: list[dict[str, object]], source_sha: str
+    rows: list[dict[str, object]]
 ) -> dict[str, object]:
     overlay_bytes = (ROOT / TRACE_OVERLAY).read_bytes()
     overlay = json.loads(overlay_bytes)
-    if overlay.get("schemaVersion") != 1 or overlay.get("sourceSha") != source_sha:
-        raise ValueError("source trace overlay schema or sourceSha does not match the pinned baseline")
+    if overlay.get("schemaVersion") != 1 or overlay.get("sourceSha") != TRACE_SOURCE_SHA:
+        raise ValueError("source trace overlay schema or sourceSha does not match the pinned implementation source")
+    git("cat-file", "-e", f"{TRACE_SOURCE_SHA}^{{commit}}")
     if not isinstance(overlay.get("traces"), list):
         raise ValueError("source trace overlay must contain a traces array")
 
@@ -118,13 +121,13 @@ def apply_source_traces(
                     raise ValueError(f"{requirement_id}: unsafe repository path {path}")
                 try:
                     pinned_bytes = subprocess.run(
-                        ["git", "show", f"{source_sha}:{path}"],
+                        ["git", "show", f"{TRACE_SOURCE_SHA}:{path}"],
                         cwd=ROOT,
                         check=True,
                         capture_output=True,
                     ).stdout
                 except subprocess.CalledProcessError as exc:
-                    raise ValueError(f"{requirement_id}: {path} is absent from pinned source {source_sha}") from exc
+                    raise ValueError(f"{requirement_id}: {path} is absent from pinned implementation source {TRACE_SOURCE_SHA}") from exc
                 source_paths.append(path)
                 all_source_paths.add(path)
                 path_hashes[path] = hashlib.sha256(pinned_bytes).hexdigest()
@@ -144,7 +147,7 @@ def apply_source_traces(
     deltas = {
         "path": str(TRACE_OVERLAY),
         "sha256": hashlib.sha256(overlay_bytes).hexdigest(),
-        "sourceSha": source_sha,
+        "sourceSha": TRACE_SOURCE_SHA,
         "tracedRequirementIds": sorted(traced_ids),
         "pathReferenceCount": path_reference_count,
         "uniqueSourceFileCount": len(all_source_paths),
@@ -326,7 +329,7 @@ def build() -> dict[str, object]:
         if str(item.get("decisionId", "")).startswith("ADR-")
     ]
     commit, tree = source_commit(adr_sources)
-    trace_summary = apply_source_traces(rows, commit)
+    trace_summary = apply_source_traces(rows)
     overlays = [
         {
             "id": item["decisionId"],

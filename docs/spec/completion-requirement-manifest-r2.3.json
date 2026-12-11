@@ -28,8 +28,8 @@
   "traceabilityStatus": "SOURCE_CENSUS_COMPLETE; 6 M1 CONTROL PATH SETS SOURCE_TRACED; behavior, acceptance, and work-unit ownership remain unverified",
   "sourceTraceOverlay": {
     "path": "docs/spec/completion-requirement-traces-r2.3.json",
-    "sha256": "62d477d9aa20cf47600dd408ef0c2479dd048ce89b2f4dfa1747c5bc6d93c26b",
-    "sourceSha": "37be471d685cca94bacddff3a5b3ff70d79118df",
+    "sha256": "8d831eba62a611bf0fb35ea548cfb841ba7839ce3ff37f86966463497b261b5d",
+    "sourceSha": "a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23",
     "tracedRequirementIds": [
       "M1-01",
       "M1-02",
@@ -38,9 +38,9 @@
       "M1-05",
       "M1-06"
     ],
-    "pathReferenceCount": 133,
-    "uniqueSourceFileCount": 91,
-    "limitations": "Static path reconciliation for the six approved M1 commercial controls. File identities are checked against sourceSha. Test paths identify existing coverage candidates; no test execution or acceptance is implied."
+    "pathReferenceCount": 140,
+    "uniqueSourceFileCount": 98,
+    "limitations": "Static path reconciliation for the six approved M1 commercial controls. File identities are checked against this implementation sourceSha; requirement text remains pinned separately to the approved baseline. Test paths identify existing coverage candidates; no test execution or acceptance is implied."
   },
   "approvedAdrOverlays": [
     {
@@ -1966,7 +1966,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Ui/src/app/features/commercial/documents.ts",
-          "sha256": "2ff82a672592cc070908be7b78627ed4c81ea9a1d49313164ace50ef370a6f96"
+          "sha256": "32e4195fe0f84ff585d1c288a99a8a4f28522c4504f9bb0e3b21ae4e975d9e0c"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -1981,7 +1981,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Api/Ui/UiEndpoints.CommercialDocuments.cs",
-          "sha256": "4614af1280a46d05313c0e0192af9e2551328a77b14fe6ff25718d313073552d"
+          "sha256": "1ec7105d2f8b97633c3be3a03dd1c3216e7c53772407a3cf1f0268352b8ced9d"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2006,12 +2006,12 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Domain/Practice/Commercial.cs",
-          "sha256": "49210c303ce97511fad06cdbb4664bed0dd356e6065bf457a276fe5ce1906d4d"
+          "sha256": "fcc7903553689b5c56d526469f0f5cd0699fed867e144e14caa355b3af6058ef"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
-          "sha256": "780e319622b5c1ae6563bc9c6312158d0b979badf61124e8057c07e6b9cd7273"
+          "sha256": "2df0d13ce1db517c23de047e67b9bdb798aa9aedf1ecf145a82fa01594ede803"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2036,7 +2036,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
-          "sha256": "071d6e1f616cd0d2eeb8ee79341d72a22096a0b787d610c8c5f59c0adca44682"
+          "sha256": "3a01bb41ce83880b874dc92834a92f7683122034009c3ba737083c8012f5e0a7"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2121,7 +2121,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Ui/src/app/features/commercial/documents.ts",
-          "sha256": "2ff82a672592cc070908be7b78627ed4c81ea9a1d49313164ace50ef370a6f96"
+          "sha256": "32e4195fe0f84ff585d1c288a99a8a4f28522c4504f9bb0e3b21ae4e975d9e0c"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2136,7 +2136,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Api/Ui/UiEndpoints.CommercialDocuments.cs",
-          "sha256": "4614af1280a46d05313c0e0192af9e2551328a77b14fe6ff25718d313073552d"
+          "sha256": "1ec7105d2f8b97633c3be3a03dd1c3216e7c53772407a3cf1f0268352b8ced9d"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2161,12 +2161,12 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Application/Practice/EngagementLetterTermsService.cs",
-          "sha256": "a81d9a0f7d6f774b9848459ab6f771f63c47602551e9fa5747819f58521636d7"
+          "sha256": "ab4c519a5dc0afa970d02461b3a0bd29d2be9354b50b3fd8026f647473f1f158"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Domain/Practice/Commercial.cs",
-          "sha256": "49210c303ce97511fad06cdbb4664bed0dd356e6065bf457a276fe5ce1906d4d"
+          "sha256": "fcc7903553689b5c56d526469f0f5cd0699fed867e144e14caa355b3af6058ef"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2181,7 +2181,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
-          "sha256": "780e319622b5c1ae6563bc9c6312158d0b979badf61124e8057c07e6b9cd7273"
+          "sha256": "2df0d13ce1db517c23de047e67b9bdb798aa9aedf1ecf145a82fa01594ede803"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2196,12 +2196,12 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
-          "sha256": "071d6e1f616cd0d2eeb8ee79341d72a22096a0b787d610c8c5f59c0adca44682"
+          "sha256": "3a01bb41ce83880b874dc92834a92f7683122034009c3ba737083c8012f5e0a7"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "tests/AuditSphereOps.Domain.Tests/EngagementActivationAdvanceGateTests.cs",
-          "sha256": "085d8bfef9477a35edce5f5725bcdd1f67c9fb7a6b99211dc95569c973f5d2b6"
+          "sha256": "ba8f748b291788b994e0663e18d5afdf29ae8f40b7ad27b27119bd6b0f89e87f"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2242,22 +2242,29 @@
         "src/AuditSphereOps.Ui/src/app/features/commercial/documents.ts"
       ],
       "api": [
+        "contracts/auditsphere-openapi.json",
         "src/AuditSphereOps.Api/Ui/UiEndpoints.CommercialDocuments.cs",
         "src/AuditSphereOps.Api/Ui/UiEndpoints.EngagementActivation.cs"
       ],
       "services": [
         "src/AuditSphereOps.Application/Practice/EngagementLetterTermsService.cs",
+        "src/AuditSphereOps.Application/Practice/EngagementLetterTermsService.SignedPdf.cs",
         "src/AuditSphereOps.Application/Practice/CommercialDocumentService.cs",
         "src/AuditSphereOps.Application/Practice/CommercialDocumentWorkspaceQuery.cs"
       ],
       "data": [
+        "src/AuditSphereOps.Application/Operations/Contracts.cs",
         "src/AuditSphereOps.Domain/Practice/Commercial.cs",
         "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
-        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261211132719_EngagementLetterTermsLifecycle.cs"
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261211132719_EngagementLetterTermsLifecycle.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261212120000_EngagementLetterSignedPdfEvidence.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/AuditSphereDbContextModelSnapshot.cs"
       ],
       "tests": [
         "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
         "tests/AuditSphereOps.Domain.Tests/EngagementActivationAdvanceGateTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/EngagementActivationReviewSeed.cs",
         "tests/AuditSphereOps.Api.Tests/EngagementActivationReviewApiTests.cs",
         "src/AuditSphereOps.Ui/src/app/features/commercial/documents.spec.ts",
         "tests/AuditSphereOps.E2E.Tests/AngularCommercialJourneyTests.cs"
@@ -2268,12 +2275,17 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Ui/src/app/features/commercial/documents.ts",
-          "sha256": "2ff82a672592cc070908be7b78627ed4c81ea9a1d49313164ace50ef370a6f96"
+          "sha256": "32e4195fe0f84ff585d1c288a99a8a4f28522c4504f9bb0e3b21ae4e975d9e0c"
+        },
+        {
+          "kind": "PINNED_SOURCE_FILE_SHA256",
+          "path": "contracts/auditsphere-openapi.json",
+          "sha256": "4b584c7d89e8cc5ffac0ca57e4bd68ec7f4b89d7bdd42f1aaceeff99b4fcdc33"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Api/Ui/UiEndpoints.CommercialDocuments.cs",
-          "sha256": "4614af1280a46d05313c0e0192af9e2551328a77b14fe6ff25718d313073552d"
+          "sha256": "1ec7105d2f8b97633c3be3a03dd1c3216e7c53772407a3cf1f0268352b8ced9d"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2283,7 +2295,12 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Application/Practice/EngagementLetterTermsService.cs",
-          "sha256": "a81d9a0f7d6f774b9848459ab6f771f63c47602551e9fa5747819f58521636d7"
+          "sha256": "ab4c519a5dc0afa970d02461b3a0bd29d2be9354b50b3fd8026f647473f1f158"
+        },
+        {
+          "kind": "PINNED_SOURCE_FILE_SHA256",
+          "path": "src/AuditSphereOps.Application/Practice/EngagementLetterTermsService.SignedPdf.cs",
+          "sha256": "dec66157b45c3c24e1f20dc254c6c0c8e27047e66c7a4347b841b86c77ab6120"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2297,13 +2314,23 @@
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
+          "path": "src/AuditSphereOps.Application/Operations/Contracts.cs",
+          "sha256": "dfa62ce7741062bd9f476f603cd50af3eaf7e5cdee3e6493ff273c956e582669"
+        },
+        {
+          "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Domain/Practice/Commercial.cs",
-          "sha256": "49210c303ce97511fad06cdbb4664bed0dd356e6065bf457a276fe5ce1906d4d"
+          "sha256": "fcc7903553689b5c56d526469f0f5cd0699fed867e144e14caa355b3af6058ef"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
-          "sha256": "780e319622b5c1ae6563bc9c6312158d0b979badf61124e8057c07e6b9cd7273"
+          "sha256": "2df0d13ce1db517c23de047e67b9bdb798aa9aedf1ecf145a82fa01594ede803"
+        },
+        {
+          "kind": "PINNED_SOURCE_FILE_SHA256",
+          "path": "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.cs",
+          "sha256": "6d96fcfe4a5f4f183ad453ee9d51f81a02c27e4de9fa1dbcdf4ddcf6ec2af7b1"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2312,13 +2339,28 @@
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
+          "path": "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261212120000_EngagementLetterSignedPdfEvidence.cs",
+          "sha256": "6383f99706d8d2dc250d60f8b8b4bcb5201619670ee4578518dcf9ed015815c5"
+        },
+        {
+          "kind": "PINNED_SOURCE_FILE_SHA256",
+          "path": "src/AuditSphereOps.Infrastructure/Persistence/Migrations/AuditSphereDbContextModelSnapshot.cs",
+          "sha256": "65b9c974ee2475187b114f524d2e5e3fe16a950ab481ee8010869a7c5b6d44e4"
+        },
+        {
+          "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
-          "sha256": "071d6e1f616cd0d2eeb8ee79341d72a22096a0b787d610c8c5f59c0adca44682"
+          "sha256": "3a01bb41ce83880b874dc92834a92f7683122034009c3ba737083c8012f5e0a7"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "tests/AuditSphereOps.Domain.Tests/EngagementActivationAdvanceGateTests.cs",
-          "sha256": "085d8bfef9477a35edce5f5725bcdd1f67c9fb7a6b99211dc95569c973f5d2b6"
+          "sha256": "ba8f748b291788b994e0663e18d5afdf29ae8f40b7ad27b27119bd6b0f89e87f"
+        },
+        {
+          "kind": "PINNED_SOURCE_FILE_SHA256",
+          "path": "tests/AuditSphereOps.Domain.Tests/EngagementActivationReviewSeed.cs",
+          "sha256": "7e29ed234bbab46b5c37615a3518803b55c4b204b93e39471654d70f8bdad586"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2328,7 +2370,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Ui/src/app/features/commercial/documents.spec.ts",
-          "sha256": "3670f351e395302b104f7f738ef7e15e1610379806dbe8547a8a376893e087c5"
+          "sha256": "79d038cd33fa57884b18380c436b2d6d8f8efc26cad2ec1bb750dbabe30317b0"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2390,7 +2432,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Ui/src/app/features/commercial/fee-agreement.ts",
-          "sha256": "35da66e7c0874177d95df5f03130b38ae6c7e16db004f908405d2f7c4fb161b5"
+          "sha256": "ed7ec63146089697f198ce54852df255c4c1ca0c60c12ab152c873967932e5ef"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2420,7 +2462,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Application/Practice/FeeAgreementService.cs",
-          "sha256": "ce8d6de63d01e859b048bbcf567bcdaa0b8245a069f86d31ded79e1d84f829d2"
+          "sha256": "a6a9ed51c6077a3271cead71f84831c6682dd34613a787a14f0069f93313392d"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2440,7 +2482,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Domain/Practice/Commercial.cs",
-          "sha256": "49210c303ce97511fad06cdbb4664bed0dd356e6065bf457a276fe5ce1906d4d"
+          "sha256": "fcc7903553689b5c56d526469f0f5cd0699fed867e144e14caa355b3af6058ef"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2455,7 +2497,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
-          "sha256": "780e319622b5c1ae6563bc9c6312158d0b979badf61124e8057c07e6b9cd7273"
+          "sha256": "2df0d13ce1db517c23de047e67b9bdb798aa9aedf1ecf145a82fa01594ede803"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2480,7 +2522,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "tests/AuditSphereOps.Domain.Tests/EngagementActivationAdvanceGateTests.cs",
-          "sha256": "085d8bfef9477a35edce5f5725bcdd1f67c9fb7a6b99211dc95569c973f5d2b6"
+          "sha256": "ba8f748b291788b994e0663e18d5afdf29ae8f40b7ad27b27119bd6b0f89e87f"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2490,7 +2532,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
-          "sha256": "071d6e1f616cd0d2eeb8ee79341d72a22096a0b787d610c8c5f59c0adca44682"
+          "sha256": "3a01bb41ce83880b874dc92834a92f7683122034009c3ba737083c8012f5e0a7"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
@@ -2654,7 +2696,7 @@
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",
           "path": "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
-          "sha256": "780e319622b5c1ae6563bc9c6312158d0b979badf61124e8057c07e6b9cd7273"
+          "sha256": "2df0d13ce1db517c23de047e67b9bdb798aa9aedf1ecf145a82fa01594ede803"
         },
         {
           "kind": "PINNED_SOURCE_FILE_SHA256",

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceSha": "37be471d685cca94bacddff3a5b3ff70d79118df",
-  "scope": "Static path reconciliation for the six approved M1 commercial controls. File identities are checked against sourceSha. Test paths identify existing coverage candidates; no test execution or acceptance is implied.",
+  "sourceSha": "a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23",
+  "scope": "Static path reconciliation for the six approved M1 commercial controls. File identities are checked against this implementation sourceSha; requirement text remains pinned separately to the approved baseline. Test paths identify existing coverage candidates; no test execution or acceptance is implied.",
   "traces": [
     {
       "id": "M1-01",
@@ -112,22 +112,29 @@
         "src/AuditSphereOps.Ui/src/app/features/commercial/documents.ts"
       ],
       "api": [
+        "contracts/auditsphere-openapi.json",
         "src/AuditSphereOps.Api/Ui/UiEndpoints.CommercialDocuments.cs",
         "src/AuditSphereOps.Api/Ui/UiEndpoints.EngagementActivation.cs"
       ],
       "services": [
         "src/AuditSphereOps.Application/Practice/EngagementLetterTermsService.cs",
+        "src/AuditSphereOps.Application/Practice/EngagementLetterTermsService.SignedPdf.cs",
         "src/AuditSphereOps.Application/Practice/CommercialDocumentService.cs",
         "src/AuditSphereOps.Application/Practice/CommercialDocumentWorkspaceQuery.cs"
       ],
       "data": [
+        "src/AuditSphereOps.Application/Operations/Contracts.cs",
         "src/AuditSphereOps.Domain/Practice/Commercial.cs",
         "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.Commercial.cs",
-        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261211132719_EngagementLetterTermsLifecycle.cs"
+        "src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261211132719_EngagementLetterTermsLifecycle.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261212120000_EngagementLetterSignedPdfEvidence.cs",
+        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/AuditSphereDbContextModelSnapshot.cs"
       ],
       "tests": [
         "tests/AuditSphereOps.Domain.Tests/CommercialWorkflowTests.cs",
         "tests/AuditSphereOps.Domain.Tests/EngagementActivationAdvanceGateTests.cs",
+        "tests/AuditSphereOps.Domain.Tests/EngagementActivationReviewSeed.cs",
         "tests/AuditSphereOps.Api.Tests/EngagementActivationReviewApiTests.cs",
         "src/AuditSphereOps.Ui/src/app/features/commercial/documents.spec.ts",
         "tests/AuditSphereOps.E2E.Tests/AngularCommercialJourneyTests.cs"

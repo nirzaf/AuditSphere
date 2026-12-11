@@ -683,5 +683,29 @@
       "observedCi"
     ],
     "reason": "Moved closed dated status/CI history out of the bounded live ledger without changing its content."
+  },
+  "r23M1TraceAndToolchainRefresh20261212": {
+    "status": "STATIC_TRACE_REFRESHED; TOOLCHAIN_READY; DOCKER_DAEMON_BLOCKED",
+    "requirementSourceSha": "37be471d685cca94bacddff3a5b3ff70d79118df",
+    "implementationTraceSourceSha": "a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23",
+    "trace": {
+      "requirementIds": 6,
+      "pathReferences": 140,
+      "uniqueSourceFiles": 98,
+      "manifest": "docs/spec/completion-requirement-manifest-r2.3.json",
+      "overlay": "docs/spec/completion-requirement-traces-r2.3.json",
+      "overlaySha256": "8d831eba62a611bf0fb35ea548cfb841ba7839ce3ff37f86966463497b261b5d"
+    },
+    "toolchain": {
+      "node": "26.13.0 installed at ~/.local/opt/node-v26.13.0-linux-x64; published archive SHA-256 verified; npm 11.20.0",
+      "uiDependencies": "npm ls: 20 top-level packages present, 0 missing; existing NuGet assets and local dotnet-ef 11.0.1 are present; locked restore was previously verified.",
+      "dockerCli": "docker 29.7.2; Compose 2.40.3; Buildx 0.39.1",
+      "dockerDaemon": "BLOCKED_ENVIRONMENT: current session lacks the docker supplemental group; account membership is present in the group database."
+    },
+    "verification": "Manifest generator check, JSON syntax, documentation health, filename policy, narrative metrics, and diff checks passed. Trace status is static path ownership only; no behavior or acceptance is inferred.",
+    "collaborationReview": "Read-only GitHub searches returned no open repository PRs or issues. Plane project AuditSphere is present; the prior PRA-028 identifier returned 404. AUDITSPHER-8 remains Backlog for a separate authenticated onboarding browser journey. No Plane changes were made.",
+    "evidencePath": ".local/autonomous/evidence/r23-m1-trace-and-toolchain-20261212.json",
+    "evidenceSha256": "21a908a0306340e593a7db089b6c188376e5d9993f4c615f1166a4a61001eb07",
+    "nextAction": "Continue WU-001 requirement-to-code ownership audits; preserve the independent M1-06 edits and resolve runtime/browser gates separately."
   }
 }

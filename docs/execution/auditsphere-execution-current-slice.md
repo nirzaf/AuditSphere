@@ -58,6 +58,12 @@ Closed execution and release observations are preserved in the [history archive]
 - PostgreSQL behavior assertions remain `BLOCKED_TEST_ENV`: the full historical Infrastructure migration assembly has not compiled in this environment, and the prior isolated test attempt stopped during migration with SQLSTATE `42P01` for missing `correspondence_dispatch_records`, before assertions. The new test assembly compiles, but the M1-04 database test was not run against that incomplete migration catalog. Browser acceptance remains `NOT_VERIFIED`; the last local `/ui` observation showed only the sign-in gate. Exact-source CI has not run for this commit. No push or deployment occurred.
 - Next: resolve the complete source-current PostgreSQL test path, then verify the authenticated browser journey and exact source through the authorized GitHub workflow. Continue independent approved work while these acceptance leaves remain open; preserve the current M1-06 edits.
 
+## WU-001 M1 source-trace refresh — 2026-12-12
+
+- The Rev 2.3 requirement census remains pinned to the approved requirement source `37be471d685cca94bacddff3a5b3ff70d79118df`; the M1 path overlay now separately pins implementation file hashes to the exact M1-04 code source `a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23`.
+- Refreshed all six existing M1 control path sets at that source and added M1-04’s signed-PDF service, OpenAPI contract, persistence contracts/context, evidence migration/model snapshot, and focused seed/test paths. The generated manifest now records 140 path references across 98 unique files. All six rows remain `SOURCE_TRACED` for static ownership only; no new behavioral, PostgreSQL, browser, professional, CI, or release acceptance is claimed.
+- Verification: `build-r23-requirement-manifest.py --check` confirms the pinned 299-row source census and all 140 file identities at the independent trace source. The focused M1-04 PostgreSQL test, authenticated browser journey, and exact-source CI remain blocked or unrun as documented above. No push, merge, Plane update, or deployment occurred.
+
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.
