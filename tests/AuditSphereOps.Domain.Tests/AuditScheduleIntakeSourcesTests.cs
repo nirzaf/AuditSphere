@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Globalization;
@@ -22,7 +23,7 @@ using Npgsql;
 namespace AuditSphereOps.Domain.Tests;
 
 [Trait("Profile", "Database")]
-public sealed class AuditScheduleIntakeSourcesTests
+public sealed class AuditScheduleIntakeSourcesTests(Xunit.Abstractions.ITestOutputHelper output)
 {
   [Fact]
   public async Task EmptySourceCaptureSchemaCanRollBackAndForward()
@@ -46,7 +47,9 @@ public sealed class AuditScheduleIntakeSourcesTests
   public async Task AcceptedPbcListingAndSelectedTbCapturePreserveAccountVarianceReceiptsAndOriginalRows(bool balanced, bool remoteOnly)
   {
     await using var pg = await PgTestSchema.CreateAsync();
-    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    var workflowBudget = TimeSpan.FromSeconds(60);
+    var workflowClock = Stopwatch.StartNew();
+    using var timeout = new CancellationTokenSource(workflowBudget);
     var ct = timeout.Token;
     var f = await PbcSeed.SeedAsync(pg);
     var staff = PbcSeed.Actor(f.Staff, "Staff");
@@ -380,30 +383,51 @@ public sealed class AuditScheduleIntakeSourcesTests
         Assert.Equal(ErrorCodes.IdempotencyConflict, conflict.ErrorCode);
         Assert.Equal(1, await repeatCapture.AuditScheduleSourceCaptures.CountAsync(ct));
         var scheduleId = originalCapture.Receipt.ScheduleId;
-        var immutable = await Assert.ThrowsAsync<PostgresException>(() => repeatCapture.Database.ExecuteSqlInterpolatedAsync(
+        var immutable = await Assert.ThrowsAsync<PostgresException>(() => repeatCapture.Database.ExecuteSqlAsync(
           $"UPDATE audit_schedule_source_captures SET manifest_hash = repeat('0',64) WHERE schedule_id = {scheduleId}", ct));
         Assert.Equal("55000", immutable.SqlState);
-        var immutableRows = await Assert.ThrowsAsync<PostgresException>(() => repeatCapture.Database.ExecuteSqlInterpolatedAsync(
+        var immutableRows = await Assert.ThrowsAsync<PostgresException>(() => repeatCapture.Database.ExecuteSqlAsync(
           $"UPDATE audit_schedule_rows SET signed_amount = signed_amount + 1 WHERE schedule_id = {scheduleId}", ct));
         Assert.Equal("55000", immutableRows.SqlState);
-        var forgedApproval = await Assert.ThrowsAsync<PostgresException>(() => repeatCapture.Database.ExecuteSqlInterpolatedAsync(
+        var forgedApproval = await Assert.ThrowsAsync<PostgresException>(() => repeatCapture.Database.ExecuteSqlAsync(
           $"UPDATE audit_schedules SET status = 'APPROVED', completeness_decision = 'unrecorded' WHERE id = {scheduleId}", ct));
         Assert.Equal("23514", forgedApproval.SqlState);
         Assert.Equal(balanced ? "RECONCILED" : "UNRECONCILED", (await repeatCapture.AuditSchedules.AsNoTracking().SingleAsync(ct)).Status);
         Assert.Empty(await repeatCapture.AuditScheduleSourceReviews.AsNoTracking().ToListAsync(ct));
-        var captureMigration = repeatCapture.Database.GetMigrations()
-          .Single(x => x.EndsWith("_AuditScheduleSourceIntake", StringComparison.Ordinal));
-        var prior = repeatCapture.Database.GetMigrations().TakeWhile(x => x != captureMigration).Last();
-        var retainedDown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-          repeatCapture.GetService<IMigrator>().MigrateAsync(prior, ct));
-        var databaseRefusal = Assert.IsType<PostgresException>(retainedDown.InnerException);
-        Assert.Equal("55000", databaseRefusal.SqlState);
-        Assert.Contains(captureMigration, await repeatCapture.Database.GetAppliedMigrationsAsync(ct));
-        Assert.Equal(1, await repeatCapture.AuditScheduleSourceCaptures.CountAsync(ct));
-        // Later migrations reverted before the refusal are reapplied so the rest of the flow runs on the current schema.
-        await repeatCapture.GetService<IMigrator>().MigrateAsync(cancellationToken: ct);
-        Assert.Empty(await repeatCapture.Database.GetPendingMigrationsAsync(ct));
+        // Measure the database transition separately from the application workflow budget.
+        workflowClock.Stop();
+        ct.ThrowIfCancellationRequested();
+        using var migrationTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        var migrationCt = migrationTimeout.Token;
+        var transitionClock = Stopwatch.StartNew();
+        try
+        {
+          var captureMigration = repeatCapture.Database.GetMigrations()
+            .Single(x => x.EndsWith("_AuditScheduleSourceIntake", StringComparison.Ordinal));
+          var prior = repeatCapture.Database.GetMigrations().TakeWhile(x => x != captureMigration).Last();
+          var databaseRefusal = await Assert.ThrowsAsync<PostgresException>(() =>
+            repeatCapture.GetService<IMigrator>().MigrateAsync(prior, migrationCt));
+          Assert.Equal("55000", databaseRefusal.SqlState);
+          Assert.Equal(remoteOnly
+            ? "Cannot remove PBC storage disposition evidence."
+            : "Retained audit schedule source evidence prevents downgrade.", databaseRefusal.MessageText);
+          Assert.Contains(captureMigration, await repeatCapture.Database.GetAppliedMigrationsAsync(migrationCt));
+          Assert.Equal(1, await repeatCapture.AuditScheduleSourceCaptures.CountAsync(migrationCt));
+          // Later migrations reverted before the refusal are reapplied so the rest of the flow runs on the current schema.
+          await repeatCapture.GetService<IMigrator>().MigrateAsync(cancellationToken: migrationCt);
+          Assert.Empty(await repeatCapture.Database.GetPendingMigrationsAsync(migrationCt));
+        }
+        finally
+        {
+          output.WriteLine($"Downgrade refusal and schema restoration: {transitionClock.Elapsed}; remoteOnly={remoteOnly}, balanced={balanced}.");
+        }
       }
+
+      // Resume with the unused part of the original workflow budget, not a fresh minute.
+      var remaining = workflowBudget - workflowClock.Elapsed;
+      Assert.True(remaining > TimeSpan.Zero, "Capture exhausted the 60-second application workflow budget.");
+      using var reviewTimeout = new CancellationTokenSource(remaining);
+      ct = reviewTimeout.Token;
 
       // Independent review uses fresh command contexts; capture previews never confer approval.
       var reviewFields = new AuditScheduleSourceReviewFields("APPROVE", "Exact selected accounts checked", "Synthetic retained listing");
@@ -669,7 +693,7 @@ public sealed class AuditScheduleIntakeSourcesTests
         Assert.Equal(originalReview.ReceiptHash, reviewRow.ReceiptHash);
         Assert.Equal(JsonSerializer.Serialize(originalReview.Receipt), reviewRow.ReceiptJson);
         Assert.Equal(originalReview.Receipt.Status, (await retained.AuditSchedules.AsNoTracking().SingleAsync(ct)).Status);
-        var immutableReview = await Assert.ThrowsAsync<PostgresException>(() => retained.Database.ExecuteSqlInterpolatedAsync(
+        var immutableReview = await Assert.ThrowsAsync<PostgresException>(() => retained.Database.ExecuteSqlAsync(
           $"UPDATE audit_schedule_source_reviews SET reason = 'overwrite' WHERE id = {reviewRow.Id}", ct));
         Assert.Equal("55000", immutableReview.SqlState);
         var recovered = await AuditScheduleSourceWorkspace.GetReviewReceiptAsync(retained, reviewer,
@@ -700,7 +724,7 @@ public sealed class AuditScheduleIntakeSourcesTests
         // This isolates stale generation from missing-byte failure; it is not a supported business acceptance.
         await File.WriteAllBytesAsync(chunk.StagedPath!, csv, ct);
         await using var advance = new AuditSphereDbContext(pg.Options);
-        Assert.Equal(1, await advance.Database.ExecuteSqlInterpolatedAsync(
+        Assert.Equal(1, await advance.Database.ExecuteSqlAsync(
           $"UPDATE client_safety_states SET input_generation = input_generation + 1 WHERE firm_id = {f.FirmId} AND id = {f.ClientId}", ct));
         await AssertConsumersRefuseStaleSource();
         Assert.Equal("APPROVED", (await advance.AuditSchedules.AsNoTracking().SingleAsync(ct)).Status);

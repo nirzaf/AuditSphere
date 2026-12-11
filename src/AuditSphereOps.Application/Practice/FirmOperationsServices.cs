@@ -539,7 +539,7 @@ public static class FirmExpenseService
     await using var transaction = request.RequestId is null ? null : await db.Database.BeginTransactionAsync(ct);
     if (request.RequestId is { } requestId)
     {
-      var lockedActor = await db.Users.FromSqlInterpolated(
+      var lockedActor = await db.Users.FromSql(
         $"SELECT * FROM users WHERE firm_id={actor.FirmId} AND id={actor.UserId} FOR UPDATE")
         .AsNoTracking().SingleOrDefaultAsync(ct);
       if (lockedActor is null) return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "Access denied.");
@@ -765,15 +765,15 @@ public static class FirmExpenseService
     : CommandResult.Fail(result.ErrorCode!, result.Message!);
 
   private static Task<FirmSafetyState?> LockExpenseFirmAsync(IClientAccountingDbContext db, Guid firmId, CancellationToken ct) =>
-    db.FirmSafetyStates.FromSqlInterpolated($"SELECT * FROM firm_safety_states WHERE id = {firmId} FOR UPDATE")
+    db.FirmSafetyStates.FromSql($"SELECT * FROM firm_safety_states WHERE id = {firmId} FOR UPDATE")
       .AsTracking().SingleOrDefaultAsync(ct);
 
   private static Task<FirmPeriod?> LockExpensePeriodAsync(IClientAccountingDbContext db, Guid firmId, Guid periodId, CancellationToken ct) =>
-    db.FirmPeriods.FromSqlInterpolated($"SELECT * FROM firm_periods WHERE id = {periodId} AND firm_id = {firmId} FOR UPDATE")
+    db.FirmPeriods.FromSql($"SELECT * FROM firm_periods WHERE id = {periodId} AND firm_id = {firmId} FOR UPDATE")
       .AsNoTracking().SingleOrDefaultAsync(ct);
 
   private static Task<FirmExpense?> LockExpenseAsync(IClientAccountingDbContext db, Guid firmId, Guid expenseId, CancellationToken ct) =>
-    db.FirmExpenses.FromSqlInterpolated($"SELECT * FROM firm_expenses WHERE id = {expenseId} AND firm_id = {firmId} FOR UPDATE")
+    db.FirmExpenses.FromSql($"SELECT * FROM firm_expenses WHERE id = {expenseId} AND firm_id = {firmId} FOR UPDATE")
       .AsNoTracking().SingleOrDefaultAsync(ct);
 
   public static async Task<IReadOnlyList<FirmExpense>> ListAsync(IClientAccountingDbContext db, ActorContext actor, CancellationToken ct = default,

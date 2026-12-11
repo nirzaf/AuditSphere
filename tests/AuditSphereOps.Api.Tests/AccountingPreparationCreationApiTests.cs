@@ -67,8 +67,8 @@ public sealed class AccountingPreparationCreationApiTests
     Assert.True(specialistLookup.GetProperty("found").GetBoolean());
     var storedSchedule=await db.SpecialistSchedulePreparations.SingleAsync(x=>x.RequestId==specialist.RequestId);
     Assert.Contains("STRAIGHT_LINE",storedSchedule.InputJson);
-    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlInterpolatedAsync($"UPDATE specialist_schedule_preparations SET reason='changed' WHERE id={storedSchedule.Id}"));
-    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM specialist_schedule_preparations WHERE id={storedSchedule.Id}"));
+    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlAsync($"UPDATE specialist_schedule_preparations SET reason='changed' WHERE id={storedSchedule.Id}"));
+    await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlAsync($"DELETE FROM specialist_schedule_preparations WHERE id={storedSchedule.Id}"));
     Assert.Empty(await db.AccountingReconciliationPreparations.Where(x=>x.RequestId==recon.RequestId).ToListAsync());
     Assert.Single(await db.SpecialistSchedulePreparations.Where(x=>x.RequestId==specialist.RequestId).ToListAsync());
   }

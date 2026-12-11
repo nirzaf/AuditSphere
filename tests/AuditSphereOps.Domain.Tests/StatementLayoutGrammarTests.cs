@@ -310,10 +310,10 @@ public sealed class StatementLayoutServiceTests
 
     await using (var verify = new AuditSphereDbContext(pg.Options))
     {
-      var update = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => verify.Database.ExecuteSqlInterpolatedAsync(
+      var update = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => verify.Database.ExecuteSqlAsync(
         $"UPDATE statement_layout_command_receipts SET result_status = 'DRAFT' WHERE client_id = {scope.ClientId}"));
       Assert.Equal("55000", update.SqlState);
-      var delete = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => verify.Database.ExecuteSqlInterpolatedAsync(
+      var delete = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => verify.Database.ExecuteSqlAsync(
         $"DELETE FROM statement_layout_command_receipts WHERE client_id = {scope.ClientId}"));
       Assert.Equal("55000", delete.SqlState);
       Assert.Equal(2, await verify.StatementLayoutCommandReceipts.CountAsync(x => x.ClientId == scope.ClientId));

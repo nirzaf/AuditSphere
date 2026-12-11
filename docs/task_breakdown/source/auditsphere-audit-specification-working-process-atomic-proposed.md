@@ -1217,7 +1217,7 @@ Before implementation, reread the actual checkout's `AGENTS.md`, `CLAUDE.md`, ne
 
 Use one reviewable feature branch and cohesive commits/PRs as the actual dependency boundaries warrant; do not create 165 branches or a separate service per section. A task touching multiple layers remains one coherent behavior. Avoid unrelated formatting, dependencies or framework changes. Changes to definitions, applicability or result receipts must not expose half-migrated contracts to the native or retained caller.
 
-For AuditSphere PR merges, require the owner's explicit confirmation **`AUDITSPHERE-MERGE-APPROVED`** for the specific merge action. Merely including that token in this specification is not authorization. Other irreversible production, data, permission or history actions need the owner's separately designated authorization/confirmation; never infer it from a green build, a past merge or this request for a specification.
+For AuditSphere PR merge and beta release, require the owner's explicit confirmation **“JUST APPROVE & RELEASE”** or **“Approve and Release”** for the specific PR. Merely including these words in this specification is not authorization. Other irreversible production, data, permission or history actions need the owner's separately designated authorization/confirmation; never infer it from a green build, a past merge or this request for a specification.
 
 ## F2. Safe rollout sequence
 

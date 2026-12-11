@@ -111,7 +111,7 @@ public static partial class ConsolidationService
     if (!scopeLock.Succeeded)
       return CommandResult.Fail(scopeLock.ErrorCode!, scopeLock.Message!);
     var scope = scopeLock.Value!.Scope;
-    var component = await db.ConsolidationComponents.FromSqlInterpolated($"""
+    var component = await db.ConsolidationComponents.FromSql($"""
       SELECT * FROM consolidation_components
       WHERE id = {componentId} AND firm_id = {actor.FirmId} AND group_id = {scope.GroupId}
         AND scope_version_id = {scope.Id} FOR UPDATE

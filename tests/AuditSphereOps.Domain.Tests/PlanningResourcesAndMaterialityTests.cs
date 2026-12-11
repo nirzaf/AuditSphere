@@ -620,8 +620,10 @@ public sealed partial class PlanningResourcesAndMaterialityTests
     {
       var approval = await immutableDb.MaterialityApprovals.SingleAsync(x => x.MaterialityAssessmentId == assessmentId);
       approval.ApprovedAt = approval.ApprovedAt.AddSeconds(1);
-      var mutation = await Assert.ThrowsAsync<InvalidOperationException>(() => immutableDb.SaveChangesAsync());
-      Assert.Contains("Materiality approvals are immutable evidence.", mutation.ToString(), StringComparison.Ordinal);
+      var mutation = await Assert.ThrowsAsync<DbUpdateException>(() => immutableDb.SaveChangesAsync());
+      var refusal = Assert.IsType<PostgresException>(mutation.InnerException);
+      Assert.Equal("55000", refusal.SqlState);
+      Assert.Equal("Materiality approvals are immutable evidence.", refusal.MessageText);
     }
 
     // A replacement approved mapping makes the approved calculation stale; a fresh one bound to the old source cannot be approved.
@@ -639,7 +641,7 @@ public sealed partial class PlanningResourcesAndMaterialityTests
       var completion = await AuditFieldworkService.EvaluateCompletionAsync(db, w.Actor("partner", "Partner"), w.EngagementId);
       Assert.Contains("materiality:stale", completion.Value!.Blockers);
       var calc = await db.MaterialityCalculations.AsNoTracking().FirstAsync();
-      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"UPDATE materiality_calculations SET planning_materiality = 1 WHERE id = {calc.Id}"));
+      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"UPDATE materiality_calculations SET planning_materiality = 1 WHERE id = {calc.Id}"));
     }
   }
 
@@ -766,11 +768,11 @@ public sealed partial class PlanningResourcesAndMaterialityTests
       Assert.DoesNotContain((await AuditFieldworkService.EvaluateCompletionAsync(db, partner, w.EngagementId)).Value!.Blockers, x => x.StartsWith($"risk:{red}", StringComparison.Ordinal));
 
       // No bypass by editing colour: an inconsistent band or significance is rejected by the database.
-      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"""
+      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"""
         INSERT INTO risk_band_assessments (id, firm_id, client_id, engagement_id, risk_id, likelihood_score, magnitude_score, significant, fraud_risk, band, rule_version, rationale, assessed_by_user_id, assessed_at)
         VALUES ({Guid.NewGuid()}, {w.FirmId}, {w.ClientId}, {w.EngagementId}, {red}, 1, 1, false, false, 'GREEN', 'x', 'bypass', {w.Users["senior"].Id}, now())
         """));
-      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"""
+      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"""
         INSERT INTO risk_band_assessments (id, firm_id, client_id, engagement_id, risk_id, likelihood_score, magnitude_score, significant, fraud_risk, band, rule_version, rationale, assessed_by_user_id, assessed_at)
         VALUES ({Guid.NewGuid()}, {w.FirmId}, {w.ClientId}, {w.EngagementId}, {amber}, 3, 3, false, false, 'AMBER', 'x', 'bypass', {w.Users["senior"].Id}, now())
         """));

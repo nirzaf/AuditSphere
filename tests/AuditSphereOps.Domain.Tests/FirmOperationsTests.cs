@@ -127,7 +127,7 @@ public sealed partial class FirmOperationsTests
     Assert.Equal(TechnicalLibraryStates.Superseded, entry.History.Single(x => x.Version == 1).Status);
     Assert.Contains("ability to continue as a going concern", (await TechnicalLibraryService.OpenAsync(db, staff, isa.Value, 1)).Value!.Version.Body);
     var v1 = entry.History.Single(x => x.Version == 1);
-    await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"UPDATE technical_library_versions SET body = 'changed' WHERE id = {v1.Id}"));
+    await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"UPDATE technical_library_versions SET body = 'changed' WHERE id = {v1.Id}"));
     Assert.Equal(retainedBeforeSupersession, await db.Database.SqlQuery<string>($"""
       SELECT (to_jsonb(v) - 'status')::text AS "Value" FROM technical_library_versions v WHERE id = {v1.Id}
       """).SingleAsync());
@@ -759,16 +759,16 @@ public sealed partial class FirmOperationsTests
       Assert.Equal(LedgerStates.JournalCancelled, cancelledOnlyJournal.Status);
       Assert.True((await LedgerService.CloseFiscalPeriodAsync(db, reviewer, march.Value, "Only rejected expenses; linked journals cancelled.")).Succeeded);
 
-      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
         $"UPDATE firm_journals SET status = 'APPROVED' WHERE id = {cancelledOnlyJournal.Id}"));
-      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
         $"DELETE FROM firm_journals WHERE id = {cancelledOnlyJournal.Id}"));
       var cancelledLine = await db.FirmJournalLines.AsNoTracking().FirstAsync(x => x.JournalId == cancelledOnlyJournal.Id);
-      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
         $"UPDATE firm_journal_lines SET description = 'changed' WHERE id = {cancelledLine.Id}"));
-      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
         $"DELETE FROM firm_journal_lines WHERE id = {cancelledLine.Id}"));
-      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+      await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
         $"INSERT INTO firm_postings (id, firm_id, period_id, journal_id, currency, posted_by_user_id, posted_at) VALUES ({Guid.NewGuid()}, {w.FirmId}, {march.Value}, {cancelledOnlyJournal.Id}, 'QAR', {finance.UserId}, {DateTimeOffset.UtcNow})"));
       var fixtureBytes = "%PDF synthetic paging"u8.ToArray();
       for (var i = 0; i < 201; i++)
@@ -1025,7 +1025,7 @@ public sealed partial class FirmOperationsTests
     }
 
     var legacyReviewRequiredId = await CreateSubmittedExpenseAsync("legacy-review-required");
-    await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE firm_expenses SET status = 'REJECTED' WHERE id = {legacyReviewRequiredId}");
+    await db.Database.ExecuteSqlAsync($"UPDATE firm_expenses SET status = 'REJECTED' WHERE id = {legacyReviewRequiredId}");
     var legacyReviewRequired = await db.FirmExpenses.AsNoTracking().SingleAsync(x => x.Id == legacyReviewRequiredId);
     var legacyReviewJournal = await db.FirmJournals.AsNoTracking().SingleAsync(x => x.Id == legacyReviewRequired.JournalId);
     Assert.Null(legacyReviewRequired.ReviewedByUserId);
@@ -1038,7 +1038,7 @@ public sealed partial class FirmOperationsTests
     var legacyApproved = await db.FirmExpenses.AsNoTracking().SingleAsync(x => x.Id == legacyApprovedId);
     Assert.True((await FirmExpenseService.ReviewAsync(db, reviewer, legacyApprovedId, true, "Verify the source receipt.")).Succeeded);
     // Recreate the legacy mismatch in the isolated fixture after a legitimate journal approval.
-    await db.Database.ExecuteSqlInterpolatedAsync($"""
+    await db.Database.ExecuteSqlAsync($"""
       UPDATE firm_expenses SET status = 'REJECTED', reviewed_by_user_id = NULL, reviewed_at = NULL, review_comment = NULL
       WHERE id = {legacyApprovedId}
       """);

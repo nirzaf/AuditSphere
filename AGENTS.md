@@ -14,7 +14,9 @@ Apply an approved ADR within its explicit scope without asking for the same deci
 
 ## 2. Technical boundaries
 
-**Stack:** pinned .NET 11 / C# 15, ASP.NET Core API, Angular 22 / Material-CDK, EF Core 10 / Npgsql / PostgreSQL 19.x for local tests, CI and self-managed Hostinger acceptance, .NET Worker and existing durable operations. Azure is reserved for Microsoft Entra and SharePoint integration; do not provision Azure PostgreSQL or change Azure database templates under this scope. Honor `global.json`, `.config/dotnet-tools.json`, `Directory.Packages.props`, NuGet locks and `src/AuditSphereOps.Ui/.nvmrc`.
+**Stack:** pinned .NET 11 / C# 15, ASP.NET Core 11, Angular 22 / Material-CDK, EF Core 11 / Npgsql 11 / PostgreSQL 19.x for local tests, CI and self-managed Hostinger acceptance, .NET Worker and existing durable operations. Azure is reserved for Microsoft Entra and SharePoint integration; do not provision Azure PostgreSQL or change Azure database templates under this scope. Honor `global.json`, `.config/dotnet-tools.json`, `Directory.Packages.props`, NuGet locks and `src/AuditSphereOps.Ui/.nvmrc`.
+
+Backend containers remain framework-dependent and use the standard .NET JIT. Do not enable Native AOT, trimming or ReadyToRun as part of routine dependency updates.
 
 | Directory under `src/` | Owns |
 | --- | --- |
@@ -112,7 +114,7 @@ Run additional checks only when impacted: EF model drift after model/migration c
 
 Do not introduce Frappe/ERPNext, a second ERP, React/Python backend, microservices, brokers, Kubernetes, MediatR/Wolverine/MassTransit, AutoMapper, generic repositories/UnitOfWork, event sourcing, ClamAV/antivirus or rate-limit infrastructure without separately approved scope. No incidental npm/NuGet packages. Never log/commit secrets, tokens, financial data or live tenant credentials.
 
-AuditSphere is in active beta. Work directly on `master` in the existing main checkout at `/Users/qts/Repos/AuditSphere`. Fetch, inspect and safely integrate `origin/master` before editing and pushing. Preserve concurrent work, scope commits by path and serialize shared outputs. Routine implementation has no feature branch, worktree, PR or release approval checkpoint. Never force-push or rewrite history. A direct owner merge instruction authorizes an ordinary merge subject to the actual technical and platform checks.
+AuditSphere is in active beta. Work directly on `master` in the existing main checkout at `/Users/qts/Repos/AuditSphere`. Fetch, inspect and safely integrate `origin/master` before editing and pushing. Preserve concurrent work, scope commits by path and serialize shared outputs. Routine implementation has no feature branch, worktree, PR or release approval checkpoint. Never force-push or rewrite history. A direct owner merge instruction authorizes an ordinary merge subject to the actual technical and platform checks. **PR-specific exception:** when the owner explicitly requests a reviewable PR, create that PR and stop before merging or releasing it. For that PR, merge and beta release require the owner to explicitly say **“JUST APPROVE & RELEASE”** or **“Approve and Release”**. This wording authorizes only the identified software PR's beta release; production data, provider effects and professional decisions retain their separate approval boundaries.
 
 An authorized implementation request includes focused verification, committing and pushing the intended completed slice and automatically releasing it to the [enrolled Hostinger beta](infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy). An ordinary request to release, deploy, ship, or push and release authorizes the same workflow. Read-only audits, plans and drafting do not authorize any implementation or rollout. An explicit deployment hold takes precedence. Use the trusted automatic run or the canonical repair dispatch. No second release approval is required.
 

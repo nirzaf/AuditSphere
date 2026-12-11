@@ -119,7 +119,7 @@ public sealed partial class ClientAccountingTests
     await using (var tamperDb = new AuditSphereDbContext(pg.Options))
     {
       var immutableUpdate = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
-        tamperDb.Database.ExecuteSqlInterpolatedAsync(
+        tamperDb.Database.ExecuteSqlAsync(
           $"UPDATE client_accounting_profile_revisions SET source_system = {"ALTERED"} WHERE id = {historical.Value.RevisionId}"));
       Assert.Equal("23514", immutableUpdate.SqlState);
     }
@@ -127,7 +127,7 @@ public sealed partial class ClientAccountingTests
     await using (var deleteDb = new AuditSphereDbContext(pg.Options))
     {
       var immutableDelete = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
-        deleteDb.Database.ExecuteSqlInterpolatedAsync(
+        deleteDb.Database.ExecuteSqlAsync(
           $"DELETE FROM client_accounting_profile_revisions WHERE id = {historical.Value.RevisionId}"));
       Assert.Equal("23514", immutableDelete.SqlState);
     }
@@ -396,7 +396,7 @@ public sealed partial class ClientAccountingTests
     foreach (var (month, day) in invalidPairs)
     {
       var databaseRefusal = await Assert.ThrowsAsync<PostgresException>(() =>
-        directWriteDb.Database.ExecuteSqlInterpolatedAsync(
+        directWriteDb.Database.ExecuteSqlAsync(
           $"UPDATE client_accounting_profiles SET fiscal_year_start_month = {month}, fiscal_year_start_day = {day} WHERE id = {januaryProfile.Id}"));
       Assert.Equal("23514", databaseRefusal.SqlState);
       Assert.Equal("ck_client_accounting_profile_values", databaseRefusal.ConstraintName);
@@ -450,7 +450,7 @@ public sealed partial class ClientAccountingTests
     // and history entry, leaving the retained value for reviewed correction, not guessing it.
     foreach (var (month, day) in new[] { (2, 30), (2, 31), (4, 31), (6, 31), (9, 31), (11, 31) })
     {
-      await db.Database.ExecuteSqlInterpolatedAsync(
+      await db.Database.ExecuteSqlAsync(
         $"UPDATE client_accounting_profiles SET fiscal_year_start_month = {month}, fiscal_year_start_day = {day} WHERE id = {invalid.Id}");
       var failure = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(calendar));
       Assert.Equal("23514", failure.SqlState);
@@ -463,7 +463,7 @@ public sealed partial class ClientAccountingTests
     }
 
     // Explicit synthetic fixture correction; production correction requires qualified review.
-    await db.Database.ExecuteSqlInterpolatedAsync(
+    await db.Database.ExecuteSqlAsync(
       $"UPDATE client_accounting_profiles SET fiscal_year_start_month = 2, fiscal_year_start_day = 28 WHERE id = {invalid.Id}");
     await migrator.MigrateAsync(calendar);
     Assert.Contains(calendar, await db.Database.GetAppliedMigrationsAsync());
@@ -476,7 +476,7 @@ public sealed partial class ClientAccountingTests
     Assert.False(db.Database.HasPendingModelChanges());
     Assert.Equivalent(beforeGuard, await db.ClientAccountingProfiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsync(), strict: true);
 
-    var insertRefusal = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"""
+    var insertRefusal = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"""
       INSERT INTO client_accounting_profiles
         (id, firm_id, client_id, jurisdiction, functional_currency, fiscal_year_start_month, fiscal_year_start_day,
          source_system, source_system_identifier, source_mode, status, revision, created_by_user_id, created_at)
@@ -487,7 +487,7 @@ public sealed partial class ClientAccountingTests
     Assert.Equal("23514", insertRefusal.SqlState);
     Assert.Equal("ck_client_fiscal_leap_day_transition", insertRefusal.ConstraintName);
     Assert.Contains("approved non-leap-year rollover policy", insertRefusal.MessageText);
-    var updateRefusal = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+    var updateRefusal = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
       $"UPDATE client_accounting_profiles SET fiscal_year_start_day = 29 WHERE id = {invalid.Id}"));
     Assert.Equal("ck_client_fiscal_leap_day_transition", updateRefusal.ConstraintName);
     Assert.Equivalent(beforeGuard, await db.ClientAccountingProfiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsync(), strict: true);
