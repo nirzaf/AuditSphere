@@ -9,7 +9,7 @@
     "wholeAssignment": "INCOMPLETE"
   },
   "activeWork": {
-    "practiceManagement": "INCOMPLETE; predecessor beta candidate ba6 passed its recorded fast, images and full CI, but is not evidence for current local source. Local master base 475a74f13500 has the M1-04 implementation and separate pending M1-06 test edits; no exact-source CI, push or deployment exists for this candidate. Professional, identity, recovery and authenticated public-journey acceptance remain open.",
+    "practiceManagement": "INCOMPLETE; local M1-04 implementation commit a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23 is on master. origin/master 0a75eff86fe132edf84ae012eddd5e477ace7a1f had no incoming commits at fetch; local master is 13 commits ahead. Exact-source CI, push, deployment, professional, identity, recovery and authenticated public-journey acceptance remain open.",
     "autonomousLedger": {
       "validator": "scripts/agent/verify-completion-state.py",
       "result": "PASS_PARTIAL",
@@ -175,7 +175,7 @@
     "runId": 46053306787,
     "status": "SUCCESS API/migration/worker images and manifest; no deployment; f00 image run pending."
   },
-  "updatedAtUtc": "2026-12-11T21:53:07Z",
+  "updatedAtUtc": "2026-12-11T22:00:45Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -635,7 +635,7 @@
     "nextAction": "Add a scoped signed-PDF evidence upload to the M1-04 terms acceptance, persist byte-for-byte content and SHA-256 in append-only evidence linked to the exact letter and response, expose authorized retrieval with integrity checking, and record human Partner verification. Require PDF only when the recorded response is SIGNED_LETTER; preserve non-file response channels without claiming legal sufficiency. Add focused positive, mismatch, idempotency and scope tests."
   },
   "engagementLetterSignedPdfImplementation20261212": {
-    "status": "ENGINEERING_IMPLEMENTED; FOCUSED_COMPILE_CONTRACT_DOCS_AND_MODEL_CHECKS_PASS; POSTGRES_RUNTIME_BLOCKED; BROWSER_UNVERIFIED; NOT_RELEASED",
+    "status": "ENGINEERING_IMPLEMENTED_AND_COMMITTED_LOCAL; FOCUSED_CHECKS_PASS; POSTGRES_RUNTIME_BLOCKED; BROWSER_UNVERIFIED; EXACT_SOURCE_CI_NOT_RUN; NOT_RELEASED",
     "sourceBaseSha": "475a74f135006d0ca099f61e08f89000864c8b6b",
     "requirement": "Revision 2.3 M1-04; approved ADR-0005",
     "implementation": "Exact signed-PDF bytes/SHA linked to the exact current signed-letter response and exact current Engagement Letter; separate human Partner-authored append-only verification is required before signed-letter acceptance satisfies work/activation gates. Retrieval checks both letter and PDF content hashes and reauthorizes. Other response channels unchanged.",
@@ -657,8 +657,11 @@
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
     "evidencePath": ".local/autonomous/evidence/m1-04-signed-terms-implementation-20261212.json",
-    "evidenceSha256": "457880162f6a689790057b67f5fd6c0683caa919becdaef3e2938dcd1f328724",
-    "nextAction": "Fetch origin and inspect incoming paths, then commit only M1-04 files locally. Keep PostgreSQL runtime, authenticated browser journey and exact-source CI open; do not push or deploy."
+    "evidenceSha256": "90585243c6a4806bc468e2a43f74c470d2ba17c0cc780c813a9ca47755920de6",
+    "nextAction": "Resolve the complete source-current PostgreSQL test path, then verify the authenticated browser journey and exact-source GitHub workflow. Continue independent approved work; preserve the separate M1-06 edits. No push or deployment.",
+    "sourceCommitSha": "a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23",
+    "originMasterSha": "0a75eff86fe132edf84ae012eddd5e477ace7a1f",
+    "localAheadOfOrigin": 13
   },
   "pmsReassessment20261110": {
     "status": "HISTORICAL_ARCHIVED",
