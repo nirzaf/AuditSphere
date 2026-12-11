@@ -29,10 +29,14 @@ MAX_COLLECTIONS = 3
 # co-located statement/completeness/accounting and workpaper/budget/variance
 # collections. Keep those complete collections separate, including the
 # dedicated two-model migration fixture; never split a fixture collection.
-# Run 48633319231 hit the same ceiling in two more co-located shards.
-# Separate their complete collections for the next exact-source verification.
+# Runs 48633319231 and 48662920667 hit the same ceiling in additional
+# co-located shards. Isolate each measured cohort's complete collections.
 ISOLATED_API_CLASSES = frozenset({
     "AuditSphereOps.Api.Tests.AccountingAnalysisReviewApiTests",
+    "AuditSphereOps.Api.Tests.AccountingPreparationCreationApiTests",
+    "AuditSphereOps.Api.Tests.AdjustmentPlanReviewApiTests",
+    "AuditSphereOps.Api.Tests.AdministrationAccessInvitationApiTests",
+    "AuditSphereOps.Api.Tests.AngularRoutingContractTests",
     "AuditSphereOps.Api.Tests.BudgetApprovalReviewApiTests",
     "AuditSphereOps.Api.Tests.CompletionVarianceCommandsApiTests",
     "AuditSphereOps.Api.Tests.DirectoryContinuationTests",
@@ -43,7 +47,9 @@ ISOLATED_API_CLASSES = frozenset({
     "AuditSphereOps.Api.Tests.RequestCorrelationTests",
     "AuditSphereOps.Api.Tests.StandaloneApiHostTests",
     "AuditSphereOps.Api.Tests.StatementReviewApiTests",
+    "AuditSphereOps.Api.Tests.TenantConsentRedirectTests",
     "AuditSphereOps.Api.Tests.TenantOperationsApiTests",
+    "AuditSphereOps.Api.Tests.UiContractTests",
     "AuditSphereOps.Api.Tests.WorkpaperCommandReceiptApiTests",
 })
 RSS_LIMIT = 3 * 1024**3

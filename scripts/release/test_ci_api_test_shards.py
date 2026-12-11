@@ -86,11 +86,14 @@ class ProtocolTests(unittest.TestCase):
         classes = (
             "DirectoryContinuationTests", "StandaloneApiHostTests", "GraphDirectoryReaderTests",
             "TenantOperationsApiTests", "RequestCorrelationTests",
+            "AccountingPreparationCreationApiTests", "AdjustmentPlanReviewApiTests",
+            "AdministrationAccessInvitationApiTests", "AngularRoutingContractTests",
+            "TenantConsentRedirectTests", "UiContractTests",
         )
         rows = [{"id": "ordinary", "collection": "ordinary", "className": "Ordinary"}]
         expected = [["ordinary"]]
         for i, class_name in enumerate(classes):
-            key = f"fixture-{i}"
+            key = f"fixture-{i:02d}"
             rows.extend([
                 {"id": key, "collection": key, "className": api + class_name},
                 {"id": key + "-peer", "collection": key, "className": "OtherFixtureMember"},
