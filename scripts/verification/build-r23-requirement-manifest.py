@@ -26,6 +26,8 @@ DOMAIN_GLOSSARY = Path("docs/requirements/auditsphere-requirements-catalog-domai
 M365 = Path("docs/requirements/auditsphere-m365-onboarding-user-stories.md")
 DECISIONS = Path("docs/spec/completion-policy-decisions.json")
 OUTPUT = Path("docs/spec/completion-requirement-manifest-r2.3.json")
+# Advance this only when an approved canonical requirements or ADR source changes.
+PINNED_SOURCE_SHA = "37be471d685cca94bacddff3a5b3ff70d79118df"
 
 CONTROL_HEADING = re.compile(r"^###\s+(?P<id>(?:ARCH|CTRL|M[1-5]|SEC|OPS|UX)-\d{2})\s+(?P<title>.+?)\s*$")
 WF_HEADING = re.compile(r"^###\s+(?P<id>WF-\d{2})\s+·\s+(?P<title>.+?)\s+\((?P<detail>[^)]*)\)\s*$")
@@ -53,19 +55,24 @@ def source_commit(adr_sources: list[Path]) -> tuple[str, str]:
         DECISIONS,
         *adr_sources,
     ]
-    dirty = subprocess.run(
-        ["git", "diff", "--quiet", "HEAD", "--", *map(str, sources)], cwd=ROOT
-    ).returncode
-    untracked = subprocess.run(
-        ["git", "ls-files", "--others", "--exclude-standard", "--", *map(str, sources)],
-        cwd=ROOT,
-        check=True,
-        text=True,
-        capture_output=True,
-    ).stdout.strip()
-    if dirty or untracked:
-        raise ValueError("canonical manifest sources must match the pinned HEAD")
-    return git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
+    git("cat-file", "-e", f"{PINNED_SOURCE_SHA}^{{commit}}")
+    for path in sources:
+        try:
+            pinned = subprocess.run(
+                ["git", "show", f"{PINNED_SOURCE_SHA}:{path.as_posix()}"],
+                cwd=ROOT,
+                check=True,
+                capture_output=True,
+            ).stdout
+            current = (ROOT / path).read_bytes()
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise ValueError(f"cannot read pinned canonical source {path}") from exc
+        if current != pinned:
+            raise ValueError(
+                f"canonical manifest source {path} differs from {PINNED_SOURCE_SHA}; "
+                "review the approved source change and advance PINNED_SOURCE_SHA"
+            )
+    return PINNED_SOURCE_SHA, git("rev-parse", f"{PINNED_SOURCE_SHA}^{{tree}}")
 
 
 def read_lines(path: Path) -> list[str]:
