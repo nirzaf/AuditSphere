@@ -81,6 +81,28 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(expected, shards.partition(list(reversed(rows))))
         self.assertEqual(sorted(r["id"] for r in rows), sorted(x for group in expected for x in group))
 
+    def test_dotnet11_memory_stop_collections_stay_intact_and_separate(self):
+        api = "AuditSphereOps.Api.Tests."
+        classes = (
+            "DirectoryContinuationTests", "StandaloneApiHostTests", "GraphDirectoryReaderTests",
+            "TenantOperationsApiTests", "RequestCorrelationTests",
+            "AccountingPreparationCreationApiTests", "AdjustmentPlanReviewApiTests",
+            "AdministrationAccessInvitationApiTests", "AngularRoutingContractTests",
+            "TenantConsentRedirectTests", "UiContractTests",
+        )
+        rows = [{"id": "ordinary", "collection": "ordinary", "className": "Ordinary"}]
+        expected = [["ordinary"]]
+        for i, class_name in enumerate(classes):
+            key = f"fixture-{i:02d}"
+            rows.extend([
+                {"id": key, "collection": key, "className": api + class_name},
+                {"id": key + "-peer", "collection": key, "className": "OtherFixtureMember"},
+            ])
+            expected.append([key, key + "-peer"])
+        self.assertEqual(expected, shards.partition(rows))
+        self.assertEqual(expected, shards.partition(list(reversed(rows))))
+        self.assertEqual(3 * 1024 ** 3, shards.RSS_LIMIT)
+
     def test_trx_and_runner_reconciliation_fail_closed(self):
         rows = shards.inventory(*discoveries())[:2]
         ids = [r["id"] for r in rows]
@@ -124,6 +146,14 @@ class ProtocolTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         check(tree, event)
 
+    def test_proc_group_entry_ignores_name_and_other_groups(self):
+        suffix = " ".join(["S", "1", "42"] + ["0"] * 18 + ["123", "0"])
+        entry = "42 (name with ) and spaces) " + suffix
+        self.assertEqual((503808, True), shards.process_group_entry(entry, 42, 4096))
+        self.assertIsNone(shards.process_group_entry(entry, 43, 4096))
+        zombie = entry.replace(") S ", ") Z ")
+        self.assertEqual((503808, False), shards.process_group_entry(zombie, 42, 4096))
+
     def test_owned_cleanup_on_success_timeout_rss_and_signal(self):
         for branch in ("success", "timeout", "rss", "signal", "proc-error", "drain-error"):
             with self.subTest(branch=branch), tempfile.TemporaryDirectory() as folder:
@@ -134,12 +164,20 @@ class ProtocolTests(unittest.TestCase):
                     state = [(shards.RSS_LIMIT + 1, [1234]), (0, [])]
                 if branch == "signal":
                     state = [InterruptedError("Signal 15"), (0, [])]
+                def sample_state(pgid, sample=None):
+                    outcome = state.pop(0)
+                    if isinstance(outcome, Exception):
+                        raise outcome
+                    if branch == "rss" and sample is not None:
+                        sample.extend({"pid": 1234 + i, "rssBytes": 1 if i else shards.RSS_LIMIT - 8,
+                                       "leader": i == 0} for i in range(10))
+                    return outcome
                 if branch == "proc-error":
                     state = [PermissionError("proc"), (0, [])]
                 if branch == "drain-error":
                     state = [(0, []), PermissionError("drain")]
                 with patch.object(shards.Path, "exists", return_value=True), patch.object(shards.subprocess, "Popen", return_value=process), \
-                     patch.object(shards, "group_state", side_effect=state), patch.object(shards.os, "killpg") as kill, \
+                     patch.object(shards, "group_state", side_effect=sample_state), patch.object(shards.os, "killpg") as kill, \
                      patch.object(shards.time, "sleep"), patch.object(shards.signal, "signal"):
                     log = Path(folder) / "command.log"
                     if branch == "success":
@@ -150,6 +188,14 @@ class ProtocolTests(unittest.TestCase):
                     kill.assert_called_once_with(1234, shards.signal.SIGKILL)
                     evidence = json.loads(log.with_suffix(".exit.json").read_text())
                     self.assertEqual(evidence["groupDrained"], branch != "drain-error")
+                    if branch == "rss":
+                        sample = evidence["memoryBreakdown"]
+                        self.assertEqual(10, sample["processCount"])
+                        self.assertEqual(8, len(sample["topProcesses"]))
+                        self.assertEqual({"pid": 1234, "rssBytes": shards.RSS_LIMIT - 8, "leader": True},
+                                         sample["topProcesses"][0])
+                    else:
+                        self.assertNotIn("memoryBreakdown", evidence)
 
 
 if __name__ == "__main__":

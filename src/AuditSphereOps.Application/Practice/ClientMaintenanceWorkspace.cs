@@ -200,9 +200,9 @@ public static class ClientMaintenanceWorkspace
       return Fail<ClientMaintenanceReceiptValue>(ErrorCodes.ScopeDenied, "This client maintenance workspace is unavailable.");
     auth = await Authorize(db, actor, clientId, ct);
     if (!auth.Succeeded) return Fail<ClientMaintenanceReceiptValue>(ErrorCodes.ScopeDenied, "This client maintenance workspace is unavailable.");
-    await db.Users.FromSqlInterpolated($"SELECT * FROM users WHERE firm_id={actor.FirmId} AND id={actor.UserId} FOR SHARE")
+    await db.Users.FromSql($"SELECT * FROM users WHERE firm_id={actor.FirmId} AND id={actor.UserId} FOR SHARE")
       .AsNoTracking().SingleOrDefaultAsync(ct);
-    var safety = await db.ClientSafetyStates.FromSqlInterpolated(
+    var safety = await db.ClientSafetyStates.FromSql(
       $"SELECT * FROM client_safety_states WHERE firm_id={actor.FirmId} AND id={clientId} FOR UPDATE").SingleOrDefaultAsync(ct);
     if (safety is null) return Fail<ClientMaintenanceReceiptValue>(ErrorCodes.ScopeDenied, "This client maintenance workspace is unavailable.");
     auth = await Authorize(db, actor, clientId, ct);

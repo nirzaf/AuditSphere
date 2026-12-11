@@ -230,7 +230,7 @@ Serialize migrations and shared-contract changes. Parallel agents must not gener
 
 
 
-Use branch-per-slice and reviewed PRs, preserving the project's merge authorization process; the user-established AuditSphere merge codeword is `AUDITSPHERE-MERGE-APPROVED`. This documentation request does not authorize any commit, push, merge, deployment or production data change.
+Use branch-per-slice and reviewed PRs, preserving the project's merge authorization process; a requested PR is merged and beta-released only when the owner says **“JUST APPROVE & RELEASE”** or **“Approve and Release”** for that PR. This documentation request does not authorize any commit, push, merge, deployment or production data change.
 
 
 

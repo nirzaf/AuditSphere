@@ -2449,7 +2449,7 @@ The observed fast pipeline is not full or live acceptance. The final finish line
 1. Dispatch existing full verification with the exact candidate SHA as its ref input. Resolve and record actual source commit from workflow evidence, not just a moving branch or workflow-run head_sha.
 2. Require nonzero Domain/API/E2E/Angular execution, no failed mandatory tests, completed build/lint/OpenAPI/EF/docs checks and retained logs/TRX. Preserve documented exceptions explicitly; no continue-on-error masking.
 3. Combine signed-off enabled-scope manifest, professional decisions, tenant capability evidence, report-signing/custody/recovery evidence and independent review. Hash the complete release manifest and record exact config/artifact versions.
-4. Verifier exits nonzero if any applicable mandatory item is not accepted. Local simulation, old tests or pending provider evidence cannot count. Do not deploy or merge without separate explicit authorization and the applicable codeword.
+4. Verifier exits nonzero if any applicable mandatory item is not accepted. Local simulation, old tests or pending provider evidence cannot count. For an owner-requested PR, do not merge or beta-release until the owner explicitly says **“JUST APPROVE & RELEASE”** or **“Approve and Release”** for that PR. This PR-specific authorization does not permit production deployment, destructive data changes, tenant permission changes or professional decisions.
 
 **[CLI Verification Command]** — specified for the implementation runner; NOT RUN in this audit.
 

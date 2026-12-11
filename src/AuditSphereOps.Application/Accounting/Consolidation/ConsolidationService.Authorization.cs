@@ -26,7 +26,7 @@ public static partial class ConsolidationService
   // take this row exclusively; current group authority is rechecked after the locks.
   private static async Task<bool> LockGroupAuthorityFenceAsync(
     IClientAccountingDbContext db, Guid firmId, CancellationToken ct) =>
-    await db.FirmSafetyStates.FromSqlInterpolated(
+    await db.FirmSafetyStates.FromSql(
       $"SELECT * FROM firm_safety_states WHERE id = {firmId} FOR SHARE")
       .AsNoTracking().SingleOrDefaultAsync(ct) is not null;
 
@@ -48,10 +48,10 @@ public static partial class ConsolidationService
     if (!await LockGroupAuthorityFenceAsync(db, actor.FirmId, ct))
       return CommandResult<LockedGroupScope>.Fail(ErrorCodes.ScopeDenied, "The firm safety state is unavailable.");
 
-    var group = await db.ClientGroups.FromSqlInterpolated($"""
+    var group = await db.ClientGroups.FromSql($"""
       SELECT * FROM client_groups WHERE id = {groupId.Value} AND firm_id = {actor.FirmId} FOR UPDATE
       """).AsNoTracking().SingleOrDefaultAsync(ct);
-    var scope = await db.ConsolidationScopeVersions.FromSqlInterpolated($"""
+    var scope = await db.ConsolidationScopeVersions.FromSql($"""
       SELECT * FROM consolidation_scope_versions
       WHERE id = {scopeVersionId} AND firm_id = {actor.FirmId} AND group_id = {groupId.Value} FOR UPDATE
       """).AsNoTracking().SingleOrDefaultAsync(ct);

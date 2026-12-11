@@ -223,7 +223,7 @@ public sealed class GeneralLedgerCompletenessMigrationApiTests
     var batchHash=pair.BatchId.ToString("N")+pair.BatchId.ToString("N");
     await using(var db=new AuditSphereDbContext(pg.Options))
     {
-      await db.Database.ExecuteSqlInterpolatedAsync($"""
+      await db.Database.ExecuteSqlAsync($"""
         INSERT INTO general_ledger_completeness_bridges
           (id,firm_id,client_id,engagement_id,period_id,book_id,trial_balance_dataset_id,import_batch_id,
            trial_balance_hash,general_ledger_hash,account_residual_digest,trial_balance_account_count,
@@ -243,7 +243,7 @@ public sealed class GeneralLedgerCompletenessMigrationApiTests
     var futureId=Guid.NewGuid();
     await using(var db=new AuditSphereDbContext(pg.Options))
     {
-      await db.Database.ExecuteSqlInterpolatedAsync($"""
+      await db.Database.ExecuteSqlAsync($"""
         INSERT INTO general_ledger_completeness_bridges
           (id,firm_id,client_id,engagement_id,period_id,book_id,trial_balance_dataset_id,import_batch_id,
            trial_balance_hash,general_ledger_hash,account_residual_digest,trial_balance_account_count,

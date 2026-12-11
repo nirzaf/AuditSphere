@@ -278,7 +278,7 @@ public static class StatementLayoutWorkspace
         await RollBackAsync();
         return Fail<StatementLayoutCommandReceiptView>(auth.ErrorCode!, auth.Message!);
       }
-      var client = await db.PracticeClients.FromSqlInterpolated(
+      var client = await db.PracticeClients.FromSql(
         $"SELECT * FROM practice_clients WHERE firm_id = {actor.FirmId} AND id = {clientId} FOR UPDATE")
         .AsNoTracking().SingleOrDefaultAsync(ct);
       if (client is null)
@@ -294,7 +294,7 @@ public static class StatementLayoutWorkspace
       }
       if (layoutVersionId is { } id)
       {
-        var locked = await db.StatementLayoutVersions.FromSqlInterpolated(
+        var locked = await db.StatementLayoutVersions.FromSql(
           $"SELECT * FROM statement_layout_versions WHERE firm_id = {actor.FirmId} AND client_id = {clientId} AND id = {id} FOR UPDATE")
           .AsNoTracking().SingleOrDefaultAsync(ct);
         if (locked is null)
@@ -437,7 +437,7 @@ public static class StatementLayoutWorkspace
     string[] roles, CancellationToken ct) => AuthorizationDecision.AuthorizeAsync(db, actor,
     new AuthorizationRequest(actor.FirmId, clientId, RequiredRoles: roles, InternalOnly: true), ct);
   private static Task<FirmSafetyState?> LockFirmAsync(IAuditSphereDbContext db, Guid firmId, CancellationToken ct) =>
-    db.FirmSafetyStates.FromSqlInterpolated($"SELECT * FROM firm_safety_states WHERE id = {firmId} FOR UPDATE").SingleOrDefaultAsync(ct);
+    db.FirmSafetyStates.FromSql($"SELECT * FROM firm_safety_states WHERE id = {firmId} FOR UPDATE").SingleOrDefaultAsync(ct);
   private static StatementLayoutCommandReceiptView Receipt(StatementLayoutCommandReceipt row) => new(row.Id,
     row.FirmId, row.ClientId, row.ActorId, row.ActorEpoch.ToString(System.Globalization.CultureInfo.InvariantCulture), row.RequestId, row.Action, row.RequestHash,
     row.LayoutVersionId, row.ExpectedLayoutHash, row.ResultLayoutHash, row.ResultStatus,

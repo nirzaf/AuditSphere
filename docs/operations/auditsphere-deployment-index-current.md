@@ -1,6 +1,6 @@
 # AuditSphere production deployment
 
-This is the entry point for self-hosted AuditSphereOps deployment. The active repository stack is .NET 11 / C# 15, Angular 22, EF Core 10, and PostgreSQL 19 for current self-managed acceptance. Exact SDK and package versions come from [global.json](../../global.json), [Directory.Packages.props](../../Directory.Packages.props), and the [Angular manifest](../../src/AuditSphereOps.Ui/package.json).
+This is the entry point for self-hosted AuditSphereOps deployment. The active repository stack is .NET 11 / C# 15, Angular 22, EF Core 11, and PostgreSQL 19 for current self-managed acceptance. Exact SDK and package versions come from [global.json](../../global.json), [Directory.Packages.props](../../Directory.Packages.props), and the [Angular manifest](../../src/AuditSphereOps.Ui/package.json).
 
 Use the [Hostinger acceptance record](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md) for the target and supported procedure, and the [execution ledger](../execution/status.json) for observed source and verification. An image publication does not show what is running. Establish the active revision and schema separately for the beta and any retained-data target. If the database major version changes, follow the [PostgreSQL upgrade runbook](auditsphere-operations-runbook-postgresql-major-upgrade.md).
 

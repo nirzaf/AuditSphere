@@ -48,6 +48,7 @@ internal static class Program
                 if (ids.Length == 0 || ids.Distinct().Count() != ids.Length || selected.Length != ids.Length)
                     throw new InvalidOperationException("Invalid shard assignment");
                 var run = new RunSink();
+                Console.WriteLine("API_SHARD phase=execution_submitted");
                 try { wrapper.RunTests(selected, Settings(args[4], args.Length == 6 && args[5] == "8400000" ? 8400000 : 1200000), run); }
                 finally {
                     File.WriteAllText(Path.Combine(args[4], "events.json"), JsonSerializer.Serialize(new {
@@ -76,7 +77,12 @@ internal static class Program
         public List<string> Errors = new();
         public bool Complete;
         public long Total;
-        public void HandleTestRunStatsChange(TestRunChangedEventArgs? args) { if (args?.NewTestResults != null) Results.AddRange(args.NewTestResults); }
+        public void HandleTestRunStatsChange(TestRunChangedEventArgs? args) {
+            if (args?.NewTestResults == null) return;
+            var first = Results.Count == 0;
+            Results.AddRange(args.NewTestResults);
+            if (first && Results.Count > 0) Console.WriteLine("API_SHARD phase=first_result_batch");
+        }
         public void HandleTestRunComplete(TestRunCompleteEventArgs args, TestRunChangedEventArgs? last,
             ICollection<AttachmentSet>? attachments, ICollection<string>? executors) {
             HandleTestRunStatsChange(last); Total = args.TestRunStatistics?.ExecutedTests ?? -1;

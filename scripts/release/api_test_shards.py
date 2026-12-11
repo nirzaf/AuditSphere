@@ -29,14 +29,27 @@ MAX_COLLECTIONS = 3
 # co-located statement/completeness/accounting and workpaper/budget/variance
 # collections. Keep those complete collections separate, including the
 # dedicated two-model migration fixture; never split a fixture collection.
+# Runs 48633319231 and 48662920667 hit the same ceiling in additional
+# co-located shards. Isolate each measured cohort's complete collections.
 ISOLATED_API_CLASSES = frozenset({
     "AuditSphereOps.Api.Tests.AccountingAnalysisReviewApiTests",
+    "AuditSphereOps.Api.Tests.AccountingPreparationCreationApiTests",
+    "AuditSphereOps.Api.Tests.AdjustmentPlanReviewApiTests",
+    "AuditSphereOps.Api.Tests.AdministrationAccessInvitationApiTests",
+    "AuditSphereOps.Api.Tests.AngularRoutingContractTests",
     "AuditSphereOps.Api.Tests.BudgetApprovalReviewApiTests",
     "AuditSphereOps.Api.Tests.CompletionVarianceCommandsApiTests",
+    "AuditSphereOps.Api.Tests.DirectoryContinuationTests",
     "AuditSphereOps.Api.Tests.GeneralLedgerCompletenessApiTests",
     "AuditSphereOps.Api.Tests.GeneralLedgerCompletenessMigrationApiTests",
+    "AuditSphereOps.Api.Tests.GraphDirectoryReaderTests",
     "AuditSphereOps.Api.Tests.PbcHttpTests",
+    "AuditSphereOps.Api.Tests.RequestCorrelationTests",
+    "AuditSphereOps.Api.Tests.StandaloneApiHostTests",
     "AuditSphereOps.Api.Tests.StatementReviewApiTests",
+    "AuditSphereOps.Api.Tests.TenantConsentRedirectTests",
+    "AuditSphereOps.Api.Tests.TenantOperationsApiTests",
+    "AuditSphereOps.Api.Tests.UiContractTests",
     "AuditSphereOps.Api.Tests.WorkpaperCommandReceiptApiTests",
 })
 RSS_LIMIT = 3 * 1024**3
@@ -295,16 +308,28 @@ def aggregate_groups(root, output, repository, source, run_id, attempt, *, expec
     return retained_count(output, repository, source, run_id, attempt, **toolchain)
 
 
-def group_state(pgid):
+def process_group_entry(stat, pgid, page_size):
+    fields = stat.rsplit(")", 1)[1].split()
+    if int(fields[2]) == pgid:
+        return int(fields[21]) * page_size, fields[0] != "Z"
+    return None
+
+
+def group_state(pgid, sample=None):
     """Linux runner only; count every member of our owned process group."""
     total, alive = 0, []
+    page_size = os.sysconf("SC_PAGE_SIZE")
     for proc in Path("/proc").glob("[0-9]*"):
         try:
-            fields = (proc / "stat").read_text().rsplit(")", 1)[1].split()
-            if int(fields[2]) == pgid:
-                total += int(fields[21]) * os.sysconf("SC_PAGE_SIZE")
-                if fields[0] != "Z":
-                    alive.append(int(proc.name))
+            entry = process_group_entry((proc / "stat").read_text(), pgid, page_size)
+            if entry is not None:
+                rss, running = entry
+                pid = int(proc.name)
+                total += rss
+                if running:
+                    alive.append(pid)
+                if sample is not None:
+                    sample.append({"pid": pid, "rssBytes": rss, "leader": pid == pgid})
         except (FileNotFoundError, ProcessLookupError):
             pass
     return total, alive
@@ -318,12 +343,19 @@ def bounded(command, log, timeout, env):
         stream.flush()
         process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         reason, peak, drained = None, 0, False
+        memory_breakdown = None
         try:
             while process.poll() is None:
-                rss, _ = group_state(process.pid)
+                sample = []
+                rss, _ = group_state(process.pid, sample)
                 peak = max(peak, rss)
                 if peak > RSS_LIMIT or time.monotonic() - start > timeout:
                     reason = "RSS limit" if peak > RSS_LIMIT else "Deadline"
+                    if reason == "RSS limit":
+                        memory_breakdown = {
+                            "processCount": len(sample),
+                            "topProcesses": sorted(sample, key=lambda row: (-row["rssBytes"], row["pid"]))[:8],
+                        }
                     break
                 time.sleep(0.25)
         except BaseException as error:
@@ -352,7 +384,8 @@ def bounded(command, log, timeout, env):
             finally:
                 write(log.with_suffix(".exit.json"), {"exit": process.returncode, "reason": reason, "peakRssBytes": peak,
                                                       "seconds": time.monotonic() - start, "processGroup": process.pid,
-                                                      "groupDrained": drained})
+                                                      "groupDrained": drained,
+                                                      **({"memoryBreakdown": memory_breakdown} if memory_breakdown is not None else {})})
                 for sig, handler in handlers.items():
                     signal.signal(sig, handler)
         require(reason is None and process.returncode == 0 and drained,

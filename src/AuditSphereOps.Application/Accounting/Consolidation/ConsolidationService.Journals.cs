@@ -83,10 +83,10 @@ public static partial class ConsolidationService
 
     if (!await LockGroupAuthorityFenceAsync(db, actor.FirmId, ct))
       return CommandResult.Fail(ErrorCodes.ScopeDenied, "The firm safety state is unavailable.");
-    var group = await db.ClientGroups.FromSqlInterpolated($"""
+    var group = await db.ClientGroups.FromSql($"""
       SELECT * FROM client_groups WHERE id = {initial.GroupId} AND firm_id = {actor.FirmId} FOR UPDATE
       """).AsNoTracking().SingleOrDefaultAsync(ct);
-    var journalScope = await db.ConsolidationScopeVersions.FromSqlInterpolated($"""
+    var journalScope = await db.ConsolidationScopeVersions.FromSql($"""
       SELECT * FROM consolidation_scope_versions
       WHERE id = {initial.ScopeVersionId} AND group_id = {initial.GroupId} AND firm_id = {actor.FirmId} FOR UPDATE
       """).AsNoTracking().SingleOrDefaultAsync(ct);
@@ -103,7 +103,7 @@ public static partial class ConsolidationService
         journalScope.ApprovedByUserId == journalScope.CreatedByUserId)
       return CommandResult.Fail(ErrorCodes.GateBlocked, "The consolidation perimeter approval evidence is inconsistent.");
 
-    var freshJournal = await db.ConsolidationJournals.FromSqlInterpolated($"""
+    var freshJournal = await db.ConsolidationJournals.FromSql($"""
       SELECT * FROM consolidation_journals
       WHERE id = {journalId} AND firm_id = {actor.FirmId} AND group_id = {group.Id}
         AND scope_version_id = {journalScope.Id} FOR UPDATE

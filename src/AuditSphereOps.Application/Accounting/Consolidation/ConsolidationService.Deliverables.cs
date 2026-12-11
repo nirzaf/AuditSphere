@@ -401,7 +401,7 @@ public static partial class ConsolidationService
 
   private static Task<GroupDeliverable?> LockGroupDeliverableAsync(
     IClientAccountingDbContext db, Guid firmId, ConsolidationScopeVersion scope, Guid deliverableId, CancellationToken ct) =>
-    db.GroupDeliverables.FromSqlInterpolated($"""
+    db.GroupDeliverables.FromSql($"""
       SELECT * FROM group_deliverables
       WHERE id = {deliverableId} AND firm_id = {firmId} AND group_id = {scope.GroupId}
         AND scope_version_id = {scope.Id} FOR UPDATE

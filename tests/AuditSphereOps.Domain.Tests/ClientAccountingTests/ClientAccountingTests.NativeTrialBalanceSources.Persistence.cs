@@ -68,14 +68,12 @@ public sealed partial class ClientAccountingTests
     }
     await using (var db = new AuditSphereDbContext(pg.Options))
     {
-      Assert.Equal(1, await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE trial_balance_datasets SET validation_status='Accepted', balanced=true, control_total=0 WHERE id={id}"));
+      Assert.Equal(1, await db.Database.ExecuteSqlAsync($"UPDATE trial_balance_datasets SET validation_status='Accepted', balanced=true, control_total=0 WHERE id={id}"));
       Assert.Equal(identity, (await db.TrialBalanceDatasets.SingleAsync(x => x.Id == id)).Sha256Hex);
       Assert.Equal("{}", (await db.NativeTrialBalanceSources.SingleAsync(x => x.DatasetId == id)).ManifestJson);
       Assert.Single(await db.TrialBalanceRows.Where(x => x.DatasetId == id).ToListAsync());
       var previous = db.Database.GetMigrations().TakeWhile(x => x != "20261024052643_NativeTrialBalanceSourceHandoff").Last();
-      // Npgsql wraps migration-time object-state errors in its execution-strategy exception.
-      var wrapper = await Assert.ThrowsAsync<InvalidOperationException>(() => db.GetService<IMigrator>().MigrateAsync(previous));
-      var rollback = Assert.IsType<PostgresException>(wrapper.InnerException);
+      var rollback = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(previous));
       Assert.Equal("55000", rollback.SqlState);
       Assert.Contains("Native source history must be retained", rollback.MessageText, StringComparison.Ordinal);
       Assert.Equal(identity, (await db.NativeTrialBalanceSources.AsNoTracking().SingleAsync(x => x.DatasetId == id)).SourceIdentityHash);
