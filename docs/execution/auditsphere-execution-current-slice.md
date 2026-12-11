@@ -70,6 +70,13 @@ Closed execution and release observations are preserved in the [history archive]
 - This is a partial credential-pattern pass: generic sensitive assignments and production configuration literals are not fully classified, so the inventory still lists credential patterns as pending. A source review also observed the Azure PostgreSQL module passing a `administratorPasswordSecretUri` value to `administratorLoginPassword`; this is recorded as an out-of-scope template concern and was not changed under the Azure PostgreSQL prohibition.
 - Evidence: ignored `.local/autonomous/evidence/wu-001-credential-pattern-scan-20261212.json`. GitHub open PR/issue searches were empty; Plane's AuditSphere board showed unrelated active items. No application code, Azure template, or Plane item was changed. The preserved M1-06 test edits remain unstaged.
 
+## WU-001 credential-assignment classification — 2026-12-12
+
+- Follow-up at source `b49a840c166ef441ad6e0425feb1bea87bbe4f3d` scanned raw credential patterns across all 3,162 tracked regular files, including three binary files, and checked the two pre-existing unstaged M1-06 files separately. The unstaged files had no matches for the scanned PEM, URL-userinfo, GitHub, AWS, Slack, Google API key, JWT, or Azure SAS patterns.
+- Classified all 357 broad sensitive-key assignment candidates by path and context; the report retains each location and class but no matched value. The 73 high-entropy literals resolve to test fixture data, configuration/path labels, runtime/provider or idempotency values, and diagnostic/schema text. No credential literal was identified. This is a bounded static scan, not proof that every possible secret encoding is absent.
+- The design-time database fallback is loopback-only on port 5433 and has no password field; its fixed database name lacks a `test` marker. No EF command or database connection was run from that fallback. The Azure PostgreSQL Key Vault URI concern remains recorded and out of scope under the explicit template prohibition.
+- Evidence: ignored `.local/autonomous/evidence/wu-001-credential-assignment-review-20261212.json`. WU-001 can proceed to production sample-adapter and unbounded-query inventories; marker-context classification and requirement ownership audits remain open.
+
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.

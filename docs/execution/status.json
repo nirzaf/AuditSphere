@@ -707,7 +707,7 @@
     "evidencePath": ".local/autonomous/evidence/r23-m1-trace-and-toolchain-20261212.json",
     "evidenceSha256": "589563b2a8d8ea8593d3e6ef576d7b2f36b408c385667c5e8017c319ee8c2878",
     "credentialPatternScan": {
-      "status": "PARTIAL; generic sensitive assignments remain unclassified",
+      "status": "INITIAL_PATTERN_PASS; follow-up assignment review is recorded at the current source below",
       "sourceSha": "fadb895eb8e564002edd63a6068a08f583d3c7c8",
       "sourceTree": "2f449bfeae25ce4f640585a55bc41c86341d2b15",
       "textFilesScanned": 3159,
@@ -720,8 +720,35 @@
       "outOfScopeConfigurationObservation": "infra/modules/postgres.bicep:32 receives administratorPasswordSecretUri for administratorLoginPassword; infra/modules/stack.bicep:192 constructs the Key Vault secret URI. Not changed because Azure PostgreSQL templates are prohibited under this scope.",
       "evidencePath": ".local/autonomous/evidence/wu-001-credential-pattern-scan-20261212.json",
       "evidenceSha256": "17a763ee3fd90021781bf327374948329e4dfa5a47d9c15341784ad6833a5ad7",
-      "nextAction": "Classify generic sensitive assignments and production configuration; complete adapter, query-bound, and marker-context inventories."
+      "nextAction": "See credentialAssignmentReview at source b49a840c166ef441ad6e0425feb1bea87bbe4f3d."
     },
-    "nextAction": "Continue WU-001 requirement-to-code ownership audits; preserve the independent M1-06 edits and resolve runtime/browser gates separately."
+    "credentialAssignmentReview": {
+      "status": "CLASSIFIED_WITH_SCOPED_LIMITATIONS",
+      "sourceSha": "b49a840c166ef441ad6e0425feb1bea87bbe4f3d",
+      "sourceTree": "a744a14ce92cf8e881c3487d8bf9839557a26464",
+      "trackedFiles": 3162,
+      "textFiles": 3159,
+      "binaryFilesAlsoScannedRaw": 3,
+      "sensitiveKeyAssignmentCandidates": 357,
+      "unclassifiedCandidates": 0,
+      "highEntropySensitiveKeyLiteralCandidates": 73,
+      "rawPatternFileCounts": {
+        "pemPrivateKeyHeader": 1,
+        "urlUserInfo": 4,
+        "githubToken": 0,
+        "awsAccessKey": 0,
+        "slackToken": 0,
+        "googleApiKey": 0,
+        "jwt": 0,
+        "azureSas": 0
+      },
+      "preservedUnstagedM106Files": "Both were checked separately; no match for the scanned raw credential formats.",
+      "designTimeDatabaseObservation": "Loopback port 5433, no password field, fixed database name without a test marker. No connection was opened.",
+      "azurePostgresTemplateObservation": "infra/modules/postgres.bicep:32 passes administratorPasswordSecretUri to administratorLoginPassword; unchanged under the Azure PostgreSQL template prohibition.",
+      "evidencePath": ".local/autonomous/evidence/wu-001-credential-assignment-review-20261212.json",
+      "evidenceSha256": "e7e32c2be514b2ef774ceeaa648c17dd24efee775807e678954762170aa8752f",
+      "nextAction": "Continue WU-001 production sample-adapter and unbounded-query inventories; then classify marker contexts and requirement ownership."
+    },
+    "nextAction": "Continue WU-001 production sample-adapter and unbounded-query inventories, followed by marker-context and requirement ownership audits; preserve the M1-06 edits and resolve runtime/browser gates separately."
   }
 }
