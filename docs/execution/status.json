@@ -749,6 +749,26 @@
       "evidenceSha256": "e7e32c2be514b2ef774ceeaa648c17dd24efee775807e678954762170aa8752f",
       "nextAction": "Continue WU-001 production sample-adapter and unbounded-query inventories; then classify marker contexts and requirement ownership."
     },
-    "nextAction": "Continue WU-001 production sample-adapter and unbounded-query inventories, followed by marker-context and requirement ownership audits; preserve the M1-06 edits and resolve runtime/browser gates separately."
+    "productionAdapterReview": {
+      "status": "STATIC_REVIEW_COMPLETE; comment corrected in current candidate",
+      "sourceSha": "177cc0a956309248680d632b934658d6195ab4d5",
+      "sourceTree": "d3d8cf6da9d9d4d1f8b9ddf50b0aa6975d56b5aa",
+      "simulationImplementations": 2,
+      "guardedSimulationPaths": [
+        "SimulatedMicrosoftTenant: Development/Test, explicit simulation, external effects off, DirectoryReader and TenantConsent disabled.",
+        "SimulationPbcProviderSink: Test worker only, explicit simulation, no live profiles."
+      ],
+      "apiPbcPath": "Verifies and enqueues a durable operation only; the separate worker owns ExecuteEffectAsync/ReconcileAsync.",
+      "livePbcPath": "GraphPbcProviderSink is wired only after isolated pbc worker profile and SelectedSite credential validation; Production requires external effects, an individually approved group, and simulation disabled.",
+      "releaseCheckpointStub": "GraphReleaseCheckpointStore fails closed and is unregistered; local append-only store is the composed implementation; feature defaults off.",
+      "staleComment": "PbcDocumentTransferHandler XML summary contradicted the existing live worker composition; corrected without runtime changes.",
+      "broadKeywordCandidateLines": 416,
+      "markerContextClassification": "PENDING; broad keyword matches are not all adapter findings.",
+      "runtimeTests": "NOT_RUN; comment-only change",
+      "evidencePath": ".local/autonomous/evidence/wu-001-production-adapter-scan-20261212.json",
+      "evidenceSha256": "641542fa0a9afd24ad10dfab3c4458e1499a4038da602d42d0c3e3f6bd9f82c9",
+      "nextAction": "Continue WU-001 unbounded-query candidate scan, then classify marker contexts and requirement ownership."
+    },
+    "nextAction": "Continue WU-001 unbounded-query candidate scan and marker-context classification; then resume requirement ownership auditing. Preserve M1-06 edits and resolve runtime/browser gates separately."
   }
 }

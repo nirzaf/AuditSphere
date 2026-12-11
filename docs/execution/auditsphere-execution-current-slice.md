@@ -77,6 +77,13 @@ Closed execution and release observations are preserved in the [history archive]
 - The design-time database fallback is loopback-only on port 5433 and has no password field; its fixed database name lacks a `test` marker. No EF command or database connection was run from that fallback. The Azure PostgreSQL Key Vault URI concern remains recorded and out of scope under the explicit template prohibition.
 - Evidence: ignored `.local/autonomous/evidence/wu-001-credential-assignment-review-20261212.json`. WU-001 can proceed to production sample-adapter and unbounded-query inventories; marker-context classification and requirement ownership audits remain open.
 
+## WU-001 production adapter audit — 2026-12-12
+
+- At source `177cc0a956309248680d632b934658d6195ab4d5`, the targeted provider-registration audit found two simulation implementations: `SimulatedMicrosoftTenant` is composed only for Development/Test with explicit simulation enablement, external effects off, and live DirectoryReader/TenantConsent capabilities disabled; `SimulationPbcProviderSink` executes only in the Test worker with simulation explicitly enabled and live profiles absent. The API host uses that sink while constructing its PBC enqueue handler, but the request path only verifies and enqueues; effect execution is owned by the separate worker.
+- Live selected-site transfers use `GraphPbcProviderSink` only in the isolated `pbc` worker after `WorkerCapabilityProfile` admits the group and credentials validate. Production additionally requires the exact live group to be approved, external effects enabled and simulation adapters disabled. `GraphReleaseCheckpointStore` fails closed on every operation and is not registered; API and Worker use `LocalAppendOnlyCheckpointStore`, with live release disabled by default.
+- The audit found a stale XML summary on `PbcDocumentTransferHandler` that described the flow as simulated-only and said no live adapter was approved. I corrected the summary to match the existing gated worker composition; runtime behavior did not change. No tests were run for this comment-only correction.
+- The broad lexical search yielded 416 keyword candidate lines, mostly audit sampling terminology, UI hints and tests; exhaustive marker-context classification remains pending. Evidence: ignored `.local/autonomous/evidence/wu-001-production-adapter-scan-20261212.json`. Next: scan unbounded-query candidates, then classify marker contexts and continue requirement ownership audits.
+
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.

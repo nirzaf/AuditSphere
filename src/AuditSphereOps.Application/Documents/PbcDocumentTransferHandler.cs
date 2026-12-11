@@ -74,10 +74,14 @@ public sealed record PbcTransferPlan(
 public sealed record PbcTransferChunk(int ChunkIndex, long Offset, int ByteCount, string Sha256Hex, string StagedPath);
 
 /// <summary>
-/// Durable worker/provider handoff for staged PBC uploads. SIMULATED-only: no live provider
-/// adapter is approved, so execution requires the explicit Test/simulation composition.
-/// RECEIVED is published locally only after verified provider registration, and staged bytes
-/// are fully verified before any provider effect may begin.
+/// Durable worker/provider handoff for staged PBC uploads. Simulated effects require the
+/// explicit Test/simulation composition. The API uses the simulated sink only while recording
+/// the durable enqueue; the worker owns effect execution. Live selected-site effects use the
+/// separate LIVE_PROVIDER definition in the isolated `pbc` worker, admitted by
+/// WorkerCapabilityProfile (Production also requires that group to be individually approved,
+/// external effects enabled, and simulation adapters disabled). RECEIVED is published locally
+/// only after verified provider registration, and staged bytes are fully verified before any
+/// provider effect may begin.
 /// </summary>
 public sealed class PbcDocumentTransferHandler(
   IAuditSphereDbContextFactory factory,
