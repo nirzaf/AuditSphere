@@ -980,6 +980,8 @@ public sealed class AngularCommercialJourneyTests
       Assert.True(draft.Succeeded, draft.Message);
       draftEngagementId = draft.Value;
       Assert.True((await FeeAgreementService.LinkEngagementAsync(db, commercial, agreementId, draftEngagementId)).Succeeded);
+      await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(db, f.FirmId,
+        agreement.PracticeClientId, partner.UserId, proposalId);
       var maker = PbcSeed.Actor(f.Staff, "FinanceManager");
       var checker = PbcSeed.Actor(f.Reviewer, "FinanceReviewer");
       var advance = await FeeAgreementService.IssueAdvanceInvoiceAsync(db, maker, agreementId);

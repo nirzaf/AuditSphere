@@ -564,6 +564,7 @@ public sealed class BillingTests
     const decimal agreedFee = 1200m;
     const decimal advanceAmount = 600m;
     var milestoneIds = new Guid[agreementIds.Length];
+    var proposalIds = new Guid[agreementIds.Length];
     await using var db = new AuditSphereDbContext(pg.Options);
     for (var index = 0; index < agreementIds.Length; index++)
     {
@@ -572,6 +573,7 @@ public sealed class BillingTests
       var proposalId = Guid.CreateVersion7();
       var quotationId = Guid.CreateVersion7();
       var milestoneId = Guid.CreateVersion7();
+      proposalIds[index] = proposalId;
 
       db.Leads.Add(new Lead
       {
@@ -613,7 +615,9 @@ public sealed class BillingTests
     }
 
     await db.SaveChangesAsync();
-    // These rows establish source identity only; no proposal acceptance, commercial dispatch, or approval evidence is asserted.
+    await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(db, fixture.FirmId,
+      fixture.ClientId, fixture.Partner.Id, proposalIds);
+    // Minimal current-letter evidence supports the fee command; this test is limited to invoice identity and recovery.
     var issuedInvoiceIds = new Guid[2];
     for (var index = 0; index < issuedInvoiceIds.Length; index++)
     {

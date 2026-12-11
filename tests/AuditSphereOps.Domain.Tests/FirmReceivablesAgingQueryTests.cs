@@ -210,6 +210,8 @@ public sealed class FirmReceivablesAgingQueryTests
       });
       await db.SaveChangesAsync();
 
+      await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(db, seed.FirmId,
+        seed.ClientId, seed.Admin.Id, proposal.Id);
       var agreement = await FeeAgreementService.CreateAgreementAsync(db, PbcSeed.Actor(seed.Admin, "Partner"), proposal.Id);
       Assert.True(agreement.Succeeded, agreement.Message);
       agreementId = agreement.Value;

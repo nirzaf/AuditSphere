@@ -187,6 +187,11 @@ public static partial class FeeAgreementService
       return CommandResult<Guid>.Ok(milestone.InvoiceId.Value);
     }
 
+    if (kind == FeeMilestoneKinds.Advance &&
+        !await AutomaticFeeInvoiceHandler.HasCurrentLetterAsync(db, agreement, ct))
+      return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked,
+        "The current approved Engagement Letter must be generated before the advance invoice draft can be prepared.");
+
     if (kind == FeeMilestoneKinds.Balance)
     {
       var advance = await db.FeeMilestones.AsNoTracking().SingleAsync(x => x.FirmId == actor.FirmId && x.AgreementId == agreementId && x.Kind == FeeMilestoneKinds.Advance, ct);

@@ -128,6 +128,14 @@ internal static class SupportedAuditCompletionWorldBuilder
       var letter = await CommercialDocumentService.GenerateEngagementLetterAsync(letterDb, partner.Actor, primaryProposal);
       Assert.True(letter.Succeeded, letter.Message);
     }
+    else
+    {
+      // These sibling-scope fixtures focus on downstream authorization, so seed synthetic letter evidence
+      // against the current Partner clearance rather than running the commercial-document journey here.
+      await using var letterDb = new AuditSphereDbContext(pg.Options);
+      await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(letterDb, admin.FirmId,
+        clientId, partner.Actor.UserId, primaryProposal, siblingProposal);
+    }
 
     var primaryEngagement = await CreateActivatedEngagementAsync(pg, clientId, primaryProposal,
       relationship.Actor, partner.Actor, manager.Actor, financeMaker.Actor, financeReviewer.Actor,

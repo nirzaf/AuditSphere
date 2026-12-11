@@ -3,6 +3,7 @@ using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Domain.Acceptance;
+using AuditSphereOps.Domain.Practice;
 using AuditSphereOps.Domain.Security;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
@@ -12,6 +13,71 @@ namespace AuditSphereOps.Domain.Tests;
 
 internal static class CommercialAcceptanceTestSupport
 {
+  public static async Task SeedCurrentEngagementLetterAsync(AuditSphereDbContext db, Guid firmId,
+    Guid clientId, Guid createdByUserId, params Guid[] proposalIds)
+  {
+    if (proposalIds.Length == 0 || proposalIds.Distinct().Count() != proposalIds.Length)
+      throw new ArgumentException("At least one distinct proposal is required.", nameof(proposalIds));
+
+    var proposals = await db.Proposals.AsNoTracking().Where(x => x.FirmId == firmId &&
+      x.PracticeClientId == clientId && proposalIds.Contains(x.Id)).Select(x => new { x.Id, x.OpportunityId }).ToListAsync();
+    if (proposals.Count != proposalIds.Length)
+      throw new InvalidOperationException("The synthetic letter fixture requires proposals in the selected firm and client scope.");
+
+    var opportunityIds = proposals.Select(p => p.OpportunityId).ToArray();
+    var routes = await db.Opportunities.AsNoTracking().Where(x => x.FirmId == firmId &&
+      opportunityIds.Contains(x.Id)).Select(x => x.ServiceRoute).Distinct().ToListAsync();
+    if (routes.Count != 1)
+      throw new InvalidOperationException("The synthetic letter fixture requires proposals for one service route.");
+
+    var serviceRoute = routes[0];
+    var safety = await db.ClientSafetyStates.AsNoTracking().SingleAsync(x => x.FirmId == firmId && x.Id == clientId);
+    var decision = await db.AcceptanceDecisions.AsNoTracking().Where(x => x.FirmId == firmId &&
+        x.PracticeClientId == clientId && x.ServiceRoute == serviceRoute && x.EngagementId == null &&
+        x.Decision != "Pending" && x.DecidedAt != null && x.DecidedByUserId != null)
+      .OrderByDescending(x => x.Generation).ThenByDescending(x => x.DecidedAt).ThenByDescending(x => x.Id)
+      .FirstOrDefaultAsync();
+
+    if (decision is null)
+    {
+      decision = new AcceptanceDecision
+      {
+        Id = Guid.CreateVersion7(), FirmId = firmId, PracticeClientId = clientId,
+        ServiceRoute = serviceRoute, Decision = "Accepted", Path = AcceptancePaths.NewClient,
+        Generation = safety.InputGeneration, Rationale = "Synthetic current Partner clearance for fee invoice draft tests.",
+        EvaluationTemplateVersion = "SYNTHETIC-LETTER-TEST-V1", EvaluationSnapshotDigest = new string('a', 64),
+        DecidedByUserId = createdByUserId, DecidedAt = DateTimeOffset.UtcNow
+      };
+      db.AcceptanceDecisions.Add(decision);
+    }
+    else if (decision.Decision != "Accepted" || decision.Generation != safety.InputGeneration)
+    {
+      throw new InvalidOperationException("The synthetic letter fixture cannot override a declined or stale Partner decision.");
+    }
+
+    var letterBytes = System.Text.Encoding.UTF8.GetBytes("Synthetic current engagement letter; test evidence only.");
+    foreach (var proposal in proposals)
+    {
+      var quotation = await db.QuotationVersions.AsNoTracking().Where(x => x.FirmId == firmId && x.ProposalId == proposal.Id)
+        .OrderByDescending(x => x.Revision).ThenByDescending(x => x.Id).FirstAsync();
+      if (await db.CommercialDocuments.AnyAsync(x => x.FirmId == firmId && x.ProposalId == proposal.Id &&
+          x.QuotationVersionId == quotation.Id && x.AcceptanceDecisionId == decision.Id &&
+          x.Kind == CommercialDocumentKinds.EngagementLetter))
+        continue;
+      db.CommercialDocuments.Add(new CommercialDocument
+      {
+        Id = Guid.CreateVersion7(), FirmId = firmId, ProposalId = proposal.Id,
+        QuotationVersionId = quotation.Id, AcceptanceDecisionId = decision.Id,
+        Kind = CommercialDocumentKinds.EngagementLetter, TemplateVersion = "synthetic-letter-v1", ProfileVersion = 1,
+        FileName = $"synthetic-current-engagement-letter-{proposal.Id:N}.docx",
+        ContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        Bytes = letterBytes, Sha256Hex = Hashing.Sha256Hex(letterBytes),
+        CreatedByUserId = createdByUserId, CreatedAt = DateTimeOffset.UtcNow
+      });
+    }
+    await db.SaveChangesAsync();
+  }
+
   public static CreateOpportunityRequest DiscoveryRequest(Guid leadId, string serviceRoute, string legalName,
     string periodStart, string periodEnd, string? entityScope = null, decimal? probability = null,
     Guid? ownerUserId = null, Guid? requestId = null, string? nextAction = null) =>

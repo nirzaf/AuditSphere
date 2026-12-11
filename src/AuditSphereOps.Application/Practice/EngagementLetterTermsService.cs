@@ -47,7 +47,7 @@ public static class EngagementLetterTermsService
         InternalOnly: true, RequireFirmWide: true), ct);
 
   private static Task<FirmSafetyState?> LockFirmAsync(IAuditSphereDbContext db, Guid firmId, CancellationToken ct) =>
-    db.FirmSafetyStates.FromSqlInterpolated($"SELECT * FROM firm_safety_states WHERE id = {firmId} FOR UPDATE")
+    db.FirmSafetyStates.FromSql($"SELECT * FROM firm_safety_states WHERE id = {firmId} FOR UPDATE")
       .SingleOrDefaultAsync(ct);
 
   private static async Task<CommandResult<CurrentLetter>> ResolveCurrentLetterAsync(IAuditSphereDbContext db,

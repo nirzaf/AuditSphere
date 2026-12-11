@@ -297,6 +297,8 @@ public static partial class CompletionBundleFixture
         new("ACCEPTED", null, offer.SentOfferSha256, "Synthetic bundle director", "director@bundle.example.test",
           "Synthetic signed acceptance evidence", Channel: ProposalResponseChannels.Email));
       Assert.True(response.Succeeded, response.Message);
+      await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(db, w.FirmId,
+        w.ClientId, partner.UserId, proposalId);
     }
     await using (var db = new AuditSphereDbContext(options))
     {

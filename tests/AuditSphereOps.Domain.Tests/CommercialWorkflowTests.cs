@@ -1245,6 +1245,10 @@ public sealed class CommercialWorkflowTests
     var acceptance = await AcceptanceDecisionService.RecordAsync(db, w.Partner, new(clientId, null, "FinancialStatementAudit", "Accepted", "All risk and independence evidence reviewed.", null, generation));
     Assert.True(acceptance.Succeeded, acceptance.Message);
     Assert.Equal(ErrorCodes.ScopeDenied, (await CommercialDocumentService.GenerateEngagementLetterAsync(db, w.Prep, proposalId)).ErrorCode);
+    var agreementBeforeLetter = await FeeAgreementService.CreateAgreementAsync(db, w.Partner, proposalId);
+    Assert.True(agreementBeforeLetter.Succeeded, agreementBeforeLetter.Message);
+    Assert.Equal(ErrorCodes.GateBlocked,
+      (await FeeAgreementService.IssueAdvanceInvoiceAsync(db, w.FinanceManager, agreementBeforeLetter.Value)).ErrorCode);
     Assert.True((await AuditDeliverableService.RegisterSignatureAsync(db, w.Partner, CompletionTestFixtures.Png(100, 60))).Succeeded);
     Assert.True((await AuditDeliverableService.RegisterFirmSealAsync(db, w.Partner, CompletionTestFixtures.Png(100, 100))).Succeeded);
     var generated = await CommercialDocumentService.GenerateProposalDocumentsAsync(db, w.Partner, proposalId);
@@ -1308,7 +1312,7 @@ public sealed class CommercialWorkflowTests
     Assert.NotNull(letter.CommercialAcceptedAt);
     Assert.NotNull(letter.SignatureSpecimenId);
     Assert.NotNull(letter.FirmSealSpecimenId);
-    // The gated letter creates the 50/50 agreement. Standing authority creates one DRAFT, never approval/posting.
+    // The current letter unlocks the advance draft. Standing authority creates one DRAFT, never approval/posting.
     var admin = User(w.FirmId, "automation-administrator");
     db.Users.Add(admin);
     db.RoleGrants.Add(new RoleGrant { Id = Guid.NewGuid(), FirmId = w.FirmId, UserId = admin.Id, Role = "Administrator", GrantedAt = DateTimeOffset.UtcNow, GrantedByUserId = admin.Id });
@@ -1644,6 +1648,10 @@ public sealed class CommercialWorkflowTests
 
     var agreementId = (await FeeAgreementService.CreateAgreementAsync(db, w.Prep, proposalId)).Value;
     Assert.Equal(agreementId, (await FeeAgreementService.CreateAgreementAsync(db, w.Prep, proposalId)).Value);
+    Assert.Equal(ErrorCodes.GateBlocked,
+      (await FeeAgreementService.IssueAdvanceInvoiceAsync(db, w.FinanceManager, agreementId)).ErrorCode);
+    await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(db, w.FirmId, clientId,
+      w.Partner.UserId, proposalId);
     var view = (await FeeAgreementService.GetForProposalAsync(db, w.Prep, proposalId)).Value!;
     Assert.Equal((20000m, 50m), (view.Agreement.AgreedFee, view.Agreement.AdvancePercent));
     Assert.Equal([10000m, 10000m], view.Milestones.Select(x => x.Milestone.Amount));
