@@ -1,3 +1,16 @@
+# Current-slice checkpoint — 2026-12-11
+
+## Commercial engagement-letter terms evidence
+
+- Implemented locally on `master` in code commit `0ad50cec53e8b5f443cb3741e91d26a9354dc423` (base `c267a9d08181bc107440225987ffaab08c11350b`; fetched `origin/master` remained `8086d5ada53021f58a5ecce40778fd0d392628fb`, with no incoming commits). Main worktree only. Full evidence is in `status.json#commercialTermsEvidence20261211`.
+- The workflow records firm-wide Partner authorization, manual dispatch to the current designated commercial signatory with an approved channel and source-evidence reference, and a separate client response tied to the exact current letter. Dispatch/authorization/acceptance replay and append-only safeguards are retained. Activation and onboarding readiness recheck current quotation, unconditional risk clearance and the exact accepted terms; the paid 50% advance gate remains required.
+- API Release build and Domain test-assembly build passed with zero warnings/errors using the bounded local migration-source target; the targeted PostgreSQL test could not start because `127.0.0.1:5433` refused connections. Angular `documents.spec.ts` passed 7/7; production Angular build, OpenAPI drift, EF model drift, documentation validators and `git diff --check` passed.
+- The local `/ui` page rendered the sign-in gate. No authenticated browser journey, database-backed persistence test, or migration apply/rollback was verified. Full regression suites remain for CI.
+- **Not pushed:** a successful `master` CI push triggers the existing Hostinger `deploy-beta` job. GitHub readback found no repository/environment `AUDITSPHERE_BETA_HOLD` and no environment reviewer or wait timer. The deployment has not been separately authorized; PR #63 remains separate.
+- Next: restore isolated PostgreSQL 19 and an authenticated local session, run the blocked persistence/migration/browser checks, resolve the beta rollout gate before pushing, then audit the next ready commercial requirement.
+
+---
+
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.
 
 ## Hostinger GBS beta rollout lane (2026-11-30)
