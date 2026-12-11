@@ -28,6 +28,14 @@ const workspace = {
   letterBlockers: ['Record client acceptance.'],
   tenderBlockers: [],
   documents: [artifact],
+  terms: {
+    status: 'NOT_GENERATED', documentId: null, documentSha256: null, authorizationEvidenceId: null,
+    authorizedAt: null, dispatchRecordId: null, recipientName: null, recipientEmail: null,
+    recipientAuthorityBasis: null, dispatchedAt: null, dispatchChannel: null, dispatchEvidenceReference: null,
+    acceptanceEvidenceId: null, acceptedAt: null,
+    channel: null, evidenceReference: null, blocker: 'Generate the current engagement letter.',
+    canRecordAuthorization: false, canRecordDispatch: false, canRecordAcceptance: false,
+  },
 };
 describe('Commercial document contract', () => {
   it('keeps historical profile and immutable artifact identity', () => {
@@ -49,6 +57,19 @@ describe('Commercial document contract', () => {
     expect(() =>
       decodeDocuments({ ...workspace, commonBlockers: Array(21).fill('Blocked') }),
     ).toThrow();
+  });
+  it('requires the staged, exact-letter terms workflow contract', () => {
+    expect(decodeDocuments(workspace).terms.status).toBe('NOT_GENERATED');
+    expect(() => decodeDocuments({ ...workspace, terms: { ...workspace.terms, status: 'SENT' } })).toThrow();
+    expect(() => decodeDocuments({ ...workspace, terms: { ...workspace.terms, documentSha256: 'abc' } })).toThrow();
+    expect(() => decodeDocuments({ ...workspace, terms: { ...workspace.terms, canRecordAcceptance: 'yes' } })).toThrow();
+    const accepted = decodeDocuments({ ...workspace, terms: { ...workspace.terms, status: 'ACCEPTED', acceptanceEvidenceId: id,
+      acceptedAt: '2026-10-02T00:00:00Z', channel: 'EMAIL', evidenceReference: 'mail-thread-17',
+      dispatchChannel: 'SIGNED_LETTER', dispatchEvidenceReference: 'outbound-register-17' } });
+    expect(accepted.terms.acceptanceEvidenceId).toBe(id);
+    expect(accepted.terms.dispatchChannel).toBe('SIGNED_LETTER');
+    expect(accepted.terms.dispatchEvidenceReference).toBe('outbound-register-17');
+    expect(() => decodeDocuments({ ...workspace, terms: { ...workspace.terms, dispatchChannel: 'FAX' } })).toThrow();
   });
 });
 
@@ -82,6 +103,46 @@ describe('Commercial document command focus recovery', () => {
     expect(fixture.nativeElement.textContent).toContain('Provide an estimated execution timeline.');
     fixture.componentInstance.generate('quotation');
     http.expectNone(workspaceUrl + '/quotation');
+  });
+
+  it('requires and records source evidence for manual engagement-letter dispatch', () => {
+    const fixture = TestBed.createComponent(CommercialDocuments);
+    fixture.componentRef.setInput('proposalId', id);
+    fixture.detectChanges(); TestBed.tick();
+    const terms = {
+      ...workspace.terms, status: 'PARTNER_AUTHORIZED', documentId: id, documentSha256: 'b'.repeat(64),
+      recipientName: 'Designated signatory', recipientEmail: 'signatory@example.test',
+      recipientAuthorityBasis: 'DIRECTOR', canRecordAuthorization: false, canRecordDispatch: true,
+    };
+    http.expectOne(workspaceUrl).flush({ ...workspace, terms });
+    fixture.detectChanges(); TestBed.tick();
+
+    const button = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (element) => element.textContent.trim() === 'Record completed dispatch',
+    ) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    const evidence = fixture.nativeElement.querySelector('input[maxlength="1000"]') as HTMLInputElement;
+    evidence.value = 'outbound-register-17';
+    evidence.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    const assent = [...fixture.nativeElement.querySelectorAll('label.checkbox')].find(
+      (label) => label.textContent.includes('completed dispatch'),
+    )?.querySelector('input') as HTMLInputElement;
+    assent.click();
+    fixture.detectChanges(); TestBed.tick();
+    expect(button.disabled).toBe(false);
+    button.click();
+    const request = http.expectOne('/api/ui/proposals/' + id + '/documents/' + id + '/dispatch');
+    expect(request.request.body).toEqual({
+      letterSha256: 'b'.repeat(64), channel: 'EMAIL', evidenceReference: 'outbound-register-17', reviewed: true,
+    });
+    request.flush({ id });
+    fixture.detectChanges(); TestBed.tick();
+    http.expectOne(workspaceUrl).flush({ ...workspace, terms: {
+      ...terms, status: 'DISPATCHED', dispatchRecordId: id, dispatchedAt: '2026-10-02T00:00:00Z',
+      dispatchChannel: 'EMAIL', dispatchEvidenceReference: 'outbound-register-17', canRecordDispatch: false,
+      canRecordAcceptance: true,
+    } });
   });
 
   it('focuses tender refusal status for retry and preserves later body interaction', () => {

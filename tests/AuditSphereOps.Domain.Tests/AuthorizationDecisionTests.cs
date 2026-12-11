@@ -738,6 +738,8 @@ public sealed class AuthorizationDecisionTests
     public DbSet<FirmPricingPolicy> FirmPricingPolicies => db.FirmPricingPolicies;
     public DbSet<FirmCommercialProfile> FirmCommercialProfiles => db.FirmCommercialProfiles;
     public DbSet<CommercialDocument> CommercialDocuments => db.CommercialDocuments;
+    public DbSet<EngagementLetterAuthorizationEvidence> EngagementLetterAuthorizationEvidence => db.EngagementLetterAuthorizationEvidence;
+    public DbSet<EngagementLetterAcceptanceEvidence> EngagementLetterAcceptanceEvidence => db.EngagementLetterAcceptanceEvidence;
     public DbSet<EngagementFeeAgreement> EngagementFeeAgreements => db.EngagementFeeAgreements;
     public DbSet<FeeMilestone> FeeMilestones => db.FeeMilestones;
     public DbSet<CommercialNotification> CommercialNotifications => db.CommercialNotifications;

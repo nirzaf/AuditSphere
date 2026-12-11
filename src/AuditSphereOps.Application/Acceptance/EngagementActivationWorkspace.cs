@@ -21,7 +21,9 @@ public sealed record ActivationCommercialView(Guid FeeAgreementId, Guid Proposal
 public sealed record EngagementActivationState(Guid EngagementId, Guid ClientId, string ClientName, string ServiceRoute,
   string ServiceProfileId, string PeriodStart, string PeriodEnd, string Status, string EngagementGeneration,
   string ClientGeneration, ActivationDecisionView? Decision, int ActiveHolds, bool Eligible, string ReviewBasis,
-  IReadOnlyList<ActivationBlocker> Blockers, RetainedActivationView? Activation = null, ActivationCommercialView? Commercial = null);
+  IReadOnlyList<ActivationBlocker> Blockers, RetainedActivationView? Activation = null,
+  ActivationCommercialView? Commercial = null,
+  AuditSphereOps.Application.Practice.EngagementLetterTermsWorkspace? LetterTerms = null);
 public sealed record EngagementActivationPreview(Guid EngagementId, Guid RequestId, string ReviewBasis, string RequestHash);
 public sealed record EngagementActivationReceipt(Guid Id, Guid EngagementId, Guid ClientId, Guid ActorId, Guid RequestId,
   string RequestHash, string ReviewBasis, Guid AcceptanceDecisionId, string AcceptancePath, string ClientGeneration,
@@ -85,12 +87,20 @@ public static class EngagementActivationWorkspace
     var commercial=await DualKeyEvidence.CurrentCommercialKeyAsync(db,a.FirmId,e,ct);
     if(commercial is null)
       blockers.Add(new("commercial.not-current","Record the client's acceptance of the exact approved offer dispatched for this engagement's linked fee agreement."));
+    AuditSphereOps.Application.Practice.EngagementLetterTermsWorkspace? letterTerms = null;
+    if(commercial is not null)
+    {
+      letterTerms=await AuditSphereOps.Application.Practice.EngagementLetterTermsService.WorkspaceAsync(db,a,commercial.ProposalId,ct);
+      if(letterTerms.Status!="ACCEPTED")
+        blockers.Add(new("engagement-terms.not-accepted",letterTerms.Blocker ??
+          "Record the client's agreement to the exact current, Partner-authorized engagement letter before activation."));
+    }
     var basis=Hashing.Sha256Hex(JsonSerializer.Serialize(new {a.FirmId,a.UserId,a.SessionEpoch,id,e.PracticeClientId,name,e.ServiceRoute,
       e.ServiceProfileId,e.PeriodStart,e.PeriodEnd,e.Status,e.Generation,ClientGeneration=generation.Value,Decision=d,ActiveHolds=holds,
-      FeeAgreementLinked=linkedAgreementIds.Count>0,AdvancePaid=advancePaid,Commercial=commercial}));
+      FeeAgreementLinked=linkedAgreementIds.Count>0,AdvancePaid=advancePaid,Commercial=commercial,LetterTerms=letterTerms}));
     if (!(await Authorize(db,a,id,ct)).Succeeded) return Unavailable<EngagementActivationState>();
     return CommandResult<EngagementActivationState>.Ok(new(id,e.PracticeClientId,name,e.ServiceRoute,e.ServiceProfileId,e.PeriodStart,e.PeriodEnd,
-      e.Status,Exact(e.Generation),Exact(generation.Value),d,holds,blockers.Count==0,basis,blockers,retained,commercial));
+      e.Status,Exact(e.Generation),Exact(generation.Value),d,holds,blockers.Count==0,basis,blockers,retained,commercial,letterTerms));
   }
   public static async Task<CommandResult<EngagementActivationPreview>> PreviewAsync(IAuditSphereDbContext db, ActorContext a,
     Guid id, EngagementActivationRequest? r, CancellationToken ct=default)

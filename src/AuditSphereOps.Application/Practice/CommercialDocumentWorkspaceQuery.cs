@@ -14,7 +14,8 @@ public sealed record CommercialArtifact(Guid Id, Guid? QuotationId, string Kind,
 public sealed record CommercialDocumentWorkspace(Guid ProposalId, Guid? QuotationId, string? ProfileVersion,
   string? FirmName, string? History, string? Credentials, string? Methodology,
   IReadOnlyList<string> CommonBlockers, IReadOnlyList<string> LetterBlockers, IReadOnlyList<string> TenderBlockers,
-  IReadOnlyList<CommercialArtifact> Documents, IReadOnlyList<string>? QuotationBlockers = null);
+  IReadOnlyList<CommercialArtifact> Documents, IReadOnlyList<string>? QuotationBlockers = null,
+  EngagementLetterTermsWorkspace? Terms = null);
 
 public static class CommercialDocumentWorkspaceQuery
 {
@@ -69,9 +70,10 @@ public static class CommercialDocumentWorkspaceQuery
       quotationBlockers.Add(CommercialDocumentService.QuotationTimelineRequiredMessage);
     if (!(await CommercialWorkspaceQuery.ProposalAsync(db, actor, proposalId, ct)).Succeeded)
       return CommandResult<CommercialDocumentWorkspace>.Fail(ErrorCodes.ScopeDenied, "Documents unavailable.");
+    var terms = await EngagementLetterTermsService.WorkspaceAsync(db, actor, proposalId, ct);
     return CommandResult<CommercialDocumentWorkspace>.Ok(new(proposalId, quotation?.Id,
       p?.Version.ToString(CultureInfo.InvariantCulture), p?.LegalName, p?.FirmHistoryAndRegistrations, p?.IndustryCredentials, p?.AuditMethodology,
       common, letter, tender, documents.Select(d => new CommercialArtifact(d.Id, d.QuotationVersionId, d.Kind, d.TemplateVersion,
-        d.ProfileVersion.ToString(CultureInfo.InvariantCulture), d.FileName, d.ContentType, d.Sha256Hex, d.CreatedAt)).ToArray(), quotationBlockers));
+        d.ProfileVersion.ToString(CultureInfo.InvariantCulture), d.FileName, d.ContentType, d.Sha256Hex, d.CreatedAt)).ToArray(), quotationBlockers, terms));
   }
 }

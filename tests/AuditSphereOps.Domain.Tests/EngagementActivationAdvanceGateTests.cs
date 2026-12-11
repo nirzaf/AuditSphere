@@ -11,6 +11,53 @@ namespace AuditSphereOps.Domain.Tests;
 public sealed class EngagementActivationAdvanceGateTests
 {
   [Fact]
+  public async Task SeparateExactLetterAcceptanceIsRequiredAlongsideOfferAcceptanceAndAdvance()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var f = await PbcSeed.SeedAsync(pg);
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var decisionId = await EngagementActivationReviewSeed.PopulateAsync(db, f, includeLetterTerms: false);
+    var partner = PbcSeed.Actor(f.Staff, "Partner");
+
+    var blocked = (await EngagementActivationWorkspace.StateAsync(db, partner, f.EngagementId)).Value!;
+    Assert.False(blocked.Eligible);
+    Assert.Contains(blocked.Blockers, x => x.Code == "engagement-terms.not-accepted");
+    Assert.Equal(ErrorCodes.GateBlocked,
+      (await EngagementLifecycleService.ActivateAsync(db, partner, f.EngagementId)).ErrorCode);
+    Assert.Empty(await db.EngagementActivations.ToListAsync());
+
+    var evidence = await EngagementActivationReviewSeed.SeedCurrentLetterTermsAsync(db, f, decisionId);
+    var ready = (await EngagementActivationWorkspace.StateAsync(db, partner, f.EngagementId)).Value!;
+    Assert.Equal("ACCEPTED", ready.LetterTerms?.Status);
+    Assert.Equal(evidence.AcceptanceId, ready.LetterTerms?.AcceptanceEvidenceId);
+    Assert.True(ready.Eligible, string.Join("; ", ready.Blockers.Select(x => x.Message)));
+    var proposal = await db.Proposals.AsNoTracking().SingleAsync(x => x.FirmId == f.FirmId && x.PracticeClientId == f.ClientId);
+    var acceptedTerms = await db.EngagementLetterAcceptanceEvidence.AsNoTracking()
+      .SingleAsync(x => x.FirmId == f.FirmId && x.CommercialDocumentId == evidence.DocumentId);
+    var dispatchReplay = await EngagementLetterTermsService.RecordDispatchAsync(db, partner, proposal.Id,
+      evidence.DocumentId, acceptedTerms.LetterSha256, ProposalResponseChannels.Email,
+      "Synthetic dispatch source evidence", reviewed: true);
+    Assert.True(dispatchReplay.Succeeded, dispatchReplay.Message);
+    Assert.Equal(evidence.DispatchId, dispatchReplay.Value);
+    var conflictingDispatchReplay = await EngagementLetterTermsService.RecordDispatchAsync(db, partner, proposal.Id,
+      evidence.DocumentId, acceptedTerms.LetterSha256, ProposalResponseChannels.Email,
+      "Different dispatch source evidence", reviewed: true);
+    Assert.False(conflictingDispatchReplay.Succeeded);
+    Assert.Equal(ErrorCodes.IdempotencyConflict, conflictingDispatchReplay.ErrorCode);
+    var replay = await EngagementLetterTermsService.RecordAcceptanceAsync(db, partner, proposal.Id, evidence.DocumentId,
+      new(evidence.DispatchId, acceptedTerms.LetterSha256, acceptedTerms.Channel, acceptedTerms.EvidenceReference,
+        acceptedTerms.AcceptedAt, Reviewed: true));
+    Assert.True(replay.Succeeded, replay.Message);
+    Assert.Equal(evidence.AcceptanceId, replay.Value);
+    var conflictingReplay = await EngagementLetterTermsService.RecordAcceptanceAsync(db, partner, proposal.Id, evidence.DocumentId,
+      new(evidence.DispatchId, acceptedTerms.LetterSha256, acceptedTerms.Channel, "different acceptance evidence",
+        acceptedTerms.AcceptedAt, Reviewed: true));
+    Assert.False(conflictingReplay.Succeeded);
+    Assert.Equal(ErrorCodes.IdempotencyConflict, conflictingReplay.ErrorCode);
+    Assert.True((await EngagementLifecycleService.ActivateAsync(db, partner, f.EngagementId)).Succeeded);
+  }
+
+  [Fact]
   public async Task MultipleLinkedAgreementsRefuseActivationWithoutChangingEngagement()
   {
     await using var pg = await PgTestSchema.CreateAsync();

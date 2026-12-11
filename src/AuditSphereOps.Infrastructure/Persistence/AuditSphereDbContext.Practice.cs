@@ -206,11 +206,28 @@ public sealed partial class AuditSphereDbContext
       .HasFilter("revoked_at IS NULL");
     b.Entity<ClientContactRouting>().HasIndex(x => new { x.FirmId, x.PracticeClientId, x.Purpose })
       .HasFilter("revoked_at IS NULL AND is_primary_for_purpose = true");
+    b.Entity<ClientContactRouting>().HasAlternateKey(x => new { x.FirmId, x.PracticeClientId, x.Id, x.ClientContactId })
+      .HasName("ak_client_contact_routings_contact_scope");
     b.Entity<CorrespondenceDispatchRecord>().ToTable("correspondence_dispatch_records", t =>
     {
       t.HasCheckConstraint("ck_correspondence_dispatch_purpose", "purpose IN ('COMMERCIAL','FINANCE','AUDIT_FIELDWORK','COMPLETION')");
-      t.HasCheckConstraint("ck_correspondence_dispatch_content", "length(recipient_name) > 0 AND length(recipient_email) > 0 AND length(document_type) > 0 AND length(document_reference) > 0 AND length(document_sha256) = 64 AND document_revision >= 1");
+      t.HasCheckConstraint("ck_correspondence_dispatch_content", "length(recipient_name) > 0 AND length(recipient_email) > 0 AND length(document_type) > 0 AND length(document_reference) > 0 AND document_sha256 ~ '^[a-f0-9]{64}$' AND document_revision >= 1 AND ((recipient_routing_id IS NULL AND recipient_authority_basis IS NULL) OR (recipient_routing_id IS NOT NULL AND recipient_authority_basis IS NOT NULL AND length(trim(recipient_authority_basis)) > 0 AND purpose = 'COMMERCIAL' AND was_overridden = false)) AND ((dispatch_channel IS NULL AND dispatch_evidence_reference IS NULL) OR (dispatch_channel IS NOT NULL AND dispatch_evidence_reference IS NOT NULL AND dispatch_channel IN ('EMAIL','SIGNED_LETTER','IN_PERSON','PHONE') AND length(trim(dispatch_evidence_reference)) BETWEEN 1 AND 1000))");
     });
+    b.Entity<CorrespondenceDispatchRecord>().Property(x => x.RecipientAuthorityBasis).HasMaxLength(64);
+    b.Entity<CorrespondenceDispatchRecord>().Property(x => x.DispatchChannel).HasMaxLength(20);
+    b.Entity<CorrespondenceDispatchRecord>().Property(x => x.DispatchEvidenceReference).HasMaxLength(1000);
+    b.Entity<CorrespondenceDispatchRecord>()
+      .HasAlternateKey(x => new { x.FirmId, x.Id })
+      .HasName("ak_correspondence_dispatch_records_firm_id_id");
+    b.Entity<CorrespondenceDispatchRecord>()
+      .HasOne<ClientContactRouting>().WithMany()
+      .HasForeignKey(x => new { x.FirmId, x.PracticeClientId, x.RecipientRoutingId, x.RecipientContactId })
+      .HasPrincipalKey(x => new { x.FirmId, x.PracticeClientId, x.Id, x.ClientContactId })
+      .OnDelete(DeleteBehavior.Restrict)
+      .HasConstraintName("fk_correspondence_dispatch_routing_scope");
+    b.Entity<CorrespondenceDispatchRecord>()
+      .HasAlternateKey(x => new { x.FirmId, x.PracticeClientId, x.Id, x.RecipientContactId })
+      .HasName("ak_correspondence_dispatch_recipient_scope");
     b.Entity<CorrespondenceDispatchRecord>().HasIndex(x => new { x.FirmId, x.PracticeClientId, x.DispatchedAt });
     b.Entity<CorrespondenceDispatchRecord>().HasIndex(x => new { x.FirmId, x.EngagementId });
 

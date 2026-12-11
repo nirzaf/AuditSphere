@@ -73,7 +73,11 @@ public sealed record RecordCorrespondenceDispatchRequest(
   long DocumentRevision,
   string DocumentSha256,
   bool WasOverridden = false,
-  string? OverrideReason = null);
+  string? OverrideReason = null,
+  Guid? RecipientRoutingId = null,
+  string? RecipientAuthorityBasis = null,
+  string? DispatchChannel = null,
+  string? DispatchEvidenceReference = null);
 
 public sealed record ClientContactRoutingDto(
   Guid Id,
@@ -340,6 +344,16 @@ public static partial class PracticeCrmService
     if (request.DocumentRevision < 1)
       return CommandResult<Guid>.Fail("crm.invalid", "Document revision must be at least 1.");
 
+    var dispatchChannel = request.DispatchChannel?.Trim().ToUpperInvariant();
+    var dispatchEvidenceReference = TrimOrNull(request.DispatchEvidenceReference);
+    var isEngagementLetter = request.DocumentType.Trim().Equals("ENGAGEMENT_LETTER", StringComparison.Ordinal);
+    if ((dispatchChannel is null) != (dispatchEvidenceReference is null) ||
+        (dispatchChannel is not null && (!ProposalResponseChannels.All.Contains(dispatchChannel) ||
+          dispatchEvidenceReference!.Length > 1000)) ||
+        (isEngagementLetter && (dispatchChannel is null || dispatchEvidenceReference is null)))
+      return CommandResult<Guid>.Fail("crm.invalid",
+        "Engagement letter dispatch requires an approved channel and a source evidence reference of at most 1000 characters.");
+
     var auth = await AuthorizationDecision.AuthorizeAsync(db, actor,
       new AuthorizationRequest(actor.FirmId, ClientId: request.PracticeClientId, EngagementId: request.EngagementId,
         RequiredRoles: CommercialRoles, InternalOnly: true), ct);
@@ -356,6 +370,28 @@ public static partial class PracticeCrmService
         "Cannot dispatch correspondence to a contact that is inactive or outside its effective dates.");
 
     var purpose = request.Purpose.Trim().ToUpperInvariant();
+    var authorityBasis = string.IsNullOrWhiteSpace(request.RecipientAuthorityBasis)
+      ? null : request.RecipientAuthorityBasis.Trim();
+    if (isEngagementLetter &&
+        (purpose != CorrespondencePurposes.Commercial || request.WasOverridden ||
+         request.RecipientRoutingId is null || authorityBasis is null))
+      return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked,
+        "An engagement letter dispatch requires the current designated commercial route and its recorded signatory authority.");
+    if ((request.RecipientRoutingId is null) != (authorityBasis is null))
+      return CommandResult<Guid>.Fail("crm.invalid", "Recipient route and authority basis must be recorded together.");
+    if (request.RecipientRoutingId is { } routingId)
+    {
+      var dispatchDate = DateOnly.FromDateTime(dispatchedAt.UtcDateTime);
+      var routing = await db.ClientContactRoutings.AsNoTracking().SingleOrDefaultAsync(x =>
+        x.FirmId == actor.FirmId && x.PracticeClientId == request.PracticeClientId && x.Id == routingId &&
+        x.ClientContactId == contact.Id && x.Purpose == purpose && x.RevokedAt == null &&
+        (x.EffectiveFrom == null || x.EffectiveFrom <= dispatchDate) &&
+        (x.EffectiveTo == null || x.EffectiveTo >= dispatchDate), ct);
+      if (routing is null || contact.SignatoryAuthority is null ||
+          !string.Equals(contact.SignatoryAuthority, authorityBasis, StringComparison.Ordinal))
+        return CommandResult<Guid>.Fail(ErrorCodes.GenerationStale,
+          "The recipient route or signatory authority changed; refresh the contact routing before dispatch.");
+    }
 
     var record = new CorrespondenceDispatchRecord
     {
@@ -365,6 +401,8 @@ public static partial class PracticeCrmService
       EngagementId = request.EngagementId,
       Purpose = purpose,
       RecipientContactId = contact.Id,
+      RecipientRoutingId = request.RecipientRoutingId,
+      RecipientAuthorityBasis = authorityBasis,
       RecipientName = contact.FullName,
       RecipientEmail = contact.Email,
       DocumentType = request.DocumentType.Trim(),
@@ -375,7 +413,9 @@ public static partial class PracticeCrmService
       OverriddenByUserId = request.WasOverridden ? actor.UserId : null,
       OverrideReason = TrimOrNull(request.OverrideReason),
       DispatchedByUserId = actor.UserId,
-      DispatchedAt = dispatchedAt
+      DispatchedAt = dispatchedAt,
+      DispatchChannel = dispatchChannel,
+      DispatchEvidenceReference = dispatchEvidenceReference
     };
 
     db.CorrespondenceDispatchRecords.Add(record);

@@ -25769,6 +25769,9 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasAlternateKey("FirmId", "PracticeClientId", "Id", "ClientContactId")
+                        .HasName("ak_client_contact_routings_contact_scope");
+
                     b.HasIndex("FirmId", "PracticeClientId", "ClientContactId");
 
                     b.HasIndex("FirmId", "PracticeClientId", "Purpose")
@@ -26291,6 +26294,9 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasAlternateKey("FirmId", "Id")
+                        .HasName("ak_commercial_documents_firm_id_id");
+
                     b.HasIndex("FirmId", "AcceptanceDecisionId");
 
                     b.HasIndex("FirmId", "FirmSealSpecimenId");
@@ -26455,6 +26461,16 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("dispatched_at");
 
+                    b.Property<string>("DispatchChannel")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("dispatch_channel");
+
+                    b.Property<string>("DispatchEvidenceReference")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("dispatch_evidence_reference");
+
                     b.Property<Guid>("DispatchedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("dispatched_by_user_id");
@@ -26503,6 +26519,11 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("purpose");
 
+                    b.Property<string>("RecipientAuthorityBasis")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("recipient_authority_basis");
+
                     b.Property<Guid>("RecipientContactId")
                         .HasColumnType("uuid")
                         .HasColumnName("recipient_contact_id");
@@ -26517,19 +26538,32 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("recipient_name");
 
+                    b.Property<Guid?>("RecipientRoutingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_routing_id");
+
                     b.Property<bool>("WasOverridden")
                         .HasColumnType("boolean")
                         .HasColumnName("was_overridden");
 
                     b.HasKey("Id");
 
+                    b.HasAlternateKey("FirmId", "Id")
+                        .HasName("ak_correspondence_dispatch_records_firm_id_id");
+
+                    b.HasAlternateKey("FirmId", "PracticeClientId", "Id", "RecipientContactId")
+                        .HasName("ak_correspondence_dispatch_recipient_scope");
+
                     b.HasIndex("FirmId", "EngagementId");
 
                     b.HasIndex("FirmId", "PracticeClientId", "DispatchedAt");
 
+                    b.HasIndex("FirmId", "PracticeClientId", "RecipientRoutingId", "RecipientContactId")
+                        .HasDatabaseName("IX_correspondence_dispatch_records_firm_id_practice_client_id~1");
+
                     b.ToTable("correspondence_dispatch_records", null, t =>
                         {
-                            t.HasCheckConstraint("ck_correspondence_dispatch_content", "length(recipient_name) > 0 AND length(recipient_email) > 0 AND length(document_type) > 0 AND length(document_reference) > 0 AND length(document_sha256) = 64 AND document_revision >= 1");
+                            t.HasCheckConstraint("ck_correspondence_dispatch_content", "length(recipient_name) > 0 AND length(recipient_email) > 0 AND length(document_type) > 0 AND length(document_reference) > 0 AND document_sha256 ~ '^[a-f0-9]{64}$' AND document_revision >= 1 AND ((recipient_routing_id IS NULL AND recipient_authority_basis IS NULL) OR (recipient_routing_id IS NOT NULL AND recipient_authority_basis IS NOT NULL AND length(trim(recipient_authority_basis)) > 0 AND purpose = 'COMMERCIAL' AND was_overridden = false)) AND ((dispatch_channel IS NULL AND dispatch_evidence_reference IS NULL) OR (dispatch_channel IS NOT NULL AND dispatch_evidence_reference IS NOT NULL AND dispatch_channel IN ('EMAIL','SIGNED_LETTER','IN_PERSON','PHONE') AND length(trim(dispatch_evidence_reference)) BETWEEN 1 AND 1000))");
 
                             t.HasCheckConstraint("ck_correspondence_dispatch_purpose", "purpose IN ('COMMERCIAL','FINANCE','AUDIT_FIELDWORK','COMPLETION')");
                         });
@@ -26731,6 +26765,152 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                     b.ToTable("engagement_fee_agreements", null, t =>
                         {
                             t.HasCheckConstraint("ck_fee_agreement_values", "currency ~ '^[A-Z]{3}$' AND agreed_fee > 0 AND advance_percent > 0 AND advance_percent < 100");
+                        });
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.EngagementLetterAcceptanceEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("channel");
+
+                    b.Property<Guid>("CommercialDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("commercial_document_id");
+
+                    b.Property<Guid>("CorrespondenceDispatchRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correspondence_dispatch_record_id");
+
+                    b.Property<string>("EvidenceReference")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("evidence_reference");
+
+                    b.Property<Guid>("FirmId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firm_id");
+
+                    b.Property<string>("LetterSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("letter_sha256");
+
+                    b.Property<Guid>("PracticeClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_client_id");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid>("RecordedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_user_id");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("RespondentAuthorityBasis")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("respondent_authority_basis");
+
+                    b.Property<Guid>("RespondentContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("respondent_contact_id");
+
+                    b.Property<string>("RespondentEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("respondent_email");
+
+                    b.Property<string>("RespondentName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("respondent_name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FirmId", "CommercialDocumentId")
+                        .IsUnique();
+
+                    b.HasIndex("FirmId", "RecordedByUserId", "RequestHash")
+                        .IsUnique();
+
+                    b.HasIndex("FirmId", "PracticeClientId", "CorrespondenceDispatchRecordId", "RespondentContactId");
+
+                    b.ToTable("engagement_letter_acceptance_evidence", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engagement_letter_acceptance_evidence_values", "letter_sha256 ~ '^[a-f0-9]{64}$' AND length(trim(respondent_name)) > 0 AND length(trim(respondent_email)) > 0 AND length(trim(respondent_authority_basis)) > 0 AND length(trim(evidence_reference)) > 0 AND channel IN ('EMAIL','SIGNED_LETTER','IN_PERSON','PHONE') AND request_hash ~ '^[a-f0-9]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.EngagementLetterAuthorizationEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AuthorizedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("authorized_at");
+
+                    b.Property<Guid>("AuthorizedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("authorized_by_user_id");
+
+                    b.Property<Guid>("CommercialDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("commercial_document_id");
+
+                    b.Property<Guid>("FirmId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firm_id");
+
+                    b.Property<string>("LetterSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("letter_sha256");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FirmId", "CommercialDocumentId")
+                        .IsUnique();
+
+                    b.HasIndex("FirmId", "AuthorizedByUserId", "RequestHash")
+                        .IsUnique();
+
+                    b.ToTable("engagement_letter_authorization_evidence", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engagement_letter_authorization_evidence_values", "letter_sha256 ~ '^[a-f0-9]{64}$' AND request_hash ~ '^[a-f0-9]{64}$'");
                         });
                 });
 
@@ -40183,6 +40363,16 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.CorrespondenceDispatchRecord", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Practice.ClientContactRouting", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "PracticeClientId", "RecipientRoutingId", "RecipientContactId")
+                        .HasPrincipalKey("FirmId", "PracticeClientId", "Id", "ClientContactId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_correspondence_dispatch_routing_scope");
+                });
+
             modelBuilder.Entity("AuditSphereOps.Domain.Practice.CreditNote", b =>
                 {
                     b.HasOne("AuditSphereOps.Domain.Practice.BillingAccount", null)
@@ -40235,6 +40425,47 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                     b.HasOne("AuditSphereOps.Domain.Practice.Proposal", null)
                         .WithMany()
                         .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.EngagementLetterAcceptanceEvidence", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Practice.CommercialDocument", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "CommercialDocumentId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "RecordedByUserId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuditSphereOps.Domain.Practice.CorrespondenceDispatchRecord", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "PracticeClientId", "CorrespondenceDispatchRecordId", "RespondentContactId")
+                        .HasPrincipalKey("FirmId", "PracticeClientId", "Id", "RecipientContactId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.EngagementLetterAuthorizationEvidence", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "AuthorizedByUserId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuditSphereOps.Domain.Practice.CommercialDocument", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "CommercialDocumentId")
+                        .HasPrincipalKey("FirmId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

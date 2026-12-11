@@ -340,6 +340,8 @@ public sealed class CorrespondenceDispatchRecord
   public Guid? EngagementId { get; set; }
   public string Purpose { get; set; } = CorrespondencePurposes.Commercial;
   public Guid RecipientContactId { get; set; }
+  public Guid? RecipientRoutingId { get; set; }
+  public string? RecipientAuthorityBasis { get; set; }
   public string RecipientName { get; set; } = string.Empty;
   public string RecipientEmail { get; set; } = string.Empty;
   public string DocumentType { get; set; } = string.Empty;
@@ -351,4 +353,6 @@ public sealed class CorrespondenceDispatchRecord
   public string? OverrideReason { get; set; }
   public Guid DispatchedByUserId { get; set; }
   public DateTimeOffset DispatchedAt { get; set; }
+  public string? DispatchChannel { get; set; }
+  public string? DispatchEvidenceReference { get; set; }
 }

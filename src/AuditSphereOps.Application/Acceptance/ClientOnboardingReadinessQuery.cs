@@ -27,6 +27,7 @@ public static class OnboardingReadinessStatuses
   public const string QuotationNotApproved = "QUOTATION_NOT_APPROVED";
   public const string Eligible = "ELIGIBLE";
   public const string Issued = "ISSUED";
+  public const string TermsUnaccepted = "TERMS_UNACCEPTED";
   public const string NotEligible = "NOT_ELIGIBLE";
   public const string NoAgreement = "NO_AGREEMENT";
   public const string NotLinked = "NOT_LINKED";
@@ -395,7 +396,7 @@ public static class ClientOnboardingReadinessQuery
 
   /// <summary>
   /// The letter's evidence, in the same order the protected command refuses: both keys (with the route match), the letter template,
-  /// the commercial profile and the firm seal. An issued letter is current only for the present clearance and newest quotation.
+  /// the commercial profile, the firm seal and separate client acceptance of the exact dispatched terms.
   /// </summary>
   private static async Task<EngagementLetterCard> LetterAsync(IAuditSphereDbContext db, Guid firmId, Proposal? proposal,
     QuotationVersion? quotation, AuditSphereOps.Domain.Acceptance.AcceptanceDecision? currentRisk, bool bothKeysCurrent, bool letterTemplateReady,
@@ -408,12 +409,23 @@ public static class ClientOnboardingReadinessQuery
     {
       var current = bothKeysCurrent && currentRisk is not null && letter.AcceptanceDecisionId == currentRisk.Id &&
         quotation is not null && letter.QuotationVersionId == quotation.Id;
-      if (current) return new(OnboardingReadinessStatuses.Issued, "Engagement letter issued for the current clearance and offer.", letter.Id);
+      if (current)
+      {
+        var termsAccepted = await EngagementLetterTermsService.HasCurrentAcceptanceAsync(db, firmId,
+          proposal!.Id, currentRisk!.Id, ct);
+        if (termsAccepted)
+          return new(OnboardingReadinessStatuses.Issued,
+            "Partner-authorized engagement letter was dispatched and its separate client terms acceptance is recorded.", letter.Id);
+        blockers.Add(new("LETTER_TERMS_NOT_ACCEPTED",
+          "The exact engagement letter still needs Partner authorization, recorded dispatch to the designated signatory and separate client terms acceptance with source evidence."));
+        return new(OnboardingReadinessStatuses.TermsUnaccepted,
+          "The generated letter is current, but separate client terms acceptance is not recorded.", letter.Id);
+      }
       blockers.Add(new("LETTER_STALE", "The issued engagement letter belongs to an earlier clearance or quotation revision; a new approved revision is needed."));
       return new(OnboardingReadinessStatuses.Stale, "The issued letter is stale for the current evidence.", letter.Id);
     }
 
-    blockers.Add(new("LETTER_NOT_ISSUED", "Engagement letter not issued for the current accepted offer."));
+    blockers.Add(new("LETTER_NOT_ISSUED", "Engagement letter not generated for the current accepted offer."));
     if (!bothKeysCurrent)
       return new(OnboardingReadinessStatuses.NotEligible, "Both approval keys must be current, on the engagement's service route, before a letter can be issued.", null);
     if (!letterTemplateReady)

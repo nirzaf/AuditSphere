@@ -254,7 +254,7 @@ const clientStatus = oneOf(
   'QUOTATION_NOT_APPROVED',
 );
 const partnerStatus = oneOf('CURRENT', 'MISSING', 'STALE', 'CONDITIONAL', 'DECLINED', 'DEFERRED', 'UNAVAILABLE');
-const letterStatus = oneOf('NOT_ELIGIBLE', 'ELIGIBLE', 'ISSUED', 'STALE');
+const letterStatus = oneOf('NOT_ELIGIBLE', 'ELIGIBLE', 'ISSUED', 'TERMS_UNACCEPTED', 'STALE');
 const advanceStatus = oneOf('NO_AGREEMENT', 'NOT_LINKED', 'NOT_INVOICED', 'INVOICED_UNPAID', 'PARTIALLY_ALLOCATED', 'PAID');
 const activationStatus = oneOf('BLOCKED', 'READY_FOR_REVIEW', 'ACTIVE');
 

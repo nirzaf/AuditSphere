@@ -96,6 +96,7 @@ public sealed partial class AuditSphereDbContext
     });
     b.Entity<CommercialDocument>(e =>
     {
+      e.HasAlternateKey(x => new { x.FirmId, x.Id }).HasName("ak_commercial_documents_firm_id_id");
       e.HasOne<AuditSphereOps.Domain.Completion.SignatureSpecimen>().WithMany().HasForeignKey(x => new { x.FirmId, x.SignatureSpecimenId }).HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict);
       e.HasOne<AuditSphereOps.Domain.Completion.FirmSealSpecimen>().WithMany().HasForeignKey(x => new { x.FirmId, x.FirmSealSpecimenId }).HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict);
       e.HasOne<AuditSphereOps.Domain.Acceptance.AcceptanceDecision>().WithMany()
@@ -109,6 +110,49 @@ public sealed partial class AuditSphereDbContext
       e.ToTable("commercial_documents", t => t.HasCheckConstraint("ck_commercial_document_values",
         "kind IN ('QUOTATION','ENGAGEMENT_LETTER','PAYMENT_RECEIPT','COMPREHENSIVE_PROPOSAL','PAYMENT_VOUCHER') AND length(template_version) > 0 AND length(sha256_hex) = 64 AND octet_length(bytes) > 0 AND length(file_name) > 0" +
         " AND ((kind = 'PAYMENT_VOUCHER') = (receipt_id IS NOT NULL))"));
+    });
+    b.Entity<EngagementLetterAcceptanceEvidence>(e =>
+    {
+      e.Property(x => x.LetterSha256).HasMaxLength(64);
+      e.Property(x => x.RespondentName).HasMaxLength(200);
+      e.Property(x => x.RespondentEmail).HasMaxLength(320);
+      e.Property(x => x.RespondentAuthorityBasis).HasMaxLength(1000);
+      e.Property(x => x.EvidenceReference).HasMaxLength(1000);
+      e.Property(x => x.Channel).HasMaxLength(20);
+      e.Property(x => x.RequestHash).HasMaxLength(64);
+      e.HasIndex(x => new { x.FirmId, x.CommercialDocumentId }).IsUnique();
+      e.HasIndex(x => new { x.FirmId, x.RecordedByUserId, x.RequestHash }).IsUnique();
+      e.HasOne<CommercialDocument>().WithMany()
+        .HasForeignKey(x => new { x.FirmId, x.CommercialDocumentId })
+        .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+      e.HasOne<CorrespondenceDispatchRecord>().WithMany()
+        .HasForeignKey(x => new { x.FirmId, x.PracticeClientId, x.CorrespondenceDispatchRecordId, x.RespondentContactId })
+        .HasPrincipalKey(x => new { x.FirmId, x.PracticeClientId, x.Id, x.RecipientContactId })
+        .OnDelete(DeleteBehavior.Restrict);
+      e.HasOne<AppUser>().WithMany()
+        .HasForeignKey(x => new { x.FirmId, x.RecordedByUserId })
+        .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+      e.ToTable("engagement_letter_acceptance_evidence", t => t.HasCheckConstraint(
+        "ck_engagement_letter_acceptance_evidence_values",
+        "letter_sha256 ~ '^[a-f0-9]{64}$' AND length(trim(respondent_name)) > 0 AND length(trim(respondent_email)) > 0 AND " +
+        "length(trim(respondent_authority_basis)) > 0 AND length(trim(evidence_reference)) > 0 AND " +
+        "channel IN ('EMAIL','SIGNED_LETTER','IN_PERSON','PHONE') AND request_hash ~ '^[a-f0-9]{64}$'"));
+    });
+    b.Entity<EngagementLetterAuthorizationEvidence>(e =>
+    {
+      e.Property(x => x.LetterSha256).HasMaxLength(64);
+      e.Property(x => x.RequestHash).HasMaxLength(64);
+      e.HasIndex(x => new { x.FirmId, x.CommercialDocumentId }).IsUnique();
+      e.HasIndex(x => new { x.FirmId, x.AuthorizedByUserId, x.RequestHash }).IsUnique();
+      e.HasOne<CommercialDocument>().WithMany()
+        .HasForeignKey(x => new { x.FirmId, x.CommercialDocumentId })
+        .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+      e.HasOne<AppUser>().WithMany()
+        .HasForeignKey(x => new { x.FirmId, x.AuthorizedByUserId })
+        .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+      e.ToTable("engagement_letter_authorization_evidence", t => t.HasCheckConstraint(
+        "ck_engagement_letter_authorization_evidence_values",
+        "letter_sha256 ~ '^[a-f0-9]{64}$' AND request_hash ~ '^[a-f0-9]{64}$'"));
     });
     b.Entity<EngagementFeeAgreement>(e =>
     {

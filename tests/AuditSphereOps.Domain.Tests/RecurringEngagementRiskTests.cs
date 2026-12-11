@@ -9,7 +9,7 @@ namespace AuditSphereOps.Domain.Tests;
 public sealed class RecurringEngagementRiskTests
 {
   [Fact]
-  public async Task PriorClientAcceptanceCannotActivateRecurringPeriodAndExactDecisionRestoresEligibility()
+  public async Task PriorClientAcceptanceCannotActivateRecurringPeriodAndNewRiskDecisionStalesLetterTerms()
   {
     await using var pg = await PgTestSchema.CreateAsync(); var f = await PbcSeed.SeedAsync(pg);
     await using var db = new AuditSphereDbContext(pg.Options);
@@ -31,10 +31,11 @@ public sealed class RecurringEngagementRiskTests
     var fresh = Decision(f, target.Id, target.ServiceRoute, target.Generation);
     db.AcceptanceDecisions.Add(fresh); await db.SaveChangesAsync();
     Assert.Equal(fresh.Id, (await EngagementRiskEvidence.LatestAsync(db, f.FirmId, target, default))!.Id);
-    Assert.True((await EngagementActivationWorkspace.StateAsync(db, actor, target.Id)).Value!.Eligible);
-    var activation = await EngagementLifecycleService.ActivateAsync(db, actor, target.Id);
-    Assert.True(activation.Succeeded, activation.Message);
-    Assert.Equal(fresh.Id, (await db.EngagementActivations.AsNoTracking().SingleAsync()).AcceptanceDecisionId);
+    var refreshed = (await EngagementActivationWorkspace.StateAsync(db, actor, target.Id)).Value!;
+    Assert.False(refreshed.Eligible);
+    Assert.Contains(refreshed.Blockers, x => x.Code == "engagement-terms.not-accepted");
+    Assert.False((await EngagementLifecycleService.ActivateAsync(db, actor, target.Id)).Succeeded);
+    Assert.Empty(await db.EngagementActivations.AsNoTracking().ToListAsync());
     Assert.True(await db.AcceptanceDecisions.AnyAsync(x => x.Id == priorDecisionId));
     Assert.Equal("2025-12-31", (await db.Engagements.AsNoTracking().SingleAsync(x => x.Id == prior.Id)).PeriodEnd);
   }

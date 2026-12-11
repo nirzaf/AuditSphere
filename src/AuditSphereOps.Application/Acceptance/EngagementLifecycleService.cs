@@ -98,6 +98,10 @@ public static partial class EngagementLifecycleService
     if (commercial is null)
       return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked,
         "The client's current acceptance of the exact approved offer linked to this engagement is required before activation.");
+    if (!await AuditSphereOps.Application.Practice.EngagementLetterTermsService.HasCurrentAcceptanceAsync(
+        db, actor.FirmId, commercial.ProposalId, decision.Id, ct))
+      return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked,
+        "The client's separate acceptance of the exact current, Partner-authorized engagement letter is required before activation.");
 
     var activation = new EngagementActivation
     {
@@ -132,6 +136,10 @@ public static partial class EngagementLifecycleService
     if (currentDecision?.Id != decision.Id) return CommandResult<Guid>.Fail(ErrorCodes.GenerationStale, "Acceptance changed during activation.");
     if (!DualKeyEvidence.SameCommercialKey(commercial, await DualKeyEvidence.CurrentCommercialKeyAsync(db, actor.FirmId, engagement, ct)))
       return CommandResult<Guid>.Fail(ErrorCodes.GenerationStale, "Commercial acceptance changed during activation.");
+    if (!await AuditSphereOps.Application.Practice.EngagementLetterTermsService.HasCurrentAcceptanceAsync(
+        db, actor.FirmId, commercial.ProposalId, decision.Id, ct))
+      return CommandResult<Guid>.Fail(ErrorCodes.GenerationStale,
+        "Engagement-letter terms acceptance changed during activation.");
     if (tx is not null) await tx.CommitAsync(ct);
     return CommandResult<Guid>.Ok(activation.Id);
   }

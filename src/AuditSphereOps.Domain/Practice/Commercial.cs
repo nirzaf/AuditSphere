@@ -203,6 +203,41 @@ public sealed class CommercialDocument
   public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>
+/// Staff-recorded client agreement to one dispatched engagement-letter artifact. This is evidence of a human-confirmed
+/// response, not a signature-provider result or a legal-validity decision.
+/// </summary>
+public sealed class EngagementLetterAuthorizationEvidence
+{
+  public Guid Id { get; set; }
+  public Guid FirmId { get; set; }
+  public Guid CommercialDocumentId { get; set; }
+  public string LetterSha256 { get; set; } = string.Empty;
+  public Guid AuthorizedByUserId { get; set; }
+  public DateTimeOffset AuthorizedAt { get; set; }
+  public string RequestHash { get; set; } = string.Empty;
+}
+
+public sealed class EngagementLetterAcceptanceEvidence
+{
+  public Guid Id { get; set; }
+  public Guid FirmId { get; set; }
+  public Guid PracticeClientId { get; set; }
+  public Guid CommercialDocumentId { get; set; }
+  public Guid CorrespondenceDispatchRecordId { get; set; }
+  public Guid RespondentContactId { get; set; }
+  public string LetterSha256 { get; set; } = string.Empty;
+  public string RespondentName { get; set; } = string.Empty;
+  public string RespondentEmail { get; set; } = string.Empty;
+  public string RespondentAuthorityBasis { get; set; } = string.Empty;
+  public string EvidenceReference { get; set; } = string.Empty;
+  public string Channel { get; set; } = string.Empty;
+  public DateTimeOffset AcceptedAt { get; set; }
+  public Guid RecordedByUserId { get; set; }
+  public DateTimeOffset RecordedAt { get; set; }
+  public string RequestHash { get; set; } = string.Empty;
+}
+
 /// <summary>The agreed fee for an accepted proposal, split into an advance and a balance milestone.</summary>
 public sealed class EngagementFeeAgreement
 {

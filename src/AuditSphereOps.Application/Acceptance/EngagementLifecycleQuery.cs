@@ -444,6 +444,11 @@ public static class EngagementLifecycleQuery
         AddGuidedBlocker(feeBlocked, feeDetails, "ENGAGEMENT_LETTER_REQUIRED",
           "Issue the Engagement Letter for the current accepted offer", "Firm-wide Partner",
           "Waiting for a current firm-wide Partner to generate the letter through the existing commercial-document workflow; this projection does not generate or sign it.");
+      else if (!await AuditSphereOps.Application.Practice.EngagementLetterTermsService.HasCurrentAcceptanceAsync(
+          db, actor.FirmId, proposal.Id, acceptance.Id, ct))
+        AddGuidedBlocker(feeBlocked, feeDetails, "ENGAGEMENT_TERMS_ACCEPTANCE_REQUIRED",
+          "Record separate client agreement to the exact Partner-authorized engagement letter", "Partner",
+          "The current letter must be authorized, dispatched to the designated signatory, and accepted with source evidence before the engagement can be activated.");
       var agreement = await db.EngagementFeeAgreements.AsNoTracking()
         .SingleOrDefaultAsync(x => x.FirmId == actor.FirmId && x.ProposalId == proposal.Id, ct);
       if (agreement is null)

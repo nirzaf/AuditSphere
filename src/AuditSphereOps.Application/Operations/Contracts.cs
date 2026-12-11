@@ -270,6 +270,8 @@ public interface IAuditSphereDbContext : IAsyncDisposable
   DbSet<FirmPricingPolicy> FirmPricingPolicies { get; }
   DbSet<FirmCommercialProfile> FirmCommercialProfiles { get; }
   DbSet<CommercialDocument> CommercialDocuments { get; }
+  DbSet<EngagementLetterAuthorizationEvidence> EngagementLetterAuthorizationEvidence { get; }
+  DbSet<EngagementLetterAcceptanceEvidence> EngagementLetterAcceptanceEvidence { get; }
   DbSet<EngagementFeeAgreement> EngagementFeeAgreements { get; }
   DbSet<FeeMilestone> FeeMilestones { get; }
   DbSet<CommercialNotification> CommercialNotifications { get; }

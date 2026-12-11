@@ -32,6 +32,28 @@ interface Artifact {
   sha256: string;
   createdAt: string;
 }
+interface LetterTerms {
+  status: 'NOT_GENERATED' | 'GENERATED' | 'PARTNER_AUTHORIZED' | 'DISPATCHED' | 'ACCEPTED' | 'STALE';
+  documentId: string | null;
+  documentSha256: string | null;
+  authorizationEvidenceId: string | null;
+  authorizedAt: string | null;
+  dispatchRecordId: string | null;
+  recipientName: string | null;
+  recipientEmail: string | null;
+  recipientAuthorityBasis: string | null;
+  dispatchedAt: string | null;
+  dispatchChannel: 'EMAIL' | 'SIGNED_LETTER' | 'IN_PERSON' | 'PHONE' | null;
+  dispatchEvidenceReference: string | null;
+  acceptanceEvidenceId: string | null;
+  acceptedAt: string | null;
+  channel: 'EMAIL' | 'SIGNED_LETTER' | 'IN_PERSON' | 'PHONE' | null;
+  evidenceReference: string | null;
+  blocker: string | null;
+  canRecordAuthorization: boolean;
+  canRecordDispatch: boolean;
+  canRecordAcceptance: boolean;
+}
 interface DocumentFocusOrigin {
   element: HTMLButtonElement;
   interaction: number;
@@ -50,6 +72,27 @@ interface Workspace {
   letterBlockers: string[];
   tenderBlockers: string[];
   documents: Artifact[];
+  terms: LetterTerms;
+}
+function decodeLetterTerms(value: unknown): LetterTerms {
+  if (!value || typeof value !== 'object') throw new Error('Unsupported engagement terms state');
+  const v = value as Record<string, unknown>;
+  const nullableId = (x: unknown) => x === null || (typeof x === 'string' && guidPattern.test(x));
+  const nullableText = (x: unknown, max: number) => x === null || (typeof x === 'string' && x.length <= max);
+  const nullableInstant = (x: unknown) => x === null ||
+    (typeof x === 'string' && Number.isFinite(Date.parse(x)));
+  if (
+    !['NOT_GENERATED', 'GENERATED', 'PARTNER_AUTHORIZED', 'DISPATCHED', 'ACCEPTED', 'STALE'].includes(String(v['status'])) ||
+    !['documentId', 'authorizationEvidenceId', 'dispatchRecordId', 'acceptanceEvidenceId'].every(k => nullableId(v[k])) ||
+    !(v['documentSha256'] === null || (typeof v['documentSha256'] === 'string' && /^[a-f0-9]{64}$/i.test(v['documentSha256']))) ||
+    !['authorizedAt', 'dispatchedAt', 'acceptedAt'].every(k => nullableInstant(v[k])) ||
+    !['recipientName', 'recipientEmail', 'recipientAuthorityBasis', 'dispatchEvidenceReference', 'evidenceReference', 'blocker'].every(k =>
+      nullableText(v[k], k === 'evidenceReference' || k === 'dispatchEvidenceReference' || k === 'blocker' ? 2000 : 1000)) ||
+    !(v['channel'] === null || ['EMAIL', 'SIGNED_LETTER', 'IN_PERSON', 'PHONE'].includes(String(v['channel']))) ||
+    !(v['dispatchChannel'] === null || ['EMAIL', 'SIGNED_LETTER', 'IN_PERSON', 'PHONE'].includes(String(v['dispatchChannel']))) ||
+    !['canRecordAuthorization', 'canRecordDispatch', 'canRecordAcceptance'].every(k => typeof v[k] === 'boolean')
+  ) throw new Error('Unsupported engagement terms state');
+  return v as unknown as LetterTerms;
 }
 export function decodeDocuments(value: unknown): Workspace {
   if (!value || typeof value !== 'object') throw new Error('Unsupported document workspace');
@@ -78,7 +121,8 @@ export function decodeDocuments(value: unknown): Workspace {
       (Array.isArray(v['quotationBlockers']) && v['quotationBlockers'].length <= 20 &&
        v['quotationBlockers'].every((item: unknown) => typeof item === 'string'))) ||
     !Array.isArray(v['documents']) ||
-    v['documents'].length > 100
+    v['documents'].length > 100 ||
+    !v['terms'] || typeof v['terms'] !== 'object'
   )
     throw new Error('Unsupported document workspace');
   for (const d of v['documents']) {
@@ -99,7 +143,12 @@ export function decodeDocuments(value: unknown): Workspace {
     )
       throw new Error('Unsupported artifact');
   }
+  decodeLetterTerms(v['terms']);
   return v as unknown as Workspace;
+}
+function localDateTimeNow(): string {
+  const date = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+  return date.toISOString().slice(0, 16);
 }
 @Component({
   selector: 'audit-commercial-documents',
@@ -115,6 +164,10 @@ export function decodeDocuments(value: unknown): Workspace {
     article ul:empty { display: none; }
     .document-tender { grid-column: 1 / -1; }
     .document-tender label { display: grid; gap: .375rem; margin-block: .75rem; }
+    .terms-workflow { margin-block-start: 1rem; padding-block-start: 1rem; border-top: 1px solid var(--as-line); }
+    .terms-workflow label { display: grid; gap: .375rem; margin-block: .75rem; }
+    .terms-workflow label.checkbox { display: flex; align-items: start; gap: .5rem; }
+    .terms-workflow input:not([type=checkbox]), .terms-workflow select { width: 100%; min-height: 2.75rem; }
     textarea { width: 100%; min-width: 0; }
     code, a, p, li { overflow-wrap: anywhere; }
     summary { cursor: pointer; }
@@ -194,6 +247,76 @@ export function decodeDocuments(value: unknown): Workspace {
         >
           Generate engagement letter
         </button>
+        <section class="terms-workflow" aria-label="Engagement letter terms workflow">
+          <h4>Engagement letter terms</h4>
+          <p role="status">State: {{ w.terms.status | codeLabel }}</p>
+          @if (w.terms.blocker) { <p>{{ w.terms.blocker }}</p> }
+          @if (w.terms.documentId && w.terms.documentSha256) {
+            <p>Exact letter <code>{{ w.terms.documentId }}</code> · SHA-256 <code>{{ w.terms.documentSha256 }}</code></p>
+          }
+          @if (w.terms.status === 'GENERATED' && w.terms.documentId && w.terms.canRecordAuthorization) {
+            <label class="checkbox"><input type="checkbox" [(ngModel)]="termsReviewed" [disabled]="busy() || uncertain()" />
+              I reviewed this exact engagement letter and authorize it for issue.</label>
+            <button matButton [disabled]="busy() || uncertain() || !termsReviewed" (click)="recordTerms('authorization', $event.currentTarget)">
+              Authorize letter issue
+            </button>
+          }
+          @if (w.terms.status === 'PARTNER_AUTHORIZED' && w.terms.documentId && w.terms.canRecordDispatch) {
+            <p>Designated signatory: {{ w.terms.recipientName }} · {{ w.terms.recipientEmail }}
+              · authority recorded as {{ w.terms.recipientAuthorityBasis }}</p>
+            <label>Dispatch channel
+              <select [(ngModel)]="termsDispatchChannel" (ngModelChange)="termsReviewed = false" [disabled]="busy() || uncertain()">
+                <option value="EMAIL">Email</option><option value="SIGNED_LETTER">Signed letter</option>
+                <option value="IN_PERSON">In person</option><option value="PHONE">Phone</option>
+              </select>
+            </label>
+            <label>Dispatch source evidence reference
+              <input [(ngModel)]="termsDispatchEvidenceReference" (ngModelChange)="termsReviewed = false" maxlength="1000" required [disabled]="busy() || uncertain()" />
+            </label>
+            <label class="checkbox"><input type="checkbox" [(ngModel)]="termsReviewed" [disabled]="busy() || uncertain()" />
+              I completed dispatch of this exact letter through the selected channel and retained the referenced source evidence.</label>
+            <button matButton [disabled]="busy() || uncertain() || !termsReviewed || !termsDispatchEvidenceReference.trim()" (click)="recordTerms('dispatch', $event.currentTarget)">
+              Record completed dispatch
+            </button>
+          }
+          @if (w.terms.status === 'DISPATCHED' && w.terms.documentId && w.terms.dispatchRecordId && w.terms.canRecordAcceptance) {
+            <p>Dispatched to {{ w.terms.recipientName }} · {{ w.terms.recipientEmail }}
+              on {{ w.terms.dispatchedAt | utcTime }} through {{ w.terms.dispatchChannel | codeLabel }}.
+              Dispatch source evidence: {{ w.terms.dispatchEvidenceReference }}. Record the client's response only after reviewing its source evidence.</p>
+            <label>Response channel
+              <select [(ngModel)]="termsChannel" (ngModelChange)="termsReviewed = false" [disabled]="busy() || uncertain()">
+                <option value="EMAIL">Email</option><option value="SIGNED_LETTER">Signed letter</option>
+                <option value="IN_PERSON">In person</option><option value="PHONE">Phone</option>
+              </select>
+            </label>
+            <label>Response evidence reference
+              <input [(ngModel)]="termsEvidenceReference" (ngModelChange)="termsReviewed = false" maxlength="1000" required [disabled]="busy() || uncertain()" />
+            </label>
+            <label>Client response time
+              <input type="datetime-local" [(ngModel)]="termsAcceptedAt" (ngModelChange)="termsReviewed = false" required [disabled]="busy() || uncertain()" />
+            </label>
+            <label class="checkbox"><input type="checkbox" [(ngModel)]="termsReviewed" [disabled]="busy() || uncertain()" />
+              I verified from the source evidence that this designated signatory accepted these exact letter terms.</label>
+            <button matButton [disabled]="busy() || uncertain() || !termsReviewed || !termsEvidenceReference.trim() || !validTermsAcceptedAt()"
+              (click)="recordTerms('acceptance', $event.currentTarget)">
+              Record client terms acceptance
+            </button>
+          }
+          @if (w.terms.status === 'ACCEPTED') {
+            <p role="status">Accepted by {{ w.terms.recipientName }} on {{ w.terms.acceptedAt | utcTime }} through
+              {{ w.terms.channel | codeLabel }}. Evidence: {{ w.terms.evidenceReference }}</p>
+            <p>Recorded evidence does not establish electronic-signature provider acceptance or legal validity.</p>
+          }
+          @if (w.terms.authorizationEvidenceId) {
+            <p>Partner authorization <code>{{ w.terms.authorizationEvidenceId }}</code> · {{ w.terms.authorizedAt | utcTime }}</p>
+          }
+          @if (w.terms.dispatchRecordId) {
+            <p>Dispatch evidence <code>{{ w.terms.dispatchRecordId }}</code></p>
+          }
+          @if (w.terms.acceptanceEvidenceId) {
+            <p>Terms acceptance evidence <code>{{ w.terms.acceptanceEvidenceId }}</code></p>
+          }
+        </section>
         </article>
         <article class="document-tender"><h3>Comprehensive five-chapter proposal</h3>
         <p>{{ basisNeedsReview() ? 'Refresh required' : w.tenderBlockers.length ? 'Blocked' : 'Review preparation' }}</p>
@@ -324,6 +447,12 @@ export class CommercialDocuments {
     } else this.message.set('No compatible document tab draft is available.');
   }
   reviewed = false;
+  termsReviewed = false;
+  termsDispatchChannel: NonNullable<LetterTerms['dispatchChannel']> = 'EMAIL';
+  termsDispatchEvidenceReference = '';
+  termsChannel: LetterTerms['channel'] = 'EMAIL';
+  termsEvidenceReference = '';
+  termsAcceptedAt = localDateTimeNow();
   teamCvs = '';
   timeline = '';
   constructor() {
@@ -341,6 +470,11 @@ export class CommercialDocuments {
         this.uncertain.set(false);
         this.message.set('');
         this.reviewed = false;
+        this.termsReviewed = false;
+        this.termsDispatchChannel = 'EMAIL';
+        this.termsDispatchEvidenceReference = '';
+        this.termsEvidenceReference = '';
+        this.termsAcceptedAt = localDateTimeNow();
         this.teamCvs = this.timeline = '';
         this.tenderOpen.set(false);
         if (staff) this.load();
@@ -357,6 +491,7 @@ export class CommercialDocuments {
       this.uncertain.set(false);
       this.changed.emit('reconciled');
       this.reviewed = false;
+      this.termsReviewed = false;
       this.message.set(
         'Persisted outcome reviewed. Review the current inputs before another command.',
       );
@@ -404,6 +539,62 @@ export class CommercialDocuments {
   }
   quotationBlockers(workspace: Workspace): string[] {
     return [...workspace.commonBlockers, ...(workspace.quotationBlockers ?? [])];
+  }
+  validTermsAcceptedAt(): boolean {
+    return Number.isFinite(Date.parse(this.termsAcceptedAt));
+  }
+  recordTerms(action: 'authorization' | 'dispatch' | 'acceptance', trigger?: EventTarget | null): void {
+    const workspace = this.data();
+    const terms = workspace?.terms;
+    if (!workspace || !terms?.documentId || !terms.documentSha256 || !this.termsReviewed || this.busy() || this.uncertain()) return;
+    if (action === 'authorization' && !terms.canRecordAuthorization) return;
+    if (action === 'dispatch' && !terms.canRecordDispatch) return;
+    if (action === 'dispatch' && (!this.termsDispatchEvidenceReference.trim() || this.termsDispatchEvidenceReference.trim().length > 1000)) return;
+    if (action === 'acceptance' && (!terms.canRecordAcceptance || !terms.dispatchRecordId ||
+        !this.termsEvidenceReference.trim() || !this.validTermsAcceptedAt())) return;
+    const path = `/api/ui/proposals/${workspace.proposalId}/documents/${terms.documentId}/${action}`;
+    const payload = action === 'acceptance'
+      ? { dispatchRecordId: terms.dispatchRecordId, letterSha256: terms.documentSha256, channel: this.termsChannel,
+          evidenceReference: this.termsEvidenceReference.trim(), acceptedAt: new Date(this.termsAcceptedAt).toISOString(), reviewed: true }
+      : action === 'dispatch'
+        ? { letterSha256: terms.documentSha256, channel: this.termsDispatchChannel,
+            evidenceReference: this.termsDispatchEvidenceReference.trim(), reviewed: true }
+        : { letterSha256: terms.documentSha256, reviewed: true };
+    const fence = this.fence;
+    const focusOrigin = this.documentFocusOrigin(trigger);
+    this.busy.set(true);
+    this.message.set(action === 'authorization' ? 'Recording Partner letter authorization…' :
+      action === 'dispatch' ? 'Recording completed letter dispatch…' : 'Recording client terms response evidence…');
+    this.write = this.http.post<unknown>(path, payload).pipe(timeout(30000)).subscribe({
+      next: value => {
+        if (fence !== this.fence) return;
+        this.busy.set(false);
+        this.termsReviewed = false;
+        const result = value as { id?: unknown };
+        if (typeof result?.id !== 'string' || !guidPattern.test(result.id)) {
+          this.uncertain.set(true); this.data.set(null);
+          this.message.set('Outcome unconfirmed. Refresh and reconcile the exact engagement letter evidence.');
+          if (focusOrigin) this.focusDocumentOutcome(focusOrigin);
+          return;
+        }
+        this.message.set(action === 'authorization' ? 'Partner authorization recorded for the exact letter.' :
+          action === 'dispatch' ? 'Completed dispatch recorded. No message was sent by this action.' :
+          'Client terms acceptance evidence recorded for the exact letter.');
+        this.changed.emit('letter');
+        if (focusOrigin) this.focusDocumentOutcome(focusOrigin);
+        this.load();
+      },
+      error: failure => {
+        if (fence !== this.fence) return;
+        this.busy.set(false); this.termsReviewed = false;
+        this.uncertain.set(!(failure.status >= 400 && failure.status < 500));
+        this.data.set(null);
+        this.message.set(this.uncertain() ? 'Outcome unconfirmed. Refresh and reconcile the exact letter evidence before another command.' :
+          'Terms workflow command refused. Refresh the current letter, Partner clearance, recipient route and evidence.');
+        if (failure.status === 401) this.session.clear();
+        else if (focusOrigin) this.focusDocumentOutcome(focusOrigin);
+      },
+    });
   }
   generate(kind: 'quotation' | 'letter' | 'tender', trigger?: EventTarget | null): void {
     const w = this.data();
@@ -476,6 +667,7 @@ export class CommercialDocuments {
     this.data.set(null);
     this.error.set('');
     this.reviewed = false;
+    this.termsReviewed = false;
     if (!guidPattern.test(this.proposalId()) || !this.session.current()?.staff) return;
     const fence = this.fence;
     this.loading.set(true);
