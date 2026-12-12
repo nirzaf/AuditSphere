@@ -175,7 +175,7 @@
     "runId": 46053306787,
     "status": "SUCCESS API/migration/worker images and manifest; no deployment; f00 image run pending."
   },
-  "updatedAtUtc": "2026-12-11T22:00:45Z",
+  "updatedAtUtc": "2026-12-12T00:29:47Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -770,5 +770,52 @@
       "nextAction": "Continue WU-001 unbounded-query candidate scan, then classify marker contexts and requirement ownership."
     },
     "nextAction": "Continue WU-001 unbounded-query candidate scan and marker-context classification; then resume requirement ownership auditing. Preserve M1-06 edits and resolve runtime/browser gates separately."
+  },
+  "wu001CommercialPipelineBounds20261212": {
+    "status": "IMPLEMENTED; BUILDS_PASS; RUNTIME_ASSERTION_NOT_VERIFIED",
+    "baseSha": "47655c9924c6cfffb1ef4c4b34def252285771a6",
+    "baseTreeSha": "5d8a4a12a1bf717533c7bdd719f1d1efe34ea5ca",
+    "source": "src/AuditSphereOps.Application/Practice/CommercialPipelineQuery.cs",
+    "finding": "The pipeline materialized every proposal revision for displayed opportunities to compute an exact count and latest revision; proposal history has no fixed ceiling.",
+    "change": "Counts are grouped in SQL and one latest proposal projection is selected per displayed opportunity. Existing response fields, exact totals, and opportunity/stage membership remain unchanged.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors.",
+      "domainTestProjectReleaseBuild": "PASS; zero warnings/errors; project references not rebuilt.",
+      "focusedTest": "NOT_RUNTIME_VERIFIED; test setup failed before the assertion while applying the local migration template (SQLSTATE 42P01, missing engagement_letter_acceptance_evidence). The available Infrastructure assembly is not proven current-source; no product regression is inferred.",
+      "browser": "NOT_RUN; API/browser journey unavailable while exact-source test infrastructure is blocked.",
+      "documentationAndDiff": "PASS: git diff --check; documentation health; filename policy; narrative metrics; status JSON syntax."
+    },
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-commercial-pipeline-bounds-20261212.json",
+    "evidenceSha256": "2af5da510aa82cdf9a5959fff8a5dd6d4b0e975b2f1bcf0981794838ceeb1354",
+    "nextAction": "Continue the WU-001 materialization candidate inventory, then classify marker contexts and requirement ownership. Retry the focused test only after an Infrastructure migration assembly built from current source is available."
+  },
+  "wu001BillingTermsBounds20261212": {
+    "status": "CODE_CHANGED; APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RUNTIME_BLOCKED_TEST_ENV",
+    "baseSha": "47655c9924c6cfffb1ef4c4b34def252285771a6",
+    "baseTreeSha": "5d8a4a12a1bf717533c7bdd719f1d1efe34ea5ca",
+    "source": "src/AuditSphereOps.Application/Practice/BillingWorkbenchQuery.cs",
+    "finding": "The invoice workbench loaded all approved and pending payment-terms revisions for at most 100 invoices, although only the latest approved due date and a pending flag were needed; revision history has no fixed ceiling.",
+    "change": "Approved terms are reduced in SQL to one latest row per invoice; pending-review terms are projected as distinct invoice IDs. Response and financial semantics are unchanged. The focused Billing workflow test now seeds 32 approved revisions plus one pending revision.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors.",
+      "domainTestProjectReleaseBuild": "PASS_COMPILE_ONLY; zero warnings/errors; project references not rebuilt.",
+      "focusedBillingWorkflow": "BLOCKED_TEST_ENV before test body: TypeLoadException because the available Infrastructure assembly does not implement the current AuditSphereDbContext.EngagementLetterSignedPdfEvidences member. No assertion ran and no product regression is inferred.",
+      "sourceInfrastructureBuild": "STOPPED_RESOURCE_LIMIT; compiler observed at approximately 11.5 GB RSS and was sent SIGTERM (exit 143); no OOM event.",
+      "browser": "NOT_RUN; API runtime assertion is blocked and no UI behavior changed.",
+      "exactSourceCi": "NOT_DISPATCHED; full regressions remain in GitHub Actions.",
+      "documentationAndDiff": "PASS: git diff --check; Markdown documentation health; filename policy; narrative metrics; status JSON syntax; autonomous state validation."
+    },
+    "toolchain": "Pinned Node/npm and Angular dependencies, .NET SDK/local EF tool, Docker CLI, Compose and Buildx are installed. Docker daemon socket access remains denied for the current login.",
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-billing-terms-bounds-20261212.json",
+    "evidenceSha256": "b3f93aec029f91cebc33e326d96221a0f610def2e8c8b67a43444c606159e7cb",
+    "nextAction": "Continue the WU-001 bounded-query candidate inventory, then classify marker contexts and requirement ownership. Retry this test only after a current-source Infrastructure migration assembly is available."
   }
 }

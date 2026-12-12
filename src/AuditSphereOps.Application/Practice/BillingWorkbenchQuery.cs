@@ -137,9 +137,17 @@ public static class BillingWorkbenchQuery
         where reversal.FirmId == f && ids.Contains(allocation.InvoiceId) && reversal.Status == ReceiptAllocationReversalStates.Approved
         group reversal by allocation.InvoiceId into g
         select new { g.Key, Amount = g.Sum(x => x.Amount) }).ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
-      var terms = await db.InvoicePaymentTermsRevisions.AsNoTracking().Where(x => x.FirmId == f && ids.Contains(x.InvoiceId) &&
-          (x.Status == InvoicePaymentTermsStates.Approved || x.Status == InvoicePaymentTermsStates.PendingReview))
-        .Select(x => new { x.InvoiceId, x.Revision, x.Status, x.DueDate }).ToListAsync(ct);
+      var latestApprovedTerms = ids.Count == 0 ? new Dictionary<Guid, DateOnly>() :
+        await db.InvoicePaymentTermsRevisions.AsNoTracking()
+          .Where(x => x.FirmId == f && ids.Contains(x.InvoiceId) && x.Status == InvoicePaymentTermsStates.Approved)
+          .GroupBy(x => x.InvoiceId)
+          .Select(g => g.OrderByDescending(x => x.Revision).ThenByDescending(x => x.Id)
+            .Select(x => new { InvoiceId = g.Key, x.DueDate }).First())
+          .ToDictionaryAsync(x => x.InvoiceId, x => x.DueDate, ct);
+      Guid[] pendingTerms = ids.Count == 0 ? [] : await db.InvoicePaymentTermsRevisions.AsNoTracking()
+        .Where(x => x.FirmId == f && ids.Contains(x.InvoiceId) && x.Status == InvoicePaymentTermsStates.PendingReview)
+        .Select(x => x.InvoiceId).Distinct().ToArrayAsync(ct);
+      var pendingTermInvoiceIds = pendingTerms.ToHashSet();
       var milestones = await (from line in db.InvoiceLines.AsNoTracking()
         join milestone in db.FeeMilestones.AsNoTracking()
           on new { line.FirmId, MilestoneId = line.SourceId } equals new { milestone.FirmId, MilestoneId = (Guid?)milestone.Id }
@@ -173,14 +181,12 @@ public static class BillingWorkbenchQuery
           : bound.Count == 0 && timeEngagements.Count == 1 ? timeEngagements[0] : null;
         var credit = MoneyPolicy.Normalize(rowCredits.GetValueOrDefault(x.Id));
         var applied = MoneyPolicy.Normalize(rowAllocations.GetValueOrDefault(x.Id) - rowReversals.GetValueOrDefault(x.Id));
-        var invoiceTerms = terms.Where(t => t.InvoiceId == x.Id).ToList();
         return new BillingWorkbenchRow(x.Id, x.InvoiceNumber, x.PracticeClientId, clients.GetValueOrDefault(x.PracticeClientId, "Client"),
           kind, engagementId, engagementId is { } e ? engagements.GetValueOrDefault(e) : null,
           bound.Count == 0 && timeEngagements.Count > 1, x.Currency, x.Status, x.Revision, x.CreatedAt, x.PostedAt, x.SentAt,
           x.Total, credit, applied, MoneyPolicy.Normalize(x.Total - credit - applied),
-          invoiceTerms.Where(t => t.Status == InvoicePaymentTermsStates.Approved).OrderByDescending(t => t.Revision)
-            .Select(t => (DateOnly?)t.DueDate).FirstOrDefault(),
-          invoiceTerms.Any(t => t.Status == InvoicePaymentTermsStates.PendingReview));
+          latestApprovedTerms.TryGetValue(x.Id, out var dueDate) ? dueDate : null,
+          pendingTermInvoiceIds.Contains(x.Id));
       }).ToList();
       if (snapshot is not null) await snapshot.CommitAsync(ct);
     }

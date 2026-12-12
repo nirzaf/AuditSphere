@@ -174,6 +174,25 @@ public sealed class BillingTests
       await db.SaveChangesAsync();
       Assert.True((await BillingService.CreateInvoiceDraftAsync(db, fixture.ManagerActor,
         new CreateInvoiceDraftRequest(accountId, "INV-101", [new InvoiceLineRequest("Draft services", 1, 50)]))).Succeeded);
+      var termsStart = new DateOnly(2026, 1, 1);
+      var termsRows = Enumerable.Range(1, 33).Select(revision =>
+      {
+        var approved = revision <= 32;
+        var timestamp = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddMinutes(revision);
+        return new InvoicePaymentTermsRevision
+        {
+          Id = Guid.NewGuid(), FirmId = fixture.FirmId, InvoiceId = invoiceId, Revision = revision,
+          DueDate = termsStart.AddDays(revision), Basis = InvoicePaymentTermsKinds.ContractualDueDate,
+          TermsDescription = $"Synthetic terms revision {revision}", EvidenceReference = $"SYN-TERMS-{revision}",
+          Status = approved ? InvoicePaymentTermsStates.Approved : InvoicePaymentTermsStates.PendingReview,
+          SubmittedByUserId = fixture.Manager.Id, SubmittedAt = timestamp,
+          ReviewedByUserId = approved ? fixture.Reviewer.Id : null,
+          ReviewedAt = approved ? timestamp.AddMinutes(1) : null,
+          ReviewReason = approved ? "Synthetic independent terms review." : null
+        };
+      }).ToArray();
+      db.InvoicePaymentTermsRevisions.AddRange(termsRows);
+      await db.SaveChangesAsync();
       var firmFinance = Actor(firmReviewer, "FinanceReviewer");
       var invoices = (await BillingWorkbenchQuery.PageAsync(db, firmFinance)).Value!;
       Assert.Equal(2, invoices.Total);
@@ -182,7 +201,7 @@ public sealed class BillingTests
           ("QAR", BillingWorkbenchQuery.Posted, 1, 220m, 20m, 200m, 0m), ("QAR", BillingWorkbenchQuery.Unposted, 1, 50m, null, null, null)
         }, invoices.Totals.Select(t => (t.Currency, t.Basis, t.Count, t.Total, t.Credited, t.Allocated, t.Outstanding)));
       var sentRow = invoices.Items.Single(x => x.Id == invoiceId);
-      Assert.Equal((BillingStates.InvoiceSent, "OTHER", 20m, 200m, 0m, (DateOnly?)null, false),
+      Assert.Equal((BillingStates.InvoiceSent, "OTHER", 20m, 200m, 0m, (DateOnly?)termsStart.AddDays(32), true),
         (sentRow.Status, sentRow.Kind, sentRow.Credited, sentRow.Allocated, sentRow.Outstanding, sentRow.ApprovedDueDate, sentRow.PaymentTermsPending));
       Assert.Equal(invoiceId, Assert.Single((await BillingWorkbenchQuery.PageAsync(db, firmFinance, new(Number: "inv-100"))).Value!.Items).Id);
       Assert.Equal(1, (await BillingWorkbenchQuery.PageAsync(db, firmFinance, new(Status: BillingStates.InvoiceDraft))).Value!.Total);

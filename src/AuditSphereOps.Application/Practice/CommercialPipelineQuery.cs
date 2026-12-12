@@ -135,14 +135,20 @@ public static class CommercialPipelineQuery
           clientIds.Contains(d.PracticeClientId) &&
           (d.Decision == "Accepted" || d.Decision == "AcceptedWithConditions"))
         .Select(d => new { d.PracticeClientId, d.ServiceRoute }).Distinct().ToListAsync(ct);
-      var proposals = await db.Proposals.AsNoTracking().Where(p => p.FirmId == actor.FirmId && ids.Contains(p.OpportunityId))
-        .Select(p => new { p.Id, p.OpportunityId, p.Revision, p.Status }).ToListAsync(ct);
-      var proposalsByOpportunity = proposals.GroupBy(p => p.OpportunityId).ToDictionary(g => g.Key, g => g.ToList());
+      var proposalRevisionCounts = await db.Proposals.AsNoTracking()
+        .Where(p => p.FirmId == actor.FirmId && ids.Contains(p.OpportunityId))
+        .GroupBy(p => p.OpportunityId).Select(g => new { OpportunityId = g.Key, Count = g.Count() })
+        .ToDictionaryAsync(x => x.OpportunityId, x => x.Count, ct);
+      var latestProposals = await db.Proposals.AsNoTracking()
+        .Where(p => p.FirmId == actor.FirmId && ids.Contains(p.OpportunityId))
+        .GroupBy(p => p.OpportunityId)
+        .Select(g => g.OrderByDescending(p => p.Revision).ThenByDescending(p => p.Id).First())
+        .Select(p => new { p.Id, p.OpportunityId, p.Revision, p.Status })
+        .ToDictionaryAsync(p => p.OpportunityId, ct);
 
       CommercialPipelineCard Card(Opportunity o)
       {
-        var revisions = proposalsByOpportunity.GetValueOrDefault(o.Id) ?? [];
-        var latest = revisions.OrderByDescending(p => p.Revision).FirstOrDefault();
+        var latest = latestProposals.GetValueOrDefault(o.Id);
         var known = o.OwnerUserId is { } key && owners.TryGetValue(key, out var found) ? found : null;
         var clientId = o.AcceptanceClientId ?? o.PracticeClientId;
         var currentDecision = acceptanceDecisions.Where(d => d.OpportunityId == o.Id && d.PracticeClientId == clientId &&
@@ -172,7 +178,7 @@ public static class CommercialPipelineQuery
           o.OwnerUserId is null ? PracticeLeadOwnerStates.Unassigned : known is null ? PracticeLeadOwnerStates.Missing
             : known.Disabled ? PracticeLeadOwnerStates.Disabled : PracticeLeadOwnerStates.Active,
           o.NextAction, o.CreatedAt, latest?.Id, latest?.Revision.ToString(CultureInfo.InvariantCulture), latest?.Status,
-          revisions.Count, hasPrior ? "CONTINUANCE" : "CLIENT_ACCEPTANCE", acceptanceStatus, canPrepare);
+          proposalRevisionCounts.GetValueOrDefault(o.Id), hasPrior ? "CONTINUANCE" : "CLIENT_ACCEPTANCE", acceptanceStatus, canPrepare);
       }
 
       foreach (var stage in stages)

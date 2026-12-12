@@ -171,6 +171,14 @@ public sealed class WorkspaceQueryTests
     await PrepareProposalAsync(proposed, 15000m, "QAR", 0);
     await PrepareProposalAsync(proposed, 15000m, "QAR", 1);
     await PrepareProposalAsync(sameClient, 2500.5m, "USD", 0);
+    var proposedOpportunity = await db.Opportunities.AsNoTracking().SingleAsync(x => x.Id == proposed);
+    for (var expectedRevision = 2L; expectedRevision < 32; expectedRevision++)
+    {
+      var revised = await PracticeCrmService.ReviseProposalAsync(db, admin,
+        new(proposed, "Standard", proposedOpportunity.EntityScope, "", "Report", "", 15000m, "QAR",
+          proposedOpportunity.PeriodStart, proposedOpportunity.PeriodEnd, expectedRevision));
+      Assert.True(revised.Succeeded, revised.Message);
+    }
     static decimal Amount(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
     var board = (await CommercialPipelineQuery.GetAsync(db, admin)).Value!;
@@ -185,7 +193,7 @@ public sealed class WorkspaceQueryTests
     var proposal = board.Stages[1];
     var card = Assert.Single(proposal.Items, x => x.Id == proposed);
     Assert.Equal(2, proposal.Count);
-    Assert.Equal((proposed, "2", "DRAFT", 2), (card.Id, card.ProposalRevision, card.ProposalStatus, card.ProposalRevisions));
+    Assert.Equal((proposed, "32", "DRAFT", 32), (card.Id, card.ProposalRevision, card.ProposalStatus, card.ProposalRevisions));
     Assert.Equal((fixture.Admin.Id, PracticeLeadOwnerStates.Active), (card.OwnerUserId!.Value, card.OwnerState));
     Assert.Equal([("QAR", 1, 15000m), ("USD", 1, 2500.5m)], proposal.Totals.Select(t => (t.Currency, t.Count, Amount(t.ExpectedFee))));
     Assert.All(board.Stages.Skip(2), stage => Assert.Equal((0, 0), (stage.Count, stage.Items.Count)));
