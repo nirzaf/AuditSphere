@@ -175,7 +175,7 @@
     "runId": 46053306787,
     "status": "SUCCESS API/migration/worker images and manifest; no deployment; f00 image run pending."
   },
-  "updatedAtUtc": "2026-12-12T00:31:39Z",
+  "updatedAtUtc": "2026-12-12T00:47:45Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -821,5 +821,30 @@
     "nextAction": "Continue the WU-001 bounded-query candidate inventory, then classify marker contexts and requirement ownership. Retry this test only after a current-source Infrastructure migration assembly is available.",
     "implementationCommitSha": "3a52d6468dc05156e32c4c928de89a5675735800",
     "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
+  },
+  "wu001UserAccessProjectionBounds20261212": {
+    "status": "CODE_CHANGED; APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RUNTIME_BLOCKED_TEST_ENV",
+    "baseSha": "7a417d0a9fec4fc2a90be095b220d8b5058c051c",
+    "baseTreeSha": "3e7bf2e2358e955a0b5ea97153fd9df888f15704",
+    "source": "src/AuditSphereOps.Application/Security/UserAccessWorkspaceQuery.cs",
+    "finding": "The firm access workspace loaded all firm role/group grants, invitations, and directory observations despite a 2,000-user result cap and latest-only summary needs.",
+    "change": "Retains active access lines for visible users; summarizes revoked grants to distinct visible user IDs; selects one latest invitation and exact firm/tenant/object directory observation per visible user in SQL. Shape, authorization and status semantics are preserved.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors.",
+      "domainTestProjectReleaseBuild": "PASS_COMPILE_ONLY with RunAnalyzers=false; zero warnings/errors; project references not rebuilt.",
+      "focusedTest": "BLOCKED_TEST_ENV before body by TypeLoadException: available Infrastructure AuditSphereDbContext lacks current EngagementLetterSignedPdfEvidences implementation. No assertion ran; no product regression inferred.",
+      "sourceCurrentInfrastructure": "BLOCKED_RESOURCE_LIMIT; earlier build stopped near 11.5 GB compiler RSS by SIGTERM before OOM.",
+      "browser": "NOT_RUN; no UI change.",
+      "exactSourceCi": "NOT_DISPATCHED; full regressions remain in GitHub Actions.",
+      "documentationAndDiff": "PASS: git diff --check; Markdown documentation health; filename policy; narrative metrics; status JSON syntax; autonomous state validation."
+    },
+    "otherInventoryFinding": "EngagementActivityQuery feeds the full completion activity trail; truncation would change the evidence surface, and complete action-family acceptance remains open. No cap introduced.",
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-user-access-bounds-20261212.json",
+    "evidenceSha256": "9d6a4281cef9cb7f113690335657810c30f20274791f7ab08f8b70963e5f59ba",
+    "nextAction": "Complete documentation/state validation and commit the access-query slice locally. Retry the focused test only after a source-current Infrastructure migration assembly is available; then continue the bounded-query inventory."
   }
 }

@@ -45,22 +45,42 @@ public sealed record UserAccessWorkspace(
 public static class UserAccessWorkspaceQuery
 {
   private static readonly TimeSpan DirectoryStaleAfter = TimeSpan.FromDays(30);
+  private sealed record InvitationSummary(Guid Id, Guid UserId, Guid RoleGrantId, string DeliveryState,
+    DateTimeOffset? FirstAccessAt);
+  private sealed record DirectoryObservationSummary(string EnabledState, string UserType, DateTimeOffset ObservedAt);
 
   public static async Task<CommandResult<UserAccessWorkspace>> GetAsync(
     IClientAccountingDbContext db, ActorContext actor, DateTimeOffset now, CancellationToken ct = default)
   {
     if (!await TenantAdministration.IsCurrentAdministratorAsync(db, actor, ct)) return TenantAdministration.Denied<UserAccessWorkspace>();
     var firmId = actor.FirmId;
-    var users = await db.Users.AsNoTracking().Where(x => x.FirmId == firmId).OrderBy(x => x.DisplayName).Take(2000).ToListAsync(ct);
+    var visibleUsers = db.Users.AsNoTracking().Where(x => x.FirmId == firmId).OrderBy(x => x.DisplayName).Take(2000);
+    var users = await visibleUsers.ToListAsync(ct);
+    var userIds = users.Select(x => x.Id).ToArray();
     var names = users.ToDictionary(x => x.Id, x => x.DisplayName);
     string Name(Guid id) => id == RoleGrantExpiry.SystemActor ? "System (expiry)" : names.TryGetValue(id, out var n) ? n : "Unknown";
-    var grants = await db.RoleGrants.AsNoTracking().Where(x => x.FirmId == firmId).ToListAsync(ct);
-    var groupGrants = await db.GroupAccessGrants.AsNoTracking().Where(x => x.FirmId == firmId).ToListAsync(ct);
-    var invitations = await db.UserAccessInvitations.AsNoTracking().Where(x => x.FirmId == firmId).ToListAsync(ct);
-    var observations = await db.DirectoryUserObservations.AsNoTracking().Where(x => x.FirmId == firmId)
-      .Select(x => new { x.TenantId, x.ObjectId, x.EnabledState, x.UserType, x.Source, x.ObservedAt }).ToListAsync(ct);
-    var latestObservation = observations.GroupBy(x => (x.TenantId, x.ObjectId))
-      .ToDictionary(x => x.Key, x => x.OrderByDescending(o => o.ObservedAt).First());
+    var grants = await db.RoleGrants.AsNoTracking().Where(x => x.FirmId == firmId && userIds.Contains(x.UserId) && x.RevokedAt == null)
+      .ToListAsync(ct);
+    var revokedUserIds = await db.RoleGrants.AsNoTracking().Where(x => x.FirmId == firmId && userIds.Contains(x.UserId) && x.RevokedAt != null)
+      .Select(x => x.UserId).Distinct().ToHashSetAsync(ct);
+    var groupGrants = await db.GroupAccessGrants.AsNoTracking()
+      .Where(x => x.FirmId == firmId && userIds.Contains(x.UserId) && x.RevokedAt == null).ToListAsync(ct);
+    var invitations = await db.UserAccessInvitations.AsNoTracking()
+      .Where(x => x.FirmId == firmId && userIds.Contains(x.UserId))
+      .GroupBy(x => x.UserId)
+      .Select(g => g.OrderByDescending(x => x.CreatedAt)
+        .Select(x => new InvitationSummary(x.Id, x.UserId, x.RoleGrantId, x.DeliveryState, x.FirstAccessAt)).First())
+      .ToDictionaryAsync(x => x.UserId, ct);
+    var latestObservation = await (
+      from observation in db.DirectoryUserObservations.AsNoTracking()
+      join user in visibleUsers
+        on new { observation.FirmId, observation.TenantId, observation.ObjectId }
+        equals new { user.FirmId, user.TenantId, ObjectId = user.Subject }
+      group observation by new { observation.FirmId, observation.TenantId, observation.ObjectId } into g
+      select g.OrderByDescending(x => x.ObservedAt)
+        .Select(x => new { x.FirmId, x.TenantId, x.ObjectId, x.EnabledState, x.UserType, x.ObservedAt }).First()
+    ).ToDictionaryAsync(x => (x.TenantId, x.ObjectId),
+      x => new DirectoryObservationSummary(x.EnabledState, x.UserType, x.ObservedAt), ct);
 
     UserAccessRow Row(Domain.Security.AppUser user)
     {
@@ -74,7 +94,7 @@ public static class UserAccessWorkspaceQuery
       var directory = observation is null ? "NOT_OBSERVED" :
         observation.EnabledState == "DISABLED" ? "DISABLED" :
         observation.ObservedAt < now - DirectoryStaleAfter ? "STALE" : observation.EnabledState;
-      var invitation = invitations.Where(x => x.UserId == user.Id).OrderByDescending(x => x.CreatedAt).FirstOrDefault();
+      invitations.TryGetValue(user.Id, out var invitation);
       var invitationGrantActive = invitation is not null && active.Any(x => x.GrantId == invitation.RoleGrantId);
       return new UserAccessRow(user.Id, user.DisplayName, user.Email, user.TenantId, user.Subject,
         user.UserKind == "Client" ? $"Client ({observation?.UserType ?? "Guest"})" : $"Staff ({observation?.UserType ?? "Member"})",
@@ -124,7 +144,7 @@ public static class UserAccessWorkspaceQuery
     return CommandResult<UserAccessWorkspace>.Ok(new(
       rows.Where(x => x.AuditSphereStatus != "DISABLED").ToList(),
       rows.Where(x => x.AuditSphereStatus is "DISABLED" or "NO_ACCESS" ||
-        grants.Any(g => g.UserId == x.UserId && g.RevokedAt != null)).ToList(),
+        revokedUserIds.Contains(x.UserId)).ToList(),
       operations.Select(x => new ExternalOperationRow(x.Id, x.Kind, x.State, x.TargetDescriptor, x.Reason,
         x.ResultObjectId, x.ProviderCorrelationId, x.ResultCode, x.ReconciliationResult, Name(x.RequestedByUserId),
         x.CreatedAt, x.UpdatedAt)).ToList(),

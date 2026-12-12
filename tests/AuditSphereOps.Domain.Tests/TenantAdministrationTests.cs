@@ -2,6 +2,7 @@ using System.Text.Json;
 using AuditSphereOps.Application.Microsoft365;
 using AuditSphereOps.Application.Security;
 using AuditSphereOps.Domain.Microsoft365;
+using AuditSphereOps.Domain.Security;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -520,6 +521,61 @@ public sealed class TenantAdministrationTests
   }
 
   // ---- Cross-firm isolation and nondisclosure (§18) ----
+
+  [Fact]
+  public async Task UserAccessWorkspaceProjectsLatestVisibleDirectoryObservationAndInvitationAfterHistoryGrowth()
+  {
+    await using var f = await TenantAdministrationFixture.CreateAsync();
+    await f.ConnectAndVerifyAsync();
+    await using var db = f.Db();
+    var now = new DateTimeOffset(DateTimeOffset.UtcNow.Ticks / 10 * 10, TimeSpan.Zero);
+    var created = await DirectoryProvisioningService.CreateTenantUserAsync(db, f.AdminActor, f.Microsoft, f.Options,
+      new(TenantAdministrationFixture.Key(), "History Workspace User", "history.user@example.test", "history.user", true,
+        "Staff", "FIRM_WIDE", null, null, "History projection test"), now);
+    Assert.True(created.Succeeded, created.Message);
+    var userId = created.Value!.BoundUserId!.Value;
+    var user = await db.Users.AsNoTracking().SingleAsync(x => x.Id == userId);
+    var latestObservationAt = now.AddMinutes(33);
+    db.DirectoryUserObservations.AddRange(Enumerable.Range(0, 33).Select(revision => new DirectoryUserObservation
+    {
+      Id = Guid.NewGuid(), FirmId = f.FirmId, TenantId = user.TenantId, ObjectId = user.Subject,
+      DisplayName = user.DisplayName, UserPrincipalName = user.Email, Mail = user.Email,
+      EnabledState = revision == 32 ? "DISABLED" : "ENABLED", UserType = "Member", Source = "APPROVED_ROSTER",
+      ObservedAt = now.AddMinutes(revision + 1)
+    }));
+
+    var clientGrant = new RoleGrant
+    {
+      Id = Guid.NewGuid(), FirmId = f.FirmId, UserId = userId, Role = "Staff", ClientId = f.ClientId,
+      GrantedAt = now.AddSeconds(1), GrantedByUserId = f.Admin.Id
+    };
+    var engagementGrant = new RoleGrant
+    {
+      Id = Guid.NewGuid(), FirmId = f.FirmId, UserId = userId, Role = "Staff", ClientId = f.ClientId,
+      EngagementId = f.EngagementId, GrantedAt = now.AddSeconds(2), GrantedByUserId = f.Admin.Id
+    };
+    db.RoleGrants.AddRange(clientGrant, engagementGrant);
+    db.UserAccessInvitations.AddRange(
+      new UserAccessInvitation
+      {
+        Id = Guid.NewGuid(), FirmId = f.FirmId, UserId = userId, RoleGrantId = clientGrant.Id,
+        RecipientEmail = user.Email, DeliveryState = UserAccessInvitationStates.Failed,
+        CreatedAt = now.AddMinutes(1), UpdatedAt = now.AddMinutes(1)
+      },
+      new UserAccessInvitation
+      {
+        Id = Guid.NewGuid(), FirmId = f.FirmId, UserId = userId, RoleGrantId = engagementGrant.Id,
+        RecipientEmail = user.Email, DeliveryState = UserAccessInvitationStates.Copied,
+        CreatedAt = now.AddMinutes(2), UpdatedAt = now.AddMinutes(2)
+      });
+    await db.SaveChangesAsync();
+
+    var result = await UserAccessWorkspaceQuery.GetAsync(db, f.AdminActor, now.AddMinutes(34));
+    Assert.True(result.Succeeded, result.Message);
+    var row = result.Value!.Users.Single(x => x.UserId == userId);
+    Assert.Equal(("DISABLED", latestObservationAt, "COPIED"),
+      (row.DirectoryStatus, row.LastMicrosoftVerification, row.InvitationStatus));
+  }
 
   [Fact]
   public async Task OtherFirmsAndNonAdministratorsSeeNothing()
