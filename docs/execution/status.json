@@ -1176,7 +1176,7 @@
     "pushStatus": "NOT_PUSHED: the generated API contract and focused runtime checks remain blocked."
   },
   "wu001ApiShardRssContainment20261212": {
-    "status": "2_5_GIB_CAP_PUSHED; FAST_CI_PASS; FULL_CI_RUNNING; CASE_ISOLATION_PATCH_LOCAL",
+    "status": "CASE_ISOLATION_PATCH_PUSHED; FAST_CI_DOCS_FAILURE; LOCAL_DOCS_PASS; PRIOR_FULL_RUNNING",
     "planeWorkItem": null,
     "historicalSourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
     "candidateBaseSha": "71e6f9b013cf46a76066b2f0f9de98549f8275b8",
@@ -1190,20 +1190,20 @@
       "lockedRestore": "PASS: dotnet tool restore and dotnet restore AuditSphereOps.slnx --locked-mode; all projects up to date.",
       "uiDependencies": "PASS: pinned Node 26.13.0/npm 11.20.0; npm ci installed 369 packages with 0 reported vulnerabilities.",
       "uiProductionBuild": "PASS after npm ci: Angular production bundle generated in 31.106 seconds.",
-      "documentation": "PASS: 219 Markdown files; 3176 relative links.",
+      "documentation": "PASS after trimming archived history: 219 Markdown files; 3,178 relative links; handoff 58,290 bytes.",
       "diffCheck": "PASS.",
       "apiExecution": "BLOCKED_TEST_ENV: CI API groups 0/1 hit the 3 GiB RSS guard in those two collections; local commercial retry OOMed in EF migration-model setup before assertions."
     },
-    "observedFastCi": "Fast CI 48982857263 passed on exact source 11908ec46335e35972c16c5d9ddda715316a032e.",
-    "observedFullCi": "Run 48987394637 resolved to exact SHA 11908ec46335e35972c16c5d9ddda715316a032e. Release, Angular/full specs and contracts/publication passed; API failed; Domain/E2E running.",
+    "observedFastCi": "Fast CI 48989681253 on 08367487: Docs Health failed because the then-pushed handoff was 61,874 bytes (60 KB maximum). The local trimmed handoff is 58,290 bytes and the docs validator passes; other jobs were still running.",
+    "observedFullCi": "48987394637 on exact SHA 11908ec46335e35972c16c5d9ddda715316a032e remains RUNNING; API failed on 3 GiB RSS limit, Domain/E2E are still executing.",
     "hostinger": "Run 48985585901 built and published private API, migration and worker images on 11908ec. BETA_HOLD=true; request wrapper exited before SSH. No beta rollout or deployment occurred.",
     "evidencePath": ".local/autonomous/evidence/wu001-api-rss-isolation-48987394637.json",
-    "evidenceSha256": "1fab91aa62fa94b23a2bea31bb032f96eecc01eeb611ced27c2491b7c286a38f",
+    "evidenceSha256": "0b24e667d8c227f0a870860b9915039fda5a7a676898efde6e3002fbd7bb57fa",
     "preservedConcurrentEdits": [
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
-    "nextAction": "Complete 489873; inspect remaining logs; Fast CI the 132-shard candidate; then run full exact-source verification. Do not deploy.",
+    "nextAction": "Commit the docs-size repair and rerun fast CI. Finish predecessor full run 48987394637 before dispatching exact full verification for the 132-shard source. Do not deploy.",
     "domainEvidence": {
       "path": ".local/autonomous/evidence/ci-48968478669-domain/domain.trx",
       "sha256": "cfa4507b3917d4d4e2ff558c00c9bad4db7279df0640c49419f17044cbb46072"
@@ -1218,14 +1218,18 @@
       "fullCiRunId": 48987394637,
       "fastCiRunId": 48982857263
     },
-    "evidenceSizeBytes": 2013,
+    "evidenceSizeBytes": 2052,
     "rssIsolationCandidate": {
       "baseSha": "11908ec46335e35972c16c5d9ddda715316a032e",
-      "status": "LOCAL; FOCUSED PASS; FAST CI PENDING",
+      "status": "PUSHED; FAST_CI_DOCS_FAILURE; LOCAL_DOCS_PASS; RECHECK_PENDING",
       "change": "Add 23 exact, fixture-free API cases as fresh process shards; preserve all cases and the 3 GiB process-group RSS limit.",
-      "expectedShardCount": 132
+      "expectedShardCount": 132,
+      "candidateSha": "0836748785e3ad5d54e6ebb4bf2e93467db6537a"
     },
-    "planeLookupNote": "No API-runner work item found; stale AUDITSPHER-69 is unrelated AUTH-006."
+    "planeLookupNote": "No API-runner work item found; stale AUDITSPHER-69 is unrelated AUTH-006.",
+    "documentationEvidencePath": ".local/autonomous/evidence/wu001-documentation-health-08367487.json",
+    "documentationEvidenceSha256": "57ae2a41058472670b10af66021ac2bb1825c942a4b99306694eea775c9d9c1a",
+    "documentationEvidenceSizeBytes": 634
   },
   "wu001TestFixtureRepair20261212": {
     "candidateBaseSha": "e285f43158f9c3ef5430d2196ce2a27c400eb912",
