@@ -1091,9 +1091,10 @@
     "implementationTreeSha": "d2fa686ce6176aca1622e21c5f44c8206e41ca8e"
   },
   "wu001CrmHierarchyAuthorizationBatching20261212": {
-    "status": "IMPLEMENTED_UNCOMMITTED; APPLICATION_AND_TEST_COMPILES_PASS; SERVICE_RUNTIME_BLOCKED_ENVIRONMENT",
+    "status": "LOCAL_COMMIT; APPLICATION_AND_TEST_COMPILES_PASS; SERVICE_RUNTIME_BLOCKED_ENVIRONMENT; EXACT_SOURCE_CI_PENDING",
     "baseSha": "20179c74d94e6fe394466ae1714eed27043dbe78",
     "baseTreeSha": "01e0c1a297473bbf732fee4ff024dbfbb7142e70",
+    "implementationCommitSha": "765196b6873c56e040023fbdde068947110b32ac",
     "implementationDiffSha256": "ee8f6dc7a9d3ec0acb32818fa1bfe99d6ddf68054d174e0c8b3a7a566f847bd2",
     "approvedRequirement": "Revision 2.3 M1-01 retains organization relationships without granting access to counterpart files; AUTH-006 asks for evidence-based query-bound repairs.",
     "finding": "GetClientHierarchyAsync previously loaded counterpart authorization separately for each relationship before name resolution and again during its current-access recheck.",
@@ -1117,11 +1118,11 @@
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
     "evidencePath": ".local/autonomous/evidence/wu-001-crm-hierarchy-authorization-batching-20261212.json",
-    "evidenceSha256": "85dc2c1ce8a7cfca65cebd48d145030f1c104576a7436fb0605495023f0b6d39",
-    "evidenceSizeBytes": 4226,
-    "nextAction": "Use a resource-fit environment to build source-current Infrastructure, rerun the focused hierarchy tests, then continue the AUTH-006 source audit. Keep relationship materialization limits explicit.",
-    "commit": "NOT_CREATED: runtime behavior remains unverified.",
-    "pushStatus": "NOT_PUSHED."
+    "evidenceSha256": "106cc84282f9292260c9e7c1b95b092302d26f557eafd8572ceadd22c6245a24",
+    "evidenceSizeBytes": 4284,
+    "nextAction": "Push this checkpoint to master for exact-source CI while the verified Hostinger beta hold is active; monitor fast CI and dispatch release-verification CI for broader tests.",
+    "commit": "LOCAL_COMMIT; runtime behavior remains unverified until exact-source checks.",
+    "pushStatus": "NOT_PUSHED_YET; beta hold is verified true."
   },
   "wu001CrmHierarchyPaging20261212": {
     "status": "CODE_CHECKPOINT_LOCAL; ANGULAR_VERIFIED; API_AND_OPENAPI_BLOCKED_TEST_ENV",
