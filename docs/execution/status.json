@@ -175,7 +175,7 @@
     "runId": 46053306787,
     "status": "SUCCESS API/migration/worker images and manifest; no deployment; f00 image run pending."
   },
-  "updatedAtUtc": "2026-12-12T00:29:47Z",
+  "updatedAtUtc": "2026-12-12T00:31:39Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -791,7 +791,9 @@
     ],
     "evidencePath": ".local/autonomous/evidence/wu-001-commercial-pipeline-bounds-20261212.json",
     "evidenceSha256": "2af5da510aa82cdf9a5959fff8a5dd6d4b0e975b2f1bcf0981794838ceeb1354",
-    "nextAction": "Continue the WU-001 materialization candidate inventory, then classify marker contexts and requirement ownership. Retry the focused test only after an Infrastructure migration assembly built from current source is available."
+    "nextAction": "Continue the WU-001 materialization candidate inventory, then classify marker contexts and requirement ownership. Retry the focused test only after an Infrastructure migration assembly built from current source is available.",
+    "implementationCommitSha": "3a52d6468dc05156e32c4c928de89a5675735800",
+    "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
   },
   "wu001BillingTermsBounds20261212": {
     "status": "CODE_CHANGED; APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RUNTIME_BLOCKED_TEST_ENV",
@@ -816,6 +818,8 @@
     ],
     "evidencePath": ".local/autonomous/evidence/wu-001-billing-terms-bounds-20261212.json",
     "evidenceSha256": "b3f93aec029f91cebc33e326d96221a0f610def2e8c8b67a43444c606159e7cb",
-    "nextAction": "Continue the WU-001 bounded-query candidate inventory, then classify marker contexts and requirement ownership. Retry this test only after a current-source Infrastructure migration assembly is available."
+    "nextAction": "Continue the WU-001 bounded-query candidate inventory, then classify marker contexts and requirement ownership. Retry this test only after a current-source Infrastructure migration assembly is available.",
+    "implementationCommitSha": "3a52d6468dc05156e32c4c928de89a5675735800",
+    "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
   }
 }
