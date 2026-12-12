@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-12T07:18:32Z",
+  "observedAtUtc": "2026-12-12T07:58:49Z",
   "source": {
     "branch": "master",
     "baseSha": "62059aa2e622bcb6245a211380021f5cf315cd97",
@@ -161,14 +161,14 @@
   },
   "release": "NOT_RELEASED; exact current-source full CI and owner/external acceptance gates remain open; no deployment.",
   "currentFullCi": {
-    "sourceSha": "d81564a2a70f68b0dddce78718255b5a868a29f5",
-    "runId": null,
-    "status": "NOT_DISPATCHED: fast CI failed on OpenAPI contract drift; contract is corrected locally and release verification will follow a passing exact-source fast CI."
+    "sourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
+    "runId": 48948205696,
+    "status": "RUNNING; Release build, Angular full specs and contract/publication checks passed. Both API runner groups failed before complete TRX evidence when owned process groups exceeded the enforced 3 GiB RSS ceiling. The Domain suite and four E2E shards remain active; no final full-suite result yet."
   },
   "currentFastCi": {
-    "sourceSha": "d81564a2a70f68b0dddce78718255b5a868a29f5",
-    "runId": 48943636331,
-    "status": "FAILURE: the exact-source Release output build, focused PostgreSQL boundary, OpenAPI semantics, EF model drift and standalone publication checks passed; the job failed only because the committed OpenAPI artifact omitted the additive CRM hierarchy-pages route. The contract has been regenerated locally; follow-up CI is pending."
+    "sourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
+    "runId": 48946312141,
+    "status": "PASS: exact-source Release outputs, Angular, docs, M365 offline, MCP, OpenAPI response semantics, EF model drift, standalone API publication and OpenAPI contract comparison passed. The focused PostgreSQL boundary step was skipped because this commit changes only contract/docs; exact unchanged application code passed that boundary and EF drift in run 48943636331."
   },
   "currentImagesCi": {
     "sourceSha": "9012a5a597cd98933973a8cf99088af7d007b725",
@@ -1174,5 +1174,58 @@
     "evidenceSizeBytes": 3878,
     "nextAction": "Find a source-current Infrastructure build path within available resources, then rerun focused Domain/API checks and regenerate OpenAPI. Do not repeat the unchanged resource-bound Infrastructure compile.",
     "pushStatus": "NOT_PUSHED: the generated API contract and focused runtime checks remain blocked."
+  },
+  "wu001ApiShardRssContainment20261212": {
+    "status": "RUNNER_FIX_IMPLEMENTED_LOCALLY; FOCUSED_PROTOCOL_TEST_PASS; EXACT_SOURCE_RERUN_PENDING; PRIOR_FULL_RUN_ACTIVE",
+    "planeWorkItem": "AUDITSPHER-69",
+    "sourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
+    "requirement": "Verify exact-parent scoping, supported output bounds and representative query behavior; harden only evidenced defects. Current evidence is a separate complete-API-runner resource defect discovered during required full verification.",
+    "finding": "VSTest RunSettings had MaxCpuCount=1 but left xUnit ParallelizeTestCollections at its default true. In exact full run 48948205696, two API groups crossed the owned 3 GiB process-group RSS ceiling while running two fixture collections together. Both process groups drained; runner OOM counters were zero; no assertion failure was recorded; neither shard produced complete TRX evidence.",
+    "failedShards": [
+      {
+        "group": 0,
+        "shard": 0,
+        "jobId": 150550340395,
+        "classes": [
+          "AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests",
+          "AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests"
+        ],
+        "peakRssBytes": 3225169920,
+        "limitBytes": 3221225472,
+        "exit": -9,
+        "groupDrained": true,
+        "seconds": 86.5319789
+      },
+      {
+        "group": 1,
+        "shard": 1,
+        "jobId": 150550340360,
+        "classes": [
+          "AuditSphereOps.Api.Tests.UiPortalContractTests",
+          "AuditSphereOps.Api.Tests.FeeAgreementConfigurationTests"
+        ],
+        "peakRssBytes": 3232030720,
+        "limitBytes": 3221225472,
+        "exit": -9,
+        "groupDrained": true,
+        "seconds": 70.3805667
+      }
+    ],
+    "change": "Set ParallelizeTestCollections=false in the exact VSTest xUnit RunSettings. Retains MaxCpuCount=1, the 3 GiB RSS ceiling, all fixture collection boundaries, the complete test inventory and isolated per-group processing.",
+    "localVerification": {
+      "protocolTests": "PASS: python3 -m unittest discover -s scripts/release -p test_ci_api_test_shards.py; 9/9.",
+      "documentation": "PASS: Markdown health, filename policy and git diff checks.",
+      "exactSourceCi": "PENDING: helper will be compiled and exercised after the correction is committed."
+    },
+    "observedFastCi": "Run 48946312141 on exact SHA 4e113c36d6565d4242289162eee6b109ba5ab978 passed. The PostgreSQL boundary was skipped because its commit was contract/docs-only; run 48943636331 on unchanged app code passed PostgreSQL and EF checks.",
+    "observedFullCi": "Run 48948205696 on exact SHA 4e113c36d6565d4242289162eee6b109ba5ab978: Release build, Angular full specs and contracts/publication pass; API shards RSS-fail; Domain/E2E still active as of 2026-12-12T07:58:49Z.",
+    "hostinger": "Run 48948120946 built private images and completed; restricted beta transport was skipped. No deployment occurred; AUDITSPHERE_BETA_HOLD=true.",
+    "evidencePath": ".local/autonomous/evidence/wu001-api-shard-rss-limit-20261212.json",
+    "evidenceSha256": "a4427394df65395727b5626abc27294af6f1630e45205c9536395553c6acf9c7",
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "nextAction": "Fetch and inspect incoming master paths; commit/push only the VSTest scheduling fix, its focused configuration guard, and checkpoint. Monitor exact-source fast CI and the remaining original full-suite jobs; run complete verification on the fix SHA after fast CI passes."
   }
 }

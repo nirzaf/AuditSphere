@@ -1,8 +1,9 @@
 # Complete API process-isolation gate
 
-This is process-lifetime containment, not a change to production rate limiting or a
-claim that a specific CI failure was caused by retained hosts. It preserves the
-complete suite and existing runner parallelism (two collections within a process).
+This is process-lifetime containment, not a change to production rate limiting. It
+preserves the complete suite and the 3 GiB RSS limit. VSTest runs one test collection
+at a time within each API testhost; independent API runner groups still run on separate
+isolated GitHub runners.
 
 The release job first verifies the existing same-run, exact-source build artifact.
 The helper hashes the restored outputs, SDK runner and source, compiles two small
@@ -26,9 +27,12 @@ limit when it ran the historical-schema migration with the current-schema cases.
 The migration case loads both schema versions and now lives in a separate test
 class and process. An oversized collection fails the run.
 Every discovered ID must be assigned exactly once.
-Only one shard process runs at a time, avoiding cross-process database-template
-initialization races. Each fresh process rediscovers and exactly matches the frozen
-VSTest inventory, then passes the actual discovered TestCase objects to RunTests.
+Only one shard process runs at a time per runner group, avoiding cross-process
+database-template initialization races. xUnit collection parallelism is disabled in
+the VSTest runsettings so multiple database-backed fixtures cannot exceed the RSS
+limit by running together inside a testhost. Each fresh process rediscovers and
+exactly matches the frozen VSTest inventory, then passes the actual discovered
+TestCase objects to RunTests.
 
 Linux `/proc` bounds the owned process group's RSS at 3 GiB. Every shard has a
 21-minute outer deadline, a 20-minute VSTest session deadline and the existing

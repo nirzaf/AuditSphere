@@ -23,6 +23,12 @@ def discoveries():
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_vstest_helper_serializes_xunit_collections_within_the_rss_bound(self):
+        helper = Path(__file__).with_name("api-test-shards") / "VsDiscover.cs"
+        source = helper.read_text(encoding="utf-8")
+        self.assertIn("<MaxCpuCount>1</MaxCpuCount>", source)
+        self.assertIn("<ParallelizeTestCollections>false</ParallelizeTestCollections>", source)
+
     def test_exact_rows_and_fixture_groups_deterministic(self):
         x, v = discoveries()
         rows = shards.inventory(x, v)
