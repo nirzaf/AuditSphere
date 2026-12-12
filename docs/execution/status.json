@@ -1120,15 +1120,15 @@
       "exactSourceCi": "NOT_DISPATCHED",
       "diffCheck": "PASS after code, handoff and status documentation updates.",
       "documentationValidation": "PASS: 219 Markdown files, 3,176 relative links, 619 repository paths; filename policy passed for all 219 files; narrative metrics passed for six protected documents.",
-      "statusJson": "PASS: valid JSON; 89401 bytes after the checkpoint entry."
+      "statusJson": "PASS: valid JSON."
     },
     "preservedConcurrentEdits": [
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
     "evidencePath": ".local/autonomous/evidence/wu-001-crm-hierarchy-paging-20261212.json",
-    "evidenceSha256": "36460eb93dd28b54703e781bd5161422a80fa6eb4b3c0308cb107c4976e9abd5",
-    "evidenceSizeBytes": 3918,
+    "evidenceSha256": "bde56474f9b70b77cc1b4db73c72a11ec86602a691d431e71900c73ced2614eb",
+    "evidenceSizeBytes": 3878,
     "nextAction": "Find a source-current Infrastructure build path within available resources, then rerun focused Domain/API checks and regenerate OpenAPI. Do not repeat the unchanged resource-bound Infrastructure compile.",
     "pushStatus": "NOT_PUSHED: the generated API contract and focused runtime checks remain blocked."
   }
