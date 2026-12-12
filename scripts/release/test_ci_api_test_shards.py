@@ -38,8 +38,8 @@ class ProtocolTests(unittest.TestCase):
         assignments = shards.partition(rows)
         self.assertEqual(sorted(i for a in assignments for i in a), sorted(r["id"] for r in rows))
         for assignment in assignments:
-            self.assertLessEqual(len({r["collection"] for r in rows if r["id"] in assignment}),
-                                 shards.MAX_COLLECTIONS)
+            self.assertEqual(len({r["collection"] for r in rows if r["id"] in assignment}),
+                             shards.MAX_COLLECTIONS)
         for collection in {r["collection"] for r in rows}:
             ids = {r["id"] for r in rows if r["collection"] == collection}
             self.assertEqual(sum(ids.issubset(a) for a in map(set, assignments)), 1)
@@ -61,8 +61,8 @@ class ProtocolTests(unittest.TestCase):
             shards.partition([{"id": str(i), "collection": "one"} for i in range(shards.MAX_ROWS + 1)])
         rows = [{"id": str(i), "collection": str(i // 7)} for i in range(35)]
         assignments = shards.partition(rows)
-        self.assertEqual([len(s) for s in assignments], [21, 14])
-        self.assertEqual([len(s) for s in shards.partition([{"id": str(i), "collection": str(i)} for i in range(5)])], [3, 2])
+        self.assertEqual([len(s) for s in assignments], [7, 7, 7, 7, 7])
+        self.assertEqual([len(s) for s in shards.partition([{"id": str(i), "collection": str(i)} for i in range(5)])], [1, 1, 1, 1, 1])
         with self.assertRaises(ValueError):
             shards.partition([])
 
@@ -81,7 +81,7 @@ class ProtocolTests(unittest.TestCase):
             {"id": "workpaper", "collection": "i", "className": api + "WorkpaperCommandReceiptApiTests"},
             {"id": "pbc", "collection": "j", "className": api + "PbcHttpTests"},
         ]
-        expected = [["ordinary1", "ordinary2"], ["accounting", "fixturePeer"], ["ledger"], ["migration"],
+        expected = [["ordinary1"], ["ordinary2"], ["accounting", "fixturePeer"], ["ledger"], ["migration"],
                     ["statement"], ["variance"], ["budget"], ["workpaper"], ["pbc"]]
         self.assertEqual(expected, shards.partition(rows))
         self.assertEqual(expected, shards.partition(list(reversed(rows))))

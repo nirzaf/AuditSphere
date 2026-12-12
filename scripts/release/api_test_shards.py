@@ -22,9 +22,11 @@ import xml.etree.ElementTree as ET
 
 MAX_ROWS = 24
 RUNNER_GROUPS = 2
-# A four-collection shard exceeded the verified 3 GiB process-group RSS ceiling
-# on the exact full run. Keep fixture collections intact, but reduce co-location.
-MAX_COLLECTIONS = 3
+# Exact-source release-verification run 48962468864 crossed the 3 GiB process-group
+# RSS ceiling even with xUnit collection parallelism disabled: sequential collections
+# retained host/model graphs in one testhost. Give each complete fixture collection a
+# fresh process. Never split a collection or its fixtures.
+MAX_COLLECTIONS = 1
 # Release verification runs 46062526987 and 47650904288 hit the RSS limit in
 # co-located statement/completeness/accounting and workpaper/budget/variance
 # collections. Keep those complete collections separate, including the

@@ -20,7 +20,8 @@ never used to invent an identity or split theory methods.
 
 Partitioning canonicalizes actual discovered collection memberships, keeps each
 collection (and thus class/collection fixtures) together, and permits at most 24
-rows and three collections per shard. The statement review, GL completeness and
+rows and one collection per shard. Each collection runs in its own fresh testhost
+process. The statement review, GL completeness and
 accounting analysis review collections run separately after their combined shard
 exceeded the RSS limit. The dedicated GL completeness shard also exceeded the
 limit when it ran the historical-schema migration with the current-schema cases.
@@ -30,7 +31,10 @@ Every discovered ID must be assigned exactly once.
 Only one shard process runs at a time per runner group, avoiding cross-process
 database-template initialization races. xUnit collection parallelism is disabled in
 the VSTest runsettings so multiple database-backed fixtures cannot exceed the RSS
-limit by running together inside a testhost. Each fresh process rediscovers and
+limit by running together inside a testhost. Exact-source release-verification run
+48962468864 then showed that serial collections still retained host/model graphs in
+the same testhost and crossed the 3 GiB ceiling. One collection per shard now releases
+those graphs when the process exits. Each fresh process rediscovers and
 exactly matches the frozen VSTest inventory, then passes the actual discovered
 TestCase objects to RunTests.
 
