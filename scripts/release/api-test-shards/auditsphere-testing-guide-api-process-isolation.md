@@ -41,6 +41,9 @@ TestCase objects to RunTests.
 Linux `/proc` bounds the owned process group's RSS at 3 GiB. Every shard has a
 21-minute outer deadline, a 20-minute VSTest session deadline and the existing
 15-minute blame-hang/no-dump setting. The aggregate has a 150-minute deadline.
+Each .NET process also receives a 2 GiB GC heap hard limit, leaving process-group
+headroom for native allocations and test-platform processes; exceeding the managed
+heap limit fails the test run and does not waive any assigned test.
 Cleanup signals only each newly created process group, never unrelated dotnet or
 database processes, and confirms the group has drained before proceeding. Mandatory
 Linux-only owned-child deadline, cancellation and leader-exit/drain self-checks run

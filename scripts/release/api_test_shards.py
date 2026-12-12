@@ -55,6 +55,8 @@ ISOLATED_API_CLASSES = frozenset({
     "AuditSphereOps.Api.Tests.WorkpaperCommandReceiptApiTests",
 })
 RSS_LIMIT = 3 * 1024**3
+DOTNET_GC_HEAP_HARD_LIMIT = 2 * 1024**3
+DOTNET_GC_HEAP_HARD_LIMIT_ENV = f"0x{DOTNET_GC_HEAP_HARD_LIMIT:x}"
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 
 
@@ -219,7 +221,8 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
         indices = list(range(group, len(assignments), RUNNER_GROUPS))
     expected_counts = {"discovered": len(rows), "collections": len({r["collection"] for r in rows}),
                        "concurrency": 1, "maxRowsPerShard": MAX_ROWS,
-                       "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT}
+                       "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT,
+                       "dotnetGcHeapHardLimitBytes": DOTNET_GC_HEAP_HARD_LIMIT}
     require(all(type(coverage[k]) is int and coverage[k] == v for k, v in expected_counts.items()),
             "Invalid API coverage counters/limits")
     require(isinstance(coverage["shards"], list) and len(coverage["shards"]) == len(indices), "Incomplete shard list")
@@ -315,6 +318,11 @@ def process_group_entry(stat, pgid, page_size):
     if int(fields[2]) == pgid:
         return int(fields[21]) * page_size, fields[0] != "Z"
     return None
+
+
+def dotnet_process_environment(base, dotnet_root):
+    return {**base, "DOTNET_ROOT": str(dotnet_root),
+            "DOTNET_GCHeapHardLimit": DOTNET_GC_HEAP_HARD_LIMIT_ENV}
 
 
 def group_state(pgid, sample=None):
@@ -452,7 +460,7 @@ def run(args):
         manifest["sdk"] = version
         manifest["runnerHashes"] = {p.name: digest(p) for p in sdk.glob("*TestPlatform*.dll")}
         manifest["dotnetHostSha256"] = digest(dotnet)
-        env = {**os.environ, "DOTNET_ROOT": str(dotnet.parent)}
+        env = dotnet_process_environment(os.environ, dotnet.parent)
         def command(cmd, name, timeout=240):
             bounded(cmd, output / (name + ".log"), timeout, env)
         # SDK targeting pack chosen by its bundled framework version, not newest installed.
@@ -479,7 +487,8 @@ def run(args):
         write(output / "inventory.json", rows)
         write(output / "assignments.json", shards)
         manifest.update({"discovered": len(rows), "collections": len({r["collection"] for r in rows}), "concurrency": 1,
-                         "maxRowsPerShard": MAX_ROWS, "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT})
+                         "maxRowsPerShard": MAX_ROWS, "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT,
+                         "dotnetGcHeapHardLimitBytes": DOTNET_GC_HEAP_HARD_LIMIT})
         deadline = time.monotonic() + 150 * 60
         if args.group is not None:
             manifest.update(group=args.group, workerAttempt=int(os.environ["GITHUB_RUN_ATTEMPT"]))

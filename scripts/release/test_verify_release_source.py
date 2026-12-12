@@ -48,7 +48,8 @@ def api_fixture(folder, repository, source, run_id, attempt):
     helper_hashes = {name: shards.digest(output / "helper-source" / name) for name in ("Discover.cs", "VsDiscover.cs")}
     coverage = dict(status="PASSED", source=source, sdk="10.0.300", discovered=len(rows), collections=5,
         concurrency=1, maxRowsPerShard=shards.MAX_ROWS, maxCollectionsPerShard=shards.MAX_COLLECTIONS,
-        rssLimitBytes=shards.RSS_LIMIT, helpers=helper_hashes, binaryManifestSha256=shards.digest(output / "binary-hashes.json"), shards=[])
+        rssLimitBytes=shards.RSS_LIMIT, dotnetGcHeapHardLimitBytes=shards.DOTNET_GC_HEAP_HARD_LIMIT,
+        helpers=helper_hashes, binaryManifestSha256=shards.digest(output / "binary-hashes.json"), shards=[])
     ns = "{" + shards.NS["t"] + "}"
     def element(parent, tag, **attrs):
         return ET.SubElement(parent, ns + tag, attrs)
