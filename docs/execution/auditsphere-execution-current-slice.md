@@ -117,6 +117,15 @@ Closed execution and release observations are preserved in the [history archive]
 - Application Release build passed with zero warnings/errors; the Domain test project compiled with `RunAnalyzers=false`, zero warnings/errors. The focused PostgreSQL test failed before its assertions with `TypeLoadException`: the available Infrastructure assembly does not implement current `AuditSphereDbContext.EngagementLetterSignedPdfEvidences`. No runtime assertion or product regression is claimed. No browser journey or exact-source CI was run.
 - Evidence: `status.json#wu001ClientPortalTermsBounds20261212` and ignored `.local/autonomous/evidence/wu-001-client-portal-terms-bounds-20261212.json`. Retry the focused test when a source-current Infrastructure assembly is available, then continue the bounded-query candidate inventory and marker-context classification.
 
+## WU-001 acceptance checklist answer history bound — 2026-12-12
+
+- Local implementation commit: `044cea098153c42e2f9a3a39877dcf69d494b34e` on `master`; it is not pushed because the configured master push triggers beta delivery, whose release gate remains unresolved.
+- `AcceptanceChecklistService.LoadAsync` previously loaded every `EvaluationResponse` for the scoped firm/client/question bank across all generations, then selected the highest revision for each current and prior answer. The command increments revisions globally per client/bank/question, and the unique database key preserves that ordering.
+- Current and prior answers are now joined to SQL `MAX(Revision)` grouped by question within their existing generation and firm/client/bank scopes. The returned answer/evidence rows, prior-answer selection and append-only history are unchanged. `AcceptanceChecklistTests.RecurringClient_AnswersOnlyTheDeltaBank_EscalatesKeyChanges_AndKeepsPriorEvidence` seeds 33 revisions for RV-032, asserts the latest current answer/evidence and its next-generation prior answer/evidence, and retains the fraud-clearance refusal assertions.
+- Application Release build passed with zero warnings/errors. The Domain test project compiled with `RunAnalyzers=false`, zero warnings/errors; one earlier build invocation exited 1 without diagnostics and the unchanged retry passed. The focused PostgreSQL test stopped before the body with the known `TypeLoadException` from the non-current Infrastructure assembly. No assertion, browser journey or exact-source CI pass is claimed.
+- A separate unbounded projection remains in the same read path: all specialist-clearance history is loaded before case-insensitive latest-per-area reduction. Keep that distinct until SQL selection preserves the existing comparer and ordering behavior.
+- Evidence: `status.json#wu001AcceptanceAnswerBounds20261212` and ignored `.local/autonomous/evidence/wu-001-acceptance-answer-bounds-20261212.json`. Continue the bounded-query inventory and marker-context classification; retry the focused test after a source-current Infrastructure assembly is available.
+
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.
