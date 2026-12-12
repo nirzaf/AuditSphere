@@ -845,7 +845,7 @@
     ],
     "evidencePath": ".local/autonomous/evidence/wu-001-user-access-bounds-20261212.json",
     "evidenceSha256": "9d6a4281cef9cb7f113690335657810c30f20274791f7ab08f8b70963e5f59ba",
-    "nextAction": "Complete documentation/state validation and commit the access-query slice locally. Retry the focused test only after a source-current Infrastructure migration assembly is available; then continue the bounded-query inventory.",
+    "nextAction": "Continue the WU-001 bounded-query inventory and marker-context classification. Retry the focused test after a source-current Infrastructure migration assembly is available.",
     "implementationCommitSha": "f6b59c2dda7526013e3cbb37d498759cd6b40263",
     "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
   },
