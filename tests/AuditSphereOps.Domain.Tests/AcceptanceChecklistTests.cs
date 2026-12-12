@@ -429,7 +429,17 @@ public sealed partial class AcceptanceChecklistTests
 
     // Fraud is reported: a completed delta review is still not acceptable until it is escalated and cleared.
     await AnswerAllAsync(pg, w, ("RV-020", "Yes"));
+    db.EvaluationResponses.AddRange(Enumerable.Range(2, 32).Select(revision => new EvaluationResponse
+    {
+      Id = Guid.NewGuid(), FirmId = w.FirmId, PracticeClientId = w.ClientId, Bank = "RV", QuestionId = "RV-032",
+      Answer = "Yes", EvidenceReference = $"SYNTHETIC-RV-032-{revision:D2}", Generation = 2, Revision = revision,
+      AnsweredByUserId = w.Staff.UserId, AnsweredAt = DateTimeOffset.UtcNow.AddSeconds(revision - 33)
+    }));
+    await db.SaveChangesAsync();
     var filled = (await AcceptanceChecklistService.GetAsync(db, w.Staff, w.ClientId)).Value!;
+    var currentFeesSettled = filled.Items.Single(x => x.Question.Code == "RV-032").Answer!;
+    Assert.Equal((33L, "Yes", "SYNTHETIC-RV-032-33"),
+      (currentFeesSettled.Revision, currentFeesSettled.Answer, currentFeesSettled.EvidenceReference));
     var blocker = Assert.Single(filled.Blockers);
     Assert.Equal(("adverse-uncleared", "RV-020"), (blocker.Kind, blocker.QuestionCode));
     Assert.Contains("change that needs a cleared", blocker.Message);
@@ -445,6 +455,14 @@ public sealed partial class AcceptanceChecklistTests
     // The first-year decision and its evidence are preserved untouched.
     Assert.Equal(AcceptancePaths.NewClient, (await db.AcceptanceDecisions.AsNoTracking().SingleAsync(x => x.Id == first.Value)).Path);
     Assert.Equal(62, await db.EvaluationResponses.CountAsync(x => x.Bank == "CE" && x.Generation == 1));
+
+    var third = await AcceptanceChecklistService.StartContinuanceAsync(db, w.Partner, w.ClientId);
+    Assert.True(third.Succeeded, third.Message);
+    Assert.Equal(3L, third.Value);
+    var thirdYear = (await AcceptanceChecklistService.GetAsync(db, w.Staff, w.ClientId)).Value!;
+    var priorFeesSettled = thirdYear.Items.Single(x => x.Question.Code == "RV-032").PriorAnswer!;
+    Assert.Equal((33L, "Yes", "SYNTHETIC-RV-032-33"),
+      (priorFeesSettled.Revision, priorFeesSettled.Answer, priorFeesSettled.EvidenceReference));
   }
 
   [Fact]

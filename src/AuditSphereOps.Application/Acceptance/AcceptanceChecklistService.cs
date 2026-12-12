@@ -57,12 +57,25 @@ public static class AcceptanceChecklistService
                            orderby q.SortOrder
                            select new ChecklistQuestion(t.Bank, q.QuestionCode, q.Section, q.PromptText, q.Category, q.AnswerType,
                              q.RequiresEvidence, q.AdverseAnswer, q.EscalatesOnChange, q.SortOrder, t.Version)).ToListAsync(ct);
-    var responses = await db.EvaluationResponses.AsNoTracking()
-      .Where(x => x.FirmId == firmId && x.PracticeClientId == clientId && x.Bank == bank).ToListAsync(ct);
-    var current = responses.Where(x => x.Generation == generation).GroupBy(x => x.QuestionId)
-      .ToDictionary(g => g.Key, g => g.OrderByDescending(y => y.Revision).First());
-    var previous = responses.Where(x => x.Generation < generation).GroupBy(x => x.QuestionId)
-      .ToDictionary(g => g.Key, g => g.OrderByDescending(y => y.Revision).First());
+    // Revisions increase per client/bank/question across generations; keep the same latest-row selection in SQL.
+    var scopedResponses = db.EvaluationResponses.AsNoTracking()
+      .Where(x => x.FirmId == firmId && x.PracticeClientId == clientId && x.Bank == bank);
+    var currentRevisions = scopedResponses.Where(x => x.Generation == generation)
+      .GroupBy(x => x.QuestionId)
+      .Select(g => new { QuestionId = g.Key, Revision = g.Max(x => x.Revision) });
+    var current = await (from response in scopedResponses
+                         join latest in currentRevisions on new { response.QuestionId, response.Revision }
+                           equals new { latest.QuestionId, latest.Revision }
+                         where response.Generation == generation
+                         select response).ToDictionaryAsync(x => x.QuestionId, ct);
+    var previousRevisions = scopedResponses.Where(x => x.Generation < generation)
+      .GroupBy(x => x.QuestionId)
+      .Select(g => new { QuestionId = g.Key, Revision = g.Max(x => x.Revision) });
+    var previous = await (from response in scopedResponses
+                          join latest in previousRevisions on new { response.QuestionId, response.Revision }
+                            equals new { latest.QuestionId, latest.Revision }
+                          where response.Generation < generation
+                          select response).ToDictionaryAsync(x => x.QuestionId, ct);
     var authors = current.Values.Select(x => x.AnsweredByUserId).Distinct().ToList();
     var names = await db.Users.AsNoTracking().Where(x => x.FirmId == firmId && authors.Contains(x.Id))
       .ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
