@@ -1089,5 +1089,47 @@
     "implementationCommitSha": "5a2ab2fd2bd5603958ea731caf8d82415436a06a",
     "pushStatus": "NOT_PUSHED; beta delivery/release evidence is not complete.",
     "implementationTreeSha": "d2fa686ce6176aca1622e21c5f44c8206e41ca8e"
+  },
+  "wu001CrmHierarchyPaging20261212": {
+    "status": "CODE_CHECKPOINT_LOCAL; ANGULAR_VERIFIED; API_AND_OPENAPI_BLOCKED_TEST_ENV",
+    "baseSha": "5b15febde472e42742c8e2dc2272a5353052f516",
+    "baseTreeSha": "dc824e252b5a74c95993541e0966bba6ec1f8b76",
+    "implementationCommitSha": "9d148b68c0e21d649cdb026c5b060863e82a130f",
+    "implementationTreeSha": "47ab0f3121391f4da36e1c58a3d907286e4f39a2",
+    "originMasterSha": "0a75eff86fe132edf84ae012eddd5e477ace7a1f",
+    "incomingCommits": 0,
+    "approvedRequirement": "Revision 2.3 M1-01 retains parent, subsidiary and affiliate relationships; membership does not grant access to related entity files.",
+    "finding": "The old hierarchy route returned full authorized histories, while the Angular decoder rejected more than 50 parents or 100 subsidiaries/affiliates.",
+    "change": "Added an additive independently paged hierarchy API and Angular navigation, with page sizes 10/25/50, deterministic order, authorized-only totals, current counterpart access checks and no change to legacy route semantics. Removed the arbitrary 10,000-page ceiling in favor of the safe 32-bit Skip bound.",
+    "performanceLimit": "The response and rendered lists are bounded. The service still materializes all direct relationship candidates before current-access filtering and paging; query-side optimization remains open.",
+    "verification": {
+      "dependencyToolchain": "Already present: .NET SDK 11.0.101, local dotnet-ef 11.0.1, pinned Node 26.13.0/npm 11.20.0 and Angular dependencies. No reinstall was needed.",
+      "dockerCli": "PASS: Docker 29.7.2, Compose 2.40.3, Buildx 0.39.1.",
+      "dockerDaemon": "BLOCKED_ENVIRONMENT: permission denied connecting to /var/run/docker.sock; no group or daemon changes made.",
+      "applicationReleaseBuild": "PASS: 0 warnings/errors; 2:19.15.",
+      "apiReleaseBuild": "PASS: 0 warnings/errors; 59.92s.",
+      "domainTestProjectBuild": "PASS compile only: 0 warnings/errors; 1:50.56; BuildProjectReferences=false, RunAnalyzers=false.",
+      "apiTestProjectBuild": "PASS compile only: 0 warnings/errors; 33.44s; BuildProjectReferences=false, RunAnalyzers=false.",
+      "openApiEmitterBuild": "PASS: 0 warnings/errors; 8.98s.",
+      "angularFocusedSpec": "PASS: client-relationships.spec.ts, 14/14; 9.01s.",
+      "angularProductionBuild": "PASS: 90.980s; initial bundle 455.22 KB raw, client-relationships lazy chunk 85.24 KB raw.",
+      "focusedDomainServiceTest": "BLOCKED_TEST_ENV before assertions: TypeLoadException; available AuditSphereOps.Infrastructure.AuditSphereDbContext lacks get_EngagementLetterSignedPdfEvidences.",
+      "focusedApiRouteTest": "BLOCKED_TEST_ENV before host startup/assertions by the same Infrastructure TypeLoadException.",
+      "openApiGeneration": "BLOCKED_TEST_ENV before contract emission by the same API host startup TypeLoadException; contracts/auditsphere-openapi.json remains unchanged.",
+      "browser": "NOT_RUN: no local UI/API server was listening; prior local UI observation showed the sign-in gate and no authenticated staff session.",
+      "exactSourceCi": "NOT_DISPATCHED",
+      "diffCheck": "PASS after code, handoff and status documentation updates.",
+      "documentationValidation": "PASS: 219 Markdown files, 3,176 relative links, 619 repository paths; filename policy passed for all 219 files; narrative metrics passed for six protected documents.",
+      "statusJson": "PASS: valid JSON; 89401 bytes after the checkpoint entry."
+    },
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-crm-hierarchy-paging-20261212.json",
+    "evidenceSha256": "36460eb93dd28b54703e781bd5161422a80fa6eb4b3c0308cb107c4976e9abd5",
+    "evidenceSizeBytes": 3918,
+    "nextAction": "Find a source-current Infrastructure build path within available resources, then rerun focused Domain/API checks and regenerate OpenAPI. Do not repeat the unchanged resource-bound Infrastructure compile.",
+    "pushStatus": "NOT_PUSHED: the generated API contract and focused runtime checks remain blocked."
   }
 }
