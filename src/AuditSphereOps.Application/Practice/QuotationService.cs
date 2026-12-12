@@ -356,8 +356,15 @@ public static class QuotationService
     var auth = await AuthorizeAsync(db, actor, CommercialRoles, ct);
     if (!auth.Succeeded) return CommandResult<IReadOnlyList<QuotationRateOption>>.Fail(auth.ErrorCode!, auth.Message!);
     var code = (currency ?? string.Empty).Trim().ToUpperInvariant();
-    var cards = await db.RateCardVersions.AsNoTracking()
-      .Where(x => x.FirmId == actor.FirmId && x.Status == PracticeTimeStates.RateApproved && x.Currency == code).ToListAsync(ct);
+    var approvedCards = db.RateCardVersions.AsNoTracking()
+      .Where(x => x.FirmId == actor.FirmId && x.Status == PracticeTimeStates.RateApproved && x.Currency == code);
+    var latestByExactLabels = approvedCards
+      .GroupBy(x => new { x.Role, x.Activity })
+      .Select(g => new { g.Key.Role, g.Key.Activity, Version = g.Max(x => x.Version) });
+    var cards = await (from card in approvedCards
+                       join latest in latestByExactLabels on new { card.Role, card.Activity, card.Version }
+                         equals new { latest.Role, latest.Activity, latest.Version }
+                       select new { card.Id, card.Role, card.Activity, card.RatePerHour, card.Version }).ToListAsync(ct);
     IReadOnlyList<QuotationRateOption> options = cards
       .GroupBy(x => (x.Role.ToUpperInvariant(), x.Activity.ToUpperInvariant()))
       .Select(g => g.OrderByDescending(x => x.Version).First())

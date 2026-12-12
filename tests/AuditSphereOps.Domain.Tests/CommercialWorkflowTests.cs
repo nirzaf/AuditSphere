@@ -1030,6 +1030,47 @@ public sealed class CommercialWorkflowTests
   }
 
   [Fact]
+  public async Task QuotationRateOptions_KeepLatestApprovedCaseInsensitiveRevision()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var w = await SeedAsync(pg);
+    var caseVariantId = Guid.NewGuid();
+    await using (var seed = new AuditSphereDbContext(pg.Options))
+    {
+      seed.RateCardVersions.AddRange(Enumerable.Range(1, 33).Select(version => new RateCardVersion
+      {
+        Id = Guid.NewGuid(), FirmId = w.FirmId, Version = version, Role = "Reviewer", Activity = "Audit",
+        Currency = "QAR", RatePerHour = 100m + version, Status = PracticeTimeStates.RateApproved,
+        CreatedByUserId = w.Partner.UserId, ApprovedByUserId = w.Manager.UserId,
+        CreatedAt = DateTimeOffset.UtcNow, ApprovedAt = DateTimeOffset.UtcNow
+      }));
+      seed.RateCardVersions.AddRange(
+        new RateCardVersion
+        {
+          Id = caseVariantId, FirmId = w.FirmId, Version = 34, Role = "REVIEWER", Activity = "Audit",
+          Currency = "QAR", RatePerHour = 234m, Status = PracticeTimeStates.RateApproved,
+          CreatedByUserId = w.Partner.UserId, ApprovedByUserId = w.Manager.UserId,
+          CreatedAt = DateTimeOffset.UtcNow, ApprovedAt = DateTimeOffset.UtcNow
+        },
+        new RateCardVersion
+        {
+          Id = Guid.NewGuid(), FirmId = w.FirmId, Version = 35, Role = "REVIEWER", Activity = "Audit",
+          Currency = "QAR", RatePerHour = 999m, Status = PracticeTimeStates.RateDraft,
+          CreatedByUserId = w.Partner.UserId, CreatedAt = DateTimeOffset.UtcNow
+        });
+      await seed.SaveChangesAsync();
+    }
+
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var result = await QuotationService.ListRateOptionsAsync(db, w.Prep, "QAR");
+    Assert.True(result.Succeeded, result.Message);
+    var option = Assert.Single(result.Value!, x =>
+      string.Equals(x.Role, "Reviewer", StringComparison.OrdinalIgnoreCase) &&
+      string.Equals(x.Activity, "Audit", StringComparison.OrdinalIgnoreCase));
+    Assert.Equal((caseVariantId, 234m, "REVIEWER"), (option.RateCardVersionId, option.RatePerHour, option.Role));
+  }
+
+  [Fact]
   public async Task Quotation_IsCalculatedFromApprovedRates_Versioned_AndApprovedByTheConfiguredMatrix()
   {
     await using var pg = await PgTestSchema.CreateAsync();
