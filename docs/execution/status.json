@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-12T17:26:02Z",
+  "observedAtUtc": "2026-12-12T18:32:06Z",
   "source": {
     "branch": "master",
-    "baseSha": "62059aa2e622bcb6245a211380021f5cf315cd97",
-    "originMasterSha": "7c9913953b79bd9f657808c61e65f1a88d62c74e",
-    "workingTree": "Feature audit in auditsphere-execution-feature-audit-20261128.md. Concurrent edits remain.",
+    "baseSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
+    "originMasterSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
+    "workingTree": "Code commit c2b0a39 local; docs checkpoint and peer M1-06 edits remain.",
     "wholeAssignment": "INCOMPLETE"
   },
   "activeWork": {
-    "practiceManagement": "INCOMPLETE; master and origin/master were synced at 9012a5a597cd98933973a8cf99088af7d007b725. Exact-source fast CI 48938411901 failed only at EF model drift after Release compilation and focused checks. The source snapshot correction is pending exact-source CI; Hostinger beta hold remains true and no deployment occurred. Professional, identity, recovery and authenticated journey acceptance remain open.",
+    "practiceManagement": "INCOMPLETE; c2b0a39 is local, origin/master 3fa3ca6d. Fast CI passed and Hostinger hold stopped before SSH on the base. Prior full run 49000094370 failed; current-source full and professional/authenticated gates remain open.",
     "autonomousLedger": {
       "validator": "scripts/agent/verify-completion-state.py",
       "result": "PASS_PARTIAL",
       "taskRows": 48,
-      "activeTaskId": "WU-015",
-      "nextAction": "WU-015 progress: AdjustmentPlanCommandApiTests.HistoryRefusesWhenScopedGrantsAreRevokedAfterReceiptPageRead passed 1/1 against isolated PostgreSQL; after the bounded receipt page was read, both scoped grants were revoked and the API returned 403 without receipt identities. Continue remaining protected-read inventory; full verification remains for final WU-040 source freeze."
+      "activeTaskId": "WU-001",
+      "nextAction": "Fast CI 49004274934 passed on 3fa3ca6; full run 49000094370 failed on prior 5ef1b37. Push local c2b0a39 under BETA_HOLD=true and run exact-source fast/full CI; then continue CRM direct-relationship paging."
     },
     "productionIdentity20261120": {
       "status": "APP_AND_SP_CREATED; FIC_AND_RBAC_BLOCKED",
@@ -162,20 +162,20 @@
   "release": "NOT_RELEASED; exact current-source full CI and owner/external acceptance gates remain open; no deployment.",
   "currentFullCi": {
     "sourceSha": "5ef1b37a8a92c369e79aeb53cb19eef6bd6b16ca",
-    "runId": 48994737155,
-    "status": "FAIL: Release/Angular/contracts pass; Domain 2,088/83; API RSS; E2E 3 fail/1 pass; base SHA only."
+    "runId": 49000094370,
+    "status": "FAILURE: prior SHA; API RSS and suite failures."
   },
   "currentFastCi": {
-    "sourceSha": "5ef1b37a8a92c369e79aeb53cb19eef6bd6b16ca",
-    "runId": 48990110837,
-    "status": "PASS: exact current HEAD."
+    "sourceSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
+    "runId": 49004274934,
+    "status": "PASS on 3fa3ca6d; code follow-up c2b0a39 is local."
   },
   "currentImagesCi": {
-    "sourceSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
-    "runId": 48965462670,
-    "status": "PASS: private API, worker and migration images built. BETA_HOLD=true; transport check and receipt skipped. No beta rollout."
+    "sourceSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
+    "runId": 49006672633,
+    "status": "PASS: private images built; BETA_HOLD=true; rollout exited before SSH."
   },
-  "updatedAtUtc": "2026-12-12T13:35:14Z",
+  "updatedAtUtc": "2026-12-12T18:23:20Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -557,15 +557,15 @@
     "nextAction": "Continue the remaining 293 requirement traces, assign work units, and classify marker contexts. Keep behavior/acceptance unverified until focused evidence; PRA-010 merge policy gate remains open."
   },
   "dependencySetup20261212": {
-    "sourceSha": "9012a5a597cd98933973a8cf99088af7d007b725",
+    "sourceSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
     "dotnetSdk": "11.0.101",
     "dotnetEf": "11.0.1",
     "dotnetToolRestore": "PASS",
     "lockedDotnetRestore": "PASS: all solution projects are up-to-date",
     "node": "26.13.0 installed at ~/.local/opt/node-v26.13.0; published archive checksum verified",
     "npm": "11.20.0",
-    "npmCi": "PASS on exact current checkout: 369 packages; zero vulnerabilities reported.",
-    "npmInstallScripts": "Four package install scripts were not covered by allowScripts and were not run; Angular production build passed.",
+    "npmCi": "PASS: pinned Node 26.13.0/npm 11.20.0; 369 packages; zero vulnerabilities.",
+    "npmInstallScripts": "Recheck used --ignore-scripts; no install scripts ran.",
     "angularProductionBuild": "PASS: 96.029 seconds on pinned Node 26.13.0/npm 11.20.0.",
     "applicationReleaseBuild": "PASS: zero warnings/errors; 42.73 seconds",
     "dockerCli": "29.7.2",
@@ -1255,8 +1255,14 @@
     "followupCiFixCommitSha": "55b3fdcd3a8534897645f00c4f22d9fcecd41968"
   },
   "feeAgreementPinnedTerms20261212": {
-    "status": "LOCAL_DIFF; APP_BUILD_PASS; FOCUSED_TEST_PASS_3_OF_3",
-    "sourceSha": "5ef1b37a8a92c369e79aeb53cb19eef6bd6b16ca",
-    "evidence": ".local/autonomous/evidence/fee-agreement-pinned-terms-20261212.json#sha256=e64b8d021e9b867b36ab815d8e27b97fc4f47e8a5c5ad8400386f3920c44938f"
+    "status": "PUSHED; APP+3/3 PASS; FAST_CI_PASS",
+    "sourceSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
+    "evidence": ".local/autonomous/evidence/fee-agreement-pinned-terms-20261212.json#sha256=87e60a2aa02b89ced6167088ef19fddffb21f1c445a14b1868ea21cee4baae56"
+  },
+  "activationProjectionFollowup20261212": {
+    "sourceSha": "c2b0a39b4d05b53ced9afadd515f65806cc38441",
+    "status": "CODE_COMMITTED_LOCAL; APP_BUILD_PASS; SIBLING_ISOLATION_1_OF_1; PUSH_PENDING",
+    "evidence": ".local/autonomous/evidence/activation-projection-transaction-read-20261212.json",
+    "nextAction": "Push under the observed beta hold; run exact-source fast and full CI."
   }
 }
