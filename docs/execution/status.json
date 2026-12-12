@@ -556,6 +556,25 @@
     "verification": "At census source: manifest generator/hash, 11 assert-test-results tests, docs/filename validators and diff-check, Angular production build, and locked restore PASS. At HEAD e27635b2: client-relationships.spec.ts 12/12, proposal.spec.ts 22/22 and checklist.spec.ts 8/8 PASS; source-only review found duplicate-preview conflict gates, exact offer/recipient rechecks and separate Partner/client/terms gates. Other behavior/acceptance remains unverified; Plane PRA-010 merge awaits adopted policy.",
     "nextAction": "Continue the remaining 293 requirement traces, assign work units, and classify marker contexts. Keep behavior/acceptance unverified until focused evidence; PRA-010 merge policy gate remains open."
   },
+  "dependencySetup20261212": {
+    "sourceSha": "1a31c73fd8e691ed59c1c8231de0e524f0538fbc",
+    "dotnetSdk": "11.0.101",
+    "dotnetEf": "11.0.1",
+    "dotnetToolRestore": "PASS",
+    "lockedDotnetRestore": "PASS: all solution projects are up-to-date",
+    "node": "26.13.0 installed at ~/.local/opt/node-v26.13.0; published archive checksum verified",
+    "npm": "11.20.0",
+    "npmCi": "PASS: 369 packages; zero vulnerabilities reported",
+    "npmInstallScripts": "Four package install scripts were not covered by allowScripts and were not run; Angular production build passed.",
+    "angularProductionBuild": "PASS: 25.522 seconds",
+    "applicationReleaseBuild": "PASS: zero warnings/errors; 42.73 seconds",
+    "dockerCli": "29.7.2",
+    "dockerCompose": "2.40.3",
+    "dockerBuildx": "0.39.1",
+    "dockerDaemon": "BLOCKED_ENVIRONMENT: permission denied on /var/run/docker.sock; no container operation or permission change was made.",
+    "evidencePath": ".local/autonomous/evidence/dependency-install-20261212.json",
+    "evidenceSha256": "5c04c2d4b4868efef6f7a62a68a5812221999e79b8af5b9168413c2a64ba6670"
+  },
   "dependencySetup20261211": {
     "sourceSha": "37be471d685cca94bacddff3a5b3ff70d79118df",
     "dotnetSdk": "11.0.101",
@@ -900,6 +919,32 @@
     "evidenceSha256": "ba178a1a434fccc631a36d78cb882512f8c1f20532088aaa580711472d668013",
     "nextAction": "Continue the bounded-query inventory and marker-context classification. Review the specialist-clearance comparer before any separate query change; retry the focused test after a source-current Infrastructure assembly is available.",
     "implementationCommitSha": "044cea098153c42e2f9a3a39877dcf69d494b34e",
+    "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
+  },
+  "wu001QuotationRateOptionBounds20261212": {
+    "status": "CODE_CHANGED; APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RUNTIME_BLOCKED_TEST_ENV",
+    "baseSha": "898515a1d1a5fedbc87dae9e3c0f06fe9fa5d96d",
+    "baseTreeSha": "208c232d62be655639c945b01a9ee9f5325f6996",
+    "source": "src/AuditSphereOps.Application/Practice/QuotationService.cs",
+    "approvedRequirement": "M1-02 provides approved proposal and quotation versions with fees and milestones; this change only bounds the approved-rate option read.",
+    "finding": "QuotationService.ListRateOptionsAsync loaded every approved rate-card revision for a firm and currency, then selected one version per case-insensitive role/activity; revision history has no fixed ceiling.",
+    "change": "The query aggregates MAX(Version) per exact stored role/activity pair in SQL, joins to those approved rows, and retains the existing invariant-uppercase grouping and case-insensitive ordering. Firm, currency and approved-status filters are unchanged. The regression seeds 33 approved revisions, a newer approved case variant and a later draft, then asserts the selected approved row.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors.",
+      "domainTestProjectReleaseBuild": "PASS_COMPILE_ONLY with RunAnalyzers=false; zero warnings/errors. One earlier invocation exited 1 without diagnostics; the unchanged retry passed.",
+      "focusedTest": "BLOCKED_TEST_ENV before test body: TypeLoadException because the available Infrastructure assembly does not implement current AuditSphereDbContext.EngagementLetterSignedPdfEvidences. No assertion ran and no product regression is inferred.",
+      "browser": "NOT_RUN; no UI changed and the API runtime test is blocked.",
+      "exactSourceCi": "NOT_DISPATCHED; full regressions remain in GitHub Actions.",
+      "documentationAndDiff": "PASS: git diff --check, status JSON syntax, documentation health, Markdown filename policy, and narrative metrics."
+    },
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-quotation-rate-option-bounds-20261212.json",
+    "evidenceSha256": "0324f3103ceaa9fcb0928207943612c93ddcd082d59a4ac46a43fcf5fd7a6f7b",
+    "nextAction": "Continue the WU-001 bounded-query inventory and marker-context classification. Retry the focused test after a source-current Infrastructure assembly is available.",
+    "implementationCommitSha": "1a31c73fd8e691ed59c1c8231de0e524f0538fbc",
     "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
   }
 }

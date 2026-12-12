@@ -126,6 +126,14 @@ Closed execution and release observations are preserved in the [history archive]
 - A separate unbounded projection remains in the same read path: all specialist-clearance history is loaded before case-insensitive latest-per-area reduction. Keep that distinct until SQL selection preserves the existing comparer and ordering behavior.
 - Evidence: `status.json#wu001AcceptanceAnswerBounds20261212` and ignored `.local/autonomous/evidence/wu-001-acceptance-answer-bounds-20261212.json`. Continue the bounded-query inventory and marker-context classification; retry the focused test after a source-current Infrastructure assembly is available.
 
+## WU-001 quotation rate-option history bound — 2026-12-12
+
+- Local implementation commit: `1a31c73fd8e691ed59c1c8231de0e524f0538fbc` on `master`; it is not pushed because the configured master push triggers beta delivery, whose release gate remains unresolved.
+- `QuotationService.ListRateOptionsAsync` previously loaded every approved rate-card revision for a firm/currency, then selected the latest revision by case-insensitive role/activity. Rate-card revisions have no fixed history ceiling.
+- The query now selects the maximum approved version per exact stored role/activity pair in SQL and fetches only those rows. Its existing invariant-uppercase grouping and case-insensitive ordering remain in memory, so case variants still resolve by the highest approved version. The firm, currency and approved-status filters remain before reduction; returned option semantics are unchanged.
+- `CommercialWorkflowTests.QuotationRateOptions_KeepLatestApprovedCaseInsensitiveRevision` seeds 33 approved revisions, a newer approved case variant, and a later draft; it asserts the chosen approved version ID, rate and casing. Application Release build passed with zero warnings/errors; the Domain test project compiled with `RunAnalyzers=false`, zero warnings/errors after one unchanged retry. The focused PostgreSQL test stopped before the body with the known `TypeLoadException` from the non-current Infrastructure assembly; no runtime assertion is claimed.
+- Evidence: `status.json#wu001QuotationRateOptionBounds20261212` and ignored `.local/autonomous/evidence/wu-001-quotation-rate-option-bounds-20261212.json`. Continue the WU-001 bounded-query inventory; retry the focused test after a source-current Infrastructure assembly is available.
+
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.
