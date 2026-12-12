@@ -54,9 +54,9 @@ ISOLATED_API_CLASSES = frozenset({
     "AuditSphereOps.Api.Tests.UiContractTests",
     "AuditSphereOps.Api.Tests.WorkpaperCommandReceiptApiTests",
 })
-# These nine individually resource-heavy cases each own a fresh PostgreSQL database
-# and dispose any API host they create. They use the default xUnit collection and no
-# shared static state or class/collection fixtures. Changes require inventory review.
+# These individually resource-heavy cases each own fresh PostgreSQL databases and
+# dispose any API hosts they create. They use no shared static state or class/collection
+# fixtures. Changes require inventory review.
 ISOLATED_API_CASES = frozenset({
     ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "ClientScopedAdministratorAndForeignOrGuessedOperationRemainDenied",
      "AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests.ClientScopedAdministratorAndForeignOrGuessedOperationRemainDenied"),
@@ -76,6 +76,56 @@ ISOLATED_API_CASES = frozenset({
      "AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests.SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport(engagementScoped: False)"),
     ("AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests", "SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport",
      "AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests.SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport(engagementScoped: True)"),
+    # Exact-source run 48987394637 hit the 3 GiB RSS limit in one 19-case portal
+    # collection and one four-case workspace-provisioning collection. Each test case
+    # has no xUnit class/collection fixture and creates its own PostgreSQL database;
+    # isolate complete cases to release their EF/API host graphs between processes.
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalUploadResume_RotatesCapabilityForExactFileAndKeepsItOutOfReads",
+     "AuditSphereOps.Api.Tests.UiPortalContractTests.PortalUploadResume_RotatesCapabilityForExactFileAndKeepsItOutOfReads"),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead(route: "history", mutation: "grant", expectedStatus: Forbidden, expectedCode: "scope.denied")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead(route: "detail", mutation: "primary", expectedStatus: Conflict, expectedCode: "generation.stale")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead(route: "detail", mutation: "owner", expectedStatus: Forbidden, expectedCode: "scope.denied")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalHomeActionsRecheckRequestStateRevisionAndTheReplyOnlyWindow",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalHomeActionsRecheckRequestStateRevisionAndTheReplyOnlyWindow(mutation: "revision", initialState: "SENT", triggerTable: "financial_packages", expectedStatus: Conflict)'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead(route: "history", mutation: "revision", expectedStatus: Conflict, expectedCode: "generation.stale")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead(route: "history", mutation: "owner", expectedStatus: Forbidden, expectedCode: "scope.denied")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalHomeActionsRecheckRequestStateRevisionAndTheReplyOnlyWindow",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalHomeActionsRecheckRequestStateRevisionAndTheReplyOnlyWindow(mutation: "state", initialState: "SENT", triggerTable: "financial_packages", expectedStatus: Conflict)'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalReplyReplayAndReceiptRead_RecheckOwnerAfterOperationLookup",
+     "AuditSphereOps.Api.Tests.UiPortalContractTests.PortalReplyReplayAndReceiptRead_RecheckOwnerAfterOperationLookup"),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalRequestDetailAndHistory_ReturnCurrentParticipantEvidence",
+     "AuditSphereOps.Api.Tests.UiPortalContractTests.PortalRequestDetailAndHistory_ReturnCurrentParticipantEvidence"),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalDocuments_RecheckScopeAndContextAfterDeliverableRowsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalDocuments_RecheckScopeAndContextAfterDeliverableRowsAreRead(mutation: "grant", expectedStatus: Forbidden, expectedCode: "scope.denied")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalHomeActionsRecheckRequestStateRevisionAndTheReplyOnlyWindow",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalHomeActionsRecheckRequestStateRevisionAndTheReplyOnlyWindow(mutation: "window", initialState: "UNDER_REVIEW", triggerTable: "commercial_deliverable_bundles", expectedStatus: OK)'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalContracts_RequireCurrentParticipantAndCsrf_AndNeverReturnCapabilityInReads",
+     "AuditSphereOps.Api.Tests.UiPortalContractTests.PortalContracts_RequireCurrentParticipantAndCsrf_AndNeverReturnCapabilityInReads"),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalDocuments_RecheckScopeAndContextAfterDeliverableRowsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalDocuments_RecheckScopeAndContextAfterDeliverableRowsAreRead(mutation: "context", expectedStatus: Conflict, expectedCode: "generation.stale")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead(route: "detail", mutation: "grant", expectedStatus: Forbidden, expectedCode: "scope.denied")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalHomeActionsRecheckRequestStateRevisionAndTheReplyOnlyWindow",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalHomeActionsRecheckRequestStateRevisionAndTheReplyOnlyWindow(mutation: "grant", initialState: "UNDER_REVIEW", triggerTable: "financial_packages", expectedStatus: Forbidden)'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead(route: "detail", mutation: "revision", expectedStatus: Conflict, expectedCode: "generation.stale")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead",
+     'AuditSphereOps.Api.Tests.UiPortalContractTests.PortalRequestReads_RecheckRequestAndGrantAfterCommunicationsAreRead(route: "detail", mutation: "window", expectedStatus: Conflict, expectedCode: "generation.stale")'),
+    ("AuditSphereOps.Api.Tests.UiPortalContractTests", "PortalDocuments_ProjectOnlyTheCurrentClientContextAndRecords",
+     "AuditSphereOps.Api.Tests.UiPortalContractTests.PortalDocuments_ProjectOnlyTheCurrentClientContextAndRecords"),
+    ("AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests", "ClientSitePolicyDefaultsEnabledAndCanBeExplicitlyDisabled",
+     "AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests.ClientSitePolicyDefaultsEnabledAndCanBeExplicitlyDisabled"),
+    ("AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests", "ConfigurationChangedDuringMicrosoftCall_OrRevokedAdministrator_PreventsLocalPublication",
+     "AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests.ConfigurationChangedDuringMicrosoftCall_OrRevokedAdministrator_PreventsLocalPublication"),
+    ("AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests", "ExactReviewedTargets_CreateOnce_VerifySeparately_AndRetainActorReasonAndScopeEvidence",
+     "AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests.ExactReviewedTargets_CreateOnce_VerifySeparately_AndRetainActorReasonAndScopeEvidence"),
+    ("AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests", "AdministratorCheckedFirst_UnknownIdsAndOtherFirmsDenied_DedicatedPendingSiteNeverFallsBack",
+     "AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests.AdministratorCheckedFirst_UnknownIdsAndOtherFirmsDenied_DedicatedPendingSiteNeverFallsBack"),
 })
 ISOLATED_API_CASE_CLASSES = frozenset(case[0] for case in ISOLATED_API_CASES)
 RSS_LIMIT = 3 * 1024**3

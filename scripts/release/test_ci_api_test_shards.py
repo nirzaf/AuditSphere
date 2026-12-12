@@ -103,7 +103,7 @@ class ProtocolTests(unittest.TestCase):
                      method=case[1], display=case[2], caseIsolatable=True)
                 for i, case in enumerate(sorted(shards.ISOLATED_API_CASES))]
         assignments = shards.partition(rows)
-        self.assertEqual(9, len(assignments))
+        self.assertEqual(len(shards.ISOLATED_API_CASES), len(assignments))
         self.assertTrue(all(len(assignment) == 1 for assignment in assignments))
         self.assertEqual(sorted(row["id"] for row in rows), sorted(case for assignment in assignments for case in assignment))
 

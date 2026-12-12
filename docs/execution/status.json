@@ -130,7 +130,7 @@
       "Q07": "ACCOUNTING_POLICY_OPEN",
       "Q08": "ROUTE_HUMAN_AND_OPERATIONS_ACCEPTANCE_OPEN"
     },
-    "actualNamedRoleHolder": "Mohamed Fazrin \u2014 Firm Methodology Owner only; no broader appointment inferred",
+    "actualNamedRoleHolder": "Mohamed Fazrin — Firm Methodology Owner only; no broader appointment inferred",
     "actualOtherRoleHolders": "No actual individuals for Q01/Q02/Q04-Q08 role seats are named in reviewed approved repository sources",
     "decisionBrief": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-proposed.md",
     "evidence": {
@@ -203,7 +203,7 @@
     "pra127Status": "IMPLEMENTED at 469a7cd9; API PostgreSQL 2/2, Domain PostgreSQL 5/5, invoice Angular 31/31, fee-agreement Angular 25/25, Angular build, OpenAPI and docs gates pass. Exact-SHA CI pending; no migration or live acceptance. Evidence: auditsphere-audit-pra127-evidence-20261127.md.",
     "arc05Status": "IMPLEMENTED at 5ac788e0; isolated PostgreSQL RecordsArchiveRecoveryApiTests 2/2 pass. Exact Release build passed; full Angular failed with 16 tests in resources/plan-command/tenant; full Domain/API/E2E skipped. Docs-only fast CI passed; browser NOT_RUN; F21 BLOCKED_DECISION.",
     "f25Status": "IMPLEMENTED at pushed bc102808; exact fast run 45905263044 completed FAILURE: .NET Release and other completed jobs passed; Angular failed with nine 5-second timeouts in unchanged practice/resources.spec.ts. Live acceptance BLOCKED_EXTERNAL.",
-    "f12Status": "IMPLEMENTED containment at dd8278e8: API 2/2, Domain 1/1, API currentness 1/1, Angular 1/1, browser 3/3. Evidence: auditsphere-audit-f12-evidence-20261127.md. AC-REC-07\u201310 BLOCKED_DECISION.",
+    "f12Status": "IMPLEMENTED containment at dd8278e8: API 2/2, Domain 1/1, API currentness 1/1, Angular 1/1, browser 3/3. Evidence: auditsphere-audit-f12-evidence-20261127.md. AC-REC-07–10 BLOCKED_DECISION.",
     "f28Status": "IMPLEMENTED 7008e337; focused PostgreSQL 2/2; fast CI 45965451564 still running at observation; no full/release acceptance."
   },
   "auditFixes20261126Archive": "archive/auditsphere-audit-fixes-baseline-status-20261126.json",
@@ -1176,48 +1176,56 @@
     "pushStatus": "NOT_PUSHED: the generated API contract and focused runtime checks remain blocked."
   },
   "wu001ApiShardRssContainment20261212": {
-    "status": "2_5_GIB_CAP_PATCH; API_CI_FAILURES_OBSERVED",
-    "planeWorkItem": "AUDITSPHER-69",
+    "status": "2_5_GIB_CAP_PUSHED; FAST_CI_PASS; FULL_CI_RUNNING; CASE_ISOLATION_PATCH_LOCAL",
+    "planeWorkItem": null,
     "historicalSourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
     "candidateBaseSha": "71e6f9b013cf46a76066b2f0f9de98549f8275b8",
-    "candidateCommitSha": "PENDING",
-    "finding": "Run 48980059493: both API groups OOM under 2 GiB during EF migration-model setup. Single exact-source API case reproduced locally; a 2.5 GiB cap reached SQL migration, then hit missing local pgcrypto.",
+    "candidateCommitSha": "11908ec46335e35972c16c5d9ddda715316a032e",
+    "finding": "Run 489873 on 11908ec: UiPortal (19 cases) and WorkspaceProvisioning (4 cases) exceeded the retained 3 GiB RSS guard (3.28/3.23 GB). Local patch isolates those 23 cases.",
     "change": "Raise the per-process GC heap cap to 2.5 GiB. Retain the 3 GiB process-group RSS cap, all tests, fixture collections, discovery and TRX/drain checks.",
     "localVerification": {
-      "runnerProtocolTests": "PASS: 11/11.",
-      "apiDiscoveryAndPartition": "PASS: helpers compiled; 489 cases, 104 collections, 111 shards; nine targets fixture-free.",
+      "runnerProtocolTests": "PASS: scripts/release/test_ci_api_test_shards.py, 11/11 after adding 23 measured cases; git diff --check.",
+      "apiDiscoveryAndPartition": "PASS: 489 tests across 104 collections; exact CI inventory matches all 32 isolated cases; partition creates 132 shards.",
       "releaseEvidenceTests": "PASS: 10/10.",
       "lockedRestore": "PASS: dotnet tool restore and dotnet restore AuditSphereOps.slnx --locked-mode; all projects up to date.",
       "uiDependencies": "PASS: pinned Node 26.13.0/npm 11.20.0; npm ci installed 369 packages with 0 reported vulnerabilities.",
       "uiProductionBuild": "PASS after npm ci: Angular production bundle generated in 31.106 seconds.",
       "documentation": "PASS: 219 Markdown files; 3176 relative links.",
       "diffCheck": "PASS.",
-      "apiExecution": "BLOCKED_TEST_ENV: exact API case OOMed at 2 GiB during EF migration-model generation. At 2.5 GiB it reached SQL migration; local PostgreSQL lacks pgcrypto. Peak RSS 2,981,597,184 bytes (<3 GiB)."
+      "apiExecution": "BLOCKED_TEST_ENV: CI API groups 0/1 hit the 3 GiB RSS guard in those two collections; local commercial retry OOMed in EF migration-model setup before assertions."
     },
-    "observedFastCi": "Candidate run 48977150547 completed successfully on exact source 71e6f9b013cf46a76066b2f0f9de98549f8275b8; Docs, M365, MCP, Angular and .NET Release build passed.",
-    "observedFullCi": "48980059493: both API groups failed under 2 GiB; Release/Angular/contracts passed; Domain/E2E still running.",
-    "hostinger": "Run 48979041592 built and published private API, migration and worker images on 71e6f9b. BETA_HOLD=true; request wrapper exited before SSH, so no beta deployment or receipt occurred.",
-    "evidencePath": ".local/autonomous/evidence/wu001-api-case-isolation-candidate-20261212.json",
-    "evidenceSha256": "dda0e14951294e040980fe6829dcceefd9f2d4a63847f676a01a58ba17de7539",
+    "observedFastCi": "Fast CI 48982857263 passed on exact source 11908ec46335e35972c16c5d9ddda715316a032e.",
+    "observedFullCi": "Run 48987394637 resolved to exact SHA 11908ec46335e35972c16c5d9ddda715316a032e. Release, Angular/full specs and contracts/publication passed; API failed; Domain/E2E running.",
+    "hostinger": "Run 48985585901 built and published private API, migration and worker images on 11908ec. BETA_HOLD=true; request wrapper exited before SSH. No beta rollout or deployment occurred.",
+    "evidencePath": ".local/autonomous/evidence/wu001-api-rss-isolation-48987394637.json",
+    "evidenceSha256": "1fab91aa62fa94b23a2bea31bb032f96eecc01eeb611ced27c2491b7c286a38f",
     "preservedConcurrentEdits": [
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
-    "nextAction": "Finish run 48980059493; run Fast CI for the 2.5 GiB cap patch; dispatch exact-source full verification when prior run ends. No deployment.",
+    "nextAction": "Complete 489873; inspect remaining logs; Fast CI the 132-shard candidate; then run full exact-source verification. Do not deploy.",
     "domainEvidence": {
       "path": ".local/autonomous/evidence/ci-48968478669-domain/domain.trx",
       "sha256": "cfa4507b3917d4d4e2ff558c00c9bad4db7279df0640c49419f17044cbb46072"
     },
     "localCandidate": {
       "baseSha": "71e6f9b013cf46a76066b2f0f9de98549f8275b8",
-      "candidateSha": "PENDING",
-      "status": "LOCAL PATCH; FAST CI PENDING; PREVIOUS FULL CI RUNNING",
+      "candidateSha": "11908ec46335e35972c16c5d9ddda715316a032e",
+      "status": "PUSHED; FAST_CI_PASS; FULL_CI_RUNNING; API_FAILURE_OBSERVED",
       "evidencePath": ".local/autonomous/evidence/wu001-api-case-isolation-candidate-20261212.json",
-      "evidenceSha256": "dda0e14951294e040980fe6829dcceefd9f2d4a63847f676a01a58ba17de7539",
-      "evidenceSizeBytes": 5673,
-      "fullCiRunId": 48980059493
+      "evidenceSha256": "c50611ad7aa9c5df2a06fffa6055e52da3b527275e4c4b800bbdaff88315d038",
+      "evidenceSizeBytes": 5750,
+      "fullCiRunId": 48987394637,
+      "fastCiRunId": 48982857263
     },
-    "evidenceSizeBytes": 5673
+    "evidenceSizeBytes": 2013,
+    "rssIsolationCandidate": {
+      "baseSha": "11908ec46335e35972c16c5d9ddda715316a032e",
+      "status": "LOCAL; FOCUSED PASS; FAST CI PENDING",
+      "change": "Add 23 exact, fixture-free API cases as fresh process shards; preserve all cases and the 3 GiB process-group RSS limit.",
+      "expectedShardCount": 132
+    },
+    "planeLookupNote": "No API-runner work item found; stale AUDITSPHER-69 is unrelated AUTH-006."
   },
   "wu001TestFixtureRepair20261212": {
     "candidateBaseSha": "e285f43158f9c3ef5430d2196ce2a27c400eb912",
