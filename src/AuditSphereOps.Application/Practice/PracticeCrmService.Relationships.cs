@@ -287,18 +287,42 @@ public static partial class PracticeCrmService
       Guid parentId = kind == ClientRelationshipKinds.Parent ? request.PrimaryClientId : request.RelatedClientId;
       Guid childId = kind == ClientRelationshipKinds.Parent ? request.RelatedClientId : request.PrimaryClientId;
 
-      var activeEdges = await db.ClientRelationships.AsNoTracking()
-        .Where(x => x.FirmId == actor.FirmId && x.RevokedAt == null &&
-          (x.RelationshipKind == ClientRelationshipKinds.Parent || x.RelationshipKind == ClientRelationshipKinds.Subsidiary))
-        .Select(x => new
-        {
-          Parent = x.RelationshipKind == ClientRelationshipKinds.Parent ? x.PrimaryClientId : x.RelatedClientId,
-          Child = x.RelationshipKind == ClientRelationshipKinds.Parent ? x.RelatedClientId : x.PrimaryClientId
-        })
-        .ToListAsync(ct);
+      // Traverse only descendants of the proposed child. UNION deduplicates nodes, so even a
+      // pre-existing legacy cycle cannot make the recursive query run indefinitely.
+      var createsCycle = await db.Database.SqlQuery<bool>($"""
+        WITH RECURSIVE reachable_clients(client_id) AS (
+          SELECT CASE
+            WHEN relationship_kind = {ClientRelationshipKinds.Parent} THEN related_client_id
+            ELSE primary_client_id
+          END
+          FROM client_relationships
+          WHERE firm_id = {actor.FirmId}
+            AND revoked_at IS NULL
+            AND (
+              (relationship_kind = {ClientRelationshipKinds.Parent} AND primary_client_id = {childId})
+              OR (relationship_kind = {ClientRelationshipKinds.Subsidiary} AND related_client_id = {childId})
+            )
+          UNION
+          SELECT CASE
+            WHEN relationship.relationship_kind = {ClientRelationshipKinds.Parent} THEN relationship.related_client_id
+            ELSE relationship.primary_client_id
+          END
+          FROM reachable_clients AS node
+          JOIN client_relationships AS relationship
+            ON relationship.firm_id = {actor.FirmId}
+            AND relationship.revoked_at IS NULL
+            AND (
+              (relationship.relationship_kind = {ClientRelationshipKinds.Parent} AND relationship.primary_client_id = node.client_id)
+              OR (relationship.relationship_kind = {ClientRelationshipKinds.Subsidiary} AND relationship.related_client_id = node.client_id)
+            )
+        )
+        SELECT EXISTS (
+          SELECT 1 FROM reachable_clients WHERE client_id = {parentId}
+        ) AS "Value"
+        """).SingleAsync(ct);
 
-      // Check if parentId is reachable from childId (which would mean adding parent -> child creates a cycle)
-      if (IsReachable(activeEdges.Select(e => (e.Parent, e.Child)), start: childId, target: parentId))
+      // Adding parent -> child creates a cycle exactly when parent is already below child.
+      if (createsCycle)
       {
         return CommandResult<Guid>.Fail("crm.relationship-cycle", "Adding this relationship creates an ownership-tree cycle.");
       }
@@ -542,41 +566,4 @@ public static partial class PracticeCrmService
     return "ACTIVE";
   }
 
-  private static bool IsReachable(IEnumerable<(Guid From, Guid To)> edges, Guid start, Guid target)
-  {
-    var adj = new Dictionary<Guid, List<Guid>>();
-    foreach (var (from, to) in edges)
-    {
-      if (!adj.TryGetValue(from, out var list))
-      {
-        list = [];
-        adj[from] = list;
-      }
-      list.Add(to);
-    }
-
-    var visited = new HashSet<Guid>();
-    var queue = new Queue<Guid>();
-    queue.Enqueue(start);
-    visited.Add(start);
-
-    while (queue.Count > 0)
-    {
-      var current = queue.Dequeue();
-      if (current == target) return true;
-
-      if (adj.TryGetValue(current, out var neighbors))
-      {
-        foreach (var next in neighbors)
-        {
-          if (visited.Add(next))
-          {
-            queue.Enqueue(next);
-          }
-        }
-      }
-    }
-
-    return false;
-  }
 }

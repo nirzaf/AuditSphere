@@ -406,8 +406,30 @@ public sealed class ClientRelationshipsAndRoutingTests
     await db.SaveChangesAsync();
 
     var rSubSub = await PracticeCrmService.CreateClientRelationshipAsync(db, partner, new CreateClientRelationshipRequest(
-      sub1Id, subSub1Id, ClientRelationshipKinds.Parent));
+      subSub1Id, sub1Id, ClientRelationshipKinds.Subsidiary));
     Assert.True(rSubSub.Succeeded);
+
+    // The cycle guard should traverse only this ownership subtree even when the firm has unrelated groups.
+    var unrelatedClientIds = Enumerable.Range(0, 66).Select(_ => Guid.NewGuid()).ToArray();
+    db.PracticeClients.AddRange(unrelatedClientIds.Select((id, index) => new PracticeClient
+    {
+      Id = id,
+      FirmId = seed.FirmId,
+      LegalName = $"Unrelated organization {index:D2}",
+      Status = "Active",
+      CreatedAt = DateTimeOffset.UtcNow
+    }));
+    db.ClientRelationships.AddRange(Enumerable.Range(0, 33).Select(index => new ClientRelationship
+    {
+      Id = Guid.NewGuid(),
+      FirmId = seed.FirmId,
+      PrimaryClientId = unrelatedClientIds[index * 2 + (index % 2)],
+      RelatedClientId = unrelatedClientIds[index * 2 + ((index + 1) % 2)],
+      RelationshipKind = index % 2 == 0 ? ClientRelationshipKinds.Parent : ClientRelationshipKinds.Subsidiary,
+      CreatedByUserId = seed.Admin.Id,
+      CreatedAt = DateTimeOffset.UtcNow
+    }));
+    await db.SaveChangesAsync();
 
     // Now attempt to make Holding a subsidiary of SubSub1 (SubSub1 is Parent of Holding) -> CYCLE!
     var cycleRel = await PracticeCrmService.CreateClientRelationshipAsync(db, partner, new CreateClientRelationshipRequest(
