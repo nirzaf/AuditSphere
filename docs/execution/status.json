@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-11-27T22:14:56Z",
+  "observedAtUtc": "2026-12-12T04:15:36Z",
   "source": {
     "branch": "master",
     "baseSha": "62059aa2e622bcb6245a211380021f5cf315cd97",
@@ -175,7 +175,7 @@
     "runId": 46053306787,
     "status": "SUCCESS API/migration/worker images and manifest; no deployment; f00 image run pending."
   },
-  "updatedAtUtc": "2026-12-12T00:48:27Z",
+  "updatedAtUtc": "2026-12-12T04:15:36Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1058,5 +1058,36 @@
     "originMasterSha": "0a75eff86fe132edf84ae012eddd5e477ace7a1f",
     "originAheadCommits": 0,
     "pushStatus": "NOT_PUSHED; current-commit beta release verification has not run."
+  },
+  "wu001RelationshipCycleQueryBound20261212": {
+    "status": "APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RECURSIVE_SQL_PROBE_PASS; SERVICE_TEST_BLOCKED_TEST_ENV",
+    "baseSha": "ae740250359fa7d9eb0ec7188a2114d630479749",
+    "baseTreeSha": "5afd920fe8e402125ad56f9b12045247232ed9ce",
+    "originMasterSha": "0a75eff86fe132edf84ae012eddd5e477ace7a1f",
+    "originAheadCommits": 0,
+    "approvedRequirement": "Revision 2.3 M1-01 organization relationships retain Parent/Subsidiary/Affiliate semantics; relationship membership does not grant access to another entity file.",
+    "finding": "CreateClientRelationshipAsync loaded all active Parent/Subsidiary edges in the firm and built the ownership graph in memory for each cycle check.",
+    "change": "Cycle detection now runs a parameterized recursive PostgreSQL CTE from the proposed child through active same-firm descendants only. UNION deduplicates visited clients and bounds legacy cycles. The existing firm lock, transaction, authorization rechecks, normalization and affiliate flow are unchanged. The hierarchy test exercises inverse Subsidiary orientation and 33 disconnected active relationships.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors; 52.52 seconds.",
+      "domainTestProjectReleaseBuild": "PASS_COMPILE_ONLY with BuildProjectReferences=false and RunAnalyzers=false; zero warnings/errors; final build after removing the disposable SQL probe source passed in 43.84 seconds.",
+      "postgresSqlProbe": "PASS 1/1 against temporary tables in loopback auditsphere_tests. Mixed relationship orientation and legacy cycle were reachable; revoked and disconnected edges were excluded. This validates SQL syntax/semantics independently, not the service integration.",
+      "focusedServiceTest": "BLOCKED_TEST_ENV before assertions: available Infrastructure assembly lacks AuditSphereDbContext.EngagementLetterSignedPdfEvidences. No service-level assertion ran.",
+      "infrastructureBuild": "CANCELLED_RESOURCE_BOUND after 45:27.55 at sampled 13,118,392 KiB resident memory and 146,478,563,328 bytes read. No current-source assembly; do not repeat unchanged.",
+      "browser": "NOT_RUN; no UI/API contract changed and no authenticated local session.",
+      "exactSourceCi": "NOT_DISPATCHED.",
+      "documentationAndDiff": "PASS: 219 Markdown files / 3,176 links / 619 backticked paths, filename policy (219), narrative metrics (6 protected docs), status JSON syntax, autonomous state validation and git diff --check."
+    },
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-relationship-cycle-query-bound-20261212.json",
+    "evidenceSha256": "02e7b8d00f00bc514adb7532222e5d6e46b1c5d29a13fda29e97145ac367d84f",
+    "evidenceSizeBytes": 4188,
+    "nextAction": "Continue the WU-001 bounded-query and requirement-ownership inventory. Retry the service-level PostgreSQL test only after a source-current Infrastructure build path is available; do not repeat the unchanged resource-bound compile.",
+    "implementationCommitSha": "5a2ab2fd2bd5603958ea731caf8d82415436a06a",
+    "pushStatus": "NOT_PUSHED; beta delivery/release evidence is not complete.",
+    "implementationTreeSha": "d2fa686ce6176aca1622e21c5f44c8206e41ca8e"
   }
 }
