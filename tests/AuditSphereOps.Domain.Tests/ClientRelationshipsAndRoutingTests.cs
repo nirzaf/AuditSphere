@@ -574,6 +574,23 @@ public sealed class ClientRelationshipsAndRoutingTests
     Assert.True(r3.Succeeded);
 
     var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    async Task AddNonPrimaryRoutesAsync(string purpose, string namePrefix)
+    {
+      var contacts = Enumerable.Range(0, 33).Select(index => new ClientContact
+      {
+        Id = Guid.NewGuid(), FirmId = seed.FirmId, PracticeClientId = seed.ClientId,
+        FullName = $"{namePrefix} contact {index}", Email = $"{namePrefix}-{index}@client.test",
+        Role = "Finance", IsActive = true
+      }).ToArray();
+      db.ClientContacts.AddRange(contacts);
+      db.ClientContactRoutings.AddRange(contacts.Select(contact => new ClientContactRouting
+      {
+        Id = Guid.NewGuid(), FirmId = seed.FirmId, PracticeClientId = seed.ClientId,
+        ClientContactId = contact.Id, Purpose = purpose, IsPrimaryForPurpose = false,
+        CreatedByUserId = partner.UserId, CreatedAt = DateTimeOffset.UtcNow
+      }));
+      await db.SaveChangesAsync();
+    }
 
     // Resolves Commercial -> MD
     var resolvedCommercial = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, seed.ClientId, CorrespondencePurposes.Commercial, today);
@@ -609,6 +626,17 @@ public sealed class ClientRelationshipsAndRoutingTests
     var resolvedWithPrimary = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, seed.ClientId, CorrespondencePurposes.Finance, today);
     Assert.Equal(RecipientResolutionStatus.Resolved, resolvedWithPrimary.Status);
     Assert.Equal(cfoContactId, resolvedWithPrimary.ClientContactId);
+    await AddNonPrimaryRoutesAsync(CorrespondencePurposes.Finance, "finance-history");
+    var resolvedWithHistory = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, seed.ClientId,
+      CorrespondencePurposes.Finance, today);
+    Assert.Equal((RecipientResolutionStatus.Resolved, cfoContactId),
+      (resolvedWithHistory.Status, resolvedWithHistory.ClientContactId));
+
+    await AddNonPrimaryRoutesAsync(CorrespondencePurposes.Completion, "completion-history");
+    var ambiguousWithHistory = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, seed.ClientId,
+      CorrespondencePurposes.Completion, today);
+    Assert.Equal(RecipientResolutionStatus.Ambiguous, ambiguousWithHistory.Status);
+    Assert.Contains("Multiple (at least 2)", ambiguousWithHistory.Message);
 
     // 04.3: Reviewed recipient override records actor and reason
     var overrideResult = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, seed.ClientId, CorrespondencePurposes.Finance, today,

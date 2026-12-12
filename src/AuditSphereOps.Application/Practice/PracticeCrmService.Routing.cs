@@ -55,7 +55,7 @@ public sealed record RecipientResolutionResult(
     new(RecipientResolutionStatus.NoRecipient, null, null, null, null, null, purpose, $"No active recipient is designated for {purpose}. Actionable contact assignment required.");
 
   public static RecipientResolutionResult Ambiguous(string purpose, int count) =>
-    new(RecipientResolutionStatus.Ambiguous, null, null, null, null, null, purpose, $"Multiple ({count}) active contacts configured for {purpose} without a designated primary recipient. Explicit selection required.");
+    new(RecipientResolutionStatus.Ambiguous, null, null, null, null, null, purpose, $"Multiple (at least {count}) active contacts configured for {purpose} without a unique primary recipient. Explicit selection required.");
 
   /// <summary>Nondisclosing refusal: the caller has no current commercial scope for the client (STE-REM-03).</summary>
   public static RecipientResolutionResult Denied(string purpose) =>
@@ -299,6 +299,8 @@ public static partial class PracticeCrmService
       return RecipientResolutionResult.Overridden(overrideContact, normalizedPurpose, actor.UserId, overrideReason.Trim());
     }
 
+    // Two primary-first candidates suffice to distinguish no route, one route, one unique primary, or ambiguity.
+    // Ordering by ID makes the bounded projection deterministic when several candidates share primary state.
     var activeRoutings = await (
       from r in db.ClientContactRoutings.AsNoTracking()
       where r.FirmId == actor.FirmId && r.PracticeClientId == clientId && r.Purpose == normalizedPurpose && r.RevokedAt == null
@@ -309,7 +311,7 @@ public static partial class PracticeCrmService
         (c.ValidFrom == null || c.ValidFrom < asOfEnd) &&
         (c.ValidTo == null || c.ValidTo >= asOfStart)
       select new { Routing = r, Contact = c }
-    ).ToListAsync(ct);
+    ).OrderByDescending(x => x.Routing.IsPrimaryForPurpose).ThenBy(x => x.Routing.Id).Take(2).ToListAsync(ct);
 
     if (!(await AuthorizationDecision.AuthorizeAsync(db, actor, authorization, ct)).Succeeded)
       return RecipientResolutionResult.Denied(normalizedPurpose);
