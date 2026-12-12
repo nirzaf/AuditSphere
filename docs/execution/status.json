@@ -3,19 +3,19 @@
   "observedAtUtc": "2026-12-12T18:32:06Z",
   "source": {
     "branch": "master",
-    "baseSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
-    "originMasterSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
-    "workingTree": "Code commit c2b0a39 local; docs checkpoint and peer M1-06 edits remain.",
+    "baseSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
+    "originMasterSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
+    "workingTree": "Code commit 687abcd3 is local; the aligned documentation checkpoint is prepared for commit; origin/master remains a7f92447.",
     "wholeAssignment": "INCOMPLETE"
   },
   "activeWork": {
-    "practiceManagement": "INCOMPLETE; c2b0a39 is local, origin/master 3fa3ca6d. Fast CI passed and Hostinger hold stopped before SSH on the base. Prior full run 49000094370 failed; current-source full and professional/authenticated gates remain open.",
+    "practiceManagement": "INCOMPLETE; CRM hierarchy page query code commit 687abcd3 is local. Focused Release build/test passed. Exact-source CI is pending; full run 49010802225 remains active on base a7f92447. Hostinger BETA_HOLD=true was verified on run 49013601684; no deployment.",
     "autonomousLedger": {
       "validator": "scripts/agent/verify-completion-state.py",
       "result": "PASS_PARTIAL",
       "taskRows": 48,
       "activeTaskId": "WU-001",
-      "nextAction": "Fast CI 49004274934 passed on 3fa3ca6; full run 49000094370 failed on prior 5ef1b37. Push local c2b0a39 under BETA_HOLD=true and run exact-source fast/full CI; then continue CRM direct-relationship paging."
+      "nextAction": "Finish the docs checkpoint, push code commit 687abcd3 under the verified beta hold, poll exact-source fast CI, and then run full verification for the current candidate after prior full run 49010802225 finishes. Preserve peer test edits."
     },
     "productionIdentity20261120": {
       "status": "APP_AND_SP_CREATED; FIC_AND_RBAC_BLOCKED",
@@ -130,7 +130,7 @@
       "Q07": "ACCOUNTING_POLICY_OPEN",
       "Q08": "ROUTE_HUMAN_AND_OPERATIONS_ACCEPTANCE_OPEN"
     },
-    "actualNamedRoleHolder": "Mohamed Fazrin \u2014 Firm Methodology Owner only; no broader appointment inferred",
+    "actualNamedRoleHolder": "Mohamed Fazrin — Firm Methodology Owner only; no broader appointment inferred",
     "actualOtherRoleHolders": "No actual individuals for Q01/Q02/Q04-Q08 role seats are named in reviewed approved repository sources",
     "decisionBrief": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-proposed.md",
     "evidence": {
@@ -161,21 +161,21 @@
   },
   "release": "NOT_RELEASED; exact current-source full CI and owner/external acceptance gates remain open; no deployment.",
   "currentFullCi": {
-    "sourceSha": "5ef1b37a8a92c369e79aeb53cb19eef6bd6b16ca",
-    "runId": 49000094370,
-    "status": "FAILURE: prior SHA; API RSS and suite failures."
+    "sourceSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
+    "runId": 49010802225,
+    "status": "IN_PROGRESS on base a7f92447; exact candidate 687abcd3 not yet dispatched."
   },
   "currentFastCi": {
-    "sourceSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
-    "runId": 49004274934,
-    "status": "PASS on 3fa3ca6d; code follow-up c2b0a39 is local."
+    "sourceSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
+    "runId": 49010743598,
+    "status": "PASS on base a7f92447; this does not verify unpushed code commit 687abcd3."
   },
   "currentImagesCi": {
-    "sourceSha": "3fa3ca6d741b90fd50f3d8c23cd35133ae67e446",
-    "runId": 49006672633,
-    "status": "PASS: private images built; BETA_HOLD=true; rollout exited before SSH."
+    "sourceSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
+    "runId": 49013601684,
+    "status": "SUCCESS: private images built; BETA_HOLD=true; release helper exited before SSH; no deployment."
   },
-  "updatedAtUtc": "2026-12-12T18:23:20Z",
+  "updatedAtUtc": "2026-12-12T19:19:11Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -203,7 +203,7 @@
     "pra127Status": "IMPLEMENTED at 469a7cd9; API PostgreSQL 2/2, Domain PostgreSQL 5/5, invoice Angular 31/31, fee-agreement Angular 25/25, Angular build, OpenAPI and docs gates pass. Exact-SHA CI pending; no migration or live acceptance. Evidence: auditsphere-audit-pra127-evidence-20261127.md.",
     "arc05Status": "IMPLEMENTED at 5ac788e0; isolated PostgreSQL RecordsArchiveRecoveryApiTests 2/2 pass. Exact Release build passed; full Angular failed with 16 tests in resources/plan-command/tenant; full Domain/API/E2E skipped. Docs-only fast CI passed; browser NOT_RUN; F21 BLOCKED_DECISION.",
     "f25Status": "IMPLEMENTED at pushed bc102808; exact fast run 45905263044 completed FAILURE: .NET Release and other completed jobs passed; Angular failed with nine 5-second timeouts in unchanged practice/resources.spec.ts. Live acceptance BLOCKED_EXTERNAL.",
-    "f12Status": "IMPLEMENTED containment at dd8278e8: API 2/2, Domain 1/1, API currentness 1/1, Angular 1/1, browser 3/3. Evidence: auditsphere-audit-f12-evidence-20261127.md. AC-REC-07\u201310 BLOCKED_DECISION.",
+    "f12Status": "IMPLEMENTED containment at dd8278e8: API 2/2, Domain 1/1, API currentness 1/1, Angular 1/1, browser 3/3. Evidence: auditsphere-audit-f12-evidence-20261127.md. AC-REC-07–10 BLOCKED_DECISION.",
     "f28Status": "IMPLEMENTED 7008e337; focused PostgreSQL 2/2; fast CI 45965451564 still running at observation; no full/release acceptance."
   },
   "auditFixes20261126Archive": "archive/auditsphere-audit-fixes-baseline-status-20261126.json",
@@ -1134,46 +1134,33 @@
     "pushStatus": "Authorization batching and snapshot correction are on master and origin/master. The regenerated OpenAPI contract is local and awaits commit/push; AUDITSPHERE_BETA_HOLD=true remains set."
   },
   "wu001CrmHierarchyPaging20261212": {
-    "status": "CODE_CHECKPOINT_LOCAL; ANGULAR_VERIFIED; API_AND_OPENAPI_BLOCKED_TEST_ENV",
-    "baseSha": "5b15febde472e42742c8e2dc2272a5353052f516",
-    "baseTreeSha": "dc824e252b5a74c95993541e0966bba6ec1f8b76",
-    "implementationCommitSha": "9d148b68c0e21d649cdb026c5b060863e82a130f",
-    "implementationTreeSha": "47ab0f3121391f4da36e1c58a3d907286e4f39a2",
-    "originMasterSha": "0a75eff86fe132edf84ae012eddd5e477ace7a1f",
-    "incomingCommits": 0,
-    "approvedRequirement": "Revision 2.3 M1-01 retains parent, subsidiary and affiliate relationships; membership does not grant access to related entity files.",
-    "finding": "The old hierarchy route returned full authorized histories, while the Angular decoder rejected more than 50 parents or 100 subsidiaries/affiliates.",
-    "change": "Added an additive independently paged hierarchy API and Angular navigation, with page sizes 10/25/50, deterministic order, authorized-only totals, current counterpart access checks and no change to legacy route semantics. Removed the arbitrary 10,000-page ceiling in favor of the safe 32-bit Skip bound.",
-    "performanceLimit": "The response and rendered lists are bounded. The service still materializes all direct relationship candidates before current-access filtering and paging; query-side optimization remains open.",
+    "status": "CODE_COMMITTED_LOCAL; FOCUSED_VERIFICATION_PASS; EXACT_SOURCE_CI_PENDING",
+    "baseSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
+    "implementationCommitSha": "687abcd3db3d4dc4995d437cb9e26cc9e01fffcc",
+    "implementationTreeSha": "cf534683394f337503d6b942115d8221625713e6",
+    "approvedRequirement": "Revision 2.3 M1-01 retains parent/subsidiary/affiliate relationships; membership never grants access to counterpart files.",
+    "finding": "The paged route materialized all direct relationship rows and resolved counterpart data before in-memory paging.",
+    "change": "The paged route now derives current firm-wide/client grant scope, resolves only requested initial-page names, rechecks root authorization and performs authorized totals and page selection through firm-scoped SQL joins. The legacy unpaged route retains its existing behavior.",
+    "performanceLimit": "Only the paged route is bounded; the separate legacy unpaged hierarchy still materializes its authorized relationship list.",
     "verification": {
-      "dependencyToolchain": "Already present: .NET SDK 11.0.101, local dotnet-ef 11.0.1, pinned Node 26.13.0/npm 11.20.0 and Angular dependencies. No reinstall was needed.",
-      "dockerCli": "PASS: Docker 29.7.2, Compose 2.40.3, Buildx 0.39.1.",
-      "dockerDaemon": "BLOCKED_ENVIRONMENT: permission denied connecting to /var/run/docker.sock; no group or daemon changes made.",
-      "applicationReleaseBuild": "PASS: 0 warnings/errors; 2:19.15.",
-      "apiReleaseBuild": "PASS: 0 warnings/errors; 59.92s.",
-      "domainTestProjectBuild": "PASS compile only: 0 warnings/errors; 1:50.56; BuildProjectReferences=false, RunAnalyzers=false.",
-      "apiTestProjectBuild": "PASS compile only: 0 warnings/errors; 33.44s; BuildProjectReferences=false, RunAnalyzers=false.",
-      "openApiEmitterBuild": "PASS: 0 warnings/errors; 8.98s.",
-      "angularFocusedSpec": "PASS: client-relationships.spec.ts, 14/14; 9.01s.",
-      "angularProductionBuild": "PASS: 90.980s; initial bundle 455.22 KB raw, client-relationships lazy chunk 85.24 KB raw.",
-      "focusedDomainServiceTest": "BLOCKED_TEST_ENV before assertions: TypeLoadException; available AuditSphereOps.Infrastructure.AuditSphereDbContext lacks get_EngagementLetterSignedPdfEvidences.",
-      "focusedApiRouteTest": "BLOCKED_TEST_ENV before host startup/assertions by the same Infrastructure TypeLoadException.",
-      "openApiGeneration": "BLOCKED_TEST_ENV before contract emission by the same API host startup TypeLoadException; contracts/auditsphere-openapi.json remains unchanged.",
-      "browser": "NOT_RUN: no local UI/API server was listening; prior local UI observation showed the sign-in gate and no authenticated staff session.",
-      "exactSourceCi": "NOT_DISPATCHED",
-      "diffCheck": "PASS after code, handoff and status documentation updates.",
-      "documentationValidation": "PASS: 219 Markdown files, 3,176 relative links, 619 repository paths; filename policy passed for all 219 files; narrative metrics passed for six protected documents.",
-      "statusJson": "PASS: valid JSON."
+      "applicationReleaseBuild": "PASS: 0 warnings/errors; 40.89s; application source unchanged after this build.",
+      "domainTestProjectReleaseBuild": "PASS: 0 warnings/errors; 42.07s; BuildProjectReferences=false and UseSharedCompilation=false.",
+      "focusedHierarchyTests": "PASS: 4/4 in 7s; 253-edge page/query bound, expired counterpart grant, and source/counterpart revocation cases.",
+      "diffCheck": "PASS.",
+      "fastCi": "Run 49010743598 PASS on base a7f92447; not exact-source verification.",
+      "fullCi": "Run 49010802225 IN_PROGRESS on base a7f92447; not exact-source verification.",
+      "browser": "NOT_RUN: service-query-only change; authenticated browser access unavailable."
     },
+    "dependencyAndDocker": ".NET 11.0.101, Node 26.13.0, Docker 29.7.2, Compose 2.40.3 and Buildx 0.39.1 available; Docker daemon socket denies access. No container operation or permission change.",
     "preservedConcurrentEdits": [
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
-    "evidencePath": ".local/autonomous/evidence/wu-001-crm-hierarchy-paging-20261212.json",
-    "evidenceSha256": "bde56474f9b70b77cc1b4db73c72a11ec86602a691d431e71900c73ced2614eb",
-    "evidenceSizeBytes": 3878,
-    "nextAction": "Find a source-current Infrastructure build path within available resources, then rerun focused Domain/API checks and regenerate OpenAPI. Do not repeat the unchanged resource-bound Infrastructure compile.",
-    "pushStatus": "NOT_PUSHED: the generated API contract and focused runtime checks remain blocked."
+    "evidencePath": ".local/autonomous/evidence/wu001-crm-hierarchy-paging-followup-20261212.json",
+    "evidenceSha256": "6ebaf5439c983bc5ab20941c0aa99153f5720357c9a811cec6372ccc3362052c",
+    "evidenceSizeBytes": 3205,
+    "nextAction": "Commit the docs checkpoint and push the verified slice under BETA_HOLD=true; verify fast CI on the exact candidate, then complete full exact-candidate CI.",
+    "pushStatus": "NOT_PUSHED: the verified code commit and aligned documentation checkpoint remain local on master; push is pending."
   },
   "wu001ApiShardRssContainment20261212": {
     "status": "CASE_ISOLATION_PATCH_PUSHED; FAST_CI_DOCS_FAILURE; LOCAL_DOCS_PASS; PRIOR_FULL_RUNNING",
