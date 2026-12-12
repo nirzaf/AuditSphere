@@ -90,7 +90,8 @@ public static class EngagementActivationWorkspace
     AuditSphereOps.Application.Practice.EngagementLetterTermsWorkspace? letterTerms = null;
     if(commercial is not null)
     {
-      letterTerms=await AuditSphereOps.Application.Practice.EngagementLetterTermsService.WorkspaceAsync(db,a,commercial.ProposalId,ct);
+      letterTerms=await AuditSphereOps.Application.Practice.EngagementLetterTermsService
+        .WorkspaceForActivationAsync(db,a,commercial.ProposalId,e.PracticeClientId,ct);
       if(letterTerms.Status!="ACCEPTED")
         blockers.Add(new("engagement-terms.not-accepted",letterTerms.Blocker ??
           "Record the client's agreement to the exact current, Partner-authorized engagement letter before activation."));

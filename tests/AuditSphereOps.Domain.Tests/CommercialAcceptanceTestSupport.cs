@@ -35,9 +35,10 @@ internal static class CommercialAcceptanceTestSupport
     var serviceRoute = routes[0];
     var safety = await db.ClientSafetyStates.AsNoTracking().SingleAsync(x => x.FirmId == firmId && x.Id == clientId);
     var letterEvidence = await EnsureSignedLetterSpecimensAsync(db, firmId, createdByUserId);
+    // Shared synthetic letter terms use a client-level clearance, never another proposal's opportunity decision.
     var decision = await db.AcceptanceDecisions.AsNoTracking().Where(x => x.FirmId == firmId &&
         x.PracticeClientId == clientId && x.ServiceRoute == serviceRoute && x.EngagementId == null &&
-        x.Decision != "Pending" && x.DecidedAt != null && x.DecidedByUserId != null)
+        x.OpportunityId == null && x.Decision != "Pending" && x.DecidedAt != null && x.DecidedByUserId != null)
       .OrderByDescending(x => x.Generation).ThenByDescending(x => x.DecidedAt).ThenByDescending(x => x.Id)
       .FirstOrDefaultAsync();
 

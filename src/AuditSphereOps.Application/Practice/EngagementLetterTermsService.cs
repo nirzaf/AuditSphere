@@ -48,6 +48,10 @@ public static partial class EngagementLetterTermsService
   private sealed record CurrentLetter(Proposal Proposal, Opportunity Opportunity, PracticeClient Client,
     QuotationVersion Quotation, AcceptanceDecision RiskDecision, CommercialDocument Document);
 
+  private static EngagementLetterTermsWorkspace UnavailableWorkspace() =>
+    new(StateStale, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      "Terms workflow is unavailable for this proposal.", false, false, false);
+
   private static Task<CommandResult> AuthorizePartnerAsync(IAuditSphereDbContext db, ActorContext actor,
     Guid? clientId, CancellationToken ct) => AuthorizationDecision.AuthorizeAsync(db, actor,
       new AuthorizationRequest(actor.FirmId, ClientId: clientId, RequiredRoles: ["Partner"],
@@ -345,9 +349,31 @@ public static partial class EngagementLetterTermsService
   {
     var accessible = await CommercialWorkspaceQuery.ProposalAsync(db, actor, proposalId, ct);
     if (!accessible.Succeeded)
-      return new(StateStale, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        "Terms workflow is unavailable for this proposal.", false, false, false);
-    var proposal = await db.Proposals.AsNoTracking().SingleAsync(x => x.FirmId == actor.FirmId && x.Id == proposalId, ct);
+      return UnavailableWorkspace();
+    var proposal = await db.Proposals.AsNoTracking()
+      .SingleAsync(x => x.FirmId == actor.FirmId && x.Id == proposalId, ct);
+    return await WorkspaceForProposalAsync(db, actor, proposal, ct);
+  }
+
+  /// <summary>
+  /// Projects the exact letter terms for an already-authorized activation read. The expected client fence avoids the
+  /// standalone proposal workspace, whose contract requires an independent read snapshot when a transaction is active.
+  /// </summary>
+  internal static async Task<EngagementLetterTermsWorkspace> WorkspaceForActivationAsync(
+    IAuditSphereDbContext db, ActorContext actor, Guid proposalId, Guid expectedClientId,
+    CancellationToken ct = default)
+  {
+    var proposal = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(
+      x => x.FirmId == actor.FirmId && x.Id == proposalId && x.PracticeClientId == expectedClientId, ct);
+    return proposal is null
+      ? UnavailableWorkspace()
+      : await WorkspaceForProposalAsync(db, actor, proposal, ct);
+  }
+
+  private static async Task<EngagementLetterTermsWorkspace> WorkspaceForProposalAsync(
+    IAuditSphereDbContext db, ActorContext actor, Proposal proposal, CancellationToken ct)
+  {
+    var proposalId = proposal.Id;
     var clientId = proposal.PracticeClientId;
     var hasPartner = (await AuthorizePartnerAsync(db, actor, clientId, ct)).Succeeded;
     var documents = await db.CommercialDocuments.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
