@@ -28,9 +28,16 @@ def api_fixture(folder, repository, source, run_id, attempt):
     xunit, vstest = [], []
     for i in range(10):
         x = dict(id=f"x{i}", collection=f"collection{i // 2}", className=f"C{i // 2}", method="Theory",
-                 display=f"C{i // 2}.Theory(value: {i})", kind="Xunit.Sdk.XunitTestCase", skip=None)
+                 display=f"C{i // 2}.Theory(value: {i})", kind="Xunit.Sdk.XunitTestCase", skip=None,
+                 caseIsolatable=True)
         v = dict(id=f"v{i}", xunitId=x["id"], className=x["className"], method=x["method"], display=x["display"],
                  fqn=x["className"] + "." + x["method"])
+        xunit.append(x); vstest.append(v)
+    for i, (class_name, method, display) in enumerate(sorted(shards.ISOLATED_API_CASES)):
+        x = dict(id=f"isolated-{i}", collection=class_name, className=class_name, method=method,
+                 display=display, kind="Xunit.Sdk.XunitTestCase", skip=None, caseIsolatable=True)
+        v = dict(id=f"isolated-vstest-{i}", xunitId=x["id"], className=class_name, method=method,
+                 display=display, fqn=class_name + "." + method)
         xunit.append(x); vstest.append(v)
     rows = shards.inventory(xunit, vstest)
     assignments = shards.partition(rows)
@@ -46,8 +53,10 @@ def api_fixture(folder, repository, source, run_id, attempt):
     for name in ("Discover.cs", "VsDiscover.cs"):
         (output / "helper-source" / name).write_text("// Synthetic retained helper " + name)
     helper_hashes = {name: shards.digest(output / "helper-source" / name) for name in ("Discover.cs", "VsDiscover.cs")}
-    coverage = dict(status="PASSED", source=source, sdk="10.0.300", discovered=len(rows), collections=5,
+    coverage = dict(status="PASSED", source=source, sdk="10.0.300", discovered=len(rows),
+        collections=len({row["collection"] for row in rows}),
         concurrency=1, maxRowsPerShard=shards.MAX_ROWS, maxCollectionsPerShard=shards.MAX_COLLECTIONS,
+        caseIsolatedCases=len(shards.ISOLATED_API_CASES),
         rssLimitBytes=shards.RSS_LIMIT, dotnetGcHeapHardLimitBytes=shards.DOTNET_GC_HEAP_HARD_LIMIT,
         helpers=helper_hashes, binaryManifestSha256=shards.digest(output / "binary-hashes.json"), shards=[])
     ns = "{" + shards.NS["t"] + "}"
@@ -102,7 +111,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
             kwargs = dict(expected_sdk="10.0.300", expected_target_framework="net10.0")
             def aggregate(output):
                 return shards.aggregate_groups(inputs, root / output, "nirzaf/AuditSphere", source, 12, 1, **kwargs)
-            self.assertEqual(10, aggregate("verified"))
+            self.assertEqual(10 + len(shards.ISOLATED_API_CASES), aggregate("verified"))
             other = inputs / "api-runner-group-1/api-shards"
             manifest = json.loads((other / "coverage.json").read_text())
             shards.write(other / "coverage.json", {**manifest, "dotnetHostSha256": "e" * 64})
@@ -231,7 +240,8 @@ class ReleaseEvidenceTests(unittest.TestCase):
 
     def test_nested_api_evidence_and_existing_top_level_cohorts(self):
         self.assertEqual(self.record['testCohorts'], dict(
-            api=dict(executed=10, passed=10, failed=0, skipped=0),
+            api=dict(executed=10 + len(shards.ISOLATED_API_CASES),
+                     passed=10 + len(shards.ISOLATED_API_CASES), failed=0, skipped=0),
             domain=dict(executed=1, passed=1, failed=0, skipped=0),
             e2e=dict(executed=1, passed=1, failed=0, skipped=0)))
 
@@ -345,7 +355,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
                 {job: 'success' for job in verify_source.REQUIRED_JOBS}, self.trx_root, self.run_artifacts, self.now)
         record, errors = verify_source.build_record(*args, toolchain=contract)
         self.assertEqual([], errors)
-        self.assertEqual(10, record['testCohorts']['api']['passed'])
+        self.assertEqual(10 + len(shards.ISOLATED_API_CASES), record['testCohorts']['api']['passed'])
         for wrong in (self.toolchain, dict(contract, sourceSha='c' * 40)):
             _, errors = verify_source.build_record(*args, toolchain=wrong)
             self.assertIn('api shard evidence is missing, malformed, incomplete or unbound', errors)

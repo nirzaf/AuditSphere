@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-12T10:58:56Z",
+  "observedAtUtc": "2026-12-12T12:09:14Z",
   "source": {
     "branch": "master",
     "baseSha": "62059aa2e622bcb6245a211380021f5cf315cd97",
@@ -175,7 +175,7 @@
     "runId": 48965462670,
     "status": "PASS: private API, worker and migration images built. BETA_HOLD=true; transport check and receipt skipped. No beta rollout."
   },
-  "updatedAtUtc": "2026-12-12T10:58:56Z",
+  "updatedAtUtc": "2026-12-12T12:09:14Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1176,49 +1176,25 @@
     "pushStatus": "NOT_PUSHED: the generated API contract and focused runtime checks remain blocked."
   },
   "wu001ApiShardRssContainment20261212": {
-    "status": "FRESH_PROCESS_PARTITION_COMMITTED_LOCALLY; EXACT_SOURCE_CI_PENDING",
+    "status": "2_GIB_GC_HEAP_GUARD_FAILED_API_CASES; LOCAL_CASE_ISOLATION_CANDIDATE; FULL_VERIFICATION_RUNNING",
     "planeWorkItem": "AUDITSPHER-69",
     "historicalSourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
-    "candidateBaseSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
-    "candidateCommitSha": "55b3fdcd3a8534897645f00c4f22d9fcecd41968",
-    "finding": "Full run 48962468864 crossed the 3 GiB owned process-group RSS limit in both API shards after multiple serialized xUnit collections reused one testhost; no test assertion results were emitted. The 489-test, 104-collection inventory remains intact.",
-    "failedShards": [
-      {
-        "group": 0,
-        "jobId": 150601096179,
-        "shard": 0,
-        "classes": [
-          "OperationRecoverySafetyApiTests",
-          "PortfolioSiblingIsolationApiTests"
-        ],
-        "peakRssBytes": 3222941696,
-        "limitBytes": 3221225472,
-        "seconds": 77.754,
-        "exit": -9
-      },
-      {
-        "group": 1,
-        "jobId": 150601096186,
-        "shard": 1,
-        "classes": [
-          "UiPortalContractTests",
-          "FeeAgreementConfigurationTests"
-        ],
-        "peakRssBytes": 3233124352,
-        "limitBytes": 3221225472,
-        "seconds": 79.278,
-        "exit": -9
-      }
-    ],
-    "change": "Each complete xUnit fixture collection now runs in a fresh testhost process. Keeps the 24-row and 3 GiB limits, two isolated runner groups, fixture boundaries and exact complete test inventory.",
+    "candidateBaseSha": "8f4fd26c0767476d85ba89683aa2f25f19e90eed",
+    "candidateCommitSha": "6db57cb3bdbb402068e4e97b237029c4c68218bb",
+    "finding": "Run 48973317186 on 6db57cb3: API groups failed with managed OOM under the 2 GiB heap guard; RSS peaks were 3003478016/2958438400 bytes. The terminal 48968478669 failures are documented in the dated archive.",
+    "change": "Local candidate isolates the nine measured fixture-free API cases into separate fresh processes. Other collections and the 3 GiB process-group RSS limit, exact test inventory, TRX reconciliation, process-drain and 2 GiB heap guards remain intact.",
     "localVerification": {
-      "protocolTests": "PASS: python3 -m unittest discover -s scripts/release -p test_ci_api_test_shards.py; 9/9.",
-      "actualInventoryPartition": "489 tests / 104 collections -> 104 shards, 52 per group, maximum 19 tests per shard; all IDs assigned once.",
-      "documentation": "PASS: 219 Markdown files and 3,176 relative links.",
+      "runnerProtocolTests": "PASS: 11/11.",
+      "apiDiscoveryAndPartition": "PASS: helpers compiled; 489 cases, 104 collections, 111 shards; nine targets fixture-free.",
+      "releaseEvidenceTests": "PASS: 10/10.",
+      "lockedRestore": "PASS: dotnet tool restore and dotnet restore AuditSphereOps.slnx --locked-mode; all projects up to date.",
+      "uiDependencies": "PASS: pinned Node 26.13.0/npm 11.20.0; npm ci installed 369 packages with 0 reported vulnerabilities.",
+      "uiProductionBuild": "PASS after npm ci: Angular production bundle generated in 31.106 seconds.",
+      "documentation": "PASS: 219 Markdown files; 3176 relative links.",
       "diffCheck": "PASS."
     },
-    "observedFastCi": "Run 48957972412 attempt 2 passed on exact 1c859ea9. The new partition commit 55b3fdcd has not yet been pushed or run.",
-    "observedFullCi": "Run 48962468864 on exact 1c859ea9: Release build, Angular specs and contracts/publication passed; API groups failed at RSS; Domain and four Playwright groups were still running at 2026-12-12T10:56:14Z.",
+    "observedFastCi": "Run 48971321796 completed successfully on exact source 6db57cb3; Docs, M365 offline safety, Angular build, .NET Release outputs and all fast Release checks passed.",
+    "observedFullCi": "Run 48973317186 matches exact source 6db57cb3. Build, Angular/full specs and contracts passed; both API jobs failed with managed OOM. Domain and all E2E jobs were active at 2026-12-12T12:45:47Z; no full pass.",
     "hostinger": "Run 48965462670 built private images for 1c859ea9. BETA_HOLD=true; transport/receipt skipped; no beta rollout.",
     "evidencePath": ".local/autonomous/evidence/wu-001-ci-checkpoint-20261212.json",
     "evidenceSha256": "8f6dea1c88d1abeabc700481bccb43380951e9ed36a4222a3e5454c8ab528603",
@@ -1226,7 +1202,19 @@
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
-    "nextAction": "Push 55b3fdcd with this checkpoint; monitor fast CI, dispatch full verification on the new SHA after fast CI passes, and collect the remaining 48962468864 Domain/E2E results. Do not deploy."
+    "nextAction": "Push the focused nine-case candidate for fast CI; finish base-SHA run 48973317186 before candidate full verification. No deployment.",
+    "domainEvidence": {
+      "path": ".local/autonomous/evidence/ci-48968478669-domain/domain.trx",
+      "sha256": "cfa4507b3917d4d4e2ff558c00c9bad4db7279df0640c49419f17044cbb46072"
+    },
+    "localCandidate": {
+      "baseSha": "6db57cb3bdbb402068e4e97b237029c4c68218bb",
+      "status": "FOCUSED_CHECKS_PASS; EXACT_SOURCE_CI_PENDING",
+      "evidence": "See the WU-001 section in auditsphere-execution-current-slice.md for scope, tests and verification limits.",
+      "evidencePath": ".local/autonomous/evidence/wu001-api-case-isolation-candidate-20261212.json",
+      "evidenceSha256": "da50d0d62d3268714b5950618c59ade8d6a64a2d618b482a9fb7444fdb32d524",
+    "nextAction": "Push the candidate for fast CI; finish base-SHA run 48973317186 before candidate full verification. Do not deploy."
+    }
   },
   "wu001TestFixtureRepair20261212": {
     "candidateBaseSha": "e285f43158f9c3ef5430d2196ce2a27c400eb912",

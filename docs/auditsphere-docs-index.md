@@ -33,7 +33,7 @@ When documents differ, use this order:
 ## Where to look for work and evidence
 
 - The team’s AuditSphere project in Plane holds the team's actionable assignments and workflow states. It does not replace approved requirements, release evidence, or the generated source-trace board.
-- [Execution status](execution/status.json) is the repository record of observed verification and blockers. [Archived execution evidence](execution/archive/auditsphere-execution-current-slice-history-20261127.md) records dated observations, not current status.
+- [Execution status](execution/status.json) is the repository record of observed verification and blockers. [Latest archived execution evidence](execution/archive/auditsphere-execution-current-slice-history-20261212.md) and the [earlier history](execution/archive/auditsphere-execution-current-slice-history-20261127.md) record dated observations, not current status.
 - Keep source packs, approved records and machine-consumed manifests at their expected paths. Archive closed snapshots only after checking their consumers and fixing live links.
 
 ## Stable technical references

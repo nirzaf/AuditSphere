@@ -46,9 +46,33 @@ internal static class Program
             display = c.DisplayName,
             kind = c.GetType().FullName,
             skip = c.SkipReason,
+            caseIsolatable = IsCollectionFixtureFree(c),
         }).OrderBy(c => c.id).ToArray();
         File.WriteAllText(output, JsonSerializer.Serialize(rows, new JsonSerializerOptions { WriteIndented = true }));
         return 0;
+    }
+
+    static bool IsCollectionFixtureFree(ITestCase testCase)
+    {
+        var testClass = testCase.TestMethod.TestClass;
+        if (testClass.Class is not IReflectionTypeInfo reflected)
+            return false;
+
+        var type = reflected.Type;
+        if (type.GetCustomAttributesData().Any(attribute =>
+                attribute.AttributeType.FullName is "Xunit.CollectionAttribute" or "Xunit.CollectionDefinitionAttribute"))
+            return false;
+
+        var collectionDefinition = testClass.TestCollection.CollectionDefinition;
+        if (collectionDefinition is not null &&
+            (collectionDefinition is not IReflectionTypeInfo reflectedDefinition || reflectedDefinition.Type != type))
+            return false;
+
+        var hasSharedFixture = type.GetInterfaces().Any(interfaceType => interfaceType.IsGenericType &&
+            interfaceType.GetGenericTypeDefinition().FullName is "Xunit.IClassFixture`1" or "Xunit.ICollectionFixture`1");
+        var hasMutableStaticState = type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static |
+            BindingFlags.FlattenHierarchy).Any(field => !field.IsLiteral);
+        return !hasSharedFixture && !hasMutableStaticState;
     }
 
     sealed class Options : ITestFrameworkDiscoveryOptions

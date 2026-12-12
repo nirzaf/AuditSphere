@@ -14,7 +14,8 @@ def discoveries():
     xunit, vstest = [], []
     for i in range(8):
         x = dict(id=f"x{i}", collection=f"collection{i // 2}", className=f"C{i // 2}", method="Theory",
-                 display=f"C{i // 2}.Theory(value: {i})", kind="Xunit.Sdk.XunitTestCase", skip=None)
+                 display=f"C{i // 2}.Theory(value: {i})", kind="Xunit.Sdk.XunitTestCase", skip=None,
+                 caseIsolatable=True)
         v = dict(id=f"v{i}", xunitId=x["id"], className=x["className"], method=x["method"], display=x["display"],
                  fqn=x["className"] + "." + x["method"])
         xunit.append(x)
@@ -57,6 +58,7 @@ class ProtocolTests(unittest.TestCase):
         mutations = [lambda x, v: x.clear(), lambda x, v: v.pop(), lambda x, v: x.append(x[0]),
                      lambda x, v: v.append(v[0]), lambda x, v: x[0].update(kind="Xunit.Sdk.XunitTheoryTestCase"),
                      lambda x, v: x[0].update(skip="skip"), lambda x, v: v[0].update(display="wrong"),
+                     lambda x, v: x[0].update(caseIsolatable=None),
                      lambda x, v: v[0].update(xunitId="unknown"), lambda x, v: x[0].update(collection="")]
         for mutate in mutations:
             with self.subTest(mutation=mutate):
@@ -95,6 +97,25 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(expected, shards.partition(rows))
         self.assertEqual(expected, shards.partition(list(reversed(rows))))
         self.assertEqual(sorted(r["id"] for r in rows), sorted(x for group in expected for x in group))
+
+    def test_verified_heavy_cases_get_fresh_processes_without_splitting_fixtures(self):
+        rows = [dict(id=f"case-{i:02}", collection=f"collection-{case[0]}", className=case[0],
+                     method=case[1], display=case[2], caseIsolatable=True)
+                for i, case in enumerate(sorted(shards.ISOLATED_API_CASES))]
+        assignments = shards.partition(rows)
+        self.assertEqual(9, len(assignments))
+        self.assertTrue(all(len(assignment) == 1 for assignment in assignments))
+        self.assertEqual(sorted(row["id"] for row in rows), sorted(case for assignment in assignments for case in assignment))
+
+        with self.assertRaisesRegex(ValueError, "inventory changed"):
+            shards.partition(rows[:-1])
+        with self.assertRaisesRegex(ValueError, "inventory changed"):
+            shards.partition([], require_case_inventory=True)
+        with self.assertRaisesRegex(ValueError, "collection fixtures"):
+            shards.partition([{**row, "caseIsolatable": False} for row in rows])
+        with self.assertRaisesRegex(ValueError, "includes another class"):
+            shards.partition(rows + [dict(id="peer", collection=rows[0]["collection"], className="FixturePeer",
+                                          method="Shared", display="FixturePeer.Shared", caseIsolatable=True)])
 
     def test_dotnet11_memory_stop_collections_stay_intact_and_separate(self):
         api = "AuditSphereOps.Api.Tests."

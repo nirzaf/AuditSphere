@@ -54,6 +54,30 @@ ISOLATED_API_CLASSES = frozenset({
     "AuditSphereOps.Api.Tests.UiContractTests",
     "AuditSphereOps.Api.Tests.WorkpaperCommandReceiptApiTests",
 })
+# These nine individually resource-heavy cases each own a fresh PostgreSQL database
+# and dispose any API host they create. They use the default xUnit collection and no
+# shared static state or class/collection fixtures. Changes require inventory review.
+ISOLATED_API_CASES = frozenset({
+    ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "ClientScopedAdministratorAndForeignOrGuessedOperationRemainDenied",
+     "AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests.ClientScopedAdministratorAndForeignOrGuessedOperationRemainDenied"),
+    ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "HttpLiftCannotBypassApprovalAndApprovedRestartAtomicallyLeavesQuarantine",
+     "AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests.HttpLiftCannotBypassApprovalAndApprovedRestartAtomicallyLeavesQuarantine"),
+    ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "OperatorCommandEvidenceTablesRejectTruncate",
+     "AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests.OperatorCommandEvidenceTablesRejectTruncate"),
+    ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "LegacyHttpRecoveryAliasesCannotBypassPreviewAssentAndReceipt",
+     "AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests.LegacyHttpRecoveryAliasesCannotBypassPreviewAssentAndReceipt"),
+    ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "RevocationWinningFirmLockRefusesHttpMutation",
+     'AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests.RevocationWinningFirmLockRefusesHttpMutation(action: "lift-quarantine")'),
+    ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "RevocationWinningFirmLockRefusesHttpMutation",
+     'AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests.RevocationWinningFirmLockRefusesHttpMutation(action: "cancel")'),
+    ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "RevocationWinningFirmLockRefusesHttpMutation",
+     'AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests.RevocationWinningFirmLockRefusesHttpMutation(action: "retry")'),
+    ("AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests", "SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport",
+     "AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests.SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport(engagementScoped: False)"),
+    ("AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests", "SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport",
+     "AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests.SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport(engagementScoped: True)"),
+})
+ISOLATED_API_CASE_CLASSES = frozenset(case[0] for case in ISOLATED_API_CASES)
 RSS_LIMIT = 3 * 1024**3
 DOTNET_GC_HEAP_HARD_LIMIT = 2 * 1024**3
 DOTNET_GC_HEAP_HARD_LIMIT_ENV = f"0x{DOTNET_GC_HEAP_HARD_LIMIT:x}"
@@ -86,11 +110,12 @@ def inventory(xunit, vstest):
     for x in xunit:
         require(x["kind"] == "Xunit.Sdk.XunitTestCase" and x["skip"] is None,
                 "Deferred, custom, error or skipped test case")
+        require(type(x.get("caseIsolatable")) is bool, "Missing xUnit collection-fixture metadata")
         v = mapped[x["id"]]
         require(all(v[k] == x[k] for k in ("className", "method", "display")), "Discovery metadata differs")
         require(v["fqn"] == x["className"] + "." + x["method"], "Unexpected method identity")
         require(all(isinstance(x[k], str) and x[k] for k in ("id", "collection", "className", "method", "display")), "Empty identity")
-        row = {**v, "xunitId": x["id"]}
+        row = {**v, "xunitId": x["id"], "caseIsolatable": x["caseIsolatable"]}
         groups[x["collection"]].append(row)
         rows.append(row)
     require(len({(r["className"], r["method"], r["display"]) for r in rows}) == len(rows), "Ambiguous TRX identity")
@@ -106,16 +131,33 @@ def inventory(xunit, vstest):
     return sorted(rows, key=lambda r: r["id"])
 
 
-def partition(rows):
+def partition(rows, *, require_case_inventory=False):
     groups = defaultdict(list)
     isolated = set()
     for row in rows:
         groups[row["collection"]].append(row["id"])
         if row.get("className") in ISOLATED_API_CLASSES:
             isolated.add(row["collection"])
+    case_rows = [row for row in rows if row.get("className") in ISOLATED_API_CASE_CLASSES]
+    if case_rows or require_case_inventory:
+        require({(row["className"], row["method"], row["display"]) for row in case_rows} == ISOLATED_API_CASES,
+                "Case-isolated test inventory changed; review the exact cases before partitioning")
+        require(all(row.get("caseIsolatable") is True for row in case_rows),
+                "Cannot split xUnit collection fixtures into per-case processes")
+    case_collections = {row["collection"] for row in case_rows}
+    for key in case_collections:
+        members = [row for row in rows if row["collection"] == key]
+        require(len({row["className"] for row in members}) == 1 and
+                all(row["className"] in ISOLATED_API_CASE_CLASSES for row in members),
+                "Case-isolated xUnit collection includes another class")
+
     shards, dedicated, current, count = [], [], [], 0
     for key in sorted(groups):
+        members = [row for row in rows if row["collection"] == key]
         group = sorted(groups[key])
+        if key in case_collections:
+            dedicated.extend([[row["id"]] for row in sorted(members, key=lambda row: row["id"])])
+            continue
         require(0 < len(group) <= MAX_ROWS, "Collection exceeds bounded shard size; never split fixtures")
         if key in isolated:
             dedicated.append(group)
@@ -209,7 +251,7 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
             source["targetFramework"] == expected_target_framework and source["operatingSystem"] == "Linux" and
             source["dotnetSdk"] == coverage["sdk"] == expected_sdk, "Unbound API build evidence")
     rows = inventory(read("xunit.json"), read("vstest.json"))
-    assignments = partition(rows)
+    assignments = partition(rows, require_case_inventory=True)
     require(rows == read("inventory.json") and assignments == read("assignments.json"), "Discovery/assignment evidence differs")
     if group is None:
         require("group" not in coverage, "Partial API evidence cannot satisfy the release gate")
@@ -222,6 +264,7 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
     expected_counts = {"discovered": len(rows), "collections": len({r["collection"] for r in rows}),
                        "concurrency": 1, "maxRowsPerShard": MAX_ROWS,
                        "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT,
+                       "caseIsolatedCases": len(ISOLATED_API_CASES),
                        "dotnetGcHeapHardLimitBytes": DOTNET_GC_HEAP_HARD_LIMIT}
     require(all(type(coverage[k]) is int and coverage[k] == v for k, v in expected_counts.items()),
             "Invalid API coverage counters/limits")
@@ -483,11 +526,12 @@ def run(args):
         vs = base + [str(output / "VsDiscover.dll"), str(sdk), str(args.assembly.resolve()), str(output / "vstest.json")]
         command(vs, "discover-vstest")
         rows = inventory(json.loads((output / "xunit.json").read_text()), json.loads((output / "vstest.json").read_text()))
-        shards = partition(rows)
+        shards = partition(rows, require_case_inventory=True)
         write(output / "inventory.json", rows)
         write(output / "assignments.json", shards)
         manifest.update({"discovered": len(rows), "collections": len({r["collection"] for r in rows}), "concurrency": 1,
                          "maxRowsPerShard": MAX_ROWS, "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT,
+                         "caseIsolatedCases": len(ISOLATED_API_CASES),
                          "dotnetGcHeapHardLimitBytes": DOTNET_GC_HEAP_HARD_LIMIT})
         deadline = time.monotonic() + 150 * 60
         if args.group is not None:
