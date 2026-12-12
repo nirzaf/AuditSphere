@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-12T04:15:36Z",
+  "observedAtUtc": "2026-12-12T07:18:32Z",
   "source": {
     "branch": "master",
     "baseSha": "62059aa2e622bcb6245a211380021f5cf315cd97",
@@ -161,14 +161,14 @@
   },
   "release": "NOT_RELEASED; exact current-source full CI and owner/external acceptance gates remain open; no deployment.",
   "currentFullCi": {
-    "sourceSha": "9012a5a597cd98933973a8cf99088af7d007b725",
+    "sourceSha": "d81564a2a70f68b0dddce78718255b5a868a29f5",
     "runId": null,
-    "status": "NOT_DISPATCHED: fast CI failed; full suite remains for GitHub Actions after fast CI passes."
+    "status": "NOT_DISPATCHED: fast CI failed on OpenAPI contract drift; contract is corrected locally and release verification will follow a passing exact-source fast CI."
   },
   "currentFastCi": {
-    "sourceSha": "9012a5a597cd98933973a8cf99088af7d007b725",
-    "runId": 48938411901,
-    "status": "FAILURE: Check EF model drift only. Release output build, 32 isolated-PostgreSQL focused cases, 12 OpenAPI semantics, Angular build, M365 safety, MCP and docs jobs passed. Snapshot correction awaits follow-up CI."
+    "sourceSha": "d81564a2a70f68b0dddce78718255b5a868a29f5",
+    "runId": 48943636331,
+    "status": "FAILURE: the exact-source Release output build, focused PostgreSQL boundary, OpenAPI semantics, EF model drift and standalone publication checks passed; the job failed only because the committed OpenAPI artifact omitted the additive CRM hierarchy-pages route. The contract has been regenerated locally; follow-up CI is pending."
   },
   "currentImagesCi": {
     "sourceSha": "9012a5a597cd98933973a8cf99088af7d007b725",
@@ -1092,7 +1092,7 @@
     "implementationTreeSha": "d2fa686ce6176aca1622e21c5f44c8206e41ca8e"
   },
   "wu001CrmHierarchyAuthorizationBatching20261212": {
-    "status": "AUTHORIZATION_BATCHING_PUSHED; SNAPSHOT_ALIGNMENT_EDITED; FOLLOWUP_FAST_CI_PENDING; FULL_VERIFICATION_OPEN",
+    "status": "AUTHORIZATION_BATCHING_PUSHED; SNAPSHOT_ALIGNMENT_PUSHED; CRM_OPENAPI_CONTRACT_REGENERATED; FOLLOWUP_FAST_CI_PENDING; FULL_VERIFICATION_OPEN",
     "baseSha": "20179c74d94e6fe394466ae1714eed27043dbe78",
     "baseTreeSha": "01e0c1a297473bbf732fee4ff024dbfbb7142e70",
     "implementationCommitSha": "765196b6873c56e040023fbdde068947110b32ac",
@@ -1112,14 +1112,15 @@
       "dockerDaemon": "BLOCKED_ENVIRONMENT: permission denied on /var/run/docker.sock. Compose config requires AUDITSPHERE_MIGRATOR_DB_PASSWORD, which was not provided. No container operation, secret fabrication or permission change was made.",
       "hostingerBetaControl": "AUDITSPHERE_BETA_HOLD=true was set and read back on hostinger-production-beta so push-triggered CI/image workflows will hold before rollout.",
       "browser": "NOT_RUN: no local authenticated UI session/server.",
-      "exactSourceCi": "Run 48938411901 on 9012a5a597cd98933973a8cf99088af7d007b725: Release outputs compiled; 32 isolated-PostgreSQL focused cases and 12 OpenAPI semantic cases passed; job failed only at Check EF model drift. Hostinger workflow_run 48940438645 was skipped. Follow-up CI for the snapshot correction is pending.",
+      "exactSourceCi": "Run 48943636331 on d81564a2a70f68b0dddce78718255b5a868a29f5 passed Release outputs, isolated-PostgreSQL boundary checks, OpenAPI response semantics, EF model drift and standalone API publication; it failed only at OpenAPI contract drift because the additive hierarchy-pages operation was absent from the committed artifact. Hostinger acceptance run 48945867075 was skipped.",
       "exactCiBuildArtifact": "Verified source.json and SHA-256 eede643578d00d35bdc807805b7ceffc94303ae47478a1997b3b4a72639ad1cc for run 48938411901 attempt 1, exact source 9012a5a597cd98933973a8cf99088af7d007b725, SDK 11.0.101, ubuntu-24.04. Restored 20 output directories for inspection.",
-      "efSnapshotAlignment": "The EF 11.0.1 compiled-model diff identified four misplaced FK names in the committed snapshot: two signed-PDF names on unrelated accounting FKs and default names instead of explicit signed-PDF FK names. Corrected only those four snapshot lines; no schema migration was added. Post-edit local EF check is NOT_VERIFIED because it would use the old assembly until Infrastructure recompiles.",
+      "efSnapshotAlignment": "The EF 11.0.1 compiled-model diff identified four misplaced FK names. Corrected only the four snapshot lines, with no schema migration; committed and pushed in d81564a2a70f68b0dddce78718255b5a868a29f5. Exact-source CI run 48943636331 passed Check EF model drift.",
       "infrastructureBuildAfterSnapshotEdit": "STOPPED_RESOURCE_PRESSURE after 9m03s at about 8.7 GiB Roslyn RSS and 1.1 GiB available memory. No current assembly was produced. Follow-up exact-source CI is required.",
       "snapshotAlignmentEvidence": {
         "path": ".local/autonomous/evidence/wu-001-ef-snapshot-alignment-20261212.json",
         "sha256": "e4e02b9154565a6987869bbdf01b75ce08762f0245c195e836ef6edc336fa389"
-      }
+      },
+      "openApiContractRegeneration": "Generated contracts/auditsphere-openapi.json from the exact-source Release output for d81564a2a70f68b0dddce78718255b5a868a29f5. The artifact now includes GET /api/ui/clients/{id}/hierarchy-pages and its response schemas. bash scripts/contracts/verify-openapi.sh passed locally; the follow-up exact-source CI is pending."
     },
     "preservedConcurrentEdits": [
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
@@ -1128,9 +1129,9 @@
     "evidencePath": ".local/autonomous/evidence/wu-001-crm-hierarchy-authorization-batching-20261212.json",
     "evidenceSha256": "106cc84282f9292260c9e7c1b95b092302d26f557eafd8572ceadd22c6245a24",
     "evidenceSizeBytes": 4284,
-    "nextAction": "Commit and push the snapshot-only correction while the Hostinger beta hold remains verified; monitor exact-source fast CI; dispatch release-verification CI only after fast CI passes. Continue WU-001 audit and preserve the hierarchy materialization limitation.",
-    "commit": "765196b6873c56e040023fbdde068947110b32ac is the pushed code commit; snapshot correction and this checkpoint are pending commit.",
-    "pushStatus": "The authorization-batching commit is on master and origin/master. The snapshot-only correction is not yet pushed; beta hold is true."
+    "nextAction": "Commit and push the regenerated OpenAPI artifact and checkpoint while the Hostinger beta hold remains verified; monitor exact-source fast CI; dispatch release-verification CI only after fast CI passes. Continue WU-001 source audit and preserve the hierarchy materialization limitation.",
+    "commit": "CRM authorization batching commit 765196b6873c56e040023fbdde068947110b32ac and snapshot correction d81564a2a70f68b0dddce78718255b5a868a29f5 are pushed; the regenerated OpenAPI contract and checkpoint are pending commit.",
+    "pushStatus": "Authorization batching and snapshot correction are on master and origin/master. The regenerated OpenAPI contract is local and awaits commit/push; AUDITSPHERE_BETA_HOLD=true remains set."
   },
   "wu001CrmHierarchyPaging20261212": {
     "status": "CODE_CHECKPOINT_LOCAL; ANGULAR_VERIFIED; API_AND_OPENAPI_BLOCKED_TEST_ENV",
