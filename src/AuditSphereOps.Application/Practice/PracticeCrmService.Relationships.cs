@@ -501,25 +501,35 @@ public static partial class PracticeCrmService
       .Select(r => r.PrimaryClientId == clientId ? r.RelatedClientId : r.PrimaryClientId)
       .Distinct()
       .ToList();
-    var authorizedCounterparts = new HashSet<Guid>();
-    foreach (var counterpartId in counterpartIds)
-    {
-      var counterpartAuth = await AuthorizationDecision.AuthorizeAsync(db, actor,
-        new AuthorizationRequest(actor.FirmId, ClientId: counterpartId, RequiredRoles: CommercialRoles, InternalOnly: true), ct);
-      if (counterpartAuth.Succeeded) authorizedCounterparts.Add(counterpartId);
-    }
+    AuthorizationRequest CounterpartRequest(Guid counterpartId) => new(actor.FirmId,
+      ClientId: counterpartId, RequiredRoles: CommercialRoles, InternalOnly: true);
 
-    var clientIds = allRels.Select(r => r.PrimaryClientId).Concat(allRels.Select(r => r.RelatedClientId)).Distinct().ToList();
+    // Batch counterpart scope checks instead of issuing identity, client and grant queries per edge.
+    var initialCounterpartSnapshot = await AuthorizationDecision.LoadBatchAuthorizationSnapshotAsync(
+      db, actor, counterpartIds.Append(clientId), requestedEngagementIds: null, includeGrantTargets: false, ct);
+    var initialAuthorizationAt = DateTimeOffset.UtcNow;
+    auth = initialCounterpartSnapshot.Authorize(actor, authorization, initialAuthorizationAt);
+    if (!auth.Succeeded) return CommandResult<ClientOrganizationHierarchyDto>.Fail(auth.ErrorCode!, auth.Message!);
+    var authorizedCounterparts = counterpartIds
+      .Where(counterpartId => initialCounterpartSnapshot.Authorize(actor,
+        CounterpartRequest(counterpartId), initialAuthorizationAt).Succeeded)
+      .ToHashSet();
+
+    var clientIds = authorizedCounterparts.Append(clientId).Distinct().ToList();
     var names = await db.PracticeClients.AsNoTracking()
       .Where(x => x.FirmId == actor.FirmId && clientIds.Contains(x.Id))
       .ToDictionaryAsync(x => x.Id, x => x.LegalName, ct);
 
-    auth = await AuthorizationDecision.AuthorizeAsync(db, actor, authorization, ct);
+    // Recheck the source and each visible counterpart after name resolution, still with a bounded
+    // number of database reads. Revoked or expired counterpart access removes the node entirely.
+    var currentCounterpartSnapshot = await AuthorizationDecision.LoadBatchAuthorizationSnapshotAsync(
+      db, actor, authorizedCounterparts.Append(clientId), requestedEngagementIds: null, includeGrantTargets: false, ct);
+    var currentAuthorizationAt = DateTimeOffset.UtcNow;
+    auth = currentCounterpartSnapshot.Authorize(actor, authorization, currentAuthorizationAt);
     if (!auth.Succeeded) return CommandResult<ClientOrganizationHierarchyDto>.Fail(auth.ErrorCode!, auth.Message!);
     foreach (var counterpartId in authorizedCounterparts.ToArray())
     {
-      var current = await AuthorizationDecision.AuthorizeAsync(db, actor,
-        new AuthorizationRequest(actor.FirmId, ClientId: counterpartId, RequiredRoles: CommercialRoles, InternalOnly: true), ct);
+      var current = currentCounterpartSnapshot.Authorize(actor, CounterpartRequest(counterpartId), currentAuthorizationAt);
       if (!current.Succeeded) authorizedCounterparts.Remove(counterpartId);
     }
 

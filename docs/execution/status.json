@@ -1090,6 +1090,39 @@
     "pushStatus": "NOT_PUSHED; beta delivery/release evidence is not complete.",
     "implementationTreeSha": "d2fa686ce6176aca1622e21c5f44c8206e41ca8e"
   },
+  "wu001CrmHierarchyAuthorizationBatching20261212": {
+    "status": "IMPLEMENTED_UNCOMMITTED; APPLICATION_AND_TEST_COMPILES_PASS; SERVICE_RUNTIME_BLOCKED_ENVIRONMENT",
+    "baseSha": "20179c74d94e6fe394466ae1714eed27043dbe78",
+    "baseTreeSha": "01e0c1a297473bbf732fee4ff024dbfbb7142e70",
+    "implementationDiffSha256": "ee8f6dc7a9d3ec0acb32818fa1bfe99d6ddf68054d174e0c8b3a7a566f847bd2",
+    "approvedRequirement": "Revision 2.3 M1-01 retains organization relationships without granting access to counterpart files; AUTH-006 asks for evidence-based query-bound repairs.",
+    "finding": "GetClientHierarchyAsync previously loaded counterpart authorization separately for each relationship before name resolution and again during its current-access recheck.",
+    "change": "Counterpart authorization now uses two batch snapshots around name resolution. Root authorization is checked in both snapshots. The hierarchy regression instruments reader commands over 253 direct relationships and asserts no more than 20.",
+    "performanceLimit": "The service still materializes all direct relationship rows before authorization filtering and page slicing; only authorization query count is independent of edge count.",
+    "verification": {
+      "applicationReleaseBuild": "PASS: 0 warnings/errors; 64.98s.",
+      "domainTestProjectCompile": "PASS: 0 warnings/errors; 95.48s; BuildProjectReferences=false; RunAnalyzers=false.",
+      "focusedHierarchyTests": "BLOCKED_ENVIRONMENT: all 4 selected cases failed before setup/assertions because the loaded Infrastructure assembly lacks AuditSphereDbContext.EngagementLetterSignedPdfEvidences.",
+      "infrastructureSourceBuild": "STOPPED_RESOURCE_PRESSURE after about 3m30s; available system memory had fallen to 2.6 GiB and sampled csc RSS was about 5.8 GiB. No current assembly was produced.",
+      "markdownDocumentation": "PASS: 219 Markdown files, 3,176 links, 619 repository paths; filename and narrative checks passed.",
+      "statusJson": "PASS: jq parse.",
+      "dependencyToolchain": ".NET SDK 11.0.101, local dotnet-ef 11.0.1, Angular dependencies, pinned Node 26.13.0/npm 11.20.0 and Docker CLI 29.7.2/Compose 2.40.3/Buildx 0.39.1 are installed. The shell PATH selects Node 26.14.0.",
+      "dockerDaemon": "BLOCKED_ENVIRONMENT: permission denied on /var/run/docker.sock; no daemon or permission changes were made.",
+      "hostingerBetaControl": "AUDITSPHERE_BETA_HOLD=true was set and read back on hostinger-production-beta so push-triggered CI/image workflows will hold before rollout.",
+      "browser": "NOT_RUN: no local authenticated UI session/server.",
+      "exactSourceCi": "NOT_DISPATCHED."
+    },
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-crm-hierarchy-authorization-batching-20261212.json",
+    "evidenceSha256": "85dc2c1ce8a7cfca65cebd48d145030f1c104576a7436fb0605495023f0b6d39",
+    "evidenceSizeBytes": 4226,
+    "nextAction": "Use a resource-fit environment to build source-current Infrastructure, rerun the focused hierarchy tests, then continue the AUTH-006 source audit. Keep relationship materialization limits explicit.",
+    "commit": "NOT_CREATED: runtime behavior remains unverified.",
+    "pushStatus": "NOT_PUSHED."
+  },
   "wu001CrmHierarchyPaging20261212": {
     "status": "CODE_CHECKPOINT_LOCAL; ANGULAR_VERIFIED; API_AND_OPENAPI_BLOCKED_TEST_ENV",
     "baseSha": "5b15febde472e42742c8e2dc2272a5353052f516",

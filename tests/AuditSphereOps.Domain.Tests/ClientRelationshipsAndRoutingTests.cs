@@ -551,10 +551,14 @@ public sealed class ClientRelationshipsAndRoutingTests
       })));
     await db.SaveChangesAsync();
 
-    var page = await PracticeCrmService.GetClientHierarchyPagesAsync(db, partner, seed.ClientId,
+    var queryCounter = new HierarchyQueryCounter();
+    await using var measured = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(queryCounter).Options);
+    var page = await PracticeCrmService.GetClientHierarchyPagesAsync(measured, partner, seed.ClientId,
       parentsPage: 1, subsidiariesPage: 2, affiliatesPage: 2, pageSize: 50);
 
     Assert.True(page.Succeeded, page.Message);
+    Assert.InRange(queryCounter.Count, 1, 20);
     Assert.Equal(51, page.Value!.Parents.Total);
     Assert.Single(page.Value.Parents.Items);
     Assert.Equal(1, page.Value.Parents.Page);
@@ -1431,6 +1435,20 @@ public sealed class ClientRelationshipsAndRoutingTests
           Interlocked.CompareExchange(ref fired, 1, 0) == 0)
         await revoke();
       return result;
+    }
+  }
+
+  private sealed class HierarchyQueryCounter : DbCommandInterceptor
+  {
+    private int count;
+    public int Count => Volatile.Read(ref count);
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+      DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+      CancellationToken cancellationToken = default)
+    {
+      Interlocked.Increment(ref count);
+      return ValueTask.FromResult(result);
     }
   }
 
