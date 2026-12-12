@@ -134,6 +134,15 @@ Closed execution and release observations are preserved in the [history archive]
 - `CommercialWorkflowTests.QuotationRateOptions_KeepLatestApprovedCaseInsensitiveRevision` seeds 33 approved revisions, a newer approved case variant, and a later draft; it asserts the chosen approved version ID, rate and casing. Application Release build passed with zero warnings/errors; the Domain test project compiled with `RunAnalyzers=false`, zero warnings/errors after one unchanged retry. The focused PostgreSQL test stopped before the body with the known `TypeLoadException` from the non-current Infrastructure assembly; no runtime assertion is claimed.
 - Evidence: `status.json#wu001QuotationRateOptionBounds20261212` and ignored `.local/autonomous/evidence/wu-001-quotation-rate-option-bounds-20261212.json`. Continue the WU-001 bounded-query inventory; retry the focused test after a source-current Infrastructure assembly is available.
 
+## WU-001 commercial pipeline acceptance history bound — 2026-12-12
+
+- Source commit `7b7de8129315ebe53b4f4a5473a318ad34dad2e5` is on `master`; it remains local because the configured master push triggers beta delivery, whose release gate is unresolved.
+- `CommercialPipelineQuery.GetAsync` previously materialized all acceptance decisions for displayed opportunity/client scopes, then selected the latest current-generation decision or historical fallback in memory.
+- The read now joins decisions to the displayed opportunity's current client binding, selects the latest decision for the current client generation in SQL, and fetches a latest historical fallback only for opportunities without a current row. The explicit `DecidedAt.HasValue` sort preserves the prior in-memory null ordering because PostgreSQL sorts nulls first for descending timestamps. Firm/opportunity scoping and currentness checks remain intact.
+- `WorkspaceQueryTests.CommercialPipelineCountsEachOpportunityOnceWithCompleteCurrencyTotals` now seeds 33 prior generations with a later timestamp than the current accepted decision; the current generation must still project `ACCEPTED` and `CanPrepareCommercial=true`. Application Release build passed with zero warnings/errors; the Domain test project compiled with `RunAnalyzers=false`, zero warnings/errors after one unchanged retry. The focused PostgreSQL test stopped before its body with `TypeLoadException` from the non-current Infrastructure assembly; no runtime assertion is claimed.
+- Documentation health, Markdown filename policy, narrative metrics, status JSON syntax and `git diff --check` pass. Exact-source CI and browser journey were not run; no UI/API contract changed.
+- Evidence: `status.json#wu001CommercialPipelineAcceptanceDecisionBounds20261212` and ignored `.local/autonomous/evidence/wu-001-commercial-pipeline-acceptance-bounds-20261212.json`. Continue the bounded-query inventory; retry the focused test after a source-current Infrastructure assembly is available.
+
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.

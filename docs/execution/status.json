@@ -946,5 +946,32 @@
     "nextAction": "Continue the WU-001 bounded-query inventory and marker-context classification. Retry the focused test after a source-current Infrastructure assembly is available.",
     "implementationCommitSha": "1a31c73fd8e691ed59c1c8231de0e524f0538fbc",
     "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
+  },
+  "wu001CommercialPipelineAcceptanceDecisionBounds20261212": {
+    "status": "CODE_CHANGED; APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RUNTIME_BLOCKED_TEST_ENV",
+    "baseSha": "f50a5ed2f06c7c53b1e59b5f0161ead6a25b688f",
+    "baseTreeSha": "b29f8587292e5523a38a1081e2ba113dbac779dd",
+    "source": "src/AuditSphereOps.Application/Practice/CommercialPipelineQuery.cs",
+    "approvedRequirement": "The commercial pipeline projects current opportunity acceptance and preparation eligibility; this change bounds the existing decision-history read without changing its projection semantics.",
+    "finding": "The pipeline materialized every acceptance decision for displayed opportunity/client scopes, then selected a current-generation row or latest historical fallback in memory. Decision history has no fixed ceiling.",
+    "change": "Decisions are joined to each displayed opportunity's current client binding. SQL selects one latest decision for the current client generation and queries the latest historical fallback only for opportunity IDs without a current row. DecidedAt.HasValue is sorted first to retain prior in-memory null ordering despite PostgreSQL's NULLS FIRST behavior for DESC. Firm/opportunity scope and the CanPrepareCommercial generation/basis checks remain unchanged.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors.",
+      "domainTestProjectReleaseBuild": "PASS_COMPILE_ONLY with BuildProjectReferences=false and RunAnalyzers=false; zero warnings/errors after one unchanged retry.",
+      "focusedTest": "BLOCKED_TEST_ENV before test body: TypeLoadException because available Infrastructure assembly does not implement current AuditSphereDbContext.EngagementLetterSignedPdfEvidences. No assertion ran.",
+      "testData": "The focused test seeds 33 prior generations whose latest timestamp is later than the current accepted decision, advances the test client generation, and asserts the current accepted row still drives ACCEPTED and CanPrepareCommercial=true.",
+      "browser": "NOT_RUN; no UI changed.",
+      "exactSourceCi": "NOT_DISPATCHED; full regressions remain in GitHub Actions.",
+      "documentationAndDiff": "PASS: git diff --check; status JSON syntax; documentation health; Markdown filename policy; and narrative metrics."
+    },
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-commercial-pipeline-acceptance-bounds-20261212.json",
+    "evidenceSha256": "21952b41d1a4fd871bb750361b312e15a8856b41b55497c303372731f2ef3df1",
+    "nextAction": "Continue the WU-001 bounded-query inventory and marker-context classification; retry the focused test after a source-current Infrastructure assembly is available.",
+    "implementationCommitSha": "7b7de8129315ebe53b4f4a5473a318ad34dad2e5",
+    "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
   }
 }
