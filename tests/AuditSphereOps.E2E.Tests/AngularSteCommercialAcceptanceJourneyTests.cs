@@ -276,6 +276,12 @@ public sealed class AngularSteCommercialAcceptanceJourneyTests
     await Assertions.Expect(letterLink).ToBeVisibleAsync();
     await Assertions.Expect(documents).ToContainTextAsync(expectedTemplate);
 
+    // This journey focuses on the Partner document and fee-preparation screens; record the separate
+    // synthetic client response through the existing command owner before asserting invoice readiness.
+    await using (var db = host.CreateDbContext())
+      await CommercialAcceptanceTestSupport.RecordCurrentEngagementLetterTermsAsync(db, f.FirmId,
+        f.ClientId, partner.Id, proposalId);
+
     await page.GetByRole(AriaRole.Button, new() { Name = "Billing", Exact = true }).ClickAsync();
     // Issuing this letter creates the agreement atomically. Billing should show the persisted milestones on return.
     await Assertions.Expect(fees.GetByRole(AriaRole.Button,

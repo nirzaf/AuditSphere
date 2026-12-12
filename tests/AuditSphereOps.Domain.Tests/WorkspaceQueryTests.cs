@@ -196,6 +196,15 @@ public sealed class WorkspaceQueryTests
     await PrepareProposalAsync(proposed, 15000m, "QAR", 0);
     await PrepareProposalAsync(proposed, 15000m, "QAR", 1);
     await PrepareProposalAsync(sameClient, 2500.5m, "USD", 0);
+    // Accepting the second opportunity opens a new client continuance generation and correctly
+    // makes the first opportunity's earlier decision stale. Refresh the exact first opportunity
+    // before revising its proposal further.
+    var refreshedAcceptance = await CommercialAcceptanceTestSupport.AcceptOpportunityAsync(db,
+      PbcSeed.Actor(fixture.Admin, "Manager"), PbcSeed.Actor(fixture.Reviewer, "Partner"),
+      fixture.FirmId, proposed, "Synthetic current-generation pipeline acceptance.");
+    Assert.True(refreshedAcceptance.Succeeded, refreshedAcceptance.Message);
+    Assert.Equal(AcceptancePaths.Continuance,
+      (await db.AcceptanceDecisions.AsNoTracking().SingleAsync(x => x.Id == refreshedAcceptance.Value)).Path);
     var proposedOpportunity = await db.Opportunities.AsNoTracking().SingleAsync(x => x.Id == proposed);
     for (var expectedRevision = 2L; expectedRevision < 32; expectedRevision++)
     {

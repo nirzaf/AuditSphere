@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Acceptance;
 using AuditSphereOps.Application.Completion;
@@ -369,6 +370,22 @@ internal static class SupportedAuditCompletionWorldBuilder
     Assert.True(activation.Succeeded, activation.Message);
     var activated = await EngagementActivationWorkspace.ExecuteAsync(db, partner, engagementId,
       activateRequest with { Reviewed = true, ExpectedRequestHash = activation.Value!.RequestHash });
+    if (!activated.Succeeded)
+    {
+      // Preserve useful evidence when the transaction-time review basis changes: report which
+      // projected state fields differ instead of exposing only the opaque hash mismatch.
+      var after = (await EngagementActivationWorkspace.StateAsync(db, partner, engagementId)).Value!;
+      var before = stateToActivate.Value!;
+      var changes = typeof(EngagementActivationState).GetProperties()
+        .Select(property => (property.Name,
+          Before: JsonSerializer.Serialize(property.GetValue(before)),
+          After: JsonSerializer.Serialize(property.GetValue(after))))
+        .Where(value => value.Before != value.After)
+        .Select(value => $"{value.Name}: {value.Before} -> {value.After}")
+        .ToArray();
+      Assert.True(changes.Length == 0,
+        $"Activation failed with '{activated.Message}'. Changed review fields: {string.Join("; ", changes)}");
+    }
     Assert.True(activated.Succeeded, activated.Message);
     return engagementId;
   }

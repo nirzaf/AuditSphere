@@ -2,6 +2,7 @@ using AuditSphereOps.Domain.Acceptance;
 using AuditSphereOps.Domain.Practice;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Application.Practice;
+using AuditSphereOps.Application.Completion;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 namespace AuditSphereOps.Domain.Tests;
@@ -36,12 +37,16 @@ internal static class EngagementActivationReviewSeed
   {
     var proposal=await db.Proposals.AsNoTracking().SingleAsync(x=>x.FirmId==f.FirmId&&x.PracticeClientId==f.ClientId);
     var quotation=await db.QuotationVersions.AsNoTracking().SingleAsync(x=>x.FirmId==f.FirmId&&x.ProposalId==proposal.Id);
+    var letterEvidence=await CommercialAcceptanceTestSupport.EnsureSignedLetterSpecimensAsync(db,f.FirmId,f.Staff.Id);
     var bytes=System.Text.Encoding.UTF8.GetBytes("Synthetic exact engagement terms, test evidence only.");
     var document=new CommercialDocument{Id=Guid.CreateVersion7(),FirmId=f.FirmId,ProposalId=proposal.Id,
-      QuotationVersionId=quotation.Id,AcceptanceDecisionId=decisionId,Kind=CommercialDocumentKinds.EngagementLetter,
+      QuotationVersionId=quotation.Id,AcceptanceDecisionId=decisionId,
+      SignatureSpecimenId=letterEvidence.SignatureSpecimenId,FirmSealSpecimenId=letterEvidence.FirmSealSpecimenId,
+      CommercialAcceptedAt=proposal.ResponseAt??throw new InvalidOperationException("The activation fixture requires recorded commercial acceptance."),
+      Kind=CommercialDocumentKinds.EngagementLetter,
       TemplateVersion="synthetic-letter-v1",ProfileVersion=1,FileName="synthetic-engagement-letter.docx",
       ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document",Bytes=bytes,
-      Sha256Hex=Hashing.Sha256Hex(bytes),CreatedByUserId=f.Staff.Id,CreatedAt=DateTimeOffset.UtcNow};
+      Sha256Hex=Hashing.Sha256Hex(bytes),CreatedByUserId=letterEvidence.PartnerUserId,CreatedAt=DateTimeOffset.UtcNow};
     db.CommercialDocuments.Add(document);
     var contact=new ClientContact{Id=Guid.CreateVersion7(),FirmId=f.FirmId,PracticeClientId=f.ClientId,
       FullName="Synthetic authorized signatory",Email="signatory@example.test",Role="Director",

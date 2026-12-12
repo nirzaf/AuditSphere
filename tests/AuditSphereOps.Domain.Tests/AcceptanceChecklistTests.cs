@@ -541,6 +541,11 @@ public sealed partial class AcceptanceChecklistTests
     EngagementActivationReviewSeed.LinkFeeAgreement(db, w.FirmId, w.ClientId, created.Value, w.PartnerUser.Id,
       FeeMilestoneStates.Paid, "AccountingOnly");
     await db.SaveChangesAsync();
+    var proposalId = await db.EngagementFeeAgreements.AsNoTracking()
+      .Where(x => x.FirmId == w.FirmId && x.EngagementId == created.Value)
+      .Select(x => x.ProposalId).SingleAsync();
+    await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(db, w.FirmId, w.ClientId,
+      w.PartnerUser.Id, proposalId);
     var activated = await ActivateAsync(pg, w.Partner, created.Value);
     Assert.True(activated.Succeeded, activated.Message);
     Assert.Equal(activated.Value, (await ActivateAsync(pg, w.Partner, created.Value)).Value);

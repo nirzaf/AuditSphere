@@ -1,5 +1,6 @@
 using AuditSphereOps.Application.Acceptance;
 using AuditSphereOps.Application.Abstractions;
+using AuditSphereOps.Application.Completion;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Domain.Acceptance;
@@ -20,7 +21,8 @@ internal static class CommercialAcceptanceTestSupport
       throw new ArgumentException("At least one distinct proposal is required.", nameof(proposalIds));
 
     var proposals = await db.Proposals.AsNoTracking().Where(x => x.FirmId == firmId &&
-      x.PracticeClientId == clientId && proposalIds.Contains(x.Id)).Select(x => new { x.Id, x.OpportunityId }).ToListAsync();
+      x.PracticeClientId == clientId && proposalIds.Contains(x.Id))
+      .Select(x => new { x.Id, x.OpportunityId, x.ResponseAt }).ToListAsync();
     if (proposals.Count != proposalIds.Length)
       throw new InvalidOperationException("The synthetic letter fixture requires proposals in the selected firm and client scope.");
 
@@ -32,6 +34,7 @@ internal static class CommercialAcceptanceTestSupport
 
     var serviceRoute = routes[0];
     var safety = await db.ClientSafetyStates.AsNoTracking().SingleAsync(x => x.FirmId == firmId && x.Id == clientId);
+    var letterEvidence = await EnsureSignedLetterSpecimensAsync(db, firmId, createdByUserId);
     var decision = await db.AcceptanceDecisions.AsNoTracking().Where(x => x.FirmId == firmId &&
         x.PracticeClientId == clientId && x.ServiceRoute == serviceRoute && x.EngagementId == null &&
         x.Decision != "Pending" && x.DecidedAt != null && x.DecidedByUserId != null)
@@ -46,7 +49,7 @@ internal static class CommercialAcceptanceTestSupport
         ServiceRoute = serviceRoute, Decision = "Accepted", Path = AcceptancePaths.NewClient,
         Generation = safety.InputGeneration, Rationale = "Synthetic current Partner clearance for fee invoice draft tests.",
         EvaluationTemplateVersion = "SYNTHETIC-LETTER-TEST-V1", EvaluationSnapshotDigest = new string('a', 64),
-        DecidedByUserId = createdByUserId, DecidedAt = DateTimeOffset.UtcNow
+        DecidedByUserId = letterEvidence.PartnerUserId, DecidedAt = DateTimeOffset.UtcNow
       };
       db.AcceptanceDecisions.Add(decision);
     }
@@ -68,15 +71,73 @@ internal static class CommercialAcceptanceTestSupport
       {
         Id = Guid.CreateVersion7(), FirmId = firmId, ProposalId = proposal.Id,
         QuotationVersionId = quotation.Id, AcceptanceDecisionId = decision.Id,
+        SignatureSpecimenId = letterEvidence.SignatureSpecimenId,
+        FirmSealSpecimenId = letterEvidence.FirmSealSpecimenId,
+        CommercialAcceptedAt = proposal.ResponseAt ?? throw new InvalidOperationException(
+          "The synthetic current-letter fixture requires a recorded commercial acceptance time."),
         Kind = CommercialDocumentKinds.EngagementLetter, TemplateVersion = "synthetic-letter-v1", ProfileVersion = 1,
         FileName = $"synthetic-current-engagement-letter-{proposal.Id:N}.docx",
         ContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         Bytes = letterBytes, Sha256Hex = Hashing.Sha256Hex(letterBytes),
-        CreatedByUserId = createdByUserId, CreatedAt = DateTimeOffset.UtcNow
+        CreatedByUserId = letterEvidence.PartnerUserId, CreatedAt = DateTimeOffset.UtcNow
       });
     }
     await db.SaveChangesAsync();
-    await RecordCurrentEngagementLetterTermsAsync(db, firmId, clientId, createdByUserId, proposalIds);
+    await RecordCurrentEngagementLetterTermsAsync(db, firmId, clientId, letterEvidence.PartnerUserId, proposalIds);
+  }
+
+  internal static async Task<(Guid PartnerUserId, Guid SignatureSpecimenId, Guid FirmSealSpecimenId)>
+    EnsureSignedLetterSpecimensAsync(AuditSphereDbContext db, Guid firmId, Guid preferredPartnerUserId)
+  {
+    var preferredIsPartner = await db.RoleGrants.AsNoTracking().AnyAsync(x => x.FirmId == firmId &&
+      x.UserId == preferredPartnerUserId && x.Role == "Partner" && x.ClientId == null &&
+      x.EngagementId == null && x.RevokedAt == null);
+    var partnerUserId = preferredIsPartner ? preferredPartnerUserId : await db.RoleGrants.AsNoTracking()
+      .Where(x => x.FirmId == firmId && x.Role == "Partner" && x.ClientId == null &&
+        x.EngagementId == null && x.RevokedAt == null)
+      .OrderBy(x => x.GrantedAt).ThenBy(x => x.Id).Select(x => x.UserId).FirstOrDefaultAsync();
+
+    if (partnerUserId == Guid.Empty)
+    {
+      var signer = PbcSeed.User(firmId, "Staff");
+      db.Users.Add(signer);
+      db.RoleGrants.Add(PbcSeed.Grant(firmId, signer, "Partner"));
+      await db.SaveChangesAsync();
+      partnerUserId = signer.Id;
+    }
+
+    var partnerUser = await db.Users.AsNoTracking().SingleOrDefaultAsync(x =>
+      x.FirmId == firmId && x.Id == partnerUserId);
+    if (partnerUser is null)
+      throw new InvalidOperationException("The synthetic signed-letter fixture requires its Partner identity.");
+    var partner = PbcSeed.Actor(partnerUser, "Partner");
+
+    var signatureId = await db.SignatureSpecimens.AsNoTracking().Where(x => x.FirmId == firmId &&
+        x.UserId == partnerUserId && x.RevokedAt == null)
+      .OrderByDescending(x => x.RegisteredAt).ThenByDescending(x => x.Id)
+      .Select(x => (Guid?)x.Id).FirstOrDefaultAsync();
+    if (signatureId is null)
+    {
+      var signature = await AuditDeliverableService.RegisterSignatureAsync(db, partner,
+        CompletionTestFixtures.Png(120, 40));
+      if (!signature.Succeeded)
+        throw new InvalidOperationException($"Synthetic Partner signature registration failed: {signature.ErrorCode} {signature.Message}");
+      signatureId = signature.Value;
+    }
+
+    var sealId = await db.FirmSealSpecimens.AsNoTracking().Where(x => x.FirmId == firmId)
+      .OrderByDescending(x => x.Version).ThenByDescending(x => x.Id)
+      .Select(x => (Guid?)x.Id).FirstOrDefaultAsync();
+    if (sealId is null)
+    {
+      var seal = await AuditDeliverableService.RegisterFirmSealAsync(db, partner,
+        CompletionTestFixtures.Png(100, 100));
+      if (!seal.Succeeded)
+        throw new InvalidOperationException($"Synthetic firm seal registration failed: {seal.ErrorCode} {seal.Message}");
+      sealId = seal.Value;
+    }
+
+    return (partnerUserId, signatureId.Value, sealId.Value);
   }
 
   public static async Task RecordCurrentEngagementLetterTermsAsync(AuditSphereDbContext db, Guid firmId,

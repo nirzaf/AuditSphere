@@ -593,6 +593,10 @@ public sealed class BillingTests
       var quotationId = Guid.CreateVersion7();
       var milestoneId = Guid.CreateVersion7();
       proposalIds[index] = proposalId;
+      var offerBytes = System.Text.Encoding.UTF8.GetBytes($"Synthetic accepted billing offer {index + 1}.");
+      var offerHash = Hashing.Sha256Hex(offerBytes);
+      var dispatchId = Guid.CreateVersion7();
+      var offerDocumentId = Guid.CreateVersion7();
 
       db.Leads.Add(new Lead
       {
@@ -604,20 +608,53 @@ public sealed class BillingTests
         Id = opportunityId, FirmId = fixture.FirmId, LeadId = leadId, PracticeClientId = fixture.ClientId,
         ServiceRoute = "FinancialStatementAudit", EntityScope = "Synthetic test scope",
         PeriodStart = "2026-01-01", PeriodEnd = "2026-12-31", ExpectedFee = agreedFee,
-        Currency = "QAR", Stage = CrmStates.OpportunityProposal, CreatedAt = now
+        Currency = "QAR", Stage = CrmStates.OpportunityWon, CreatedAt = now
       });
       db.Proposals.Add(new Proposal
       {
         Id = proposalId, FirmId = fixture.FirmId, OpportunityId = opportunityId, PracticeClientId = fixture.ClientId,
-        Status = CrmStates.ProposalDraft, ServiceProfileId = "synthetic-test-profile", Scope = "Synthetic scope",
+        Status = CrmStates.ProposalAccepted, ServiceProfileId = "synthetic-test-profile", Scope = "Synthetic scope",
         Deliverables = "Synthetic deliverable", PeriodStart = "2026-01-01", PeriodEnd = "2026-12-31",
-        Fee = agreedFee, Currency = "QAR", CreatedAt = now
+        Fee = agreedFee, Currency = "QAR", SentAt = now, SentOfferSha256 = offerHash,
+        ResponseAt = now, ResponseOfferSha256 = offerHash, ResponseChannel = ProposalResponseChannels.Email,
+        RespondentName = $"Synthetic billing director {index + 1}", RespondentEmail = $"billing-{index + 1}@example.test",
+        ResponseEvidenceReference = $"SYN-BILLING-ACCEPTANCE-{index + 1}", CreatedAt = now
       });
       db.QuotationVersions.Add(new QuotationVersion
       {
-        Id = quotationId, FirmId = fixture.FirmId, ProposalId = proposalId, Currency = "QAR",
+        Id = quotationId, FirmId = fixture.FirmId, ProposalId = proposalId, Revision = 1, Currency = "QAR",
+        ComplexityFactor = 1m,
         BaseAmount = agreedFee, Fee = agreedFee, InputHash = new string('a', 64),
+        Status = QuotationStates.Approved, RequiredApprovalsJson = "[]", ApprovedAt = now,
         CreatedByUserId = fixture.Manager.Id, CreatedAt = now
+      });
+      db.CommercialDocuments.Add(new CommercialDocument
+      {
+        Id = offerDocumentId, FirmId = fixture.FirmId, ProposalId = proposalId, QuotationVersionId = quotationId,
+        Kind = CommercialDocumentKinds.Quotation, TemplateVersion = "synthetic-billing-offer-v1", ProfileVersion = 1,
+        FileName = $"Synthetic-Billing-Offer-{index + 1}.docx",
+        ContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        Bytes = offerBytes, Sha256Hex = offerHash, CreatedByUserId = fixture.Partner.Id, CreatedAt = now
+      });
+      db.CommercialNotifications.Add(new CommercialNotification
+      {
+        Id = dispatchId, FirmId = fixture.FirmId, Kind = CommercialNotificationKinds.Proposal,
+        ProposalId = proposalId, PracticeClientId = fixture.ClientId, QuotationVersionId = quotationId,
+        DocumentId = offerDocumentId, OfferSha256 = offerHash,
+        RecipientAuthorityBasis = ProposalRecipientAuthorityBases.LegacyDispatchSnapshot,
+        Recipient = $"billing-{index + 1}@example.test", Subject = "Synthetic accepted billing offer",
+        Body = "Synthetic test dispatch evidence", CreatedAt = now
+      });
+      db.ProposalResponseRecords.Add(new ProposalResponseRecord
+      {
+        Id = Guid.CreateVersion7(), FirmId = fixture.FirmId, ProposalId = proposalId,
+        CommercialNotificationId = dispatchId, Decision = CrmStates.ProposalAccepted,
+        OfferSha256 = offerHash, DispatchRecipient = $"billing-{index + 1}@example.test",
+        AuthorityBasis = ProposalRecipientAuthorityBases.LegacyDispatchSnapshot,
+        RespondentName = $"Synthetic billing director {index + 1}",
+        RespondentEmail = $"billing-{index + 1}@example.test",
+        EvidenceReference = $"SYN-BILLING-ACCEPTANCE-{index + 1}",
+        Channel = ProposalResponseChannels.Email, RecordedByUserId = fixture.Partner.Id, RecordedAt = now
       });
       db.EngagementFeeAgreements.Add(new EngagementFeeAgreement
       {

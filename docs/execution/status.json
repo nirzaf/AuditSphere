@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-12T07:58:49Z",
+  "observedAtUtc": "2026-12-12T09:08:41Z",
   "source": {
     "branch": "master",
     "baseSha": "62059aa2e622bcb6245a211380021f5cf315cd97",
@@ -163,19 +163,19 @@
   "currentFullCi": {
     "sourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
     "runId": 48948205696,
-    "status": "RUNNING; Release build, Angular full specs and contract/publication checks passed. Both API runner groups failed before complete TRX evidence when owned process groups exceeded the enforced 3 GiB RSS ceiling. The Domain suite and four E2E shards remain active; no final full-suite result yet."
+    "status": "FAILURE: Release build, Angular full specs and contract/publication checks passed. API shards exceeded the enforced 3 GiB process RSS ceiling. Domain suite had 93 failures, primarily synthetic current-engagement-letter fixtures rejected by the database guard and activation review-basis mismatch; isolated failures also exposed stale client-generation and recipient-routing fixtures. Candidate test-only fixture corrections are local and not yet runtime verified."
   },
   "currentFastCi": {
-    "sourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
-    "runId": 48946312141,
-    "status": "PASS: exact-source Release outputs, Angular, docs, M365 offline, MCP, OpenAPI response semantics, EF model drift, standalone API publication and OpenAPI contract comparison passed. The focused PostgreSQL boundary step was skipped because this commit changes only contract/docs; exact unchanged application code passed that boundary and EF drift in run 48943636331."
+    "sourceSha": "e285f43158f9c3ef5430d2196ce2a27c400eb912",
+    "runId": 48949857981,
+    "status": "RETRY IN PROGRESS: attempt 2 rerunning only Build \u00b7 .NET Release outputs after attempt 1 remained in compilation for 58 minutes, then the job/run failed without a completed step result or retained logs. Other fast jobs passed. No source changes are included in this run."
   },
   "currentImagesCi": {
     "sourceSha": "9012a5a597cd98933973a8cf99088af7d007b725",
     "runId": 48940438645,
     "status": "SKIPPED: workflow_run after failed fast CI. AUDITSPHERE_BETA_HOLD=true; no rollout."
   },
-  "updatedAtUtc": "2026-12-12T06:46:18Z",
+  "updatedAtUtc": "2026-12-12T09:08:41Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1227,5 +1227,25 @@
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
     "nextAction": "Fetch and inspect incoming master paths; commit/push only the VSTest scheduling fix, its focused configuration guard, and checkpoint. Monitor exact-source fast CI and the remaining original full-suite jobs; run complete verification on the fix SHA after fast CI passes."
+  },
+  "wu001TestFixtureRepair20261212": {
+    "candidateBaseSha": "e285f43158f9c3ef5430d2196ce2a27c400eb912",
+    "status": "LOCAL CANDIDATE; runtime tests not verified",
+    "changedFiles": [
+      "tests/AuditSphereOps.Domain.Tests/AcceptanceChecklistTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/BillingTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/ClientRelationshipsAndRoutingTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/CommercialAcceptanceTestSupport.cs",
+      "tests/AuditSphereOps.Domain.Tests/EngagementActivationReviewSeed.cs",
+      "tests/AuditSphereOps.Domain.Tests/SupportedAuditCompletionWorld.cs",
+      "tests/AuditSphereOps.Domain.Tests/WorkspaceQueryTests.cs",
+      "tests/AuditSphereOps.E2E.Tests/AngularSteCommercialAcceptanceJourneyTests.cs"
+    ],
+    "localVerification": "Domain test project Release compilation PASS (zero warnings/errors); E2E test project Release compilation PASS (zero warnings/errors); documentation health PASS (219 Markdown files, 3,176 relative links); filename policy PASS (219 Markdown files); completion-state validation PASS; git diff --check PASS. Focused PostgreSQL execution BLOCKED_TEST_ENV because pgcrypto is unavailable to the local test database. Full regression suites remain GitHub Actions only.",
+    "concurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "nextAction": "Resolve the source-unchanged Release CI retry. The candidate fixture edits compile and are being checkpointed locally; if the retry succeeds, push the checkpoint and run focused/full exact-source checks through GitHub Actions. Keep Docker daemon access BLOCKED_ENVIRONMENT; CLI/Compose/Buildx are installed. No release or deployment."
   }
 }

@@ -782,25 +782,37 @@ public sealed class ClientRelationshipsAndRoutingTests
       seed.ClientId, null, CorrespondencePurposes.Commercial, mdContactId, "Proposal", "PROP-EXPIRED", 1, docHash));
     Assert.Equal(ErrorCodes.GateBlocked, expiredDispatch.ErrorCode);
 
+    // Use a client with no other Completion routes: the 33 valid historical routes above are
+    // intentionally ambiguous and must not contaminate the future-effective-date case.
+    var futureClientId = Guid.NewGuid();
+    db.PracticeClients.Add(new PracticeClient
+    {
+      Id = futureClientId, FirmId = seed.FirmId, LegalName = "Future Contact Client", Status = "Active",
+      CreatedAt = DateTimeOffset.UtcNow
+    });
+    db.ClientSafetyStates.Add(new AuditSphereOps.Domain.Completion.ClientSafetyState
+      { Id = futureClientId, FirmId = seed.FirmId });
+    await db.SaveChangesAsync();
+
     var futureContactId = Guid.NewGuid();
     db.ClientContacts.Add(new ClientContact
     {
-      Id = futureContactId, FirmId = seed.FirmId, PracticeClientId = seed.ClientId,
+      Id = futureContactId, FirmId = seed.FirmId, PracticeClientId = futureClientId,
       FullName = "Future Contact", Email = "future@client.test", Role = "Authorized Contact", IsActive = true,
       ValidFrom = DateTimeOffset.UtcNow.AddDays(1)
     });
     await db.SaveChangesAsync();
     var futureRouting = await PracticeCrmService.AssignContactRoutingAsync(db, partner,
-      new AssignContactRoutingRequest(seed.ClientId, futureContactId, CorrespondencePurposes.Completion));
+      new AssignContactRoutingRequest(futureClientId, futureContactId, CorrespondencePurposes.Completion));
     Assert.True(futureRouting.Succeeded, futureRouting.Message);
-    var futureResolution = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, seed.ClientId,
+    var futureResolution = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, futureClientId,
       CorrespondencePurposes.Completion, today);
     Assert.Equal(RecipientResolutionStatus.NoRecipient, futureResolution.Status);
-    var futureOverride = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, seed.ClientId,
+    var futureOverride = await PracticeCrmService.ResolveCorrespondenceRecipientAsync(db, partner, futureClientId,
       CorrespondencePurposes.Completion, today, overrideContactId: futureContactId, overrideReason: "Future appointment only.");
     Assert.Equal(RecipientResolutionStatus.NoRecipient, futureOverride.Status);
     var futureDispatch = await PracticeCrmService.RecordCorrespondenceDispatchAsync(db, partner, new RecordCorrespondenceDispatchRequest(
-      seed.ClientId, null, CorrespondencePurposes.Completion, futureContactId, "CompletionLetter", "PROP-FUTURE", 1, docHash));
+      futureClientId, null, CorrespondencePurposes.Completion, futureContactId, "CompletionLetter", "PROP-FUTURE", 1, docHash));
     Assert.Equal(ErrorCodes.GateBlocked, futureDispatch.ErrorCode);
     Assert.Single(await db.CorrespondenceDispatchRecords.AsNoTracking().ToListAsync());
   }
