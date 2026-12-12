@@ -1029,5 +1029,34 @@
     "originMasterSha": "0a75eff86fe132edf84ae012eddd5e477ace7a1f",
     "originAheadCommits": 0,
     "pushStatus": "NOT_PUSHED; the beta delivery gate has not been completed."
+  },
+  "wu001RecipientRoutingBounds20261212": {
+    "status": "ROUTING_CANDIDATE_LIMITED; APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RUNTIME_BLOCKED_TEST_ENV",
+    "baseSha": "ac34fb48344c48cd7480c26b01c4c4b7189ef42c",
+    "baseTreeSha": "e8873c17e574a45dc8bdb4937343f9d6ffe4b492",
+    "source": "src/AuditSphereOps.Application/Practice/PracticeCrmService.Routing.cs",
+    "approvedRequirement": "Revision 2.3 M1-01 purpose-specific recipient routing; revalidate the actual recipient before outbound dispatch.",
+    "finding": "ResolveCorrespondenceRecipientAsync materialized every valid active client/purpose/date route although its decision required only no route, one route, one unique primary, or ambiguity.",
+    "change": "The query now orders valid candidates by primary designation descending and route ID, then reads at most two. The resolver preserves all four outcomes; ambiguous text reports at least two candidates. Existing authorization, firm/client scope, contact/date-validity filters, and the post-query authorization recheck remain unchanged.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors; 41.14 seconds.",
+      "domainTestProjectReleaseBuild": "PASS_COMPILE_ONLY with BuildProjectReferences=false and RunAnalyzers=false; zero warnings/errors; 31.81 seconds.",
+      "focusedTest": "BLOCKED_TEST_ENV before test body: TypeLoadException because available Infrastructure assembly does not implement current AuditSphereDbContext.EngagementLetterSignedPdfEvidences. No assertion ran.",
+      "testData": "The focused test adds 33 nonprimary finance routes and asserts the existing unique primary remains selected, then adds 33 nonprimary completion routes and asserts the resolver remains ambiguous with a truthful lower-bound message.",
+      "browser": "NOT_RUN; no Angular or API contract changed; authenticated local session is unavailable.",
+      "exactSourceCi": "NOT_DISPATCHED; source has not been pushed.",
+      "documentationAndDiff": "PASS: git diff --check, status JSON syntax, documentation health, Markdown filename policy, and narrative metrics."
+    },
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-recipient-routing-bounds-20261212.json",
+    "evidenceSha256": "a28087d149e366e0b5257f99efe77e13a9e6a61696beb2a528a1db8b1236f014",
+    "nextAction": "Fetch and inspect origin/master, commit the code slice locally, update documentation/checkpoint, then continue the WU-001 bounded-query inventory. Retry the focused test only after a source-current Infrastructure assembly is available.",
+    "implementationCommitSha": "78b5f71d3a8217f6f25fc3f2f4922d18ddb3d615",
+    "originMasterSha": "0a75eff86fe132edf84ae012eddd5e477ace7a1f",
+    "originAheadCommits": 0,
+    "pushStatus": "NOT_PUSHED; current-commit beta release verification has not run."
   }
 }
