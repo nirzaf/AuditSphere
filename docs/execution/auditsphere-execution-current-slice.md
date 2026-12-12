@@ -103,6 +103,7 @@ Closed execution and release observations are preserved in the [history archive]
 
 ## WU-001 user access projection bounds — 2026-12-12
 
+- Local implementation commit: `f6b59c2dda7526013e3cbb37d498759cd6b40263` on `master`. It is not pushed because the configured master push triggers beta delivery, whose release gate remains unresolved.
 - `UserAccessWorkspaceQuery.GetAsync` previously loaded every firm role grant, group grant, invitation, and directory observation, although the user list is limited to 2,000 rows and the query projects only active access, a revoked-grant indicator, and each visible user's newest invitation and directory status.
 - The query now loads active grants only for the visible users, reduces revoked grants to distinct visible user IDs, and selects the latest invitation and exact-identity directory observation per visible user in SQL. It retains every current access line and the existing firm, user, role authorization and final administrator rechecks.
 - `TenantAdministrationTests.UserAccessWorkspaceProjectsLatestVisibleDirectoryObservationAndInvitationAfterHistoryGrowth` seeds 33 directory observations and two invitation revisions and asserts the latest values. Application Release build passed; the Domain test project compiled with `RunAnalyzers=false`, zero warnings/errors. The focused PostgreSQL test stopped before its body with the known TypeLoadException from the non-current Infrastructure assembly; no runtime assertion is claimed.
