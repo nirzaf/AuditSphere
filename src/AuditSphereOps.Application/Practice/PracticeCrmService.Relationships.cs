@@ -594,27 +594,126 @@ public static partial class PracticeCrmService
         affiliatesPage < 0 || affiliatesPage > maximumPage)
       return CommandResult<ClientOrganizationHierarchyPagesDto>.Fail("request.invalid", "Invalid organization hierarchy page.");
 
-    // Reuse the full authorization and counterpart recheck path. Paging is applied only after
-    // inaccessible counterpart entities have been removed, so page totals do not reveal them.
-    var hierarchy = await GetClientHierarchyAsync(db, actor, clientId, ct);
-    if (!hierarchy.Succeeded)
-      return CommandResult<ClientOrganizationHierarchyPagesDto>.Fail(hierarchy.ErrorCode!, hierarchy.Message!);
+    var request = new AuthorizationRequest(actor.FirmId, ClientId: clientId,
+      RequiredRoles: CommercialRoles, InternalOnly: true);
+    var initialSnapshot = await AuthorizationDecision.LoadBatchAuthorizationSnapshotAsync(
+      db, actor, requestedClientIds: [clientId], requestedEngagementIds: null, includeGrantTargets: false, ct);
+    var initialAt = DateTimeOffset.UtcNow;
+    var auth = initialSnapshot.Authorize(actor, request, initialAt);
+    if (!auth.Succeeded)
+      return CommandResult<ClientOrganizationHierarchyPagesDto>.Fail(auth.ErrorCode!, auth.Message!);
 
-    static ClientRelationshipPageDto ProjectPage(IReadOnlyList<ClientRelationshipDto> relationships, int page, int size)
-    {
-      var ordered = relationships.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).ToArray();
-      return new(ordered.Skip(page * size).Take(size).ToArray(), ordered.Length, page, size);
-    }
+    var client = await db.PracticeClients.AsNoTracking()
+      .SingleOrDefaultAsync(x => x.Id == clientId && x.FirmId == actor.FirmId, ct);
+    if (client is null)
+      return CommandResult<ClientOrganizationHierarchyPagesDto>.Fail(ErrorCodes.ScopeDenied, "Client not found.");
 
-    var value = hierarchy.Value!;
+    var asOfDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    var initialScope = initialSnapshot.CurrentClientGrantScope(actor, actor.FirmId, CommercialRoles, initialAt);
+    var initialRelationships = CurrentAuthorizedHierarchyRelationships(db, actor.FirmId, clientId, initialScope);
+
+    // Resolve only the requested page names before the fresh authorization read. This preserves
+    // the existing two-snapshot boundary without loading the complete relationship history.
+    await ResolveHierarchyPageNamesAsync(db, actor.FirmId, clientId, initialRelationships.Where(x =>
+        x.RelationshipKind != ClientRelationshipKinds.Affiliate &&
+        ((x.PrimaryClientId == clientId && x.RelationshipKind != ClientRelationshipKinds.Parent) ||
+         (x.PrimaryClientId != clientId && x.RelationshipKind == ClientRelationshipKinds.Parent))),
+      parentsPage, pageSize, ct);
+    await ResolveHierarchyPageNamesAsync(db, actor.FirmId, clientId, initialRelationships.Where(x =>
+        x.RelationshipKind != ClientRelationshipKinds.Affiliate &&
+        ((x.PrimaryClientId == clientId && x.RelationshipKind == ClientRelationshipKinds.Parent) ||
+         (x.PrimaryClientId != clientId && x.RelationshipKind != ClientRelationshipKinds.Parent))),
+      subsidiariesPage, pageSize, ct);
+    await ResolveHierarchyPageNamesAsync(db, actor.FirmId, clientId,
+      initialRelationships.Where(x => x.RelationshipKind == ClientRelationshipKinds.Affiliate), affiliatesPage, pageSize, ct);
+
+    var currentSnapshot = await AuthorizationDecision.LoadBatchAuthorizationSnapshotAsync(
+      db, actor, requestedClientIds: [clientId], requestedEngagementIds: null, includeGrantTargets: false, ct);
+    var currentAt = DateTimeOffset.UtcNow;
+    auth = currentSnapshot.Authorize(actor, request, currentAt);
+    if (!auth.Succeeded)
+      return CommandResult<ClientOrganizationHierarchyPagesDto>.Fail(auth.ErrorCode!, auth.Message!);
+
+    // The grant scope and relationship/client join keep filtering and complete authorized totals
+    // in SQL. Only the requested rows are materialized; counterpart membership grants no file access.
+    var currentScope = currentSnapshot.CurrentClientGrantScope(actor, actor.FirmId, CommercialRoles, currentAt);
+    var currentRelationships = CurrentAuthorizedHierarchyRelationships(db, actor.FirmId, clientId, currentScope);
+    var parents = await ProjectHierarchyPageAsync(db, actor.FirmId, currentRelationships.Where(x =>
+        x.RelationshipKind != ClientRelationshipKinds.Affiliate &&
+        ((x.PrimaryClientId == clientId && x.RelationshipKind != ClientRelationshipKinds.Parent) ||
+         (x.PrimaryClientId != clientId && x.RelationshipKind == ClientRelationshipKinds.Parent))),
+      clientId, client.LegalName, parentsPage, pageSize, asOfDate, ct);
+    var subsidiaries = await ProjectHierarchyPageAsync(db, actor.FirmId, currentRelationships.Where(x =>
+        x.RelationshipKind != ClientRelationshipKinds.Affiliate &&
+        ((x.PrimaryClientId == clientId && x.RelationshipKind == ClientRelationshipKinds.Parent) ||
+         (x.PrimaryClientId != clientId && x.RelationshipKind != ClientRelationshipKinds.Parent))),
+      clientId, client.LegalName, subsidiariesPage, pageSize, asOfDate, ct);
+    var affiliates = await ProjectHierarchyPageAsync(db, actor.FirmId,
+      currentRelationships.Where(x => x.RelationshipKind == ClientRelationshipKinds.Affiliate),
+      clientId, client.LegalName, affiliatesPage, pageSize, asOfDate, ct);
+
     return CommandResult<ClientOrganizationHierarchyPagesDto>.Ok(new(
-      value.ClientId,
-      value.LegalName,
-      value.TaxRegistrationNumber,
-      value.EntityType,
-      ProjectPage(value.Parents, parentsPage, pageSize),
-      ProjectPage(value.Subsidiaries, subsidiariesPage, pageSize),
-      ProjectPage(value.Affiliates, affiliatesPage, pageSize)));
+      client.Id, client.LegalName, client.TaxRegistrationNumber, client.EntityType,
+      parents, subsidiaries, affiliates));
+  }
+
+  private static IQueryable<ClientRelationship> CurrentAuthorizedHierarchyRelationships(
+    IAuditSphereDbContext db, Guid firmId, Guid clientId, AuthorizationDecision.ClientGrantScope scope)
+  {
+    var includeFirmWideClients = scope.IncludesFirmWide;
+    var authorizedClientIds = scope.ClientIds.ToArray();
+    var candidates = db.ClientRelationships.AsNoTracking()
+      .Where(x => x.FirmId == firmId)
+      .Where(x => x.PrimaryClientId == clientId || x.RelatedClientId == clientId);
+    if (!includeFirmWideClients)
+      candidates = candidates.Where(x => authorizedClientIds.Contains(
+        x.PrimaryClientId == clientId ? x.RelatedClientId : x.PrimaryClientId));
+
+    return candidates;
+  }
+
+  private static async Task ResolveHierarchyPageNamesAsync(
+    IAuditSphereDbContext db, Guid firmId, Guid clientId, IQueryable<ClientRelationship> relationships,
+    int page, int size, CancellationToken ct)
+  {
+    var named = relationships.Join(db.PracticeClients.AsNoTracking().Where(x => x.FirmId == firmId),
+      relationship => relationship.PrimaryClientId == clientId ? relationship.RelatedClientId : relationship.PrimaryClientId,
+      counterpart => counterpart.Id,
+      (relationship, counterpart) => new { Relationship = relationship, CounterpartName = counterpart.LegalName });
+    _ = await named.OrderBy(x => x.Relationship.CreatedAt).ThenBy(x => x.Relationship.Id)
+      .Skip(page * size).Take(size).Select(x => x.CounterpartName).ToListAsync(ct);
+  }
+
+  private static async Task<ClientRelationshipPageDto> ProjectHierarchyPageAsync(
+    IAuditSphereDbContext db, Guid firmId, IQueryable<ClientRelationship> relationships, Guid clientId, string clientName,
+    int page, int size, DateOnly asOfDate, CancellationToken ct)
+  {
+    var named = relationships.Join(db.PracticeClients.AsNoTracking().Where(x => x.FirmId == firmId),
+      relationship => relationship.PrimaryClientId == clientId ? relationship.RelatedClientId : relationship.PrimaryClientId,
+      counterpart => counterpart.Id,
+      (relationship, counterpart) => new { Relationship = relationship, CounterpartName = counterpart.LegalName });
+    var total = await named.CountAsync(ct);
+    var rows = await named.OrderBy(x => x.Relationship.CreatedAt).ThenBy(x => x.Relationship.Id)
+      .Skip(page * size).Take(size).ToListAsync(ct);
+    var items = rows.Select(x =>
+    {
+      var relationship = x.Relationship;
+      return new ClientRelationshipDto(
+        relationship.Id,
+        relationship.PrimaryClientId,
+        relationship.PrimaryClientId == clientId ? clientName : x.CounterpartName,
+        relationship.RelatedClientId,
+        relationship.RelatedClientId == clientId ? clientName : x.CounterpartName,
+        relationship.RelationshipKind,
+        relationship.OwnershipPercentage,
+        relationship.EffectiveFrom,
+        relationship.EffectiveTo,
+        relationship.Notes,
+        relationship.CreatedAt,
+        IsActive: relationship.RevokedAt == null,
+        EffectiveStatus: RelationshipStatus(relationship, asOfDate));
+    }).ToArray();
+    return new(items, total, page, size);
   }
 
   private static string RelationshipStatus(ClientRelationship relationship, DateOnly asOfDate)

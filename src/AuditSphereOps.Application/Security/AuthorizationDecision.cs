@@ -26,6 +26,7 @@ internal sealed record EngagementProjectionAuthorization(CommandResult Read, boo
 public static class AuthorizationDecision
 {
   internal sealed record GrantFact(string Role, Guid? ClientId, Guid? EngagementId, DateTimeOffset? ExpiresAt);
+  internal sealed record ClientGrantScope(bool IncludesFirmWide, IReadOnlySet<Guid> ClientIds);
 
   internal sealed class BatchAuthorizationSnapshot(
     CommandResult identity,
@@ -42,6 +43,38 @@ public static class AuthorizationDecision
     internal bool ContainsClient(Guid clientId) => clients.Contains(clientId);
     internal bool TryGetEngagementClient(Guid engagementId, out Guid clientId) =>
       engagements.TryGetValue(engagementId, out clientId);
+
+    // Exposes the exact active client-level grant scope for a read query. The query must still
+    // join the target PracticeClient within the firm; engagement-only grants never cover a client.
+    internal ClientGrantScope CurrentClientGrantScope(ActorContext actor, Guid firmId,
+      string[]? requiredRoles, DateTimeOffset at)
+    {
+      if (!identity.Succeeded || actor.FirmId != firmId || IsClientActor(actor, userKind))
+        return new(false, new HashSet<Guid>());
+
+      var allowedRoles = requiredRoles is { Length: > 0 }
+        ? new HashSet<string>(requiredRoles, StringComparer.OrdinalIgnoreCase)
+        : null;
+      var clientIds = new HashSet<Guid>();
+      var includesFirmWide = false;
+      foreach (var grant in grants)
+      {
+        if (grant.ExpiresAt is { } expiresAt && expiresAt <= at ||
+            allowedRoles is not null && !allowedRoles.Contains(grant.Role))
+          continue;
+
+        if (grant.ClientId is null)
+        {
+          if (grant.EngagementId is null) includesFirmWide = true;
+        }
+        else if (grant.EngagementId is null)
+        {
+          clientIds.Add(grant.ClientId.Value);
+        }
+      }
+
+      return new(includesFirmWide, clientIds);
+    }
 
     internal CommandResult Authorize(ActorContext actor, AuthorizationRequest request, DateTimeOffset at)
     {

@@ -1156,6 +1156,19 @@ public sealed class ClientRelationshipsAndRoutingTests
     Assert.Empty(pages.Value.Parents.Items);
     Assert.Equal(0, pages.Value.Parents.Total);
 
+    var expiredGrantAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+    Assert.Equal(1, await db.RoleGrants.Where(x => x.Id == counterpartGrant.Id)
+      .ExecuteUpdateAsync(x => x.SetProperty(g => g.GrantedAt, expiredGrantAt.AddMinutes(-1))
+        .SetProperty(g => g.ExpiresAt, expiredGrantAt)));
+    var expiredPages = await PracticeCrmService.GetClientHierarchyPagesAsync(
+      db, scopedActor, seed.ClientId, parentsPage: 0, subsidiariesPage: 0, affiliatesPage: 0, pageSize: 50);
+    Assert.True(expiredPages.Succeeded, expiredPages.Message);
+    Assert.Equal(0, expiredPages.Value!.Subsidiaries.Total);
+    Assert.Empty(expiredPages.Value.Subsidiaries.Items);
+    Assert.Equal(1, await db.RoleGrants.Where(x => x.Id == counterpartGrant.Id)
+      .ExecuteUpdateAsync(x => x.SetProperty(g => g.GrantedAt, counterpartGrant.GrantedAt)
+        .SetProperty(g => g.ExpiresAt, (DateTimeOffset?)null)));
+
     // Inaccessible counterpart nodes leave no name, identifier or existence disclosure anywhere.
     var serialized = System.Text.Json.JsonSerializer.Serialize(tree.Value);
     Assert.DoesNotContain(hiddenSubId.ToString("D"), serialized, StringComparison.OrdinalIgnoreCase);
@@ -1210,6 +1223,40 @@ public sealed class ClientRelationshipsAndRoutingTests
       var currentJson = System.Text.Json.JsonSerializer.Serialize(currentTree.Value);
       Assert.DoesNotContain(visibleSubId.ToString("D"), currentJson, StringComparison.OrdinalIgnoreCase);
       Assert.DoesNotContain("Visible Logistics W.L.L.", currentJson, StringComparison.Ordinal);
+    }
+
+    // Exercise the paged query's own authorization fence after its relationship-name query. The earlier
+    // legacy-tree race above remains covered; restore only this synthetic grant for the second run.
+    Assert.Equal(1, await db.RoleGrants.Where(x => x.Id == revokedGrantId)
+      .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, (DateTimeOffset?)null)));
+    var pageHook = new RevokeAfterProtectedRead("client_relationships", async () =>
+    {
+      await using var revoke = new AuditSphereDbContext(pg.Options);
+      Assert.Equal(1, await revoke.RoleGrants.Where(x => x.Id == revokedGrantId)
+        .ExecuteUpdateAsync(x => x.SetProperty(g => g.RevokedAt, DateTimeOffset.UtcNow)));
+    });
+    await using var racedPages = new AuditSphereDbContext(new DbContextOptionsBuilder<AuditSphereDbContext>(pg.Options)
+      .AddInterceptors(pageHook).Options);
+    var currentPages = await PracticeCrmService.GetClientHierarchyPagesAsync(
+      racedPages, scopedActor, seed.ClientId, parentsPage: 0, subsidiariesPage: 0, affiliatesPage: 0, pageSize: 10);
+    Assert.True(pageHook.Fired);
+    Assert.Equal(scopedActor.SessionEpoch, await db.Users.AsNoTracking().Where(x => x.Id == scoped.Id)
+      .Select(x => x.SessionEpoch).SingleAsync());
+    if (revokedScope == "SOURCE")
+    {
+      Assert.False(currentPages.Succeeded);
+      Assert.Equal(ErrorCodes.ScopeDenied, currentPages.ErrorCode);
+      Assert.Null(currentPages.Value);
+    }
+    else
+    {
+      Assert.True(currentPages.Succeeded, currentPages.Message);
+      Assert.Equal(0, currentPages.Value!.Subsidiaries.Total);
+      Assert.Equal(0, currentPages.Value.Parents.Total);
+      Assert.Equal(0, currentPages.Value.Affiliates.Total);
+      var currentPagesJson = System.Text.Json.JsonSerializer.Serialize(currentPages.Value);
+      Assert.DoesNotContain(visibleSubId.ToString("D"), currentPagesJson, StringComparison.OrdinalIgnoreCase);
+      Assert.DoesNotContain("Visible Logistics W.L.L.", currentPagesJson, StringComparison.Ordinal);
     }
   }
 
