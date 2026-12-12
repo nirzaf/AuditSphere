@@ -448,6 +448,21 @@ public sealed partial class AcceptanceChecklistTests
 
     var clearance = (await AcceptanceChecklistService.RequestClearanceAsync(db, w.Staff, w.ClientId, "Continuance", "Risk partner")).Value;
     Assert.True((await AcceptanceChecklistService.RecordClearanceAsync(db, w.Manager, clearance, "CLEARED", "FRAUD-REVIEW-2026-07", null)).Succeeded);
+    var clearanceCreatedAt = await db.SpecialistClearances.AsNoTracking().Where(x => x.FirmId == w.FirmId && x.Id == clearance)
+      .Select(x => x.CreatedAt).SingleAsync();
+    db.SpecialistClearances.AddRange(Enumerable.Range(1, 33).Select(revision => new SpecialistClearance
+    {
+      Id = Guid.NewGuid(), FirmId = w.FirmId, PracticeClientId = w.ClientId, Area = "Continuance",
+      SpecialistName = $"Former reviewer {revision:D2}", Status = "PENDING", CreatedAt = clearanceCreatedAt.AddMinutes(-revision)
+    }));
+    await db.SaveChangesAsync();
+    Assert.Equal(34, await db.SpecialistClearances.AsNoTracking().CountAsync(x =>
+      x.FirmId == w.FirmId && x.PracticeClientId == w.ClientId && x.EngagementId == null && x.Area == "Continuance"));
+    var clearanceHistory = (await AcceptanceChecklistService.GetAsync(db, w.Staff, w.ClientId)).Value!;
+    var effectiveClearance = Assert.Single(clearanceHistory.Clearances);
+    Assert.Equal((clearance, "Continuance", "CLEARED"),
+      (effectiveClearance.Id, effectiveClearance.Area, effectiveClearance.Status));
+    Assert.Empty(clearanceHistory.Blockers);
     var second = await AcceptanceDecisionService.RecordAsync(db, w.Partner, new(w.ClientId, null, "AccountingOnly", "ACCEPTED", "Year two after fraud review.", null, 2));
     Assert.True(second.Succeeded, second.Message);
     var decision = await db.AcceptanceDecisions.AsNoTracking().SingleAsync(x => x.Id == second.Value);

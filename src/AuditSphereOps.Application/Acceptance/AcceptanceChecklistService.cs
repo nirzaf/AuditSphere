@@ -82,9 +82,16 @@ public static class AcceptanceChecklistService
 
     ChecklistAnswer? Map(EvaluationResponse? r) => r is null ? null : new(r.Bank, r.QuestionId, r.Answer, r.EvidenceReference, r.AnsweredAt, r.Revision);
     var answers = current.ToDictionary(x => (bank, x.Key), x => Map(x.Value)!);
-    var clearances = await db.SpecialistClearances.AsNoTracking()
-      .Where(x => x.FirmId == firmId && x.PracticeClientId == clientId && x.EngagementId == engagementId)
-      .OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
+    var scopedClearances = db.SpecialistClearances.AsNoTracking()
+      .Where(x => x.FirmId == firmId && x.PracticeClientId == clientId && x.EngagementId == engagementId);
+    // Reduce exact stored-area history in SQL; the existing OrdinalIgnoreCase merge remains in memory.
+    var latestByStoredArea = scopedClearances.GroupBy(x => x.Area)
+      .Select(g => new { Area = g.Key, CreatedAt = g.Max(x => x.CreatedAt) });
+    var clearances = await (from clearance in scopedClearances
+                            join latest in latestByStoredArea
+                              on new { clearance.Area, clearance.CreatedAt } equals new { latest.Area, latest.CreatedAt }
+                            orderby clearance.CreatedAt descending
+                            select clearance).ToListAsync(ct);
     // A superseded clearance for an area is history: only the newest clearance per area gates the decision.
     var effective = clearances.GroupBy(x => x.Area, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
     var blockers = AcceptanceRules.Evaluate(questions, answers,
