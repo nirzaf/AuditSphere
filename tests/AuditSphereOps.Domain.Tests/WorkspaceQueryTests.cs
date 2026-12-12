@@ -179,6 +179,40 @@ public sealed class WorkspaceQueryTests
           proposedOpportunity.PeriodStart, proposedOpportunity.PeriodEnd, expectedRevision));
       Assert.True(revised.Succeeded, revised.Message);
     }
+    var proposedClientId = (proposedOpportunity.AcceptanceClientId ?? proposedOpportunity.PracticeClientId)!.Value;
+    var clientSafety = await db.ClientSafetyStates.SingleAsync(x => x.FirmId == fixture.FirmId && x.Id == proposedClientId);
+    var currentGeneration = clientSafety.InputGeneration;
+    var currentAcceptance = await db.AcceptanceDecisions.AsNoTracking().Where(x => x.FirmId == fixture.FirmId &&
+        x.OpportunityId == proposed && x.PracticeClientId == proposedClientId && x.Generation == currentGeneration)
+      .OrderByDescending(x => x.DecidedAt.HasValue).ThenByDescending(x => x.DecidedAt).ThenByDescending(x => x.Id)
+      .FirstAsync();
+    Assert.Equal("Accepted", currentAcceptance.Decision);
+    Assert.Null(currentAcceptance.Conditions);
+    var priorDecisionCount = await db.AcceptanceDecisions.AsNoTracking().CountAsync(x =>
+      x.FirmId == fixture.FirmId && x.OpportunityId == proposed && x.PracticeClientId == proposedClientId);
+    AcceptanceDecision DecisionAt(long generation, string decision, DateTimeOffset decidedAt) => new()
+    {
+      Id = Guid.NewGuid(), FirmId = currentAcceptance.FirmId, PracticeClientId = currentAcceptance.PracticeClientId,
+      EngagementId = currentAcceptance.EngagementId, OpportunityId = currentAcceptance.OpportunityId,
+      OpportunityBasisSha256 = currentAcceptance.OpportunityBasisSha256, Decision = decision,
+      ServiceRoute = currentAcceptance.ServiceRoute, Generation = generation,
+      Rationale = decision == "Accepted" ? currentAcceptance.Rationale : $"Earlier generation {generation} was declined.",
+      Conditions = null, Path = AcceptancePaths.Continuance,
+      PriorDecisionId = currentAcceptance.Id, EvaluationTemplateVersion = currentAcceptance.EvaluationTemplateVersion,
+      EvaluationSnapshotDigest = currentAcceptance.EvaluationSnapshotDigest, DecidedByUserId = currentAcceptance.DecidedByUserId,
+      DecidedAt = decidedAt
+    };
+    var currentDecisionGeneration = currentGeneration + 33;
+    var priorGenerationDecisions = Enumerable.Range(1, 32).Select(revision =>
+      DecisionAt(currentGeneration + revision, "Declined", currentAcceptance.DecidedAt!.Value.AddMinutes(revision)));
+    // Simulate input generations advancing while the wall clock moves backward: the current decision must win over
+    // later-timestamp history from earlier generations.
+    clientSafety.InputGeneration = currentDecisionGeneration;
+    db.AcceptanceDecisions.AddRange(priorGenerationDecisions.Append(
+      DecisionAt(currentDecisionGeneration, "Accepted", currentAcceptance.DecidedAt!.Value.AddHours(-1))));
+    await db.SaveChangesAsync();
+    Assert.Equal(priorDecisionCount + 33, await db.AcceptanceDecisions.AsNoTracking().CountAsync(x =>
+      x.FirmId == fixture.FirmId && x.OpportunityId == proposed && x.PracticeClientId == proposedClientId));
     static decimal Amount(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
 
     var board = (await CommercialPipelineQuery.GetAsync(db, admin)).Value!;
@@ -195,6 +229,7 @@ public sealed class WorkspaceQueryTests
     Assert.Equal(2, proposal.Count);
     Assert.Equal((proposed, "32", "DRAFT", 32), (card.Id, card.ProposalRevision, card.ProposalStatus, card.ProposalRevisions));
     Assert.Equal((fixture.Admin.Id, PracticeLeadOwnerStates.Active), (card.OwnerUserId!.Value, card.OwnerState));
+    Assert.Equal(("ACCEPTED", true), (card.AcceptanceStatus, card.CanPrepareCommercial));
     Assert.Equal([("QAR", 1, 15000m), ("USD", 1, 2500.5m)], proposal.Totals.Select(t => (t.Currency, t.Count, Amount(t.ExpectedFee))));
     Assert.All(board.Stages.Skip(2), stage => Assert.Equal((0, 0), (stage.Count, stage.Items.Count)));
 
