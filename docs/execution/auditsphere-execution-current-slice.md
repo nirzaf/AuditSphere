@@ -143,6 +143,15 @@ Closed execution and release observations are preserved in the [history archive]
 - Documentation health, Markdown filename policy, narrative metrics, status JSON syntax and `git diff --check` pass. Exact-source CI and browser journey were not run; no UI/API contract changed.
 - Evidence: `status.json#wu001CommercialPipelineAcceptanceDecisionBounds20261212` and ignored `.local/autonomous/evidence/wu-001-commercial-pipeline-acceptance-bounds-20261212.json`. Continue the bounded-query inventory; retry the focused test after a source-current Infrastructure assembly is available.
 
+## WU-001 acceptance specialist-clearance history reduction — 2026-12-12
+
+- Source commit `ee9d1913c1ea7b3f639ddea2f8a5229f55dd73a8` is on `master`; it remains local because the configured master push triggers beta delivery, whose release gate is unresolved.
+- `AcceptanceChecklistService.LoadAsync` loaded all scoped specialist-clearance rows before retaining the latest row per `Area` with `StringComparer.OrdinalIgnoreCase`.
+- It now reduces history in SQL to the newest `CreatedAt` rows per exact stored `Area`, then applies the unchanged case-insensitive merge in memory. Tied latest timestamps remain in the query result because the existing projection has no tie-breaker. The test adds 33 older pending rows for the same `Continuance` area and verifies the newest cleared record remains effective with no blocker.
+- `RequestClearanceAsync` accepts caller-entered area labels 2–100 characters, and every distinct open area produces an acceptance blocker. There is no safe fixed result cap without changing that existing behavior; distinct labels remain unrestricted pending an approved area policy. This change reduces repeated exact-label history but does not claim a hard bound on unique labels.
+- Application Release build passed with zero warnings/errors. The Domain test project compiled with `RunAnalyzers=false`, zero warnings/errors after one unchanged retry. The focused test stopped before its body with the known TypeLoadException from the non-current Infrastructure assembly; no runtime assertion is claimed. Documentation health, filename policy, narrative metrics, status JSON syntax and `git diff --check` pass.
+- Evidence: `status.json#wu001AcceptanceClearanceHistoryBounds20261212` and ignored `.local/autonomous/evidence/wu-001-acceptance-clearance-history-20261212.json`. Continue the WU-001 bounded-query inventory; retry the focused test after a source-current Infrastructure assembly is available.
+
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.

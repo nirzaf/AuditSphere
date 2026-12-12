@@ -973,5 +973,32 @@
     "nextAction": "Continue the WU-001 bounded-query inventory and marker-context classification; retry the focused test after a source-current Infrastructure assembly is available.",
     "implementationCommitSha": "7b7de8129315ebe53b4f4a5473a318ad34dad2e5",
     "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
+  },
+  "wu001AcceptanceClearanceHistoryBounds20261212": {
+    "status": "EXACT_LABEL_HISTORY_REDUCED; APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RUNTIME_BLOCKED_TEST_ENV",
+    "baseSha": "a992af8d4b41702ec7f9749e63d0badd36cd2e95",
+    "baseTreeSha": "91e0386c3e195e3c0c91a94f0a02391572118d06",
+    "source": "src/AuditSphereOps.Application/Acceptance/AcceptanceChecklistService.cs",
+    "approvedRequirement": "Acceptance readiness uses the latest specialist clearance per case-insensitive area. This change reduces repeated exact-label history while retaining the existing in-memory comparer and blocker behavior.",
+    "finding": "AcceptanceChecklistService.LoadAsync materialized all scoped clearance rows before keeping the latest CreatedAt row per StringComparer.OrdinalIgnoreCase area. RequestClearanceAsync permits caller-entered areas 2 to 100 characters, and each distinct open label creates a blocker.",
+    "change": "SQL reduces rows to the maximum CreatedAt per exact stored Area, retains ties at that maximum, and orders the remaining rows by CreatedAt descending. The existing OrdinalIgnoreCase grouping then selects the effective clearance. No label catalog or distinct-label cap is introduced; unique labels remain potentially unbounded under the existing behavior.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors.",
+      "domainTestProjectReleaseBuild": "PASS_COMPILE_ONLY with BuildProjectReferences=false and RunAnalyzers=false; zero warnings/errors after one unchanged retry.",
+      "focusedTest": "BLOCKED_TEST_ENV before test body: TypeLoadException because available Infrastructure assembly does not implement current AuditSphereDbContext.EngagementLetterSignedPdfEvidences. No assertion ran.",
+      "testData": "AcceptanceChecklistTests.RecurringClient_AnswersOnlyTheDeltaBank_EscalatesKeyChanges_AndKeepsPriorEvidence adds 33 older pending rows for Continuance and asserts the newest cleared row remains effective with no blocker.",
+      "browser": "NOT_RUN; no UI changed.",
+      "exactSourceCi": "NOT_DISPATCHED; full regressions remain in GitHub Actions.",
+      "documentationAndDiff": "PASS: git diff --check, status JSON syntax, documentation health, Markdown filename policy, and narrative metrics."
+    },
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-acceptance-clearance-history-20261212.json",
+    "evidenceSha256": "99f923695a744c0f72a7b67aa343f3c91980e45783fdf723fd12f72670d7020b",
+    "nextAction": "Continue the WU-001 bounded-query inventory; retry the focused test after a source-current Infrastructure assembly is available. Keep unique arbitrary clearance labels uncapped until approved policy changes that behavior.",
+    "implementationCommitSha": "ee9d1913c1ea7b3f639ddea2f8a5229f55dd73a8",
+    "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
   }
 }
