@@ -2358,6 +2358,22 @@ public sealed class CommercialWorkflowTests
       SubmittedAt = termsReviewedAt.AddMinutes(-1), ReviewedByUserId = w.FinanceReviewer.UserId,
       ReviewedAt = termsReviewedAt, ReviewReason = "Verified synthetic engagement terms."
     });
+    db.InvoicePaymentTermsRevisions.AddRange(Enumerable.Range(2, 32).Select(revision =>
+    {
+      var approved = revision <= 32;
+      var submittedAt = termsReviewedAt.AddMinutes(revision);
+      return new InvoicePaymentTermsRevision
+      {
+        Id = Guid.NewGuid(), FirmId = w.FirmId, InvoiceId = advanceInvoice.Value, Revision = revision,
+        DueDate = overdueDate.AddDays(revision - 1), Basis = InvoicePaymentTermsKinds.ContractualDueDate,
+        TermsDescription = $"Synthetic payment terms revision {revision}.", EvidenceReference = $"TEST-TERMS-{revision:D3}",
+        Status = approved ? InvoicePaymentTermsStates.Approved : InvoicePaymentTermsStates.PendingReview,
+        SubmittedByUserId = w.FinanceManager.UserId, SubmittedAt = submittedAt,
+        ReviewedByUserId = approved ? w.FinanceReviewer.UserId : null,
+        ReviewedAt = approved ? submittedAt.AddMinutes(1) : null,
+        ReviewReason = approved ? "Verified synthetic engagement terms revision." : null
+      };
+    }));
     await db.SaveChangesAsync();
     var foreignActor = new ActorContext(foreignClientUser.Id, w.FirmId, foreignClientUser.SessionEpoch, ["ClientUser"]);
     var foreignDoc = await CommercialDocumentService.GetAsync(db, foreignActor, balReceiptDoc.Id);
@@ -2375,8 +2391,8 @@ public sealed class CommercialWorkflowTests
     var settledAdvanceInvoice = Assert.Single(agreementFinance.Invoices, x => x.InvoiceId == advanceInvoice.Value);
     Assert.Equal("PAID", settledAdvanceInvoice.CollectionStatus);
     Assert.Equal(FirmReceivablesAgingPolicy.Settled, settledAdvanceInvoice.AgingStatus);
-    Assert.Equal(overdueDate, settledAdvanceInvoice.DueDate);
-    Assert.Equal(InvoicePaymentTermsStates.Approved, settledAdvanceInvoice.PaymentTermsStatus);
+    Assert.Equal(overdueDate.AddDays(31), settledAdvanceInvoice.DueDate);
+    Assert.Equal(InvoicePaymentTermsStates.PendingReview, settledAdvanceInvoice.PaymentTermsStatus);
     Assert.Equal("NOT_TRACKED", settledAdvanceInvoice.DeliveryStatus);
     var originalPortalReceipt = Assert.Single(agreementFinance.Receipts, x => x.ReceiptId == partial.Value.ReceiptId);
     Assert.Equal(4000m, decimal.Parse(originalPortalReceipt.Amount, CultureInfo.InvariantCulture));

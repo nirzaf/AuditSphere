@@ -168,24 +168,28 @@ public static class ClientPortalFinanceQuery
             .Where(x => x.FirmId == actor.FirmId && x.BillingAccountId == account.Id &&
               x.InvoiceId == invoiceId && x.Status == BillingStates.CreditIssued)
             .SumAsync(x => (decimal?)x.Amount, ct) ?? 0m);
-          var termRevisions = await db.InvoicePaymentTermsRevisions.AsNoTracking()
+          var termSummary = await db.InvoicePaymentTermsRevisions.AsNoTracking()
             .Where(x => x.FirmId == actor.FirmId && x.InvoiceId == invoiceId)
-            .OrderBy(x => x.Revision)
-            .ToListAsync(ct);
-          var approvedTerms = termRevisions
-            .Where(x => x.Status == InvoicePaymentTermsStates.Approved && x.ReviewedAt is { } reviewedAt && reviewedAt <= now)
             .OrderByDescending(x => x.Revision)
-            .FirstOrDefault();
-          var latestTerms = termRevisions.LastOrDefault();
-          var paymentTermsStatus = latestTerms is null
+            .Select(latest => new
+            {
+              latest.Status,
+              latest.ReviewedAt,
+              ApprovedDueDate = db.InvoicePaymentTermsRevisions.AsNoTracking()
+                .Where(x => x.FirmId == actor.FirmId && x.InvoiceId == invoiceId &&
+                  x.Status == InvoicePaymentTermsStates.Approved && x.ReviewedAt != null && x.ReviewedAt <= now)
+                .OrderByDescending(x => x.Revision)
+                .Select(x => (DateOnly?)x.DueDate).FirstOrDefault()
+            }).FirstOrDefaultAsync(ct);
+          var paymentTermsStatus = termSummary is null
             ? "NOT_CONFIGURED"
-            : latestTerms.ReviewedAt is null || latestTerms.ReviewedAt > now
+            : termSummary.ReviewedAt is null || termSummary.ReviewedAt > now
               ? InvoicePaymentTermsStates.PendingReview
-              : latestTerms.Status;
+              : termSummary.Status;
           var isPostedReceivable = invoice.PostedAt is not null &&
             invoice.Status is (BillingStates.InvoicePosted or BillingStates.InvoiceSent);
           var isCancelled = invoice.Status == BillingStates.InvoiceCancelled;
-          var dueDate = approvedTerms?.DueDate;
+          var dueDate = termSummary?.ApprovedDueDate;
           var invoiceOutstanding = isPostedReceivable
             ? Math.Max(0m, invoice.Total - cashApplied - creditApplied)
             : 0m;
