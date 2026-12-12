@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-12T09:29:30Z",
+  "observedAtUtc": "2026-12-12T10:58:56Z",
   "source": {
     "branch": "master",
     "baseSha": "62059aa2e622bcb6245a211380021f5cf315cd97",
@@ -161,21 +161,21 @@
   },
   "release": "NOT_RELEASED; exact current-source full CI and owner/external acceptance gates remain open; no deployment.",
   "currentFullCi": {
-    "sourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
-    "runId": 48948205696,
-    "status": "FAILURE: Release build, Angular full specs and contract/publication checks passed. API shards exceeded the enforced 3 GiB process RSS ceiling. Domain suite had 93 failures, primarily synthetic current-engagement-letter fixtures rejected by the database guard and activation review-basis mismatch; isolated failures also exposed stale client-generation and recipient-routing fixtures. Candidate test-only fixture corrections are local and not yet runtime verified."
+    "sourceSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
+    "runId": 48962468864,
+    "status": "RUNNING: exact-source Release build, Angular full specs and contracts/publication passed. Both API shards failed at the 3 GiB RSS guard before results; Domain and four Playwright shards remain active. This run predates the fresh-process partition fix."
   },
   "currentFastCi": {
-    "sourceSha": "e285f43158f9c3ef5430d2196ce2a27c400eb912",
-    "runId": 48949857981,
-    "status": "PASS: attempt 2 completed successfully on the exact unchanged master SHA. Release-output build and exact-run artifact packaging passed after 18m58s; dependent exact-source .NET publication passed. Angular, docs, M365 offline, MCP and classification jobs passed. This CI run excludes the local candidate changes."
+    "sourceSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
+    "runId": 48957972412,
+    "status": "PASS: attempt 2 succeeded on the exact SHA. Attempt 1 lost hosted-runner communication during the Release compile; only that job was rerun."
   },
   "currentImagesCi": {
-    "sourceSha": "e285f43158f9c3ef5430d2196ce2a27c400eb912",
-    "runId": 48957617557,
-    "status": "PASS: API, worker and migration images built and published. Restricted beta transport check was skipped. The final request_hostinger_beta.sh wrapper observed AUDITSPHERE_BETA_HOLD=true and exited before SSH; no beta rollout occurred."
+    "sourceSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
+    "runId": 48965462670,
+    "status": "PASS: private API, worker and migration images built. BETA_HOLD=true; transport check and receipt skipped. No beta rollout."
   },
-  "updatedAtUtc": "2026-12-12T09:29:30Z",
+  "updatedAtUtc": "2026-12-12T10:58:56Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1176,61 +1176,61 @@
     "pushStatus": "NOT_PUSHED: the generated API contract and focused runtime checks remain blocked."
   },
   "wu001ApiShardRssContainment20261212": {
-    "status": "RUNNER_FIX_IMPLEMENTED_LOCALLY; FOCUSED_PROTOCOL_TEST_PASS; EXACT_SOURCE_RERUN_PENDING; PRIOR_FULL_RUN_ACTIVE",
+    "status": "FRESH_PROCESS_PARTITION_COMMITTED_LOCALLY; EXACT_SOURCE_CI_PENDING",
     "planeWorkItem": "AUDITSPHER-69",
-    "sourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
-    "requirement": "Verify exact-parent scoping, supported output bounds and representative query behavior; harden only evidenced defects. Current evidence is a separate complete-API-runner resource defect discovered during required full verification.",
-    "finding": "VSTest RunSettings had MaxCpuCount=1 but left xUnit ParallelizeTestCollections at its default true. In exact full run 48948205696, two API groups crossed the owned 3 GiB process-group RSS ceiling while running two fixture collections together. Both process groups drained; runner OOM counters were zero; no assertion failure was recorded; neither shard produced complete TRX evidence.",
+    "historicalSourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
+    "candidateBaseSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
+    "candidateCommitSha": "55b3fdcd3a8534897645f00c4f22d9fcecd41968",
+    "finding": "Full run 48962468864 crossed the 3 GiB owned process-group RSS limit in both API shards after multiple serialized xUnit collections reused one testhost; no test assertion results were emitted. The 489-test, 104-collection inventory remains intact.",
     "failedShards": [
       {
         "group": 0,
+        "jobId": 150601096179,
         "shard": 0,
-        "jobId": 150550340395,
         "classes": [
-          "AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests",
-          "AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests"
+          "OperationRecoverySafetyApiTests",
+          "PortfolioSiblingIsolationApiTests"
         ],
-        "peakRssBytes": 3225169920,
+        "peakRssBytes": 3222941696,
         "limitBytes": 3221225472,
-        "exit": -9,
-        "groupDrained": true,
-        "seconds": 86.5319789
+        "seconds": 77.754,
+        "exit": -9
       },
       {
         "group": 1,
+        "jobId": 150601096186,
         "shard": 1,
-        "jobId": 150550340360,
         "classes": [
-          "AuditSphereOps.Api.Tests.UiPortalContractTests",
-          "AuditSphereOps.Api.Tests.FeeAgreementConfigurationTests"
+          "UiPortalContractTests",
+          "FeeAgreementConfigurationTests"
         ],
-        "peakRssBytes": 3232030720,
+        "peakRssBytes": 3233124352,
         "limitBytes": 3221225472,
-        "exit": -9,
-        "groupDrained": true,
-        "seconds": 70.3805667
+        "seconds": 79.278,
+        "exit": -9
       }
     ],
-    "change": "Set ParallelizeTestCollections=false in the exact VSTest xUnit RunSettings. Retains MaxCpuCount=1, the 3 GiB RSS ceiling, all fixture collection boundaries, the complete test inventory and isolated per-group processing.",
+    "change": "Each complete xUnit fixture collection now runs in a fresh testhost process. Keeps the 24-row and 3 GiB limits, two isolated runner groups, fixture boundaries and exact complete test inventory.",
     "localVerification": {
       "protocolTests": "PASS: python3 -m unittest discover -s scripts/release -p test_ci_api_test_shards.py; 9/9.",
-      "documentation": "PASS: Markdown health, filename policy and git diff checks.",
-      "exactSourceCi": "PENDING: helper will be compiled and exercised after the correction is committed."
+      "actualInventoryPartition": "489 tests / 104 collections -> 104 shards, 52 per group, maximum 19 tests per shard; all IDs assigned once.",
+      "documentation": "PASS: 219 Markdown files and 3,176 relative links.",
+      "diffCheck": "PASS."
     },
-    "observedFastCi": "Run 48946312141 on exact SHA 4e113c36d6565d4242289162eee6b109ba5ab978 passed. The PostgreSQL boundary was skipped because its commit was contract/docs-only; run 48943636331 on unchanged app code passed PostgreSQL and EF checks.",
-    "observedFullCi": "Run 48948205696 on exact SHA 4e113c36d6565d4242289162eee6b109ba5ab978: Release build, Angular full specs and contracts/publication pass; API shards RSS-fail; Domain/E2E still active as of 2026-12-12T07:58:49Z.",
-    "hostinger": "Run 48948120946 built private images and completed; restricted beta transport was skipped. No deployment occurred; AUDITSPHERE_BETA_HOLD=true.",
-    "evidencePath": ".local/autonomous/evidence/wu001-api-shard-rss-limit-20261212.json",
-    "evidenceSha256": "a4427394df65395727b5626abc27294af6f1630e45205c9536395553c6acf9c7",
+    "observedFastCi": "Run 48957972412 attempt 2 passed on exact 1c859ea9. The new partition commit 55b3fdcd has not yet been pushed or run.",
+    "observedFullCi": "Run 48962468864 on exact 1c859ea9: Release build, Angular specs and contracts/publication passed; API groups failed at RSS; Domain and four Playwright groups were still running at 2026-12-12T10:56:14Z.",
+    "hostinger": "Run 48965462670 built private images for 1c859ea9. BETA_HOLD=true; transport/receipt skipped; no beta rollout.",
+    "evidencePath": ".local/autonomous/evidence/wu-001-ci-checkpoint-20261212.json",
+    "evidenceSha256": "8f6dea1c88d1abeabc700481bccb43380951e9ed36a4222a3e5454c8ab528603",
     "preservedConcurrentEdits": [
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
-    "nextAction": "Fetch and inspect incoming master paths; commit/push only the VSTest scheduling fix, its focused configuration guard, and checkpoint. Monitor exact-source fast CI and the remaining original full-suite jobs; run complete verification on the fix SHA after fast CI passes."
+    "nextAction": "Push 55b3fdcd with this checkpoint; monitor fast CI, dispatch full verification on the new SHA after fast CI passes, and collect the remaining 48962468864 Domain/E2E results. Do not deploy."
   },
   "wu001TestFixtureRepair20261212": {
     "candidateBaseSha": "e285f43158f9c3ef5430d2196ce2a27c400eb912",
-    "status": "LOCAL CHECKPOINT; runtime tests not verified",
+    "status": "PUSHED AT 1c859ea9; FAST CI PASS; FULL VERIFICATION ACTIVE; RUNTIME RESULTS PENDING",
     "changedFiles": [
       "tests/AuditSphereOps.Domain.Tests/AcceptanceChecklistTests.cs",
       "tests/AuditSphereOps.Domain.Tests/BillingTests.cs",
@@ -1246,7 +1246,9 @@
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
-    "nextAction": "Base fast CI 48949857981 attempt 2 passed on e285f431. Hostinger workflow 48957617557 completed image builds; BETA_HOLD=true exited before SSH, no rollout. Fetch and inspect origin/master, push the local checkpoints, then run exact-source fast and full verification. No deployment.",
-    "commitSha": "18fc06324905ddc234744e3fbe183fbc149a5c53"
+    "nextAction": "Push the one-collection-per-process API runner fix and checkpoint; monitor full run 48962468864 on 1c859, then verify exact candidate 55b3fdcd with fast and full CI. No deployment.",
+    "commitSha": "18fc06324905ddc234744e3fbe183fbc149a5c53",
+    "candidateSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
+    "followupCiFixCommitSha": "55b3fdcd3a8534897645f00c4f22d9fcecd41968"
   }
 }
