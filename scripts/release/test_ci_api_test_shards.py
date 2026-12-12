@@ -25,12 +25,12 @@ def discoveries():
 
 class ProtocolTests(unittest.TestCase):
     def test_dotnet_heap_budget_stays_below_process_group_rss_limit(self):
-        self.assertEqual(2 * 1024 ** 3, shards.DOTNET_GC_HEAP_HARD_LIMIT)
-        self.assertEqual("0x80000000", shards.DOTNET_GC_HEAP_HARD_LIMIT_ENV)
+        self.assertEqual(5 * 1024 ** 3 // 2, shards.DOTNET_GC_HEAP_HARD_LIMIT)
+        self.assertEqual("0xa0000000", shards.DOTNET_GC_HEAP_HARD_LIMIT_ENV)
         self.assertLess(shards.DOTNET_GC_HEAP_HARD_LIMIT, shards.RSS_LIMIT)
         environment = shards.dotnet_process_environment({"KEEP": "value"}, Path("/dotnet"))
         self.assertEqual("/dotnet", environment["DOTNET_ROOT"])
-        self.assertEqual("0x80000000", environment["DOTNET_GCHeapHardLimit"])
+        self.assertEqual("0xa0000000", environment["DOTNET_GCHeapHardLimit"])
         self.assertEqual("value", environment["KEEP"])
 
     def test_vstest_helper_serializes_xunit_collections_within_the_rss_bound(self):

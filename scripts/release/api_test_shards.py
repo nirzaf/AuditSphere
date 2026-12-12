@@ -79,7 +79,11 @@ ISOLATED_API_CASES = frozenset({
 })
 ISOLATED_API_CASE_CLASSES = frozenset(case[0] for case in ISOLATED_API_CASES)
 RSS_LIMIT = 3 * 1024**3
-DOTNET_GC_HEAP_HARD_LIMIT = 2 * 1024**3
+# Exact-source run 48980059493 reproduced OOM inside a single API test while
+# EF Core generated the migration target model with a 2 GiB heap cap. A local
+# exact-source reproduction reached migration execution at 2.5 GiB and stayed
+# below the unchanged 3 GiB owned-process RSS ceiling.
+DOTNET_GC_HEAP_HARD_LIMIT = 5 * 1024**3 // 2
 DOTNET_GC_HEAP_HARD_LIMIT_ENV = f"0x{DOTNET_GC_HEAP_HARD_LIMIT:x}"
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 

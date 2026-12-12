@@ -175,7 +175,7 @@
     "runId": 48965462670,
     "status": "PASS: private API, worker and migration images built. BETA_HOLD=true; transport check and receipt skipped. No beta rollout."
   },
-  "updatedAtUtc": "2026-12-12T12:09:14Z",
+  "updatedAtUtc": "2026-12-12T13:35:14Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1176,13 +1176,13 @@
     "pushStatus": "NOT_PUSHED: the generated API contract and focused runtime checks remain blocked."
   },
   "wu001ApiShardRssContainment20261212": {
-    "status": "2_GIB_GC_HEAP_GUARD_FAILED_API_CASES; LOCAL_CASE_ISOLATION_CANDIDATE; FULL_VERIFICATION_RUNNING",
+    "status": "2_5_GIB_CAP_PATCH; API_CI_FAILURES_OBSERVED",
     "planeWorkItem": "AUDITSPHER-69",
     "historicalSourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
-    "candidateBaseSha": "8f4fd26c0767476d85ba89683aa2f25f19e90eed",
-    "candidateCommitSha": "6db57cb3bdbb402068e4e97b237029c4c68218bb",
-    "finding": "Run 48973317186 on 6db57cb3: API groups failed with managed OOM under the 2 GiB heap guard; RSS peaks were 3003478016/2958438400 bytes. The terminal 48968478669 failures are documented in the dated archive.",
-    "change": "Local candidate isolates the nine measured fixture-free API cases into separate fresh processes. Other collections and the 3 GiB process-group RSS limit, exact test inventory, TRX reconciliation, process-drain and 2 GiB heap guards remain intact.",
+    "candidateBaseSha": "71e6f9b013cf46a76066b2f0f9de98549f8275b8",
+    "candidateCommitSha": "PENDING",
+    "finding": "Run 48980059493: both API groups OOM under 2 GiB during EF migration-model setup. Single exact-source API case reproduced locally; a 2.5 GiB cap reached SQL migration, then hit missing local pgcrypto.",
+    "change": "Raise the per-process GC heap cap to 2.5 GiB. Retain the 3 GiB process-group RSS cap, all tests, fixture collections, discovery and TRX/drain checks.",
     "localVerification": {
       "runnerProtocolTests": "PASS: 11/11.",
       "apiDiscoveryAndPartition": "PASS: helpers compiled; 489 cases, 104 collections, 111 shards; nine targets fixture-free.",
@@ -1191,30 +1191,33 @@
       "uiDependencies": "PASS: pinned Node 26.13.0/npm 11.20.0; npm ci installed 369 packages with 0 reported vulnerabilities.",
       "uiProductionBuild": "PASS after npm ci: Angular production bundle generated in 31.106 seconds.",
       "documentation": "PASS: 219 Markdown files; 3176 relative links.",
-      "diffCheck": "PASS."
+      "diffCheck": "PASS.",
+      "apiExecution": "BLOCKED_TEST_ENV: exact API case OOMed at 2 GiB during EF migration-model generation. At 2.5 GiB it reached SQL migration; local PostgreSQL lacks pgcrypto. Peak RSS 2,981,597,184 bytes (<3 GiB)."
     },
-    "observedFastCi": "Run 48971321796 completed successfully on exact source 6db57cb3; Docs, M365 offline safety, Angular build, .NET Release outputs and all fast Release checks passed.",
-    "observedFullCi": "Run 48973317186 matches exact source 6db57cb3. Build, Angular/full specs and contracts passed; both API jobs failed with managed OOM. Domain and all E2E jobs were active at 2026-12-12T12:45:47Z; no full pass.",
-    "hostinger": "Run 48965462670 built private images for 1c859ea9. BETA_HOLD=true; transport/receipt skipped; no beta rollout.",
-    "evidencePath": ".local/autonomous/evidence/wu-001-ci-checkpoint-20261212.json",
-    "evidenceSha256": "8f6dea1c88d1abeabc700481bccb43380951e9ed36a4222a3e5454c8ab528603",
+    "observedFastCi": "Candidate run 48977150547 completed successfully on exact source 71e6f9b013cf46a76066b2f0f9de98549f8275b8; Docs, M365, MCP, Angular and .NET Release build passed.",
+    "observedFullCi": "48980059493: both API groups failed under 2 GiB; Release/Angular/contracts passed; Domain/E2E still running.",
+    "hostinger": "Run 48979041592 built and published private API, migration and worker images on 71e6f9b. BETA_HOLD=true; request wrapper exited before SSH, so no beta deployment or receipt occurred.",
+    "evidencePath": ".local/autonomous/evidence/wu001-api-case-isolation-candidate-20261212.json",
+    "evidenceSha256": "dda0e14951294e040980fe6829dcceefd9f2d4a63847f676a01a58ba17de7539",
     "preservedConcurrentEdits": [
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
-    "nextAction": "Push the focused nine-case candidate for fast CI; finish base-SHA run 48973317186 before candidate full verification. No deployment.",
+    "nextAction": "Finish run 48980059493; run Fast CI for the 2.5 GiB cap patch; dispatch exact-source full verification when prior run ends. No deployment.",
     "domainEvidence": {
       "path": ".local/autonomous/evidence/ci-48968478669-domain/domain.trx",
       "sha256": "cfa4507b3917d4d4e2ff558c00c9bad4db7279df0640c49419f17044cbb46072"
     },
     "localCandidate": {
-      "baseSha": "6db57cb3bdbb402068e4e97b237029c4c68218bb",
-      "status": "FOCUSED_CHECKS_PASS; EXACT_SOURCE_CI_PENDING",
-      "evidence": "See the WU-001 section in auditsphere-execution-current-slice.md for scope, tests and verification limits.",
+      "baseSha": "71e6f9b013cf46a76066b2f0f9de98549f8275b8",
+      "candidateSha": "PENDING",
+      "status": "LOCAL PATCH; FAST CI PENDING; PREVIOUS FULL CI RUNNING",
       "evidencePath": ".local/autonomous/evidence/wu001-api-case-isolation-candidate-20261212.json",
-      "evidenceSha256": "da50d0d62d3268714b5950618c59ade8d6a64a2d618b482a9fb7444fdb32d524",
-    "nextAction": "Push the candidate for fast CI; finish base-SHA run 48973317186 before candidate full verification. Do not deploy."
-    }
+      "evidenceSha256": "dda0e14951294e040980fe6829dcceefd9f2d4a63847f676a01a58ba17de7539",
+      "evidenceSizeBytes": 5673,
+      "fullCiRunId": 48980059493
+    },
+    "evidenceSizeBytes": 5673
   },
   "wu001TestFixtureRepair20261212": {
     "candidateBaseSha": "e285f43158f9c3ef5430d2196ce2a27c400eb912",
