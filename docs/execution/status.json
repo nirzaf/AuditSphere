@@ -1000,5 +1000,34 @@
     "nextAction": "Continue the WU-001 bounded-query inventory; retry the focused test after a source-current Infrastructure assembly is available. Keep unique arbitrary clearance labels uncapped until approved policy changes that behavior.",
     "implementationCommitSha": "ee9d1913c1ea7b3f639ddea2f8a5229f55dd73a8",
     "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
+  },
+  "wu001LeadAcceptanceDecisionBounds20261212": {
+    "status": "SQL_HISTORY_REDUCTION; APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RUNTIME_BLOCKED_TEST_ENV",
+    "baseSha": "bcc92e4b6ccbc4f590c9e74b0297c3e34e72d04b",
+    "baseTreeSha": "0f956137214964a925cf2ba8f5909b7be7993121",
+    "source": "src/AuditSphereOps.Application/Practice/CommercialWorkspaceQuery.cs",
+    "approvedRequirement": "Bound materialized query history while preserving opportunity-bound, current-generation acceptance projection and historical status fallback.",
+    "finding": "CommercialWorkspaceQuery.LeadAsync materialized all acceptance decisions for up to 100 displayed opportunities, then selected current-generation and historical decisions in memory.",
+    "change": "The query joins each decision to the displayed opportunity by firm and opportunity ID, then requires the exact AcceptanceClientId. SQL selects one current ClientSafetyState generation decision per opportunity and one latest historical fallback only for opportunities without a current decision. Explicit DecidedAt.HasValue ordering preserves prior .NET nullable ordering; existing stale, basis, acceptance and can-prepare checks remain in place.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors; 38.90 seconds after correcting a query range-variable compile error.",
+      "domainTestProjectReleaseBuild": "PASS_COMPILE_ONLY with BuildProjectReferences=false and RunAnalyzers=false; zero warnings/errors; 33.82 seconds.",
+      "focusedTest": "BLOCKED_TEST_ENV before test body: TypeLoadException because available Infrastructure assembly does not implement current AuditSphereDbContext.EngagementLetterSignedPdfEvidences. No assertion ran.",
+      "testData": "WorkspaceQueryTests.OpportunityRequestIdentityReconcilesConcurrentCreationWithoutCrossFirmLeakage adds 33 generations; prior-generation decisions have later timestamps than the current accepted decision, which must still project ACCEPTED and CanPrepareCommercial=true.",
+      "browser": "NOT_RUN; no UI changed.",
+      "exactSourceCi": "NOT_DISPATCHED; complete regression suites remain in GitHub Actions.",
+      "documentationAndDiff": "PASS: git diff --check, status JSON syntax, documentation health, Markdown filename policy, and narrative metrics."
+    },
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-lead-acceptance-bounds-20261212.json",
+    "evidenceSha256": "19f2505d4f19b91c7b6338e840fa7bce9a4296a79f46b58f7b097ef1174b6565",
+    "nextAction": "Complete documentation and diff validators, fetch and inspect origin/master, commit the coherent slice locally, then continue the WU-001 bounded-query inventory. Retry the focused test only after a source-current Infrastructure assembly is available.",
+    "implementationCommitSha": "4142473516ef5a51a79b42e1c16d451fef8f1416",
+    "originMasterSha": "0a75eff86fe132edf84ae012eddd5e477ace7a1f",
+    "originAheadCommits": 0,
+    "pushStatus": "NOT_PUSHED; the beta delivery gate has not been completed."
   }
 }
