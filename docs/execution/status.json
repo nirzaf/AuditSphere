@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-12T12:09:14Z",
+  "observedAtUtc": "2026-12-12T17:26:02Z",
   "source": {
     "branch": "master",
     "baseSha": "62059aa2e622bcb6245a211380021f5cf315cd97",
@@ -130,7 +130,7 @@
       "Q07": "ACCOUNTING_POLICY_OPEN",
       "Q08": "ROUTE_HUMAN_AND_OPERATIONS_ACCEPTANCE_OPEN"
     },
-    "actualNamedRoleHolder": "Mohamed Fazrin — Firm Methodology Owner only; no broader appointment inferred",
+    "actualNamedRoleHolder": "Mohamed Fazrin \u2014 Firm Methodology Owner only; no broader appointment inferred",
     "actualOtherRoleHolders": "No actual individuals for Q01/Q02/Q04-Q08 role seats are named in reviewed approved repository sources",
     "decisionBrief": "docs/execution/auditsphere-pms-open-decisions-and-acceptance-proposed.md",
     "evidence": {
@@ -161,14 +161,14 @@
   },
   "release": "NOT_RELEASED; exact current-source full CI and owner/external acceptance gates remain open; no deployment.",
   "currentFullCi": {
-    "sourceSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
-    "runId": 48962468864,
-    "status": "RUNNING: exact-source Release build, Angular full specs and contracts/publication passed. Both API shards failed at the 3 GiB RSS guard before results; Domain and four Playwright shards remain active. This run predates the fresh-process partition fix."
+    "sourceSha": "5ef1b37a8a92c369e79aeb53cb19eef6bd6b16ca",
+    "runId": 48994737155,
+    "status": "FAIL: Release/Angular/contracts pass; Domain 2,088/83; API RSS; E2E 3 fail/1 pass; base SHA only."
   },
   "currentFastCi": {
-    "sourceSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
-    "runId": 48957972412,
-    "status": "PASS: attempt 2 succeeded on the exact SHA. Attempt 1 lost hosted-runner communication during the Release compile; only that job was rerun."
+    "sourceSha": "5ef1b37a8a92c369e79aeb53cb19eef6bd6b16ca",
+    "runId": 48990110837,
+    "status": "PASS: exact current HEAD."
   },
   "currentImagesCi": {
     "sourceSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
@@ -203,7 +203,7 @@
     "pra127Status": "IMPLEMENTED at 469a7cd9; API PostgreSQL 2/2, Domain PostgreSQL 5/5, invoice Angular 31/31, fee-agreement Angular 25/25, Angular build, OpenAPI and docs gates pass. Exact-SHA CI pending; no migration or live acceptance. Evidence: auditsphere-audit-pra127-evidence-20261127.md.",
     "arc05Status": "IMPLEMENTED at 5ac788e0; isolated PostgreSQL RecordsArchiveRecoveryApiTests 2/2 pass. Exact Release build passed; full Angular failed with 16 tests in resources/plan-command/tenant; full Domain/API/E2E skipped. Docs-only fast CI passed; browser NOT_RUN; F21 BLOCKED_DECISION.",
     "f25Status": "IMPLEMENTED at pushed bc102808; exact fast run 45905263044 completed FAILURE: .NET Release and other completed jobs passed; Angular failed with nine 5-second timeouts in unchanged practice/resources.spec.ts. Live acceptance BLOCKED_EXTERNAL.",
-    "f12Status": "IMPLEMENTED containment at dd8278e8: API 2/2, Domain 1/1, API currentness 1/1, Angular 1/1, browser 3/3. Evidence: auditsphere-audit-f12-evidence-20261127.md. AC-REC-07–10 BLOCKED_DECISION.",
+    "f12Status": "IMPLEMENTED containment at dd8278e8: API 2/2, Domain 1/1, API currentness 1/1, Angular 1/1, browser 3/3. Evidence: auditsphere-audit-f12-evidence-20261127.md. AC-REC-07\u201310 BLOCKED_DECISION.",
     "f28Status": "IMPLEMENTED 7008e337; focused PostgreSQL 2/2; fast CI 45965451564 still running at observation; no full/release acceptance."
   },
   "auditFixes20261126Archive": "archive/auditsphere-audit-fixes-baseline-status-20261126.json",
@@ -1253,5 +1253,10 @@
     "commitSha": "18fc06324905ddc234744e3fbe183fbc149a5c53",
     "candidateSha": "1c859ea9736c4b7f890ce2b1cfc4ea7e6e6c8d84",
     "followupCiFixCommitSha": "55b3fdcd3a8534897645f00c4f22d9fcecd41968"
+  },
+  "feeAgreementPinnedTerms20261212": {
+    "status": "LOCAL_DIFF; APP_BUILD_PASS; FOCUSED_TEST_PASS_3_OF_3",
+    "sourceSha": "5ef1b37a8a92c369e79aeb53cb19eef6bd6b16ca",
+    "evidence": ".local/autonomous/evidence/fee-agreement-pinned-terms-20261212.json#sha256=e64b8d021e9b867b36ab815d8e27b97fc4f47e8a5c5ad8400386f3920c44938f"
   }
 }

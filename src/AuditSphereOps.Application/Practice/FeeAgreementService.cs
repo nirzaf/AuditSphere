@@ -187,9 +187,9 @@ public static partial class FeeAgreementService
       return CommandResult<Guid>.Ok(milestone.InvoiceId.Value);
     }
 
-    if (!await AutomaticFeeInvoiceHandler.HasCurrentAcceptedTermsAsync(db, agreement, ct))
+    if (!await AutomaticFeeInvoiceHandler.HasAcceptedTermsForAgreementAsync(db, agreement, ct))
       return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked,
-        "The current approved Engagement Letter terms must be accepted before a fee invoice draft can be prepared.");
+        "The exact Engagement Letter terms pinned to this fee agreement must be accepted before a fee invoice draft can be prepared.");
 
     if (kind == FeeMilestoneKinds.Balance)
     {

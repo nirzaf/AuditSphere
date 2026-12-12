@@ -490,4 +490,55 @@ public static partial class EngagementLetterTermsService
     var dispatches = await DispatchesFor(db, firmId, current.Value).Take(2).ToListAsync(ct);
     return dispatches.Count == 1 && await CurrentAcceptanceAsync(db, firmId, current.Value, dispatches[0], ct) is not null;
   }
+
+  /// <summary>
+  /// Validates the accepted terms already pinned to a fee agreement's exact quotation. Unlike activation and new-letter
+  /// eligibility, an existing agreement does not become unbillable when later client inputs make its original risk decision
+  /// stale. The immutable letter, its exact dispatch/response, and any required signed-PDF verification remain mandatory.
+  /// </summary>
+  internal static async Task<bool> HasAcceptedTermsForFeeAgreementAsync(IAuditSphereDbContext db,
+    EngagementFeeAgreement agreement, CancellationToken ct = default)
+  {
+    var documents = await db.CommercialDocuments.AsNoTracking()
+      .Where(x => x.FirmId == agreement.FirmId && x.ProposalId == agreement.ProposalId &&
+        x.QuotationVersionId == agreement.QuotationVersionId && x.Kind == CommercialDocumentKinds.EngagementLetter)
+      .Take(2).ToListAsync(ct);
+    if (documents.Count != 1 || documents[0].AcceptanceDecisionId is not { } decisionId)
+      return false;
+
+    var document = documents[0];
+    if (document.Bytes.Length == 0 ||
+        !string.Equals(document.Sha256Hex, Hashing.Sha256Hex(document.Bytes), StringComparison.Ordinal))
+      return false;
+
+    var proposal = await db.Proposals.AsNoTracking().SingleOrDefaultAsync(x =>
+      x.FirmId == agreement.FirmId && x.Id == agreement.ProposalId &&
+      x.PracticeClientId == agreement.PracticeClientId, ct);
+    if (proposal is null)
+      return false;
+
+    var opportunity = await db.Opportunities.AsNoTracking().SingleOrDefaultAsync(x =>
+      x.FirmId == agreement.FirmId && x.Id == proposal.OpportunityId, ct);
+    var client = await db.PracticeClients.AsNoTracking().SingleOrDefaultAsync(x =>
+      x.FirmId == agreement.FirmId && x.Id == agreement.PracticeClientId, ct);
+    var quotation = await db.QuotationVersions.AsNoTracking().SingleOrDefaultAsync(x =>
+      x.FirmId == agreement.FirmId && x.ProposalId == agreement.ProposalId &&
+      x.Id == agreement.QuotationVersionId, ct);
+    var decision = await db.AcceptanceDecisions.AsNoTracking().SingleOrDefaultAsync(x =>
+      x.FirmId == agreement.FirmId && x.Id == decisionId &&
+      x.PracticeClientId == agreement.PracticeClientId && x.Decision == "Accepted" &&
+      x.DecidedByUserId != null && x.DecidedAt != null, ct);
+
+    if (opportunity is null || client is null || quotation is null || decision is null ||
+        !string.Equals(decision.ServiceRoute, opportunity.ServiceRoute, StringComparison.Ordinal) ||
+        (decision.OpportunityId is { } decisionOpportunityId && decisionOpportunityId != opportunity.Id) ||
+        quotation.Fee != agreement.AgreedFee ||
+        !string.Equals(quotation.Currency, agreement.Currency, StringComparison.OrdinalIgnoreCase) ||
+        (decision.EngagementId is { } decisionEngagementId && decisionEngagementId != agreement.EngagementId))
+      return false;
+
+    var letter = new CurrentLetter(proposal, opportunity, client, quotation, decision, document);
+    var dispatches = await DispatchesFor(db, agreement.FirmId, letter).Take(2).ToListAsync(ct);
+    return dispatches.Count == 1 && await CurrentAcceptanceAsync(db, agreement.FirmId, letter, dispatches[0], ct) is not null;
+  }
 }

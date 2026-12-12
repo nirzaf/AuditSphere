@@ -143,8 +143,8 @@ public static class FeeAgreementWorkspaceQuery
   }
 
   /// <summary>
-  /// Derives the advance-invoice state from authoritative records only: the advance milestone, its invoice status, the current
-  /// accepted Engagement Letter terms, and the automatic-drafting operations. When automatic drafting is off the state says so
+  /// Derives the advance-invoice state from authoritative records only: the advance milestone, its invoice status, the accepted
+  /// Engagement Letter terms pinned to the fee agreement, and the automatic-drafting operations. When automatic drafting is off the state says so
   /// explicitly, so the preparation is never presented as complete.
   /// </summary>
   internal static async Task<AdvanceInvoicePreparation> AdvancePreparationAsync(IAuditSphereDbContext db, Guid firmId,
@@ -167,12 +167,12 @@ public static class FeeAgreementWorkspaceQuery
       };
     }
 
-    if (!await AutomaticFeeInvoiceHandler.HasCurrentLetterAsync(db, view.Agreement, ct))
+    if (!await AutomaticFeeInvoiceHandler.HasEngagementLetterForAgreementAsync(db, view.Agreement, ct))
       return new(AdvanceInvoicePreparationStates.AwaitingLetter,
-        "Generate the current approved Engagement Letter before the advance invoice can be prepared.");
-    if (!await AutomaticFeeInvoiceHandler.HasCurrentAcceptedTermsAsync(db, view.Agreement, ct))
+        "Generate the Engagement Letter for this fee agreement's approved quotation before the advance invoice can be prepared.");
+    if (!await AutomaticFeeInvoiceHandler.HasAcceptedTermsForAgreementAsync(db, view.Agreement, ct))
       return new(AdvanceInvoicePreparationStates.AwaitingTermsAcceptance,
-        "Review and record client acceptance of the current approved Engagement Letter terms before preparing the advance invoice.");
+        "Review and record client acceptance of the exact Engagement Letter terms pinned to this fee agreement before preparing the advance invoice.");
 
     var statuses = await db.DurableOperations.AsNoTracking()
       .Where(x => x.FirmId == firmId && x.TargetId == advance.Milestone.Id && x.OperationKind == AutomaticFeeInvoiceHandler.Kind)

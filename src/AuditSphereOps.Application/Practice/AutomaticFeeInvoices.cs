@@ -48,7 +48,7 @@ public sealed class AutomaticFeeInvoiceHandler(AutomaticFeeInvoicePolicy policy)
     var agreement = await db.EngagementFeeAgreements.AsNoTracking().SingleOrDefaultAsync(x => x.FirmId == op.FirmId && x.Id == intent.AgreementId && x.PracticeClientId == op.ClientId && x.EngagementId == op.EngagementId, ct);
     if (milestone is null || agreement is null || milestone.AgreementId != agreement.Id || milestone.Kind != intent.Kind)
       throw new OperationBlockedException("fee-invoice-scope-mismatch", authorization: true);
-    if (!await HasCurrentAcceptedTermsAsync(db, agreement, ct))
+    if (!await HasAcceptedTermsForAgreementAsync(db, agreement, ct))
       throw new OperationBlockedException("fee-invoice-letter-approval-stale");
     if (intent.Kind == FeeMilestoneKinds.Balance && !await FeeAgreementService.HasFinancialPackageReleaseAsync(
         db, op.FirmId, agreement.PracticeClientId, op.EngagementId, ct))
@@ -70,26 +70,14 @@ public sealed class AutomaticFeeInvoiceHandler(AutomaticFeeInvoicePolicy policy)
   public Task<OperationResult> ExecuteEffectAsync(DurableOperation op, CancellationToken ct) => throw new OperationBlockedException("local-operation-has-no-provider-effect");
   public Task<OperationResult> ReconcileAsync(DurableOperation op, CancellationToken ct) => throw new OperationBlockedException("local-operation-has-no-provider-effect");
 
-  internal static Task<bool> HasCurrentLetterAsync(IAuditSphereDbContext db, EngagementFeeAgreement agreement, CancellationToken ct) =>
-    db.CommercialDocuments.AnyAsync(d => d.FirmId == agreement.FirmId && d.ProposalId == agreement.ProposalId && d.QuotationVersionId == agreement.QuotationVersionId && d.Kind == CommercialDocumentKinds.EngagementLetter &&
-      d.AcceptanceDecisionId != null && db.AcceptanceDecisions.Any(a => a.Id == d.AcceptanceDecisionId && a.FirmId == agreement.FirmId && a.PracticeClientId == agreement.PracticeClientId && a.Decision == "Accepted" && a.EngagementId == null && a.DecidedAt != null && a.DecidedByUserId != null &&
-        !db.AcceptanceDecisions.Any(n => n.FirmId == a.FirmId && n.PracticeClientId == a.PracticeClientId && n.ServiceRoute == a.ServiceRoute && n.EngagementId == null && n.Decision != "Pending" &&
-          (n.Generation > a.Generation || n.Generation == a.Generation && n.DecidedAt > a.DecidedAt)) &&
-        db.ClientSafetyStates.Any(g => g.FirmId == a.FirmId && g.Id == a.PracticeClientId && g.InputGeneration == a.Generation)), ct);
+  internal static Task<bool> HasEngagementLetterForAgreementAsync(IAuditSphereDbContext db,
+    EngagementFeeAgreement agreement, CancellationToken ct) =>
+    db.CommercialDocuments.AnyAsync(d => d.FirmId == agreement.FirmId && d.ProposalId == agreement.ProposalId &&
+      d.QuotationVersionId == agreement.QuotationVersionId && d.Kind == CommercialDocumentKinds.EngagementLetter, ct);
 
-  internal static async Task<bool> HasCurrentAcceptedTermsAsync(IAuditSphereDbContext db,
-    EngagementFeeAgreement agreement, CancellationToken ct)
-  {
-    var letter = await db.CommercialDocuments.AsNoTracking()
-      .Where(d => d.FirmId == agreement.FirmId && d.ProposalId == agreement.ProposalId &&
-        d.QuotationVersionId == agreement.QuotationVersionId && d.Kind == CommercialDocumentKinds.EngagementLetter)
-      .OrderByDescending(d => d.CreatedAt).ThenByDescending(d => d.Id)
-      .Select(d => new { d.AcceptanceDecisionId })
-      .FirstOrDefaultAsync(ct);
-    return letter?.AcceptanceDecisionId is { } decisionId &&
-      await EngagementLetterTermsService.HasCurrentAcceptanceAsync(db, agreement.FirmId,
-        agreement.ProposalId, decisionId, ct);
-  }
+  internal static Task<bool> HasAcceptedTermsForAgreementAsync(IAuditSphereDbContext db,
+    EngagementFeeAgreement agreement, CancellationToken ct) =>
+    EngagementLetterTermsService.HasAcceptedTermsForFeeAgreementAsync(db, agreement, ct);
 }
 
 public sealed class AutomaticFeeInvoiceDiscovery(IAuditSphereDbContextFactory factory, IOperationStore store, AutomaticFeeInvoiceHandler handler, WorkerOptions options,
@@ -139,7 +127,7 @@ public sealed class AutomaticFeeInvoiceDiscovery(IAuditSphereDbContextFactory fa
     foreach (var milestone in milestones)
     {
       var agreement = await read.EngagementFeeAgreements.AsNoTracking().SingleAsync(x => x.Id == milestone.AgreementId && x.FirmId == options.FirmId, ct);
-      if (!await AutomaticFeeInvoiceHandler.HasCurrentAcceptedTermsAsync(read, agreement, ct)) continue;
+      if (!await AutomaticFeeInvoiceHandler.HasAcceptedTermsForAgreementAsync(read, agreement, ct)) continue;
       if (milestone.Kind == FeeMilestoneKinds.Balance && (agreement.EngagementId is null ||
           !await FeeAgreementService.AdvanceCurrentlyPaidAsync(read, options.FirmId, agreement.Id, ct) ||
           !await FeeAgreementService.HasFinancialPackageReleaseAsync(

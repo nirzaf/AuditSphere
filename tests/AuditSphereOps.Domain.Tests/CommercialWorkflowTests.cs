@@ -2186,6 +2186,19 @@ public sealed class CommercialWorkflowTests
     Assert.True(financialPackageView.Succeeded, financialPackageView.Message);
     Assert.NotNull(financialPackageView.Value);
     Assert.True(financialPackageView.Value.ReleaseRecorded);
+    var pinnedAgreement = await db.EngagementFeeAgreements.AsNoTracking().SingleAsync(x => x.FirmId == w.FirmId && x.Id == agreementId);
+    var pinnedLetter = await db.CommercialDocuments.AsNoTracking().SingleAsync(x => x.FirmId == w.FirmId &&
+      x.ProposalId == proposalId && x.QuotationVersionId == pinnedAgreement.QuotationVersionId &&
+      x.Kind == CommercialDocumentKinds.EngagementLetter);
+    Assert.NotNull(pinnedLetter.AcceptanceDecisionId);
+    var originalDecision = await db.AcceptanceDecisions.AsNoTracking().SingleAsync(x => x.FirmId == w.FirmId &&
+      x.Id == pinnedLetter.AcceptanceDecisionId!.Value);
+    var currentInputGeneration = await db.ClientSafetyStates.AsNoTracking().Where(x => x.FirmId == w.FirmId && x.Id == clientId)
+      .Select(x => x.InputGeneration).SingleAsync();
+    Assert.NotEqual(originalDecision.Generation, currentInputGeneration);
+    Assert.False(await EngagementLetterTermsService.HasCurrentAcceptanceAsync(db, w.FirmId, proposalId,
+      originalDecision.Id)); // Mapping approval stales risk review, not the accepted fee contract.
+    Assert.True(await AutomaticFeeInvoiceHandler.HasAcceptedTermsForAgreementAsync(db, pinnedAgreement, default));
     Assert.Equal(1, await feeDiscovery.EnqueuePendingAsync(default)); // Revisit after the genuine local release prerequisite.
     var feeDispatcher = new OperationDispatcher(store, new DurableOperationRegistry([feeHandler], feeOptions), feeOptions);
     Assert.True(await feeDispatcher.ProcessNextAsync());
@@ -2389,7 +2402,7 @@ public sealed class CommercialWorkflowTests
       ClientId = otherClient.Id, GrantedAt = DateTimeOffset.UtcNow, GrantedByUserId = w.Partner.UserId
     });
     var termsReviewedAt = DateTimeOffset.UtcNow.AddDays(-12);
-    var overdueDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10);
+    var overdueDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-41);
     db.InvoicePaymentTermsRevisions.Add(new InvoicePaymentTermsRevision
     {
       Id = Guid.NewGuid(), FirmId = w.FirmId, InvoiceId = advanceInvoice.Value, Revision = 1,
