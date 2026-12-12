@@ -34772,7 +34772,6 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FirmId", "ClientId", "EngagementId")
                         .HasPrincipalKey("FirmId", "PracticeClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_engagement_letter_signed_pdf_acceptance_scope")
                         .IsRequired();
 
                     b.HasOne("AuditSphereOps.Domain.Accounting.AnalyticalReview", null)
@@ -34790,7 +34789,6 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FirmId", "ClientId")
                         .HasPrincipalKey("FirmId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_engagement_letter_signed_pdf_uploader_scope")
                         .IsRequired();
                 });
 
@@ -40607,6 +40605,7 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FirmId", "PracticeClientId", "AcceptanceEvidenceId")
                         .HasPrincipalKey("FirmId", "PracticeClientId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_engagement_letter_signed_pdf_acceptance_scope")
                         .IsRequired();
 
                     b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
@@ -40614,6 +40613,7 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FirmId", "UploadedByUserId")
                         .HasPrincipalKey("FirmId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_engagement_letter_signed_pdf_uploader_scope")
                         .IsRequired();
                 });
 
