@@ -149,6 +149,65 @@ public sealed class ClientRelationshipRouteBindingApiTests
     Assert.Equal(existingRelationshipCount, await proof.ClientRelationships.CountAsync());
   }
 
+  [Fact]
+  public async Task HierarchyPagesBindBoundedPageParametersAndReturnTheAuthorizedTotal()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("CLIENT-RELATIONSHIP-HIERARCHY-PAGE-API");
+    var fixture = await PbcSeed.SeedAsync(pg);
+    var counterpartIds = Enumerable.Range(0, 51).Select(_ => Guid.CreateVersion7()).ToArray();
+    var createdAt = DateTimeOffset.UtcNow;
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      db.RoleGrants.Add(PbcSeed.Grant(fixture.FirmId, fixture.Admin, "Partner"));
+      db.PracticeClients.AddRange(counterpartIds.Select((id, index) => new PracticeClient
+      {
+        Id = id,
+        FirmId = fixture.FirmId,
+        LegalName = $"Paged subsidiary {index:D2}",
+        Status = "Active",
+        CreatedAt = createdAt.AddSeconds(index)
+      }));
+      db.ClientRelationships.AddRange(counterpartIds.Select((id, index) => new ClientRelationship
+      {
+        Id = Guid.CreateVersion7(),
+        FirmId = fixture.FirmId,
+        PrimaryClientId = fixture.ClientId,
+        RelatedClientId = id,
+        RelationshipKind = ClientRelationshipKinds.Parent,
+        CreatedByUserId = fixture.Admin.Id,
+        CreatedAt = createdAt.AddSeconds(index)
+      }));
+      await db.SaveChangesAsync();
+    }
+
+    using var factory = new StandaloneApiApplicationFactory(new Dictionary<string, string?>
+    {
+      ["ConnectionStrings:AuditSphere"] = pg.ConnectionString,
+      ["DevelopmentIdentity:Enabled"] = "true",
+      ["DevelopmentIdentity:Subject"] = fixture.Admin.Subject,
+      ["DevelopmentIdentity:TenantId"] = fixture.Admin.TenantId,
+      ["Application:AllowSimulationAdapters"] = "true",
+      ["ExternalEffects:Enabled"] = "false"
+    });
+    using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+    await client.GetAsync("/auth/sign-in");
+    using var session = await client.GetAsync("/api/ui/session");
+
+    using var response = await client.GetAsync(
+      $"/api/ui/clients/{fixture.ClientId}/hierarchy-pages?parentsPage=1&subsidiariesPage=0&affiliatesPage=0&pageSize=50");
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+    var parents = json.RootElement.GetProperty("parents");
+    Assert.Equal(51, parents.GetProperty("total").GetInt32());
+    Assert.Equal(1, parents.GetProperty("page").GetInt32());
+    Assert.Equal(50, parents.GetProperty("pageSize").GetInt32());
+    Assert.Single(parents.GetProperty("items").EnumerateArray());
+
+    using var invalidPage = await client.GetAsync(
+      $"/api/ui/clients/{fixture.ClientId}/hierarchy-pages?parentsPage=-1&subsidiariesPage=0&affiliatesPage=0&pageSize=50");
+    Assert.Equal(HttpStatusCode.BadRequest, invalidPage.StatusCode);
+  }
+
   private static Task<HttpResponseMessage> Post(HttpClient client, string csrf, string url, object body)
   {
     var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };

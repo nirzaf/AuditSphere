@@ -510,6 +510,65 @@ public sealed class ClientRelationshipsAndRoutingTests
   }
 
   [Fact]
+  public async Task OrganizationHierarchyPagesSupportLargeParentSubsidiaryAndAffiliateSets()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var seed = await PbcSeed.SeedAsync(pg);
+    var partner = PbcSeed.Actor(seed.Admin, "Partner");
+    await using var db = new AuditSphereDbContext(pg.Options);
+    db.RoleGrants.Add(PbcSeed.Grant(seed.FirmId, seed.Admin, "Partner"));
+
+    var parents = Enumerable.Range(0, 51).Select(_ => Guid.NewGuid()).ToArray();
+    var subsidiaries = Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).ToArray();
+    var affiliates = Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).ToArray();
+    var counterpartIds = parents.Concat(subsidiaries).Concat(affiliates).ToArray();
+    var createdAt = DateTimeOffset.UtcNow;
+    db.PracticeClients.AddRange(counterpartIds.Select((id, index) => new PracticeClient
+    {
+      Id = id,
+      FirmId = seed.FirmId,
+      LegalName = $"Paged organization {index:D3}",
+      Status = "Active",
+      CreatedAt = createdAt.AddSeconds(index)
+    }));
+    db.ClientRelationships.AddRange(parents.Select((id, index) => new ClientRelationship
+      {
+        Id = Guid.NewGuid(), FirmId = seed.FirmId, PrimaryClientId = id, RelatedClientId = seed.ClientId,
+        RelationshipKind = ClientRelationshipKinds.Parent, CreatedByUserId = seed.Admin.Id,
+        CreatedAt = createdAt.AddSeconds(index)
+      })
+      .Concat(subsidiaries.Select((id, index) => new ClientRelationship
+      {
+        Id = Guid.NewGuid(), FirmId = seed.FirmId, PrimaryClientId = seed.ClientId, RelatedClientId = id,
+        RelationshipKind = ClientRelationshipKinds.Parent, CreatedByUserId = seed.Admin.Id,
+        CreatedAt = createdAt.AddSeconds(100 + index)
+      }))
+      .Concat(affiliates.Select((id, index) => new ClientRelationship
+      {
+        Id = Guid.NewGuid(), FirmId = seed.FirmId, PrimaryClientId = seed.ClientId, RelatedClientId = id,
+        RelationshipKind = ClientRelationshipKinds.Affiliate, CreatedByUserId = seed.Admin.Id,
+        CreatedAt = createdAt.AddSeconds(300 + index)
+      })));
+    await db.SaveChangesAsync();
+
+    var page = await PracticeCrmService.GetClientHierarchyPagesAsync(db, partner, seed.ClientId,
+      parentsPage: 1, subsidiariesPage: 2, affiliatesPage: 2, pageSize: 50);
+
+    Assert.True(page.Succeeded, page.Message);
+    Assert.Equal(51, page.Value!.Parents.Total);
+    Assert.Single(page.Value.Parents.Items);
+    Assert.Equal(1, page.Value.Parents.Page);
+    Assert.Equal(101, page.Value.Subsidiaries.Total);
+    Assert.Single(page.Value.Subsidiaries.Items);
+    Assert.Equal(2, page.Value.Subsidiaries.Page);
+    Assert.Equal(101, page.Value.Affiliates.Total);
+    Assert.Single(page.Value.Affiliates.Items);
+    Assert.Equal(2, page.Value.Affiliates.Page);
+    Assert.All(new[] { page.Value.Parents, page.Value.Subsidiaries, page.Value.Affiliates },
+      relationships => Assert.Equal(50, relationships.PageSize));
+  }
+
+  [Fact]
   public async Task RelationshipAndRoutingRevocation_RequireTheRouteClientToMatchTheStoredRecord()
   {
     await using var pg = await PgTestSchema.CreateAsync();
@@ -1070,6 +1129,16 @@ public sealed class ClientRelationshipsAndRoutingTests
     Assert.Equal("Visible Logistics W.L.L.", tree.Value.Subsidiaries[0].RelatedClientName);
     Assert.Empty(tree.Value.Affiliates);
     Assert.Empty(tree.Value.Parents);
+
+    var pages = await PracticeCrmService.GetClientHierarchyPagesAsync(
+      db, scopedActor, seed.ClientId, parentsPage: 0, subsidiariesPage: 0, affiliatesPage: 0, pageSize: 50);
+    Assert.True(pages.Succeeded, pages.Message);
+    Assert.Single(pages.Value!.Subsidiaries.Items);
+    Assert.Equal(1, pages.Value.Subsidiaries.Total);
+    Assert.Empty(pages.Value.Affiliates.Items);
+    Assert.Equal(0, pages.Value.Affiliates.Total);
+    Assert.Empty(pages.Value.Parents.Items);
+    Assert.Equal(0, pages.Value.Parents.Total);
 
     // Inaccessible counterpart nodes leave no name, identifier or existence disclosure anywhere.
     var serialized = System.Text.Json.JsonSerializer.Serialize(tree.Value);

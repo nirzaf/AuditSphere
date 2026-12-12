@@ -5,8 +5,10 @@ import { provideRouter } from '@angular/router';
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { SessionService } from '../../core/session';
 import { ClientRelationships } from './client-relationships';
+import type { ClientRelationship } from './client-relationships-contracts';
 import {
   decodeClientHierarchy,
+  decodeClientHierarchyPages,
   decodeClientRoutings,
 } from './client-relationships-contracts';
 
@@ -106,6 +108,22 @@ const mockHierarchy = {
   ],
 };
 
+const relationshipPage = (items: ClientRelationship[], total = items.length, page = 0) => ({
+  items,
+  total,
+  page,
+  pageSize: 50,
+});
+const mockHierarchyPages = {
+  clientId,
+  legalName: mockHierarchy.legalName,
+  taxRegistrationNumber: mockHierarchy.taxRegistrationNumber,
+  entityType: mockHierarchy.entityType,
+  parents: relationshipPage(mockHierarchy.parents),
+  subsidiaries: relationshipPage(mockHierarchy.subsidiaries),
+  affiliates: relationshipPage(mockHierarchy.affiliates),
+};
+
 const mockRoutings = [
   {
     id: routeId,
@@ -165,7 +183,7 @@ const mockResolution = {
 function flushWorkspace(httpMock: HttpTestingController, fixture: ComponentFixture<ClientRelationships>, routings: Record<string, unknown>[] = mockRoutings,
   resolutionPurpose = 'COMMERCIAL', workspace: typeof mockClientWorkspace = mockClientWorkspace,
   candidates: typeof mockCandidates = mockCandidates): void {
-  httpMock.expectOne(`/api/ui/clients/${clientId}/hierarchy`).flush(mockHierarchy);
+  httpMock.expectOne(`/api/ui/clients/${clientId}/hierarchy-pages?parentsPage=0&subsidiariesPage=0&affiliatesPage=0&pageSize=50`).flush(mockHierarchyPages);
   httpMock.expectOne(`/api/ui/clients/${clientId}/routings`).flush(routings);
   httpMock.expectOne(`/api/ui/clients/${clientId}?contactPage=0&contactPageSize=50`).flush(workspace);
   httpMock.expectOne(`/api/ui/clients/${clientId}/profile-maintenance`).flush(mockProfileMaintenanceState);
@@ -198,6 +216,20 @@ describe('Client Relationships Contracts', () => {
     expect(() => decodeClientHierarchy(null)).toThrow();
     expect(() => decodeClientHierarchy({})).toThrow();
     expect(() => decodeClientHierarchy({ ...mockHierarchy, clientId: 'bad-guid' })).toThrow();
+  });
+
+  it('decodes bounded hierarchy pages with complete authorized totals', () => {
+    const pages = decodeClientHierarchyPages({
+      ...mockHierarchyPages,
+      subsidiaries: relationshipPage(mockHierarchy.subsidiaries, 101, 2),
+    });
+    expect(pages.subsidiaries.items).toHaveLength(1);
+    expect(pages.subsidiaries.total).toBe(101);
+    expect(pages.subsidiaries.page).toBe(2);
+    expect(() => decodeClientHierarchyPages({
+      ...mockHierarchyPages,
+      parents: relationshipPage(Array.from({ length: 51 }, () => mockHierarchy.parents[0])),
+    })).toThrow();
   });
 });
 
@@ -253,6 +285,37 @@ describe('ClientRelationships Component', () => {
     expect(text).toContain('Assign contact routing');
     expect(text).toContain('Add a client relationship');
     expect(text).toContain('Current recipient resolution');
+  });
+
+  it('pages large relationship histories through bounded authorized responses', async () => {
+    const fixture = TestBed.createComponent(ClientRelationships);
+    fixture.componentRef.setInput('clientId', clientId);
+    fixture.detectChanges();
+    flushWorkspace(httpMock, fixture);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.hierarchy.set(decodeClientHierarchyPages({
+      ...mockHierarchyPages,
+      parents: relationshipPage(mockHierarchy.parents, 51),
+    }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Page 1 of 2 · 51 authorized relationships');
+
+    component.changeHierarchyPage('parents', 1);
+    const nextPage = httpMock.expectOne(`/api/ui/clients/${clientId}/hierarchy-pages?parentsPage=1&subsidiariesPage=0&affiliatesPage=0&pageSize=50`);
+    expect(component.hierarchyPaging()).toBe(true);
+    nextPage.flush({
+      ...mockHierarchyPages,
+      parents: relationshipPage(mockHierarchy.parents, 51, 1),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.hierarchyPaging()).toBe(false);
+    expect(component.hierarchy()?.parents.page).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('Page 2 of 2 · 51 authorized relationships');
   });
 
   it('prevents overlapping authorized relationship-candidate page reads', async () => {
@@ -566,7 +629,7 @@ describe('ClientRelationships Component', () => {
     fixture.componentRef.setInput('clientId', clientId);
     fixture.detectChanges();
 
-    const hierarchyReq = httpMock.expectOne(`/api/ui/clients/${clientId}/hierarchy`);
+    const hierarchyReq = httpMock.expectOne(`/api/ui/clients/${clientId}/hierarchy-pages?parentsPage=0&subsidiariesPage=0&affiliatesPage=0&pageSize=50`);
     const routingsReq = httpMock.expectOne(`/api/ui/clients/${clientId}/routings`);
     httpMock.expectOne(`/api/ui/clients/${clientId}?contactPage=0&contactPageSize=50`);
 

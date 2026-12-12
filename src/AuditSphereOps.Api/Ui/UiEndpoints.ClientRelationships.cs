@@ -208,6 +208,31 @@ public static partial class UiEndpoints
       .Produces<UiCodeErrorResponse>(StatusCodes.Status401Unauthorized, "application/json")
       .Produces<UiCodeErrorResponse>(StatusCodes.Status403Forbidden, "application/json");
 
+    var hierarchyPages = group.MapGet("/clients/{id:guid}/hierarchy-pages", async (Guid id,
+      HttpContext http, TrustedActorResolver resolver, IDbContextFactory<AuditSphereDbContext> factory,
+      int? parentsPage, int? subsidiariesPage, int? affiliatesPage, int? pageSize) =>
+    {
+      var actor = await resolver.ResolveAsync(http.User, http.RequestAborted);
+      if (actor is null) return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
+
+      await using var db = await factory.CreateDbContextAsync(http.RequestAborted);
+      var result = await PracticeCrmService.GetClientHierarchyPagesAsync(db, actor, id,
+        parentsPage ?? 0, subsidiariesPage ?? 0, affiliatesPage ?? 0, pageSize ?? 50,
+        http.RequestAborted);
+      if (!result.Succeeded)
+      {
+        var status = result.ErrorCode == "request.invalid" ? 400 : 403;
+        return Results.Json(new { code = result.ErrorCode, message = result.Message }, statusCode: status);
+      }
+
+      return Results.Ok(result.Value);
+    }).WithSummary("Read bounded pages of client organization relationships")
+      .WithDescription("Returns independently paged parent, subsidiary and affiliate lists. Totals include only currently authorized counterpart clients; relationship access does not grant access to their files.");
+    hierarchyPages.Produces<ClientOrganizationHierarchyPagesDto>(StatusCodes.Status200OK, "application/json")
+      .Produces<UiCodeErrorResponse>(StatusCodes.Status401Unauthorized, "application/json")
+      .Produces<UiFailureResponse>(StatusCodes.Status400BadRequest, "application/json")
+      .Produces<UiFailureResponse>(StatusCodes.Status403Forbidden, "application/json");
+
     // Create relationship
     var createRelationship = group.MapPost("/clients/{id:guid}/relationships", async (Guid id, CreateRelationshipInput input,
       HttpContext http, TrustedActorResolver resolver, IAntiforgery csrf, IDbContextFactory<AuditSphereDbContext> factory) =>

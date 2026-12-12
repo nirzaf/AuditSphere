@@ -80,6 +80,21 @@ public sealed record ClientOrganizationHierarchyDto(
   IReadOnlyList<ClientRelationshipDto> Subsidiaries,
   IReadOnlyList<ClientRelationshipDto> Affiliates);
 
+public sealed record ClientRelationshipPageDto(
+  IReadOnlyList<ClientRelationshipDto> Items,
+  int Total,
+  int Page,
+  int PageSize);
+
+public sealed record ClientOrganizationHierarchyPagesDto(
+  Guid ClientId,
+  string LegalName,
+  string? TaxRegistrationNumber,
+  string? EntityType,
+  ClientRelationshipPageDto Parents,
+  ClientRelationshipPageDto Subsidiaries,
+  ClientRelationshipPageDto Affiliates);
+
 public static partial class PracticeCrmService
 {
   public static Task<CommandResult<ClientArchiveState>> SetClientArchivedAsync(
@@ -556,6 +571,40 @@ public static partial class PracticeCrmService
       parents,
       subsidiaries,
       affiliates));
+  }
+
+  public static async Task<CommandResult<ClientOrganizationHierarchyPagesDto>> GetClientHierarchyPagesAsync(
+    IAuditSphereDbContext db, ActorContext actor, Guid clientId, int parentsPage, int subsidiariesPage,
+    int affiliatesPage, int pageSize, CancellationToken ct = default)
+  {
+    if (pageSize is not (10 or 25 or 50))
+      return CommandResult<ClientOrganizationHierarchyPagesDto>.Fail("request.invalid", "Invalid organization hierarchy page.");
+    var maximumPage = int.MaxValue / pageSize;
+    if (parentsPage < 0 || parentsPage > maximumPage || subsidiariesPage < 0 || subsidiariesPage > maximumPage ||
+        affiliatesPage < 0 || affiliatesPage > maximumPage)
+      return CommandResult<ClientOrganizationHierarchyPagesDto>.Fail("request.invalid", "Invalid organization hierarchy page.");
+
+    // Reuse the full authorization and counterpart recheck path. Paging is applied only after
+    // inaccessible counterpart entities have been removed, so page totals do not reveal them.
+    var hierarchy = await GetClientHierarchyAsync(db, actor, clientId, ct);
+    if (!hierarchy.Succeeded)
+      return CommandResult<ClientOrganizationHierarchyPagesDto>.Fail(hierarchy.ErrorCode!, hierarchy.Message!);
+
+    static ClientRelationshipPageDto ProjectPage(IReadOnlyList<ClientRelationshipDto> relationships, int page, int size)
+    {
+      var ordered = relationships.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).ToArray();
+      return new(ordered.Skip(page * size).Take(size).ToArray(), ordered.Length, page, size);
+    }
+
+    var value = hierarchy.Value!;
+    return CommandResult<ClientOrganizationHierarchyPagesDto>.Ok(new(
+      value.ClientId,
+      value.LegalName,
+      value.TaxRegistrationNumber,
+      value.EntityType,
+      ProjectPage(value.Parents, parentsPage, pageSize),
+      ProjectPage(value.Subsidiaries, subsidiariesPage, pageSize),
+      ProjectPage(value.Affiliates, affiliatesPage, pageSize)));
   }
 
   private static string RelationshipStatus(ClientRelationship relationship, DateOnly asOfDate)

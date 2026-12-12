@@ -17,6 +17,9 @@
       }
     </div>
 
+    @if (hierarchyPaging()) { <p role="status">Loading organization relationship page…</p> }
+    @if (hierarchyPageError()) { <p role="alert">{{ hierarchyPageError() }}</p> }
+
     <p class="muted">Relationships include retained history. Status is evaluated against the current UTC date and the recorded effective period.</p>
 
     <div class="legal-entity-card">
@@ -171,8 +174,8 @@
     }
 
     <div class="relationship-group">
-      <h3>Parent companies ({{ h.parents.length }})</h3>
-      @if (!h.parents.length) {
+      <h3>Parent companies ({{ h.parents.total }})</h3>
+      @if (!h.parents.total) {
         <p class="muted">No parent entities configured. This entity operates as an independent ultimate parent or standalone client.</p>
       } @else {
         <div class="table-scroll">
@@ -182,7 +185,7 @@
               <tr><th>Parent Entity</th><th>Ownership %</th><th>Effective Period</th><th>Status</th><th>Inspect</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              @for (rel of h.parents; track rel.id) {
+              @for (rel of h.parents.items; track rel.id) {
                 <tr>
                   <td><strong>{{ rel.primaryClientName }}</strong></td>
                   <td>{{ rel.ownershipPercentage !== null ? rel.ownershipPercentage + '%' : '—' }}</td>
@@ -202,12 +205,19 @@
             </tbody>
           </table>
         </div>
+        @if (h.parents.total > h.parents.pageSize) {
+          <nav aria-label="Parent company pages">
+            <p>Page {{ h.parents.page + 1 }} of {{ hierarchyPageCount(h.parents.total, h.parents.pageSize) }} · {{ h.parents.total }} authorized relationships</p>
+            <button matButton type="button" [disabled]="hierarchyPaging() || h.parents.page === 0" (click)="changeHierarchyPage('parents', h.parents.page - 1)">Previous parent companies</button>
+            <button matButton type="button" [disabled]="hierarchyPaging() || (h.parents.page + 1) * h.parents.pageSize >= h.parents.total" (click)="changeHierarchyPage('parents', h.parents.page + 1)">Next parent companies</button>
+          </nav>
+        }
       }
     </div>
 
     <div class="relationship-group">
-      <h3>Subsidiaries ({{ h.subsidiaries.length }})</h3>
-      @if (!h.subsidiaries.length) {
+      <h3>Subsidiaries ({{ h.subsidiaries.total }})</h3>
+      @if (!h.subsidiaries.total) {
         <p class="muted">No subsidiaries linked to this entity.</p>
       } @else {
         <div class="table-scroll">
@@ -217,7 +227,7 @@
               <tr><th>Subsidiary Entity</th><th>Ownership %</th><th>Effective Period</th><th>Status</th><th>Inspect</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              @for (rel of h.subsidiaries; track rel.id) {
+              @for (rel of h.subsidiaries.items; track rel.id) {
                 <tr>
                   <td><strong>{{ rel.relatedClientName }}</strong></td>
                   <td>{{ rel.ownershipPercentage !== null ? rel.ownershipPercentage + '%' : '—' }}</td>
@@ -237,12 +247,19 @@
             </tbody>
           </table>
         </div>
+        @if (h.subsidiaries.total > h.subsidiaries.pageSize) {
+          <nav aria-label="Subsidiary pages">
+            <p>Page {{ h.subsidiaries.page + 1 }} of {{ hierarchyPageCount(h.subsidiaries.total, h.subsidiaries.pageSize) }} · {{ h.subsidiaries.total }} authorized relationships</p>
+            <button matButton type="button" [disabled]="hierarchyPaging() || h.subsidiaries.page === 0" (click)="changeHierarchyPage('subsidiaries', h.subsidiaries.page - 1)">Previous subsidiaries</button>
+            <button matButton type="button" [disabled]="hierarchyPaging() || (h.subsidiaries.page + 1) * h.subsidiaries.pageSize >= h.subsidiaries.total" (click)="changeHierarchyPage('subsidiaries', h.subsidiaries.page + 1)">Next subsidiaries</button>
+          </nav>
+        }
       }
     </div>
 
     <div class="relationship-group">
-      <h3>Affiliates & associates ({{ h.affiliates.length }})</h3>
-      @if (!h.affiliates.length) {
+      <h3>Affiliates & associates ({{ h.affiliates.total }})</h3>
+      @if (!h.affiliates.total) {
         <p class="muted">No affiliate entities or joint ventures linked.</p>
       } @else {
         <div class="table-scroll">
@@ -252,7 +269,7 @@
               <tr><th>Affiliated Entity</th><th>Ownership %</th><th>Notes</th><th>Effective Period</th><th>Status</th><th>Inspect</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              @for (rel of h.affiliates; track rel.id) {
+              @for (rel of h.affiliates.items; track rel.id) {
                 <tr>
                   <td><strong>{{ rel.relatedClientName }}</strong></td>
                   <td>{{ rel.ownershipPercentage !== null ? rel.ownershipPercentage + '%' : '—' }}</td>
@@ -273,6 +290,13 @@
             </tbody>
           </table>
         </div>
+        @if (h.affiliates.total > h.affiliates.pageSize) {
+          <nav aria-label="Affiliate pages">
+            <p>Page {{ h.affiliates.page + 1 }} of {{ hierarchyPageCount(h.affiliates.total, h.affiliates.pageSize) }} · {{ h.affiliates.total }} authorized relationships</p>
+            <button matButton type="button" [disabled]="hierarchyPaging() || h.affiliates.page === 0" (click)="changeHierarchyPage('affiliates', h.affiliates.page - 1)">Previous affiliates</button>
+            <button matButton type="button" [disabled]="hierarchyPaging() || (h.affiliates.page + 1) * h.affiliates.pageSize >= h.affiliates.total" (click)="changeHierarchyPage('affiliates', h.affiliates.page + 1)">Next affiliates</button>
+          </nav>
+        }
       }
     </div>
 

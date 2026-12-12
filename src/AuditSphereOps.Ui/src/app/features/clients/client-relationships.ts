@@ -14,11 +14,13 @@ import { SHARED } from '../../core/ui';
 import { Client, decodeClient } from './client-contracts';
 import {
   ClientContactRouting,
-  ClientOrganizationHierarchy,
+  ClientOrganizationHierarchyPages,
   ClientRelationship,
-  decodeClientHierarchy,
+  decodeClientHierarchyPages,
   decodeClientRoutings,
 } from './client-relationships-contracts';
+
+const MAX_HIERARCHY_PAGE = Math.floor(2_147_483_647 / 50);
 
 const candidatesDecoder = obj({
   items: arr(obj({ id: guid, name: str(500) }), 50),
@@ -105,7 +107,9 @@ type RelationshipRevokeReview = ClientRelationship & { reason: string };
 export class ClientRelationships {
   readonly clientId = input.required<string>();
 
-  readonly hierarchy = signal<ClientOrganizationHierarchy | null>(null);
+  readonly hierarchy = signal<ClientOrganizationHierarchyPages | null>(null);
+  readonly hierarchyPaging = signal(false);
+  readonly hierarchyPageError = signal('');
   readonly routings = signal<readonly ClientContactRouting[] | null>(null);
   readonly clientWorkspace = signal<Client | null>(null);
   readonly loading = signal(false);
@@ -182,6 +186,7 @@ export class ClientRelationships {
   private readonly session = inject(SessionService);
   private readonly drafts = inject(TabDrafts);
   private request?: Subscription;
+  private hierarchyPageRequest?: Subscription;
   private candidateRequest?: Subscription;
   private destroyed = false;
   private maintenanceGeneration = 0;
@@ -195,8 +200,11 @@ export class ClientRelationships {
       const staff = this.session.current()?.staff;
       untracked(() => {
         this.request?.unsubscribe();
+        this.hierarchyPageRequest?.unsubscribe();
         this.candidateRequest?.unsubscribe();
         this.hierarchy.set(null);
+        this.hierarchyPaging.set(false);
+        this.hierarchyPageError.set('');
         this.routings.set(null);
         this.clientWorkspace.set(null);
         this.relationshipCandidates.set([]);
@@ -219,6 +227,7 @@ export class ClientRelationships {
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       this.request?.unsubscribe();
+      this.hierarchyPageRequest?.unsubscribe();
       this.candidateRequest?.unsubscribe();
     });
   }
@@ -231,10 +240,13 @@ export class ClientRelationships {
     }
 
     this.request?.unsubscribe();
+    this.hierarchyPageRequest?.unsubscribe();
+    this.hierarchyPaging.set(false);
+    this.hierarchyPageError.set('');
     this.loading.set(true);
     this.error.set('');
     const clientUrl = `/api/ui/clients/${id}?contactPage=${this.contactPage()}&contactPageSize=50`;
-    const hierarchy$ = this.http.get<unknown>(`/api/ui/clients/${id}/hierarchy`).pipe(timeout(10000));
+    const hierarchy$ = this.http.get<unknown>(this.hierarchyPagesUrl(id, 0, 0, 0)).pipe(timeout(10000));
     const routings$ = this.http.get<unknown>(`/api/ui/clients/${id}/routings`).pipe(timeout(10000));
     const client$ = this.http.get<unknown>(clientUrl).pipe(timeout(10000));
 
@@ -242,10 +254,13 @@ export class ClientRelationships {
       next: (res) => {
         if (this.destroyed) return;
         try {
-          const h = decodeClientHierarchy(res.hierarchy);
+          const h = decodeClientHierarchyPages(res.hierarchy);
           const r = decodeClientRoutings(res.routings);
           const client = decodeClient(res.client);
-          if (h.clientId.toLowerCase() !== id || client.id.toLowerCase() !== id) throw new Error('Client context changed.');
+          if (h.clientId.toLowerCase() !== id || client.id.toLowerCase() !== id ||
+              h.parents.page !== 0 || h.subsidiaries.page !== 0 || h.affiliates.page !== 0 ||
+              h.parents.pageSize !== 50 || h.subsidiaries.pageSize !== 50 || h.affiliates.pageSize !== 50)
+            throw new Error('Client context or hierarchy page changed.');
           this.hierarchy.set(h);
           this.routings.set(r);
           this.clientWorkspace.set(client);
@@ -266,6 +281,64 @@ export class ClientRelationships {
         this.loading.set(false);
       },
     });
+  }
+
+  private hierarchyPagesUrl(id: string, parentsPage: number, subsidiariesPage: number, affiliatesPage: number): string {
+    const query = new URLSearchParams({
+      parentsPage: String(parentsPage),
+      subsidiariesPage: String(subsidiariesPage),
+      affiliatesPage: String(affiliatesPage),
+      pageSize: '50',
+    });
+    return `/api/ui/clients/${id}/hierarchy-pages?${query}`;
+  }
+
+  changeHierarchyPage(category: 'parents' | 'subsidiaries' | 'affiliates', page: number): void {
+    const current = this.hierarchy();
+    const id = this.clientId()?.toLowerCase();
+    if (!current || !id || !guidPattern.test(id) || this.hierarchyPaging() ||
+        !Number.isSafeInteger(page) || page < 0 || page > MAX_HIERARCHY_PAGE ||
+        page === current[category].page || page * current[category].pageSize >= current[category].total)
+      return;
+
+    const pages = {
+      parents: current.parents.page,
+      subsidiaries: current.subsidiaries.page,
+      affiliates: current.affiliates.page,
+    };
+    pages[category] = page;
+    this.hierarchyPageRequest?.unsubscribe();
+    this.hierarchyPaging.set(true);
+    this.hierarchyPageError.set('');
+    this.hierarchyPageRequest = this.http.get<unknown>(this.hierarchyPagesUrl(
+      id, pages.parents, pages.subsidiaries, pages.affiliates,
+    )).pipe(timeout(10000)).subscribe({
+      next: (value) => {
+        if (this.destroyed) return;
+        try {
+          const result = decodeClientHierarchyPages(value);
+          if (result.clientId.toLowerCase() !== id ||
+              result.parents.page !== pages.parents || result.subsidiaries.page !== pages.subsidiaries ||
+              result.affiliates.page !== pages.affiliates || result.parents.pageSize !== 50 ||
+              result.subsidiaries.pageSize !== 50 || result.affiliates.pageSize !== 50)
+            throw new Error('Wrong hierarchy page.');
+          this.hierarchy.set(result);
+          this.hierarchyPaging.set(false);
+        } catch {
+          this.hierarchyPageError.set('The organization relationship page could not be verified. Refresh and try again.');
+          this.hierarchyPaging.set(false);
+        }
+      },
+      error: (err) => {
+        if (this.destroyed) return;
+        this.hierarchyPageError.set(err?.error?.message ?? 'The organization relationship page is unavailable.');
+        this.hierarchyPaging.set(false);
+      },
+    });
+  }
+
+  hierarchyPageCount(total: number, pageSize: number): number {
+    return Math.max(1, Math.ceil(total / pageSize));
   }
 
   private maintenanceUrl(kind: 'PROFILE' | 'CONTACT', contactId?: string): string {
