@@ -848,5 +848,31 @@
     "nextAction": "Complete documentation/state validation and commit the access-query slice locally. Retry the focused test only after a source-current Infrastructure migration assembly is available; then continue the bounded-query inventory.",
     "implementationCommitSha": "f6b59c2dda7526013e3cbb37d498759cd6b40263",
     "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
+  },
+  "wu001ClientPortalTermsBounds20261212": {
+    "status": "CODE_CHANGED; APPLICATION_AND_TEST_PROJECT_BUILDS_PASS; RUNTIME_BLOCKED_TEST_ENV",
+    "baseSha": "b0b34c935e67774bc2c2982c799058b0ab248c67",
+    "baseTreeSha": "6fcdebc4dc6b215437e3ff08783acc624ba95e63",
+    "source": "src/AuditSphereOps.Application/Documents/ClientPortalFinanceQuery.cs",
+    "finding": "ClientPortalFinanceQuery.GetAsync materialized every payment-terms revision per invoice, although the portal needs only the latest revision status and latest approved due date effective by query time; revision history has no fixed ceiling.",
+    "change": "The query now projects latest revision status/review time and the latest effective approved due date in SQL. Authorization, invoice collection and aging calculations, and accepted 50/50 fee behavior remain unchanged. The existing commercial workflow test seeds 33 revisions and checks the latest approved due date, pending-review state, and paid/settled status.",
+    "verification": {
+      "applicationReleaseBuild": "PASS; zero warnings/errors.",
+      "domainTestProjectReleaseBuild": "PASS_COMPILE_ONLY with RunAnalyzers=false; zero warnings/errors.",
+      "focusedTest": "BLOCKED_TEST_ENV before assertions: TypeLoadException because the available Infrastructure assembly does not implement current AuditSphereDbContext.EngagementLetterSignedPdfEvidences. No runtime assertion ran; no product regression is inferred.",
+      "browser": "NOT_RUN; API runtime assertion is blocked and no UI behavior changed.",
+      "exactSourceCi": "NOT_DISPATCHED; full regressions remain in GitHub Actions.",
+      "documentationAndDiff": "PASS: git diff --check; status JSON syntax; Markdown documentation health; filename policy; narrative metrics."
+    },
+    "toolchain": "Pinned .NET SDK 11.0.101, Node 26.13.0/npm 11.20.0, Docker CLI 29.7.2, Compose 2.40.3, and Buildx 0.39.1 are installed. Active shell selects a newer Node patch; Docker daemon socket access is denied.",
+    "preservedConcurrentEdits": [
+      "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
+      "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
+    ],
+    "evidencePath": ".local/autonomous/evidence/wu-001-client-portal-terms-bounds-20261212.json",
+    "evidenceSha256": "792acfbbd7abfe722c7dfb453419e1227c7b7f6073cbc1300cf425275842601e",
+    "nextAction": "Continue the WU-001 bounded-query inventory and marker-context classification. Retry the focused test after a source-current Infrastructure assembly is available.",
+    "implementationCommitSha": "940eb720899dcb125667d85b1003fb95f58ec0e1",
+    "pushStatus": "NOT_PUSHED; the configured master push triggers beta delivery, and the release gate remains unresolved."
   }
 }

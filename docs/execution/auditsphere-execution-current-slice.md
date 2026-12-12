@@ -109,6 +109,14 @@ Closed execution and release observations are preserved in the [history archive]
 - `TenantAdministrationTests.UserAccessWorkspaceProjectsLatestVisibleDirectoryObservationAndInvitationAfterHistoryGrowth` seeds 33 directory observations and two invitation revisions and asserts the latest values. Application Release build passed; the Domain test project compiled with `RunAnalyzers=false`, zero warnings/errors. The focused PostgreSQL test stopped before its body with the known TypeLoadException from the non-current Infrastructure assembly; no runtime assertion is claimed.
 - Evidence: `status.json#wu001UserAccessProjectionBounds20261212` and ignored `.local/autonomous/evidence/wu-001-user-access-bounds-20261212.json`. Engagement completion's full activity trail remains unbounded; truncation would change the displayed audit evidence contract, whose completeness acceptance is still open, so no cap was introduced.
 
+## WU-001 client portal payment-terms history bound — 2026-12-12
+
+- Local implementation commit: `940eb720899dcb125667d85b1003fb95f58ec0e1` on `master`. It is not pushed because the configured master push triggers beta delivery, whose release gate remains unresolved.
+- `ClientPortalFinanceQuery.GetAsync` previously materialized every payment-terms revision for each invoice, although the client finance view needs only the latest revision status and latest approved due date effective at query time. Revision history has no fixed ceiling.
+- The query now projects those two summaries in SQL and returns the same payment-terms status and due-date semantics. Existing client/engagement authorization, invoice collection and aging calculations, and the approved 50/50 fee lifecycle remain unchanged. `CommercialWorkflowTests.AgreedFee_AdvanceReceiptEmailAndBalance_FollowTheFiftyFiftyCycleOnceEach` now seeds 33 revisions, verifies the latest approved due date and pending-review status, and retains the paid/settled assertions.
+- Application Release build passed with zero warnings/errors; the Domain test project compiled with `RunAnalyzers=false`, zero warnings/errors. The focused PostgreSQL test failed before its assertions with `TypeLoadException`: the available Infrastructure assembly does not implement current `AuditSphereDbContext.EngagementLetterSignedPdfEvidences`. No runtime assertion or product regression is claimed. No browser journey or exact-source CI was run.
+- Evidence: `status.json#wu001ClientPortalTermsBounds20261212` and ignored `.local/autonomous/evidence/wu-001-client-portal-terms-bounds-20261212.json`. Retry the focused test when a source-current Infrastructure assembly is available, then continue the bounded-query candidate inventory and marker-context classification.
+
 ---
 
 AUDITSPHER-65 local-only evidence: `.local/autonomous/AUDITSPHER-65.json`.
