@@ -84,9 +84,31 @@ public static class CommercialWorkspaceQuery
       acceptanceClientIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
     var generations = await db.ClientSafetyStates.AsNoTracking().Where(x => x.FirmId == actor.FirmId &&
       acceptanceClientIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.InputGeneration, ct);
-    var decisionRows = await db.AcceptanceDecisions.AsNoTracking().Where(d => d.FirmId == actor.FirmId &&
-      acceptanceClientIds.Contains(d.PracticeClientId) && opportunityIds.Contains(d.OpportunityId!.Value))
-      .ToListAsync(ct);
+    var opportunityDecisions =
+      from decision in db.AcceptanceDecisions.AsNoTracking()
+      join opportunity in db.Opportunities.AsNoTracking().Where(o => o.FirmId == actor.FirmId && opportunityIds.Contains(o.Id))
+        on new { decision.FirmId, OpportunityId = decision.OpportunityId!.Value }
+        equals new { opportunity.FirmId, OpportunityId = opportunity.Id }
+      where decision.FirmId == actor.FirmId && decision.PracticeClientId == opportunity.AcceptanceClientId
+      select decision;
+    // Reduce retained approval history in SQL to one current-generation decision per exact opportunity.
+    // PostgreSQL sorts NULL first for DESC; HasValue preserves the prior nullable LINQ ordering, which put pending null timestamps last.
+    var currentAcceptanceDecisions = await (
+      from decision in opportunityDecisions
+      join safety in db.ClientSafetyStates.AsNoTracking()
+        on new { decision.FirmId, decision.PracticeClientId, decision.Generation }
+        equals new { safety.FirmId, PracticeClientId = safety.Id, Generation = safety.InputGeneration }
+      group decision by decision.OpportunityId!.Value into currentHistory
+      select currentHistory.OrderByDescending(d => d.DecidedAt.HasValue).ThenByDescending(d => d.DecidedAt)
+        .ThenByDescending(d => d.Id).First()
+    ).ToDictionaryAsync(d => d.OpportunityId!.Value, ct);
+    var withoutCurrentDecision = opportunityIds.Where(id => !currentAcceptanceDecisions.ContainsKey(id)).ToArray();
+    var latestAcceptanceDecisions = await opportunityDecisions
+      .Where(d => withoutCurrentDecision.Contains(d.OpportunityId!.Value))
+      .GroupBy(d => d.OpportunityId!.Value)
+      .Select(fallbackHistory => fallbackHistory.OrderByDescending(d => d.DecidedAt.HasValue).ThenByDescending(d => d.DecidedAt)
+        .ThenByDescending(d => d.Id).First())
+      .ToDictionaryAsync(d => d.OpportunityId!.Value, ct);
     var routes = opportunities.Select(x => x.ServiceRoute).Distinct().ToArray();
     var priorAcceptances = await db.AcceptanceDecisions.AsNoTracking().Where(x =>
       x.FirmId == actor.FirmId && acceptanceClientIds.Contains(x.PracticeClientId) && routes.Contains(x.ServiceRoute) &&
@@ -125,11 +147,8 @@ public static class CommercialWorkspaceQuery
     var rows = opportunities.Select(o =>
     {
       var latest = proposals.SingleOrDefault(p => p.OpportunityId == o.Id);
-      var scopedDecisions = decisionRows.Where(x => x.OpportunityId == o.Id &&
-        x.PracticeClientId == o.AcceptanceClientId);
-      var current = scopedDecisions.Where(x => generations.GetValueOrDefault(x.PracticeClientId) == x.Generation)
-        .OrderByDescending(x => x.DecidedAt).ThenByDescending(x => x.Id).FirstOrDefault();
-      var latestDecision = current ?? scopedDecisions.OrderByDescending(x => x.DecidedAt).ThenByDescending(x => x.Id).FirstOrDefault();
+      var current = currentAcceptanceDecisions.GetValueOrDefault(o.Id);
+      var latestDecision = current ?? latestAcceptanceDecisions.GetValueOrDefault(o.Id);
       var stale = latestDecision is not null && (!generations.TryGetValue(latestDecision.PracticeClientId, out var decisionGeneration) ||
         latestDecision.Generation != decisionGeneration);
       var hasPrior = priorAcceptances.Any(x => x.PracticeClientId == o.AcceptanceClientId &&

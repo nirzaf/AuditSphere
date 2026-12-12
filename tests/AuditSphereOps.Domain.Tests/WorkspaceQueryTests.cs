@@ -45,6 +45,31 @@ public sealed class WorkspaceQueryTests
     var accepted = await CommercialAcceptanceTestSupport.AcceptOpportunityAsync(setup, manager, partner,
       fixture.FirmId, item.Id);
     Assert.True(accepted.Succeeded, accepted.Message);
+    var safety = await setup.ClientSafetyStates.SingleAsync(x => x.FirmId == fixture.FirmId && x.Id == item.AcceptanceClientId);
+    var currentAcceptance = await setup.AcceptanceDecisions.AsNoTracking().SingleAsync(x => x.Id == accepted.Value);
+    var initialGeneration = safety.InputGeneration;
+    AcceptanceDecision DecisionAt(long generation, string decision, DateTimeOffset decidedAt) => new()
+    {
+      Id = Guid.NewGuid(), FirmId = currentAcceptance.FirmId, PracticeClientId = currentAcceptance.PracticeClientId,
+      OpportunityId = currentAcceptance.OpportunityId, OpportunityBasisSha256 = currentAcceptance.OpportunityBasisSha256,
+      Decision = decision, ServiceRoute = currentAcceptance.ServiceRoute, Generation = generation,
+      Rationale = $"Historical generation {generation} test decision", Path = AcceptancePaths.Continuance,
+      PriorDecisionId = currentAcceptance.Id, EvaluationTemplateVersion = currentAcceptance.EvaluationTemplateVersion,
+      EvaluationSnapshotDigest = currentAcceptance.EvaluationSnapshotDigest,
+      DecidedByUserId = currentAcceptance.DecidedByUserId, DecidedAt = decidedAt
+    };
+    var currentGeneration = initialGeneration + 33;
+    var historical = Enumerable.Range(1, 32).Select(revision =>
+      DecisionAt(initialGeneration + revision, "Declined", currentAcceptance.DecidedAt!.Value.AddMinutes(revision)));
+    // A current decision must beat later timestamps from earlier client generations.
+    safety.InputGeneration = currentGeneration;
+    setup.AcceptanceDecisions.AddRange(historical.Append(
+      DecisionAt(currentGeneration, "Accepted", currentAcceptance.DecidedAt!.Value.AddHours(-1))));
+    await setup.SaveChangesAsync();
+    var currentProjection = await CommercialWorkspaceQuery.LeadAsync(setup, actor, lead.Value);
+    Assert.Equal(("ACCEPTED", true),
+      (Assert.Single(currentProjection.Value!.Opportunities).AcceptanceStatus,
+       Assert.Single(currentProjection.Value.Opportunities).CanPrepareCommercial));
     var proposal = await PracticeCrmService.ReviseProposalAsync(setup, actor,
       new(item.Id, "Standard", item.EntityScope, "", "Report", "", 123.45m, "QAR", "2026-01-01", "2026-12-31", 0));
     Assert.True(proposal.Succeeded, proposal.Message);
