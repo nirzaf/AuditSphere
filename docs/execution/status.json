@@ -167,16 +167,16 @@
     "status": "NOT_RUN_FOR_CURRENT_CANDIDATE; prior run failed on base a7f92447 and does not verify the current source."
   },
   "currentFastCi": {
-    "sourceSha": "5dd98b39bcbf9705d744a1d272bd0fec0ea9e2dd",
-    "runId": 49053351898,
-    "status": "COMPLETED_FAILURE on 5dd98b39: MCP, Docs, M365 and .NET Release outputs passed; Angular obsolete assertion failed; extra .NET job skipped. Candidate 3515040d is pending push and exact-source CI."
+    "sourceSha": "2e2cb4fd8a58176faf5ac5aab1f55536526ece19",
+    "runId": 49055649667,
+    "status": "FAILURE: Angular, Docs, MCP and M365 passed; .NET Release job lost hosted-runner communication after 59m, step incomplete and no .NET log/diagnostic artifact. Candidate is blocked; no full verification or deployment."
   },
   "currentImagesCi": {
-    "sourceSha": "029dfbc65de7c6ed0e4864466183e0a38cd51c13",
-    "runId": 49017827801,
-    "status": "SUCCESS for the current base SHA; AUDITSPHERE_BETA_HOLD=true and release helper stopped before SSH; no deployment."
+    "sourceSha": "2e2cb4fd8a58176faf5ac5aab1f55536526ece19",
+    "runId": 49060790063,
+    "status": "SKIPPED after fast CI failure 49055649667; AUDITSPHERE_BETA_HOLD=true; no rollout or deployment."
   },
-  "updatedAtUtc": "2026-12-13T02:18:02Z",
+  "updatedAtUtc": "2026-12-13T03:21:20Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1160,21 +1160,21 @@
     "nextAction": "Push under the observed beta hold; run exact-source fast and full CI."
   },
   "walkthroughDiscoveryAcceptanceEnhancements20261213": {
-    "status": "READY_TO_PUSH_UNDER_BETA_HOLD; PRIOR_FAST_CI_FAILED; CORRECTIVE_ANGULAR_CHECKS_PASS; E2E_UNRUN",
-    "sourceSha": "3515040d6e925880143bba938d6913c061242198",
-    "sourceTreeSha": "de1ab738ce5fe9a70dd86446d5a4a68b05e80b08",
+    "status": "PUSHED; FAST_CI_BLOCKED_HOSTED_RUNNER; BETA_HOLD_ACTIVE; NO_RELEASE",
+    "sourceSha": "2e2cb4fd8a58176faf5ac5aab1f55536526ece19",
+    "sourceTreeSha": "2c7d56c173065b8b024984de286a25ecd05ae33e",
     "codeFilesSnapshotSha256": "c2b08bf3d0c12da625c3878aa496bda492cf3682b2b137fbed9141a233614c8a",
     "codeFileCount": 38,
-    "workingTree": "5dd98b39 is pushed; 6149e59b and 3515040d are local on master; origin/master=5dd98b39. Preserve and exclude peer test edits listed in the handoff.",
+    "workingTree": "Verified source 2e2cb4fd is pushed to master and matches origin/master; this failure checkpoint is local. Preserve and exclude the two peer test edits listed in the handoff.",
     "scope": "Discovery supports optional registration, editable Qatar-default jurisdiction and idempotent Partner review for unlisted services; approvals stay pending D03 profile approval. Acceptance is resumable with explicit answer states, firm-approved scoring only and Red/Amber/Green outcomes, subject to existing evidence, specialist, authorization and workflow gates.",
-    "verification": "Focused Domain/Application/API, scoring, Angular and docs checks passed before final persistence guards; Application Release build passed in 59.71s. Infrastructure compile is blocked by local paging. Fast CI 49053351898 on 5dd98b39 passed MCP/docs/M365/.NET outputs but failed an obsolete Angular assertion; extra .NET job skipped. Corrected Angular specs pass 16/16 and 9/9. New Playwright journeys are unrun locally. Candidate CI, migration/model/database, OpenAPI and browser checks remain pending.",
+    "verification": "Earlier focused Domain/Application/API, scoring and Angular checks passed; Application Release build passed in 59.71s. Local Infrastructure compile is blocked by paging. Fast CI 49055649667 on exact SHA 2e2cb4fd passed Angular/Docs/MCP/M365 but failed after 59m when GitHub reported hosted-runner communication loss during .NET compilation. The step never completed; no .NET logs or diagnostics artifact were retained. Exact-source EF drift, migration/database, OpenAPI, authenticated E2E and full release verification were not run. Beta image workflow 49060790063 skipped; beta hold remains true.",
     "infrastructure": "BLOCKED_LOCAL_RESOURCE. Source-matched Infrastructure-only Release attempt reused restore and matching references, retained analyzers, and disabled shared compilation; stopped after 37:42 under sustained paging, sampled csc RSS about 12426000 KB, 10948000 major faults, about 9.4 GiB swap use and 390 MiB available RAM; csc exited 130 on intentional interrupt with no compiler diagnostics or new assembly. `/usr/bin/time` measured the wrapper, not csc. Earlier attempts stopped at 1:00:27 and 0:53:40 with comparable severe paging. No builds overlapped; build-server shutdown released retained workers. See current-slice checkpoint.",
-    "openGates": "Candidate 3515040d exact-source CI is pending push. Migration/model drift, PostgreSQL, OpenAPI, authenticated browser journeys, full release verification and beta deployment remain pending; local Infrastructure compile hit memory pressure.",
+    "openGates": "Fast CI 49055649667 is blocked by hosted-runner communication loss. EF model drift, migration/PostgreSQL, OpenAPI, authenticated browser journeys, full exact-source release verification and beta deployment remain pending. Do not force a rerun; preserve beta and hold.",
     "localValidationFinding": "Reuse locked restore and incremental outputs; build changed projects serially and avoid overlapping heavy compiles. The Infrastructure compile is not trustworthy on this host, so exact-source hosted CI is the next compile/model/DB path; do not repeat the same local attempt. The latest Application compile passed in 1:00.20 wrapper elapsed, with a 1.43 GB direct csc sample versus 136656 KB reported for its parent wrapper. No comparable same-project baseline is available, so no speedup is claimed. UI-only changes use focused Angular checks; persistence changes need Infrastructure, EF drift and targeted PostgreSQL verification once per checkpoint. Full CI/release gates remain unchanged.",
-    "releaseAuthorization": "Owner explicitly said APPROVE AND RELEASE. Release awaits exact-source CI, database, OpenAPI and browser gates. Environment AUDITSPHERE_BETA_HOLD=true was reverified before push and stays active until gates pass.",
-    "nextAction": "Push under the beta hold; repair exact-source Fast CI, run full release verification and confirm database/OpenAPI/browser gates. Then use the existing Hostinger beta workflow. Keep PR #63 separate.",
+    "releaseAuthorization": "Owner approved beta release, conditional on required verification and documented hold/recovery controls. AUDITSPHERE_BETA_HOLD=true remains unchanged. No deployment.",
+    "nextAction": "Preserve current beta and wait for an approved resolution of hosted-runner failure 49055649667. Do not force reruns. When eligible, run exact-SHA full verification once and deploy only through Hostinger beta workflow after all gates pass.",
     "deployment": "NOT_PERFORMED",
-    "commitSha": "3515040d6e925880143bba938d6913c061242198",
+    "commitSha": "2e2cb4fd8a58176faf5ac5aab1f55536526ece19",
     "evidencePath": "docs/execution/auditsphere-execution-current-slice.md#stakeholder-walkthrough-discovery-and-acceptance-2026-12-13"
   },
   "statusHistoryArchive20261213": {
