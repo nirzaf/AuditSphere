@@ -111,7 +111,7 @@ jobs:
   # pushes keep the complete Angular gate while skipping this unrelated solution compilation.
   dotnet-release-compile:
     needs: [change-scope]
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/master' || (github.event_name == 'push' && github.ref == 'refs/heads/codex/diagnose-release-compile-20261213')) && (needs.change-scope.result != 'success' || needs.change-scope.outputs.dotnet_build != 'false') }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/master' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/diagnose-release-compile-20261213')) && (needs.change-scope.result != 'success' || needs.change-scope.outputs.dotnet_build != 'false') }}
     name: Build · .NET Release outputs
     runs-on: ubuntu-24.04
     # Leave time for checkout, restore and artifact upload after the cold .NET 11 build.
@@ -301,7 +301,7 @@ jobs:
 
       - name: Download exact-run Release outputs
         id: download-parallel-build
-        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/master' || (github.event_name == 'push' && github.ref == 'refs/heads/codex/diagnose-release-compile-20261213')) }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/codex/diagnose-release-compile-20261213') }}
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
