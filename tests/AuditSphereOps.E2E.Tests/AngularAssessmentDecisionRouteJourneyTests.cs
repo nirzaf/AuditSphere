@@ -8,6 +8,76 @@ namespace AuditSphereOps.E2E.Tests;
 
 public sealed class AngularAssessmentDecisionRouteJourneyTests
 {
+  [Fact]
+  [Trait("CaseId", "AS-ACCEPTANCE-OPTIONAL-RESPONSES-01")]
+  public async Task PartnerCanSkipAndResumeAnswersButCannotAcceptWithMissingRequiredEvidence()
+  {
+    await using var host = await OwnedHost.StartAsync(
+      startWorker: false, caseId: "AS-ACCEPTANCE-OPTIONAL-RESPONSES-01");
+    var f = host.Fixture;
+    await using (var db = host.CreateDbContext())
+    {
+      await AssessmentParitySeed.PopulateAsync(db, f);
+      db.EvaluationResponses.Add(new EvaluationResponse
+      {
+        Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = f.ClientId,
+        Bank = "CE", QuestionId = "CE-001", Answer = "Yes", AnswerState = "ANSWERED",
+        EvidenceReference = null, Generation = 2, Revision = 1,
+        AnsweredByUserId = f.Admin.Id, AnsweredAt = DateTimeOffset.UtcNow
+      });
+      await db.SaveChangesAsync();
+    }
+
+    var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string, string>
+    {
+      ["AngularUi__Enabled"] = "true",
+      ["AngularUi__CanonicalRoutes"] = "true"
+    });
+    using var playwright = await Playwright.CreateAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var context = await browser.NewContextAsync();
+    var page = await context.NewPageAsync();
+    var errors = new List<string>();
+    page.PageError += (_, error) => errors.Add(error);
+    await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(
+      $"/app/clients/{f.ClientId:D}/assessment"));
+
+    var evaluation = page.GetByRole(AriaRole.Region,
+      new() { Name = "Consolidated evaluation review", Exact = true });
+    await Assertions.Expect(evaluation).ToContainTextAsync("Overall status: AMBER");
+    await Assertions.Expect(evaluation).ToContainTextAsync("Score: Not configured");
+    await Assertions.Expect(evaluation.GetByText("CE-001", new() { Exact = true }).First).ToBeVisibleAsync();
+    var question = page.GetByRole(AriaRole.Region,
+      new() { Name = "CE-001 assessment question", Exact = true });
+
+    await question.Locator("#CE-001-response-state").SelectOptionAsync("UNANSWERED");
+    await question.GetByRole(AriaRole.Button, new() { Name = "Save response", Exact = true }).ClickAsync();
+    await Assertions.Expect(question).ToContainTextAsync("Unanswered — this is distinct from a negative answer");
+    await Assertions.Expect(evaluation.GetByText("CE-001", new() { Exact = true }).First).ToBeVisibleAsync();
+
+    await question.Locator("#CE-001-response-state").SelectOptionAsync("NOT_APPLICABLE");
+    await question.GetByLabel("Reason this question does not apply", new() { Exact = true })
+      .FillAsync("Outside this engagement scope");
+    await question.GetByRole(AriaRole.Button, new() { Name = "Save response", Exact = true }).ClickAsync();
+    await Assertions.Expect(question).ToContainTextAsync("Not applicable · Reason: Outside this engagement scope");
+    await Assertions.Expect(evaluation.GetByText("CE-001", new() { Exact = true }).First).ToBeVisibleAsync();
+
+    var blockedPreview = page.WaitForResponseAsync(response =>
+      response.Url.Contains($"/api/ui/clients/{f.ClientId:D}/assessment/preview", StringComparison.Ordinal) &&
+      response.Request.Method == "POST");
+    await page.GetByLabel("Rationale", new() { Exact = true })
+      .FillAsync("Attempted while mandatory KYC evidence is missing.");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Review Partner decision", Exact = true }).ClickAsync();
+    Assert.InRange((int)(await blockedPreview).Status, 400, 499);
+    await Assertions.Expect(page.GetByRole(AriaRole.Region,
+      new() { Name = "Exact assessment action review", Exact = true })).ToHaveCountAsync(0);
+
+    await using (var proof = host.CreateDbContext())
+      Assert.False(await proof.AcceptanceDecisions.AnyAsync(x => x.PracticeClientId == f.ClientId &&
+        x.Generation == 2 && x.Decision == "Accepted"));
+    Assert.Empty(errors);
+  }
+
   [Theory]
   [InlineData(false)]
   [InlineData(true)]

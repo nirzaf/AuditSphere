@@ -15,6 +15,89 @@ namespace AuditSphereOps.E2E.Tests;
 public sealed class CommercialJourneyTests
 {
   [Fact]
+  [Trait("CaseId", "AS-COMMERCIAL-UNLISTED-SERVICE-01")]
+  public async Task StaffCanRequestUnlistedServiceAndPartnerApprovalDoesNotPublishARoute()
+  {
+    await using var host = await OwnedHost.StartAsync(
+      startWorker: false, caseId: "AS-COMMERCIAL-UNLISTED-SERVICE-01");
+    var admin = PbcSeed.Actor(host.Fixture.Admin, "Administrator");
+    var partner = PbcSeed.User(host.Fixture.FirmId, "Staff");
+    Guid leadId;
+    await using (var db = host.CreateDbContext())
+    {
+      db.Users.Add(partner);
+      db.RoleGrants.Add(PbcSeed.Grant(host.Fixture.FirmId, partner, "Partner"));
+      await db.SaveChangesAsync();
+      var lead = await PracticeCrmService.CreateLeadAsync(db, admin,
+        new CreateLeadRequest("Synthetic Unlisted Service Prospect", "Referral", "Synthetic Contact", "contact@example.test"));
+      Assert.True(lead.Succeeded, lead.Message);
+      Assert.True((await PracticeCrmService.QualifyLeadAsync(db, admin, lead.Value)).Succeeded);
+      leadId = lead.Value;
+    }
+
+    var adminOrigin = await host.StartApiForIdentityAsync(host.Fixture.Admin);
+    var partnerOrigin = await host.StartApiForIdentityAsync(partner);
+    using var playwright = await Playwright.CreateAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var adminContext = await browser.NewContextAsync();
+    var adminPage = await adminContext.NewPageAsync();
+    var errors = new List<string>();
+    adminPage.PageError += (_, error) => errors.Add($"admin-page-error: {error}");
+    await adminPage.GotoAsync(adminOrigin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(
+      $"/app/practice/leads/{leadId:D}"));
+    await adminPage.GetByText("Record discovery opportunity", new() { Exact = true }).ClickAsync();
+    await adminPage.Locator("#opportunity-service-route").SelectOptionAsync("__unlisted__");
+    await adminPage.GetByLabel("Prospective client legal name", new() { Exact = true })
+      .FillAsync("Synthetic Unlisted Service Prospect");
+    await Assertions.Expect(adminPage.GetByLabel("Registration number (optional)", new() { Exact = true }))
+      .ToHaveValueAsync("");
+    await Assertions.Expect(adminPage.GetByLabel("Jurisdiction", new() { Exact = true })).ToHaveValueAsync("Qatar");
+    const string serviceName = "Synthetic forensic analytics";
+    await adminPage.GetByLabel("Requested service name", new() { Exact = true }).FillAsync(serviceName);
+    await adminPage.GetByLabel("Brief service description", new() { Exact = true })
+      .FillAsync("A narrowly scoped synthetic review of forensic data sources.");
+    await adminPage.GetByLabel("Entity scope", new() { Exact = true })
+      .FillAsync("Only the prospect and transactions listed in the agreed engagement scope.");
+    await adminPage.Locator("input[name='scopeConfirmed']").CheckAsync();
+    await adminPage.Locator("input[name='start']").FillAsync("2027-01-01");
+    await adminPage.Locator("input[name='end']").FillAsync("2027-12-31");
+    await adminPage.GetByRole(AriaRole.Button,
+      new() { Name = "Request Partner service review", Exact = true }).ClickAsync();
+    await Assertions.Expect(adminPage.GetByRole(AriaRole.Heading,
+      new() { Name = serviceName + " · SUBMITTED", Exact = true })).ToBeVisibleAsync();
+
+    await using var partnerContext = await browser.NewContextAsync();
+    var partnerPage = await partnerContext.NewPageAsync();
+    partnerPage.PageError += (_, error) => errors.Add($"partner-page-error: {error}");
+    await partnerPage.GotoAsync(partnerOrigin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(
+      $"/app/practice/leads/{leadId:D}"));
+    await partnerPage.GetByLabel("Partner rationale", new() { Exact = true })
+      .FillAsync("Approve profile design; a separate profile decision is required before routing.");
+    await partnerPage.GetByRole(AriaRole.Button,
+      new() { Name = "Approve for profile design", Exact = true }).ClickAsync();
+    await Assertions.Expect(partnerPage.GetByRole(AriaRole.Heading,
+      new() { Name = serviceName + " · APPROVED_PENDING_PROFILE", Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(partnerPage.GetByText(
+      "A Partner approved developing a service profile. This service is not yet a supported route and cannot be used for an opportunity.",
+      new() { Exact = true })).ToBeVisibleAsync();
+    var serviceRouteOptions = partnerPage.Locator("#opportunity-service-route option");
+    Assert.False(await serviceRouteOptions.EvaluateAllAsync<bool>(
+      "(options, route) => options.some(option => option.value === route)", serviceName));
+
+    await using (var proof = host.CreateDbContext())
+    {
+      var request = await proof.UnlistedServiceRouteRequests.SingleAsync(x => x.LeadId == leadId);
+      Assert.Null(request.ProspectiveRegistrationNumber);
+      Assert.Equal("Qatar", request.ProspectiveJurisdiction);
+      var decision = await proof.UnlistedServiceRouteDecisions.SingleAsync(x =>
+        x.ServiceRouteRequestId == request.Id);
+      Assert.Equal("APPROVE_FOR_PROFILE", decision.Decision);
+      Assert.Equal(partner.Id, decision.DecidedByUserId);
+    }
+    Assert.Empty(errors);
+  }
+
+  [Fact]
   [Trait("CaseId", "AS-COMMERCIAL-QUOTE-01")]
   public async Task PartnerPricesApprovesAndDownloadsBrandedDocuments_AndClientsCannot()
   {
