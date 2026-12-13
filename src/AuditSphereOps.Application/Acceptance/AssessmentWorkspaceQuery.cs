@@ -114,7 +114,7 @@ public static class AssessmentWorkspaceQuery
     var historical = decision is not null && decision.Generation != checklist.Generation;
     if (historical || selected?.EngagementId is not null) checklist = checklist with { CanEdit = false, CanReview = false, CanDecide = false, CanStartContinuance = false };
     var sections = checklist.Questions.GroupBy(q => q.Section).Select(g => new AssessmentSectionProgress(g.Key,
-      g.Count(q => !string.IsNullOrWhiteSpace(q.Answer)), g.Count())).ToArray();
+      g.Count(q => q.AnswerState is EvaluationAnswerStates.Answered or EvaluationAnswerStates.NotApplicable), g.Count())).ToArray();
     // The append-only command receipts are the authoritative history. Current clearance rows alone
     // cannot reconstruct earlier results because their status is intentionally updated in place.
     var receipts = await db.AssessmentCommandReceipts.AsNoTracking()

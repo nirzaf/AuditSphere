@@ -167,6 +167,10 @@ public interface IAuditSphereDbContext : IAsyncDisposable
   DbSet<SourceReceipt> SourceReceipts { get; }
   DbSet<EvidenceLink> EvidenceLinks { get; }
   DbSet<EvaluationResponse> EvaluationResponses { get; }
+  DbSet<AcceptanceScoringRuleSetRevision> AcceptanceScoringRuleSetRevisions { get; }
+  DbSet<AcceptanceScoringRuleSetDecision> AcceptanceScoringRuleSetDecisions { get; }
+  DbSet<UnlistedServiceRouteRequest> UnlistedServiceRouteRequests { get; }
+  DbSet<UnlistedServiceRouteDecision> UnlistedServiceRouteDecisions { get; }
   DbSet<AcceptanceDecision> AcceptanceDecisions { get; }
   DbSet<Lead> Leads { get; }
   DbSet<LeadActivityEvent> LeadActivityEvents { get; }

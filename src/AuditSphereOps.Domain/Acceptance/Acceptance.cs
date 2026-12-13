@@ -9,6 +9,15 @@ public static class AcceptancePaths
   public const string Continuance = "CONTINUANCE";
 }
 
+public static class EvaluationAnswerStates
+{
+  public const string Answered = "ANSWERED";
+  public const string Unanswered = "UNANSWERED";
+  public const string NotApplicable = "NOT_APPLICABLE";
+  public const string UnansweredValue = "__UNANSWERED__";
+  public const string NotApplicableValue = "__NOT_APPLICABLE__";
+}
+
 public sealed class EvaluationResponse
 {
   public Guid Id { get; set; }
@@ -17,6 +26,10 @@ public sealed class EvaluationResponse
   public string Bank { get; set; } = "CE";  // CE | RV
   public string QuestionId { get; set; } = string.Empty;
   public string Answer { get; set; } = string.Empty;
+  /// <summary>ANSWERED, UNANSWERED or NOT_APPLICABLE; older rows default to ANSWERED.</summary>
+  public string AnswerState { get; set; } = EvaluationAnswerStates.Answered;
+  /// <summary>Required reason when a question is explicitly marked not applicable.</summary>
+  public string? ApplicabilityReason { get; set; }
   /// <summary>Reference to the KYC/AML/independence evidence supporting the answer (a document or record identity).</summary>
   public string? EvidenceReference { get; set; }
   /// <summary>Client input generation the answer belongs to; a new generation requires fresh answers.</summary>
@@ -24,6 +37,35 @@ public sealed class EvaluationResponse
   public long Revision { get; set; } = 1;
   public Guid AnsweredByUserId { get; set; }
   public DateTimeOffset AnsweredAt { get; set; }
+}
+
+/// <summary>A versioned firm-configured scoring rule set. It has no effect until separate Partner approval exists.</summary>
+public sealed class AcceptanceScoringRuleSetRevision
+{
+  public Guid Id { get; set; }
+  public Guid FirmId { get; set; }
+  public string Bank { get; set; } = "CE";
+  public string TemplateVersion { get; set; } = string.Empty;
+  public int Revision { get; set; }
+  public string RulesJson { get; set; } = string.Empty;
+  public string RulesSha256 { get; set; } = string.Empty;
+  public Guid RequestId { get; set; }
+  public Guid CreatedByUserId { get; set; }
+  public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>Independent Partner approval or retirement of a scoring revision.</summary>
+public sealed class AcceptanceScoringRuleSetDecision
+{
+  public Guid Id { get; set; }
+  public Guid FirmId { get; set; }
+  public Guid RevisionId { get; set; }
+  public string Decision { get; set; } = "APPROVE"; // APPROVE | RETIRE
+  public Guid RequestId { get; set; }
+  public string RequestSha256 { get; set; } = string.Empty;
+  public string Rationale { get; set; } = string.Empty;
+  public Guid DecidedByUserId { get; set; }
+  public DateTimeOffset DecidedAt { get; set; }
 }
 
 public sealed class AcceptanceDecision
@@ -47,6 +89,7 @@ public sealed class AcceptanceDecision
   public Guid? PriorDecisionId { get; set; }
   public string EvaluationTemplateVersion { get; set; } = string.Empty;
   public string EvaluationSnapshotDigest { get; set; } = string.Empty;
+  public Guid? ScoringRuleSetRevisionId { get; set; }
   public Guid? DecidedByUserId { get; set; }
   public DateTimeOffset? DecidedAt { get; set; }
 }

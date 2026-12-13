@@ -8,6 +8,8 @@ export interface AssessmentCommandFields {
   revision: string | null;
   questionCode: string | null;
   answer: string | null;
+  answerState: 'ANSWERED' | 'UNANSWERED' | 'NOT_APPLICABLE';
+  applicabilityReason: string | null;
   evidence: string | null;
   area: string | null;
   specialist: string | null;
@@ -30,6 +32,8 @@ export const assessmentFields = (
   revision: null,
   questionCode: null,
   answer: null,
+  answerState: 'ANSWERED',
+  applicabilityReason: null,
   evidence: null,
   area: null,
   specialist: null,
@@ -56,6 +60,8 @@ const fieldDecoder = obj({
   revision: nullable(str(19)),
   questionCode: nullable(str(50)),
   answer: nullable(str(2000)),
+  answerState: str(20),
+  applicabilityReason: nullable(str(2000)),
   evidence: nullable(str(500)),
   area: nullable(str(100)),
   specialist: nullable(str(200)),
@@ -72,8 +78,9 @@ const fieldDecoder = obj({
 /** Canonical, bounded action shape. Irrelevant fields cannot silently change the reviewed action. */
 export function decodeAssessmentFields(raw: unknown): AssessmentCommandFields {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid assessment fields');
-  const input = raw as { engagementId?: unknown; opportunityId?: unknown };
-  const f = decode(fieldDecoder, { ...raw, engagementId: input.engagementId ?? null, opportunityId: input.opportunityId ?? null });
+  const input = raw as { engagementId?: unknown; opportunityId?: unknown; answerState?: unknown; applicabilityReason?: unknown };
+  const f = decode(fieldDecoder, { ...raw, engagementId: input.engagementId ?? null, opportunityId: input.opportunityId ?? null,
+    answerState: input.answerState ?? 'ANSWERED', applicabilityReason: input.applicabilityReason ?? null });
   if (f.engagementId === '00000000-0000-0000-0000-000000000000' ||
       f.opportunityId === '00000000-0000-0000-0000-000000000000') throw new Error('Invalid assessment target');
   if (!counter(f.generation) || Object.values(f).some((v) => !text(v)))
@@ -84,7 +91,10 @@ export function decodeAssessmentFields(raw: unknown): AssessmentCommandFields {
       if (
         !f.questionCode ||
         f.questionCode !== f.questionCode.toUpperCase() ||
-        !f.answer ||
+        !['ANSWERED', 'UNANSWERED', 'NOT_APPLICABLE'].includes(f.answerState) ||
+        (f.answerState === 'ANSWERED' && (!f.answer || f.applicabilityReason !== null)) ||
+        (f.answerState === 'UNANSWERED' && (f.answer !== null || f.evidence !== null || f.applicabilityReason !== null)) ||
+        (f.answerState === 'NOT_APPLICABLE' && (f.answer !== null || f.evidence !== null || !f.applicabilityReason)) ||
         f.revision === null ||
         !counter(f.revision, 0n)
       )
@@ -92,6 +102,8 @@ export function decodeAssessmentFields(raw: unknown): AssessmentCommandFields {
       Object.assign(shaped, {
         questionCode: f.questionCode,
         answer: f.answer,
+        answerState: f.answerState,
+        applicabilityReason: f.applicabilityReason,
         evidence: f.evidence,
         revision: f.revision,
       });
@@ -158,6 +170,8 @@ const beforeDecoder = obj({
   ready: bool,
   answer: nullable(str(2000)),
   evidence: nullable(str(500)),
+  answerState: nullable(str(20)),
+  applicabilityReason: nullable(str(2000)),
   revision: nullable(str(19)),
   reviewStatus: nullable(str(20)),
   reviewConditions: nullable(str(2000)),

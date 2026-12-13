@@ -15,6 +15,10 @@ public static partial class UiEndpoints
     string PeriodStart, string PeriodEnd, string? ExpectedFee = null, string? Currency = null,
     string? ProspectiveLegalName = null, bool EntityScopeConfirmed = false,
     string? ProspectiveRegistrationNumber = null, string? ProspectiveJurisdiction = null);
+  public sealed record UnlistedServiceRouteInput(Guid RequestId, string RequestedServiceName,
+    string ServiceSummary, string ProspectiveLegalName, string? ProspectiveRegistrationNumber,
+    string? ProspectiveJurisdiction, string EntityScope, string PeriodStart, string PeriodEnd);
+  public sealed record UnlistedServiceRouteDecisionInput(Guid RequestId, string Decision, string Rationale);
   public sealed record LeadInput(Guid RequestId, string Name, string Source, string? ContactName, string? ContactEmail);
   public sealed record ProposalResponseInput(string Decision, string? Reason, string? OfferSha256 = null,
     string? RespondentName = null, string? RespondentEmail = null, string? EvidenceReference = null, string? Channel = null);
@@ -60,7 +64,6 @@ public static partial class UiEndpoints
         || input.ExpectedFee is not null || input.Currency is not null ||
         string.IsNullOrWhiteSpace(input.ProspectiveLegalName) || input.ProspectiveLegalName.Length > 300 ||
         (input.ProspectiveRegistrationNumber?.Length > 64) || (input.ProspectiveJurisdiction?.Length > 100) ||
-        (string.IsNullOrWhiteSpace(input.ProspectiveRegistrationNumber) != string.IsNullOrWhiteSpace(input.ProspectiveJurisdiction)) ||
         !input.EntityScopeConfirmed)
         return Results.Json(new { code = "request.invalid" }, statusCode: 400);
       await using var db = await factory.CreateDbContextAsync(http.RequestAborted);
@@ -74,6 +77,59 @@ public static partial class UiEndpoints
       .Produces<UiIdentifierResponse>(StatusCodes.Status200OK, "application/json")
       .Produces<UiCodeErrorResponse>(StatusCodes.Status400BadRequest, "application/json")
       .Produces<UiCodeErrorResponse>(StatusCodes.Status403Forbidden, "application/json")
+      .Produces<ApiError>(StatusCodes.Status503ServiceUnavailable, "application/json");
+    group.MapPost("/leads/{id:guid}/unlisted-service-requests", async (Guid id, UnlistedServiceRouteInput input,
+      HttpContext http, TrustedActorResolver resolver, IAntiforgery csrf,
+      IDbContextFactory<AuditSphereDbContext> factory) =>
+    {
+      var actor = await resolver.ResolveAsync(http.User, http.RequestAborted);
+      if (actor is null) return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
+      try { await csrf.ValidateRequestAsync(http); }
+      catch (AntiforgeryValidationException) { return Results.Json(new { code = "csrf.invalid" }, statusCode: 403); }
+      if (input.RequestId == Guid.Empty || input.RequestedServiceName is null || input.RequestedServiceName.Length > 100 ||
+          input.ServiceSummary is null || input.ServiceSummary.Length > 4000 || input.ProspectiveLegalName is null ||
+          input.ProspectiveLegalName.Length > 300 || input.ProspectiveRegistrationNumber?.Length > 64 ||
+          input.ProspectiveJurisdiction?.Length > 100 || input.EntityScope is null || input.EntityScope.Length > 10000 ||
+          input.PeriodStart is null || input.PeriodStart.Length != 10 || input.PeriodEnd is null || input.PeriodEnd.Length != 10)
+        return Results.Json(new { code = "request.invalid" }, statusCode: 400);
+      await using var db = await factory.CreateDbContextAsync(http.RequestAborted);
+      var result = await UnlistedServiceRouteRequestService.CreateAsync(db, actor,
+        new(input.RequestId, id, input.RequestedServiceName, input.ServiceSummary, input.ProspectiveLegalName,
+          input.ProspectiveRegistrationNumber, input.ProspectiveJurisdiction, input.EntityScope, input.PeriodStart,
+          input.PeriodEnd), http.RequestAborted);
+      if (result.Succeeded) return Results.Ok(new { id = result.Value });
+      var status = result.ErrorCode == "scope.denied" ? 403 :
+        result.ErrorCode == ErrorCodes.IdempotencyConflict ? 409 : 400;
+      return Results.Json(new { code = result.ErrorCode }, statusCode: status);
+    })
+      .Produces<UiIdentifierResponse>(StatusCodes.Status200OK, "application/json")
+      .Produces<UiCodeErrorResponse>(StatusCodes.Status400BadRequest, "application/json")
+      .Produces<UiCodeErrorResponse>(StatusCodes.Status403Forbidden, "application/json")
+      .Produces<UiCodeErrorResponse>(StatusCodes.Status409Conflict, "application/json")
+      .Produces<ApiError>(StatusCodes.Status503ServiceUnavailable, "application/json");
+    group.MapPost("/unlisted-service-requests/{id:guid}/decision", async (Guid id,
+      UnlistedServiceRouteDecisionInput input, HttpContext http, TrustedActorResolver resolver,
+      IAntiforgery csrf, IDbContextFactory<AuditSphereDbContext> factory) =>
+    {
+      var actor = await resolver.ResolveAsync(http.User, http.RequestAborted);
+      if (actor is null) return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
+      try { await csrf.ValidateRequestAsync(http); }
+      catch (AntiforgeryValidationException) { return Results.Json(new { code = "csrf.invalid" }, statusCode: 403); }
+      if (input.RequestId == Guid.Empty || input.Decision is null || input.Decision.Length > 30 ||
+          input.Rationale is null || input.Rationale.Length > 2000)
+        return Results.Json(new { code = "request.invalid" }, statusCode: 400);
+      await using var db = await factory.CreateDbContextAsync(http.RequestAborted);
+      var result = await UnlistedServiceRouteRequestService.DecideAsync(db, actor,
+        new(input.RequestId, id, input.Decision, input.Rationale), http.RequestAborted);
+      if (result.Succeeded) return Results.Ok(new { id = result.Value });
+      var status = result.ErrorCode == "scope.denied" ? 403 :
+        result.ErrorCode is ErrorCodes.IdempotencyConflict or ErrorCodes.ProtectedState or ErrorCodes.GateBlocked ? 409 : 400;
+      return Results.Json(new { code = result.ErrorCode }, statusCode: status);
+    })
+      .Produces<UiIdentifierResponse>(StatusCodes.Status200OK, "application/json")
+      .Produces<UiCodeErrorResponse>(StatusCodes.Status400BadRequest, "application/json")
+      .Produces<UiCodeErrorResponse>(StatusCodes.Status403Forbidden, "application/json")
+      .Produces<UiCodeErrorResponse>(StatusCodes.Status409Conflict, "application/json")
       .Produces<ApiError>(StatusCodes.Status503ServiceUnavailable, "application/json");
     group.MapPost("/opportunities/{id:guid}/proposals", async (Guid id, ProposalRevisionInput input,
       HttpContext http, TrustedActorResolver resolver, IAntiforgery csrf,

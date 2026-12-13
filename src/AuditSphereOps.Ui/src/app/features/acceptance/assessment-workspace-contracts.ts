@@ -17,11 +17,14 @@ export interface Question {
   prompt: string;
   category: string;
   answerType: string;
+  templateVersion: string;
   requiresEvidence: boolean;
   escalatesOnChange: boolean;
   adverse: boolean;
   answer: string | null;
+  answerState: 'ANSWERED' | 'UNANSWERED' | 'NOT_APPLICABLE';
   evidence: string | null;
+  applicabilityReason: string | null;
   revision: string;
   priorAnswer: string | null;
   priorEvidence: string | null;
@@ -60,9 +63,21 @@ export interface Checklist {
   canReview: boolean;
   canDecide: boolean;
   canStartContinuance: boolean;
+  canManageScoring: boolean;
+  canApproveScoring: boolean;
   questions: Question[];
   clearances: Clearance[];
   blockers: { kind: string; message: string; questionCode: string | null }[];
+  evaluation: {
+    status: 'RED' | 'AMBER' | 'GREEN';
+    score: number | null;
+    ruleSetVersion: string | null;
+    ruleSetRevisionId: string | null;
+    reasons: string[];
+    risks: string[];
+    unansweredQuestions: string[];
+    missingEvidence: string[];
+  };
 }
 const exactCounter = (v: unknown, minimum: bigint): v is string =>
   typeof v === 'string' &&
@@ -84,7 +99,9 @@ export function decodeChecklist(value: unknown): Checklist {
     typeof v['ready'] !== 'boolean' ||
     !['canEdit', 'canReview', 'canDecide', 'canStartContinuance'].every(
       (k) => typeof v[k] === 'boolean',
-    )
+    ) ||
+    (v['canManageScoring'] !== undefined && typeof v['canManageScoring'] !== 'boolean') ||
+    (v['canApproveScoring'] !== undefined && typeof v['canApproveScoring'] !== 'boolean')
   )
     throw new Error('Invalid context');
   for (const key of ['questions', 'clearances', 'blockers'])
@@ -95,18 +112,21 @@ export function decodeChecklist(value: unknown): Checklist {
       !['code', 'section', 'prompt', 'category', 'answerType', 'revision'].every(
         (k) => typeof q[k] === 'string',
       ) ||
+      (q['templateVersion'] !== undefined && typeof q['templateVersion'] !== 'string') ||
       !exactCounter(q['revision'], 0n) ||
       !['BOOLEAN', 'TEXT'].includes(q['answerType'] as string) ||
       !bounded(q['code'], 100) ||
       !bounded(q['section'], 300) ||
       !bounded(q['prompt'], 20000) ||
       !bounded(q['category'], 300) ||
+      (q['templateVersion'] !== undefined && !bounded(q['templateVersion'], 50)) ||
       typeof q['requiresEvidence'] !== 'boolean' ||
       typeof q['escalatesOnChange'] !== 'boolean' ||
       typeof q['adverse'] !== 'boolean' ||
-      !['answer', 'evidence', 'priorAnswer', 'priorEvidence', 'answeredBy'].every(
+      (q['answerState'] !== undefined && !['ANSWERED', 'UNANSWERED', 'NOT_APPLICABLE'].includes(q['answerState'] as string)) ||
+      !['answer', 'evidence', 'priorAnswer', 'priorEvidence', 'answeredBy', 'applicabilityReason'].every(
         (k) =>
-          q[k] === null ||
+          q[k] === undefined || q[k] === null ||
           bounded(q[k], k === 'evidence' || k === 'priorEvidence' ? 500 : k === 'answeredBy' ? 300 : 2000),
       )
     )
@@ -120,6 +140,19 @@ export function decodeChecklist(value: unknown): Checklist {
       (b['questionCode'] !== null && !bounded(b['questionCode'], 100))
     )
       throw new Error('Invalid blocker');
+  const evaluation = (v['evaluation'] ?? {
+    status: 'AMBER', score: null, ruleSetVersion: null, ruleSetRevisionId: null,
+    reasons: ['No approved scoring rule set is available in this response.'], risks: [],
+    unansweredQuestions: [], missingEvidence: [],
+  }) as Record<string, unknown>;
+  if (!evaluation || !['RED', 'AMBER', 'GREEN'].includes(evaluation['status'] as string) ||
+      (evaluation['score'] !== null && (typeof evaluation['score'] !== 'number' || !Number.isFinite(evaluation['score']))) ||
+      (evaluation['ruleSetVersion'] !== null && !bounded(evaluation['ruleSetVersion'], 100)) ||
+      (evaluation['ruleSetRevisionId'] !== null && (typeof evaluation['ruleSetRevisionId'] !== 'string' || !guid.test(evaluation['ruleSetRevisionId']) ||
+        evaluation['ruleSetRevisionId'] === '00000000-0000-0000-0000-000000000000')) ||
+      !['reasons', 'risks', 'unansweredQuestions', 'missingEvidence'].every((k) => Array.isArray(evaluation[k]) &&
+        (evaluation[k] as unknown[]).length <= 1000 && (evaluation[k] as unknown[]).every((x) => bounded(x, 2000))))
+    throw new Error('Invalid evaluation summary');
   for (const c of v['clearances'] as Record<string, unknown>[])
     if (
       !c ||
@@ -145,7 +178,18 @@ export function decodeChecklist(value: unknown): Checklist {
       (v['clearances'] as Clearance[]).length
   )
     throw new Error('Duplicate assessment identity');
-  return v as unknown as Checklist;
+  return {
+    ...v,
+    canManageScoring: v['canManageScoring'] === true,
+    canApproveScoring: v['canApproveScoring'] === true,
+    questions: (v['questions'] as Record<string, unknown>[]).map((question) => ({
+      ...question,
+      templateVersion: question['templateVersion'] ?? '',
+      answerState: question['answerState'] ?? (question['answer'] == null ? 'UNANSWERED' : 'ANSWERED'),
+      applicabilityReason: question['applicabilityReason'] ?? null,
+    })),
+    evaluation,
+  } as unknown as Checklist;
 }
 const decodeAssessmentMetadata = obj({
   targetEngagement: nullable(obj({ id: decodeGuid, serviceRoute: str(50), periodStart: date, periodEnd: date,
@@ -227,7 +271,7 @@ export function decodeAssessment(value: unknown) {
       !['PENDING', 'CLEARED', 'HOLD', 'CONDITIONS'].includes(event.status ?? '') ||
       (i > 0 && Date.parse(events[i - 1].occurredAt) > Date.parse(event.occurredAt))) ||
     metadata.clearedReviews !== checklist.clearances.filter((c) => c.status === 'CLEARED').length ||
-    metadata.answered !== checklist.questions.filter((q) => !!q.answer?.trim()).length ||
+    metadata.answered !== checklist.questions.filter((q) => q.answerState === 'ANSWERED' || q.answerState === 'NOT_APPLICABLE').length ||
     new Set(metadata.sections.map((s) => s.section)).size !== metadata.sections.length ||
     metadata.total !== checklist.questions.length ||
     metadata.sections.some((s) => s.answered > s.total) ||

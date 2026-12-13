@@ -82,10 +82,68 @@ public sealed class AcceptanceDecisionTests
     }
   }
 
+  [Fact]
+  public async Task RedEvaluationStopsAnAcceptanceDecisionEvenWhenAllOtherChecklistGatesPass()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var scope = await SeedAsync(pg, "Partner", withResponse: true);
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var checklist = await AcceptanceChecklistService.GetAsync(db, scope.Actor, scope.ClientId);
+    Assert.True(checklist.Succeeded, checklist.Message);
+    var questions = checklist.Value!.Items.Select(x => x.Question).ToArray();
+    var rules = new AcceptanceScoringRuleDocument(1,
+      questions.Select(question => new AcceptanceQuestionScoreRule(question.Code, 1m, 1m, 1m, 1m)).ToArray(),
+      [new(0m, 62m, "RED"), new(63m, 124m, "AMBER"), new(125m, 186m, "GREEN")]);
+    var author = scope.ManagerActor;
+    var unsupportedSchema = await AcceptanceScoringService.CreateRevisionAsync(db, author,
+      new(Guid.NewGuid(), "CE", questions[0].TemplateVersion, rules with { SchemaVersion = 2 }));
+    Assert.False(unsupportedSchema.Succeeded);
+    Assert.Equal("acceptance.scoring.invalid", unsupportedSchema.ErrorCode);
+    var created = await AcceptanceScoringService.CreateRevisionAsync(db, author,
+      new(Guid.NewGuid(), "CE", questions[0].TemplateVersion, rules));
+    Assert.True(created.Succeeded, created.Message);
+    var approved = await AcceptanceScoringService.DecideRevisionAsync(db, scope.Actor,
+      new(Guid.NewGuid(), created.Value, "APPROVE", "Firm-approved synthetic test rules."));
+    Assert.True(approved.Succeeded, approved.Message);
+
+    var evaluation = await AcceptanceChecklistService.GetAsync(db, scope.Actor, scope.ClientId);
+    Assert.Equal("RED", evaluation.Value!.Evaluation.Status);
+    var decision = await AcceptanceDecisionService.RecordAsync(db, scope.Actor,
+      new(scope.ClientId, null, "FinancialStatementAudit", "ACCEPTED", "Attempted acceptance under Red.", null,
+        scope.Generation));
+
+    Assert.False(decision.Succeeded);
+    Assert.Equal("gate.blocked", decision.ErrorCode);
+    Assert.Empty(await db.AcceptanceDecisions.Where(x => x.FirmId == scope.FirmId && x.Decision != "Pending").ToListAsync());
+
+    var revision = await db.AcceptanceScoringRuleSetRevisions.SingleAsync(x => x.Id == created.Value);
+    var scoringMutation = await Record.ExceptionAsync(() => db.Database.ExecuteSqlAsync(
+      $"UPDATE acceptance_scoring_rule_set_revisions SET rules_json = 'tampered' WHERE firm_id = {scope.FirmId} AND id = {revision.Id}"));
+    Assert.NotNull(scoringMutation);
+    Assert.Contains("append-only", scoringMutation.ToString(), StringComparison.OrdinalIgnoreCase);
+
+    var responseId = await db.EvaluationResponses.Where(x => x.FirmId == scope.FirmId)
+      .Select(x => x.Id).FirstAsync();
+    var responseMutation = await Record.ExceptionAsync(() => db.Database.ExecuteSqlAsync(
+      $"UPDATE evaluation_responses SET answer = 'tampered' WHERE firm_id = {scope.FirmId} AND id = {responseId}"));
+    Assert.NotNull(responseMutation);
+    Assert.Contains("append-only", responseMutation.ToString(), StringComparison.OrdinalIgnoreCase);
+  }
+
   private static async Task<Scope> SeedAsync(PgTestSchema pg, string role, bool withResponse)
   {
     var (firmId, clientId, actor) = await SupportedAuditCompletionWorldBuilder.CreateClientBeforeAcceptanceAsync(pg, role);
     await using var db = new AuditSphereDbContext(pg.Options);
+    var manager = new AppUser
+    {
+      Id = Guid.NewGuid(), FirmId = firmId, Subject = "acceptance-manager-" + Guid.NewGuid().ToString("N"),
+      TenantId = "tenant-acceptance-manager", Email = $"acceptance-manager-{Guid.NewGuid():N}@example.test",
+      DisplayName = "Acceptance Manager", CreatedAt = DateTimeOffset.UtcNow
+    };
+    db.Users.Add(manager);
+    db.RoleGrants.Add(new RoleGrant { Id = Guid.NewGuid(), FirmId = firmId, UserId = manager.Id, Role = "Manager",
+      GrantedAt = DateTimeOffset.UtcNow, GrantedByUserId = actor.UserId });
+    await db.SaveChangesAsync();
     var checklist = await AcceptanceChecklistService.GetAsync(db, actor, clientId);
     Assert.True(checklist.Succeeded, checklist.Message);
     Assert.Equal(62, checklist.Value!.Items.Count);
@@ -104,8 +162,9 @@ public sealed class AcceptanceDecisionTests
     var current = await AcceptanceChecklistService.GetAsync(db, actor, clientId);
     Assert.True(current.Succeeded, current.Message);
     Assert.Equal(withResponse, current.Value!.Ready);
-    return new(firmId, clientId, actor, current.Value.Generation);
+    return new(firmId, clientId, actor, new ActorContext(manager.Id, firmId, manager.SessionEpoch, ["Manager"]),
+      current.Value.Generation);
   }
 
-  private sealed record Scope(Guid FirmId, Guid ClientId, ActorContext Actor, long Generation);
+  private sealed record Scope(Guid FirmId, Guid ClientId, ActorContext Actor, ActorContext ManagerActor, long Generation);
 }

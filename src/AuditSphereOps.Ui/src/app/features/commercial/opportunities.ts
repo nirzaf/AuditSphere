@@ -83,6 +83,28 @@ interface LeadWorkspace {
   historyHasMore: boolean;
   hasLegacyHistoryGap: boolean;
   serviceRoutes: { id: string; serviceRoute: string; heading: string; entityScopeTemplate: string }[];
+  unlistedServiceRequests: UnlistedServiceRouteRequest[];
+  canReviewUnlistedServices: boolean;
+}
+interface UnlistedServiceRouteRequest {
+  id: string;
+  requestId: string;
+  requestedServiceName: string;
+  serviceSummary: string;
+  prospectiveLegalName: string;
+  prospectiveRegistrationNumber: string | null;
+  prospectiveJurisdiction: string | null;
+  entityScope: string;
+  periodStart: string;
+  periodEnd: string;
+  status: 'SUBMITTED' | 'APPROVED_PENDING_PROFILE' | 'REJECTED';
+  submittedByUserId: string;
+  submittedBy: string;
+  submittedAt: string;
+  reviewRationale: string | null;
+  decisionRequestId: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
 }
 type HistoryFocusOrigin = { element: Element; interaction: number };
 type OpportunityFocusOrigin = { element: HTMLButtonElement; interaction: number; owner: string };
@@ -115,6 +137,29 @@ interface ProposalCreateIntent {
   currency: string;
   periodStart: string;
   periodEnd: string;
+  submissionPending: true;
+}
+interface UnlistedServiceCreateIntent {
+  leadId: string;
+  requestId: string;
+  actorUserId: string;
+  requestedServiceName: string;
+  serviceSummary: string;
+  prospectiveLegalName: string;
+  prospectiveRegistrationNumber: string | null;
+  prospectiveJurisdiction: string | null;
+  entityScope: string;
+  entityScopeConfirmed: boolean;
+  periodStart: string;
+  periodEnd: string;
+  submissionPending: true;
+}
+interface UnlistedServiceReviewIntent {
+  requestId: string;
+  actorUserId: string;
+  serviceRouteRequestId: string;
+  decision: 'APPROVE_FOR_PROFILE' | 'REJECT';
+  rationale: string;
   submissionPending: true;
 }
 export function decodeOpportunities(value: unknown): LeadWorkspace {
@@ -168,6 +213,25 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
         typeof r['id'] !== 'string' || typeof r['serviceRoute'] !== 'string' || typeof r['heading'] !== 'string' ||
         typeof r['entityScopeTemplate'] !== 'string' || !r['entityScopeTemplate'].includes('{clientName}')))
     throw new Error('Unsupported service routes');
+  const unlistedRequests = v['unlistedServiceRequests'] === undefined ? [] : v['unlistedServiceRequests'];
+  if (!Array.isArray(unlistedRequests) || unlistedRequests.length > 100 ||
+      (v['canReviewUnlistedServices'] !== undefined && typeof v['canReviewUnlistedServices'] !== 'boolean'))
+    throw new Error('Unsupported unlisted service requests');
+  for (const item of unlistedRequests as Record<string, unknown>[]) {
+    if (!item || typeof item['id'] !== 'string' || !guidPattern.test(item['id']) ||
+        typeof item['requestId'] !== 'string' || !guidPattern.test(item['requestId']) ||
+        !['requestedServiceName', 'serviceSummary', 'prospectiveLegalName', 'entityScope', 'periodStart', 'periodEnd', 'submittedBy']
+          .every((key) => typeof item[key] === 'string') ||
+        !['prospectiveRegistrationNumber', 'prospectiveJurisdiction', 'reviewRationale', 'decidedBy']
+          .every((key) => item[key] === null || typeof item[key] === 'string') ||
+        !['SUBMITTED', 'APPROVED_PENDING_PROFILE', 'REJECTED'].includes(String(item['status'])) ||
+        typeof item['submittedByUserId'] !== 'string' || !guidPattern.test(item['submittedByUserId']) ||
+        typeof item['submittedAt'] !== 'string' || !Number.isFinite(Date.parse(item['submittedAt'])) ||
+        (item['decisionRequestId'] !== null &&
+          (typeof item['decisionRequestId'] !== 'string' || !guidPattern.test(item['decisionRequestId']))) ||
+        (item['decidedAt'] !== null && (typeof item['decidedAt'] !== 'string' || !Number.isFinite(Date.parse(item['decidedAt'])))))
+      throw new Error('Unsupported unlisted service request');
+  }
   const actions: readonly string[] = [
     'LEAD_CREATED',
     'LEAD_QUALIFIED',
@@ -203,7 +267,11 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
     )
       throw new Error('Unsupported lead activity');
   }
-  return v as unknown as LeadWorkspace;
+  return {
+    ...(v as unknown as LeadWorkspace),
+    unlistedServiceRequests: unlistedRequests as UnlistedServiceRouteRequest[],
+    canReviewUnlistedServices: v['canReviewUnlistedServices'] === true,
+  };
 }
 @Component({
   selector: 'audit-opportunities',
@@ -294,26 +362,39 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
           <label>Prospective client legal name
             <input name="prospectiveLegalName" [(ngModel)]="draft.prospectiveLegalName"
               (ngModelChange)="identityChanged()" required maxlength="300"
-              [disabled]="busy() || createPending()" />
+              [disabled]="busy() || createPending() || unlistedServiceCreatePending()" />
           </label>
           <label>Registration number (optional)
             <input name="registration" [(ngModel)]="draft.prospectiveRegistrationNumber"
               (ngModelChange)="identityChanged()" maxlength="64"
-              [disabled]="busy() || createPending()" />
+              [disabled]="busy() || createPending() || unlistedServiceCreatePending()" />
           </label>
-          <label>Jurisdiction (required with registration number)
+          <label>Jurisdiction
             <input name="jurisdiction" [(ngModel)]="draft.prospectiveJurisdiction"
               (ngModelChange)="identityChanged()" maxlength="100"
-              [disabled]="busy() || createPending()" />
+              [disabled]="busy() || createPending() || unlistedServiceCreatePending()" />
           </label>
           <label for="opportunity-service-route">Service route</label>
           <select id="opportunity-service-route" name="route" [(ngModel)]="draft.serviceRoute" (ngModelChange)="serviceRouteChanged()"
-            required [disabled]="busy() || createPending()">
+            required [disabled]="busy() || createPending() || unlistedServiceCreatePending()">
             <option value="" disabled>Select a supported service</option>
             @for (route of lead.serviceRoutes; track route.serviceRoute) {
               <option [value]="route.serviceRoute">{{ route.heading }}</option>
             }
+            <option value="__unlisted__">Other — request service review</option>
           </select>
+          @if (draft.serviceRoute === unlistedServiceRoute) {
+            <label>Requested service name
+              <input name="requestedServiceName" [(ngModel)]="unlistedServiceName"
+                (ngModelChange)="discoveryEdited = true" required maxlength="100"
+                [disabled]="busy() || createPending() || unlistedServiceCreatePending()" />
+            </label>
+            <label>Brief service description
+              <textarea name="serviceSummary" [(ngModel)]="unlistedServiceSummary"
+                (ngModelChange)="discoveryEdited = true" required maxlength="4000"
+                [disabled]="busy() || createPending() || unlistedServiceCreatePending()"></textarea>
+            </label>
+          }
           <label
             >Entity scope<textarea
               name="entity"
@@ -321,11 +402,11 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
               (ngModelChange)="entityScopeChanged()"
               required
               maxlength="10000"
-              [disabled]="busy() || createPending()"
+              [disabled]="busy() || createPending() || unlistedServiceCreatePending()"
             ></textarea>
           </label>
           <label><input type="checkbox" name="scopeConfirmed" [(ngModel)]="draft.entityScopeConfirmed"
-              (ngModelChange)="reviewed = false" [disabled]="busy() || createPending()" required />
+              [disabled]="busy() || createPending() || unlistedServiceCreatePending()" required />
             I verified the prospective client's identity and confirm this scope. Subsidiaries and additional entities are excluded unless explicitly listed above.</label>
           <label
             >Period start<input
@@ -333,7 +414,7 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
               type="date"
               [(ngModel)]="draft.periodStart"
               required
-              [disabled]="busy() || createPending()"
+              [disabled]="busy() || createPending() || unlistedServiceCreatePending()"
           /></label>
           <label
             >Period end<input
@@ -341,11 +422,10 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
               type="date"
               [(ngModel)]="draft.periodEnd"
               required
-              [disabled]="busy() || createPending()"
+              [disabled]="busy() || createPending() || unlistedServiceCreatePending()"
           /></label>
-          <label><input type="checkbox" name="reviewed" [(ngModel)]="reviewed" [disabled]="busy()" />I reviewed the discovery details.</label>
-          <button matButton type="submit" [disabled]="!reviewed || !draft.entityScopeConfirmed || busy() || uncertain()">
-            Record opportunity
+          <button matButton type="submit" [disabled]="!draft.entityScopeConfirmed || busy() || uncertain() || unlistedServiceCreatePending()">
+            {{ draft.serviceRoute === unlistedServiceRoute ? 'Request Partner service review' : 'Record opportunity' }}
           </button>
         </form>
         @if (createPending() && uncertain() && recoverableCreate()) {
@@ -355,13 +435,48 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
           </p>
           <button
             matButton
-            [disabled]="!reviewed || busy()"
+            [disabled]="!draft.entityScopeConfirmed || busy()"
             (click)="resolveSavedOpportunityRequest()"
           >
             Resolve saved opportunity request
           </button>
         }
+        @if (unlistedServiceCreatePending() && uncertain() && recoverableUnlistedServiceCreate()) {
+          <p role="alert">This unlisted-service request may have completed. Refresh its persisted status or retry with the same request identity.</p>
+          <button matButton [disabled]="busy()" (click)="resolveSavedUnlistedServiceRequest()">Resolve saved service request</button>
+        }
         </details>
+      }
+      @if (lead.unlistedServiceRequests.length > 0) {
+        <section aria-labelledby="unlisted-service-requests-heading">
+          <h2 id="unlisted-service-requests-heading">Unlisted service requests</h2>
+          @for (serviceRequest of lead.unlistedServiceRequests; track serviceRequest.id) {
+            <article>
+              <h3>{{ serviceRequest.requestedServiceName }} · {{ serviceRequest.status }}</h3>
+              <p>{{ serviceRequest.serviceSummary }}</p>
+              <p>Prospective client: {{ serviceRequest.prospectiveLegalName }}@if (serviceRequest.prospectiveRegistrationNumber) { · Registration {{ serviceRequest.prospectiveRegistrationNumber }} }@if (serviceRequest.prospectiveJurisdiction) { · {{ serviceRequest.prospectiveJurisdiction }} }</p>
+              <p>{{ serviceRequest.entityScope }} · {{ serviceRequest.periodStart }} to {{ serviceRequest.periodEnd }}</p>
+              <p>Requested by {{ serviceRequest.submittedBy }} · <time [attr.datetime]="serviceRequest.submittedAt">{{ serviceRequest.submittedAt | utcTime }}</time></p>
+              @if (serviceRequest.status === 'APPROVED_PENDING_PROFILE') {
+                <p role="note">A Partner approved developing a service profile. This service is not yet a supported route and cannot be used for an opportunity.</p>
+              }
+              @if (serviceRequest.reviewRationale) {
+                <p>Partner review: {{ serviceRequest.reviewRationale }}@if (serviceRequest.decidedBy) { · {{ serviceRequest.decidedBy }} }@if (serviceRequest.decidedAt) { · <time [attr.datetime]="serviceRequest.decidedAt">{{ serviceRequest.decidedAt | utcTime }}</time> }</p>
+              }
+              @if (lead.canReviewUnlistedServices && serviceRequest.status === 'SUBMITTED' && serviceRequest.submittedByUserId !== currentUserId()) {
+                <label [for]="'service-review-rationale-' + serviceRequest.id">Partner rationale</label>
+                <textarea [id]="'service-review-rationale-' + serviceRequest.id"
+                  [name]="'serviceReviewRationale-' + serviceRequest.id"
+                  [(ngModel)]="serviceReviewRationales[serviceRequest.id]"
+                  maxlength="2000" required [disabled]="busy() || uncertain()"></textarea>
+                <button matButton [disabled]="busy() || uncertain() || !serviceReviewRationales[serviceRequest.id]?.trim()"
+                  (click)="decideUnlistedServiceRequest(serviceRequest, 'APPROVE_FOR_PROFILE')">Approve for profile design</button>
+                <button matButton [disabled]="busy() || uncertain() || !serviceReviewRationales[serviceRequest.id]?.trim()"
+                  (click)="decideUnlistedServiceRequest(serviceRequest, 'REJECT')">Reject request</button>
+              }
+            </article>
+          }
+        </section>
       }
       <section #opportunitiesSection tabindex="-1" aria-labelledby="lead-opportunities-heading">
         <h2 id="lead-opportunities-heading">Opportunities</h2>
@@ -487,6 +602,10 @@ export function decodeOpportunities(value: unknown): LeadWorkspace {
       }
     }
     <p role="status">{{ commandStatus() }}</p>
+    @if (unlistedServiceReviewPending() && uncertain() && recoverableUnlistedServiceReview()) {
+      <p role="alert">This Partner review may have completed. Refresh the request history or retry the unchanged decision with the same identity.</p>
+      <button matButton [disabled]="busy()" (click)="resolveSavedUnlistedServiceReview()">Resolve saved Partner review</button>
+    }
   `,
 })
 export class Opportunities {
@@ -510,6 +629,9 @@ export class Opportunities {
   private requestId: string = crypto.randomUUID();
   private proposalRequestId: string = crypto.randomUUID();
   private savedProposalIntent: ProposalCreateIntent | null = null;
+  private unlistedServiceRequestId: string = crypto.randomUUID();
+  private savedUnlistedServiceIntent: UnlistedServiceCreateIntent | null = null;
+  private savedUnlistedServiceReviewIntent: UnlistedServiceReviewIntent | null = null;
   private discardDialog?: MatDialogRef<UnsavedChangesDialog>;
   private fence = 0;
   readonly data = signal<LeadWorkspace | null>(null);
@@ -523,24 +645,31 @@ export class Opportunities {
   readonly uncertain = signal(false);
   readonly createPending = signal(false);
   readonly recoverableCreate = signal(false);
+  readonly unlistedServiceCreatePending = signal(false);
+  readonly recoverableUnlistedServiceCreate = signal(false);
+  readonly unlistedServiceReviewPending = signal(false);
+  readonly recoverableUnlistedServiceReview = signal(false);
   readonly proposalCreatePending = signal(false);
   readonly recoverableProposalCreate = signal(false);
   readonly commandStatus = signal('');
   readonly selected = signal<Opportunity | null>(null);
   readonly discoveryOpen = signal(false);
+  readonly unlistedServiceRoute = '__unlisted__';
+  unlistedServiceName = '';
+  unlistedServiceSummary = '';
+  serviceReviewRationales: Record<string, string> = {};
   discoveryEdited = false;
   proposalEdited = false;
   draft = {
     prospectiveLegalName: '',
     prospectiveRegistrationNumber: '',
-    prospectiveJurisdiction: '',
+    prospectiveJurisdiction: 'Qatar',
     serviceRoute: '',
     entityScope: '',
     entityScopeConfirmed: false,
     periodStart: '',
     periodEnd: '',
   };
-  reviewed = false;
   proposalReviewed = false;
   profile = '';
   deliverables = '';
@@ -572,6 +701,8 @@ export class Opportunities {
       this.id = p.get('id') ?? '';
       this.restorePendingIntent();
       this.restorePendingProposalIntent();
+      this.restorePendingUnlistedServiceIntent();
+      this.restorePendingUnlistedServiceReviewIntent();
       this.load();
     });
     effect(() => {
@@ -582,6 +713,8 @@ export class Opportunities {
         if (staff) {
           this.restorePendingIntent();
           this.restorePendingProposalIntent();
+          this.restorePendingUnlistedServiceIntent();
+          this.restorePendingUnlistedServiceReviewIntent();
           this.load();
         }
       });
@@ -617,18 +750,26 @@ export class Opportunities {
     this.uncertain.set(false);
     this.createPending.set(false);
     this.recoverableCreate.set(false);
+    this.unlistedServiceCreatePending.set(false);
+    this.recoverableUnlistedServiceCreate.set(false);
+    this.unlistedServiceReviewPending.set(false);
+    this.recoverableUnlistedServiceReview.set(false);
     this.proposalCreatePending.set(false);
     this.recoverableProposalCreate.set(false);
     this.savedProposalIntent = null;
+    this.savedUnlistedServiceIntent = null;
+    this.savedUnlistedServiceReviewIntent = null;
     this.commandStatus.set('');
-    this.reviewed = this.proposalReviewed = false;
+    this.proposalReviewed = false;
     this.profile = this.deliverables = this.exclusions = this.dependencies = this.timeline = '';
     this.proposalFee = this.proposalCurrency = '';
+    this.unlistedServiceName = this.unlistedServiceSummary = '';
+    this.serviceReviewRationales = {};
     this.entityScopeManuallyEdited = false;
     this.draft = {
       prospectiveLegalName: '',
       prospectiveRegistrationNumber: '',
-      prospectiveJurisdiction: '',
+      prospectiveJurisdiction: 'Qatar',
       serviceRoute: '',
       entityScope: '',
       entityScopeConfirmed: false,
@@ -637,6 +778,7 @@ export class Opportunities {
     };
     this.requestId = crypto.randomUUID();
     this.proposalRequestId = crypto.randomUUID();
+    this.unlistedServiceRequestId = crypto.randomUUID();
   }
   async select(o: Opportunity): Promise<void> {
     if (this.busy() || this.proposalCreatePending() || !o.canPrepareCommercial || this.selected()?.id === o.id) return;
@@ -651,7 +793,7 @@ export class Opportunities {
   }
   onDiscoveryToggle(event: Event): void {
     if (!(event.target instanceof HTMLDetailsElement)) return;
-    event.target.open ||= this.createPending();
+    event.target.open ||= this.createPending() || this.unlistedServiceCreatePending();
     this.discoveryOpen.set(event.target.open);
   }
   confirmNavigation(): boolean | Promise<boolean> {
@@ -665,7 +807,8 @@ export class Opportunities {
     event.returnValue = '';
   }
   private hasUnsubmittedEdits(): boolean {
-    return (this.discoveryEdited && !this.createPending()) || (this.proposalEdited && !this.proposalCreatePending());
+    return (this.discoveryEdited && !this.createPending() && !this.unlistedServiceCreatePending()) ||
+      (this.proposalEdited && !this.proposalCreatePending());
   }
   private async confirmDiscard(): Promise<boolean> {
     if (this.discardDialog) return false;
@@ -685,7 +828,6 @@ export class Opportunities {
   private refreshGeneratedScope(): void {
     if (!this.entityScopeManuallyEdited) this.draft.entityScope = this.generatedScope();
     this.draft.entityScopeConfirmed = false;
-    this.reviewed = false;
   }
   serviceRouteChanged(): void {
     this.refreshGeneratedScope();
@@ -696,7 +838,6 @@ export class Opportunities {
   entityScopeChanged(): void {
     this.entityScopeManuallyEdited = true;
     this.draft.entityScopeConfirmed = false;
-    this.reviewed = false;
   }
   activityLabel(action: LeadActivityAction): string {
     return {
@@ -712,20 +853,22 @@ export class Opportunities {
     }[action];
   }
   createOpportunity(): void {
+    if (this.draft.serviceRoute === this.unlistedServiceRoute) {
+      this.createUnlistedServiceRequest();
+      return;
+    }
     if (
       !this.data() ||
-      !this.reviewed ||
       !this.draft.prospectiveLegalName.trim() ||
       !this.draft.serviceRoute ||
       !this.data()!.serviceRoutes.some((route) => route.serviceRoute === this.draft.serviceRoute) ||
       !this.draft.entityScope.trim() ||
       !this.draft.entityScopeConfirmed ||
-      (!!this.draft.prospectiveRegistrationNumber.trim() !== !!this.draft.prospectiveJurisdiction.trim()) ||
       this.busy() ||
       this.uncertain() ||
       this.createPending()
     ) {
-      this.commandStatus.set('Confirm the client identity, supported service, entity scope and reporting period. Pricing is recorded after acceptance.');
+      this.commandStatus.set('Confirm the client identity, jurisdiction, service, entity scope and reporting period. Pricing is recorded after acceptance.');
       return;
     }
     const intent: OpportunityCreateIntent = {
@@ -752,11 +895,365 @@ export class Opportunities {
     this.recoverableCreate.set(false);
     this.sendOpportunityIntent(intent);
   }
+  currentUserId(): string { return this.session.current()?.userId ?? ''; }
+  private createUnlistedServiceRequest(): void {
+    if (
+      !this.data() || !this.draft.prospectiveLegalName.trim() ||
+      !this.unlistedServiceName.trim() || !this.unlistedServiceSummary.trim() ||
+      !this.draft.entityScope.trim() || !this.draft.entityScopeConfirmed ||
+      !this.draft.periodStart || !this.draft.periodEnd || this.busy() || this.uncertain() ||
+      this.unlistedServiceCreatePending()
+    ) {
+      this.commandStatus.set('Complete the requested service name, description, prospective client, scope and reporting period before requesting Partner review.');
+      return;
+    }
+    const actorUserId = this.currentUserId();
+    if (!guidPattern.test(actorUserId)) return;
+    const intent: UnlistedServiceCreateIntent = {
+      leadId: this.id,
+      requestId: this.unlistedServiceRequestId,
+      actorUserId,
+      requestedServiceName: this.unlistedServiceName.trim(),
+      serviceSummary: this.unlistedServiceSummary.trim(),
+      prospectiveLegalName: this.draft.prospectiveLegalName.trim(),
+      prospectiveRegistrationNumber: this.draft.prospectiveRegistrationNumber.trim() || null,
+      prospectiveJurisdiction: this.draft.prospectiveJurisdiction.trim() || null,
+      entityScope: this.draft.entityScope.trim(),
+      entityScopeConfirmed: true,
+      periodStart: this.draft.periodStart,
+      periodEnd: this.draft.periodEnd,
+      submissionPending: true,
+    };
+    if (!this.persistUnlistedServiceIntent(intent)) {
+      this.commandStatus.set('The service request was not sent because this browser could not save its recovery identity.');
+      return;
+    }
+    this.savedUnlistedServiceIntent = intent;
+    this.unlistedServiceCreatePending.set(true);
+    this.recoverableUnlistedServiceCreate.set(false);
+    this.sendUnlistedServiceIntent(intent);
+  }
+  resolveSavedUnlistedServiceRequest(): void {
+    const intent = this.savedUnlistedServiceIntent;
+    const saved = this.drafts.load(this.unlistedServiceIntentScope(), Opportunities.validUnlistedServiceIntent);
+    if (!intent || !saved || !this.unlistedServiceCreatePending() ||
+        !this.recoverableUnlistedServiceCreate() || !this.sameUnlistedServiceIntent(saved, intent) ||
+        !this.sameUnlistedServiceIntent(this.currentUnlistedServiceIntent(), intent)) {
+      this.commandStatus.set('The unchanged saved service request could not be verified. No retry was sent.');
+      return;
+    }
+    this.sendUnlistedServiceIntent(saved);
+  }
+  private unlistedServiceIntentScope(): string { return 'commercial-unlisted-service-create:' + this.id; }
+  private currentUnlistedServiceIntent(): UnlistedServiceCreateIntent {
+    return {
+      leadId: this.id,
+      requestId: this.unlistedServiceRequestId,
+      actorUserId: this.currentUserId(),
+      requestedServiceName: this.unlistedServiceName.trim(),
+      serviceSummary: this.unlistedServiceSummary.trim(),
+      prospectiveLegalName: this.draft.prospectiveLegalName.trim(),
+      prospectiveRegistrationNumber: this.draft.prospectiveRegistrationNumber.trim() || null,
+      prospectiveJurisdiction: this.draft.prospectiveJurisdiction.trim() || null,
+      entityScope: this.draft.entityScope.trim(),
+      entityScopeConfirmed: this.draft.entityScopeConfirmed,
+      periodStart: this.draft.periodStart,
+      periodEnd: this.draft.periodEnd,
+      submissionPending: true,
+    };
+  }
+  private sameUnlistedServiceIntent(a: UnlistedServiceCreateIntent, b: UnlistedServiceCreateIntent): boolean {
+    return a.leadId === b.leadId && a.requestId === b.requestId && a.actorUserId === b.actorUserId &&
+      a.requestedServiceName === b.requestedServiceName && a.serviceSummary === b.serviceSummary &&
+      a.prospectiveLegalName === b.prospectiveLegalName &&
+      a.prospectiveRegistrationNumber === b.prospectiveRegistrationNumber &&
+      a.prospectiveJurisdiction === b.prospectiveJurisdiction && a.entityScope === b.entityScope &&
+      a.entityScopeConfirmed === b.entityScopeConfirmed && a.periodStart === b.periodStart &&
+      a.periodEnd === b.periodEnd && a.submissionPending === b.submissionPending;
+  }
+  private persistUnlistedServiceIntent(intent: UnlistedServiceCreateIntent): boolean {
+    this.drafts.save(this.unlistedServiceIntentScope(), intent);
+    const saved = this.drafts.load(this.unlistedServiceIntentScope(), Opportunities.validUnlistedServiceIntent);
+    return !!saved && this.sameUnlistedServiceIntent(saved, intent);
+  }
+  private restorePendingUnlistedServiceIntent(): void {
+    const saved = this.drafts.load(this.unlistedServiceIntentScope(), Opportunities.validUnlistedServiceIntent);
+    if (!saved || saved.leadId !== this.id) return;
+    this.unlistedServiceRequestId = saved.requestId;
+    this.savedUnlistedServiceIntent = saved;
+    this.draft = {
+      prospectiveLegalName: saved.prospectiveLegalName,
+      prospectiveRegistrationNumber: saved.prospectiveRegistrationNumber ?? '',
+      prospectiveJurisdiction: saved.prospectiveJurisdiction ?? '',
+      serviceRoute: this.unlistedServiceRoute,
+      entityScope: saved.entityScope,
+      entityScopeConfirmed: saved.entityScopeConfirmed,
+      periodStart: saved.periodStart,
+      periodEnd: saved.periodEnd,
+    };
+    this.unlistedServiceName = saved.requestedServiceName;
+    this.unlistedServiceSummary = saved.serviceSummary;
+    this.discoveryOpen.set(true);
+    this.discoveryEdited = false;
+    this.unlistedServiceCreatePending.set(true);
+    this.recoverableUnlistedServiceCreate.set(false);
+    this.uncertain.set(true);
+    this.commandStatus.set('Checking the saved unlisted-service request before allowing a retry.');
+  }
+  private static validUnlistedServiceIntent(value: unknown): UnlistedServiceCreateIntent | null {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const v = value as Record<string, unknown>;
+    const text = (key: string, max: number) => typeof v[key] === 'string' &&
+      (v[key] as string).length <= max ? (v[key] as string) : null;
+    const leadId = text('leadId', 36), requestId = text('requestId', 36), actorUserId = text('actorUserId', 36);
+    const requestedServiceName = text('requestedServiceName', 100), serviceSummary = text('serviceSummary', 4000);
+    const prospectiveLegalName = text('prospectiveLegalName', 300), entityScope = text('entityScope', 10000);
+    const prospectiveRegistrationNumber = v['prospectiveRegistrationNumber'] === null ? null : text('prospectiveRegistrationNumber', 64);
+    const prospectiveJurisdiction = v['prospectiveJurisdiction'] === null ? null : text('prospectiveJurisdiction', 100);
+    const periodStart = text('periodStart', 10), periodEnd = text('periodEnd', 10);
+    if (!leadId || !guidPattern.test(leadId) || !requestId || !guidPattern.test(requestId) ||
+        !actorUserId || !guidPattern.test(actorUserId) || !requestedServiceName?.trim() ||
+        !serviceSummary?.trim() || !prospectiveLegalName?.trim() || entityScope === null ||
+        (prospectiveRegistrationNumber !== null && !prospectiveRegistrationNumber) ||
+        (prospectiveJurisdiction !== null && !prospectiveJurisdiction) ||
+        v['entityScopeConfirmed'] !== true || !periodStart || periodStart.length !== 10 ||
+        !periodEnd || periodEnd.length !== 10 || v['submissionPending'] !== true) return null;
+    return {
+      leadId, requestId, actorUserId, requestedServiceName, serviceSummary, prospectiveLegalName,
+      prospectiveRegistrationNumber, prospectiveJurisdiction, entityScope, entityScopeConfirmed: true,
+      periodStart, periodEnd, submissionPending: true,
+    };
+  }
+  private sendUnlistedServiceIntent(intent: UnlistedServiceCreateIntent): void {
+    if (!this.data() || this.busy()) return;
+    if (intent.actorUserId !== this.currentUserId()) {
+      this.uncertain.set(true);
+      this.recoverableUnlistedServiceCreate.set(false);
+      this.commandStatus.set('The saved request belongs to another staff identity. Sign in as the original requester to resolve it.');
+      return;
+    }
+    const fence = this.fence;
+    this.busy.set(true);
+    this.uncertain.set(false);
+    this.commandStatus.set('Submitting the unlisted-service request for Partner review…');
+    this.write = this.http.post<unknown>('/api/ui/leads/' + intent.leadId + '/unlisted-service-requests', {
+      requestId: intent.requestId,
+      requestedServiceName: intent.requestedServiceName,
+      serviceSummary: intent.serviceSummary,
+      prospectiveLegalName: intent.prospectiveLegalName,
+      prospectiveRegistrationNumber: intent.prospectiveRegistrationNumber,
+      prospectiveJurisdiction: intent.prospectiveJurisdiction,
+      entityScope: intent.entityScope,
+      periodStart: intent.periodStart,
+      periodEnd: intent.periodEnd,
+    }).pipe(timeout(15000)).subscribe({
+      next: (value) => {
+        if (fence !== this.fence) return;
+        this.busy.set(false);
+        const result = value as { id?: unknown };
+        if (typeof result?.id !== 'string' || !guidPattern.test(result.id)) {
+          this.uncertain.set(true);
+          this.recoverableUnlistedServiceCreate.set(true);
+          this.commandStatus.set('The service request response was not confirmed. Resolve the saved request before continuing.');
+          return;
+        }
+        this.commandStatus.set('Unlisted service submitted for authorized Partner review.');
+        this.load();
+      },
+      error: (failure) => {
+        if (fence !== this.fence) return;
+        this.busy.set(false);
+        if (failure.status >= 400 && failure.status < 500 && failure.status !== 409) {
+          this.clearUnlistedServiceIntent();
+          this.uncertain.set(false);
+          this.commandStatus.set('Service request was refused. Review the current form and staff access.');
+        } else {
+          this.uncertain.set(true);
+          this.recoverableUnlistedServiceCreate.set(true);
+          this.commandStatus.set('Service request outcome is unconfirmed. Refresh persisted state before retrying.');
+        }
+        if (failure.status === 401) this.session.clear();
+      },
+    });
+  }
+  private reconcileUnlistedServiceIntent(workspace: LeadWorkspace): void {
+    const intent = this.savedUnlistedServiceIntent;
+    if (!intent) return;
+    const persisted = workspace.unlistedServiceRequests.find((item) => item.requestId === intent.requestId);
+    if (persisted) {
+      const exact = persisted.requestedServiceName === intent.requestedServiceName &&
+        persisted.serviceSummary === intent.serviceSummary && persisted.prospectiveLegalName === intent.prospectiveLegalName &&
+        persisted.prospectiveRegistrationNumber === intent.prospectiveRegistrationNumber &&
+        persisted.prospectiveJurisdiction === intent.prospectiveJurisdiction && persisted.entityScope === intent.entityScope &&
+        persisted.periodStart === intent.periodStart && persisted.periodEnd === intent.periodEnd &&
+        persisted.submittedByUserId === intent.actorUserId;
+      if (exact) {
+        this.clearUnlistedServiceIntent();
+        this.uncertain.set(false);
+        this.commandStatus.set('Persisted unlisted-service request found. Current Partner review status is shown below.');
+      } else {
+        this.uncertain.set(true);
+        this.recoverableUnlistedServiceCreate.set(false);
+        this.commandStatus.set('This request identity is already bound to different details. No retry was sent.');
+      }
+      return;
+    }
+    this.recoverableUnlistedServiceCreate.set(intent.actorUserId === this.currentUserId());
+    this.uncertain.set(true);
+    this.commandStatus.set(intent.actorUserId === this.currentUserId()
+      ? 'No saved request was found. Review the unchanged details before retrying with the same identity.'
+      : 'No saved request was found. Sign in as the original requester before resolving this request.');
+  }
+  private clearUnlistedServiceIntent(): void {
+    this.drafts.clear(this.unlistedServiceIntentScope());
+    this.savedUnlistedServiceIntent = null;
+    this.unlistedServiceCreatePending.set(false);
+    this.recoverableUnlistedServiceCreate.set(false);
+    this.unlistedServiceRequestId = crypto.randomUUID();
+  }
+  decideUnlistedServiceRequest(
+    item: UnlistedServiceRouteRequest,
+    decision: UnlistedServiceReviewIntent['decision'],
+  ): void {
+    const rationale = this.serviceReviewRationales[item.id]?.trim() ?? '';
+    const actorUserId = this.currentUserId();
+    if (!this.data()?.canReviewUnlistedServices || item.status !== 'SUBMITTED' ||
+        item.submittedByUserId === actorUserId || !rationale || rationale.length > 2000 ||
+        !guidPattern.test(actorUserId) || this.busy() || this.uncertain()) return;
+    const intent: UnlistedServiceReviewIntent = {
+      requestId: crypto.randomUUID(), actorUserId, serviceRouteRequestId: item.id,
+      decision, rationale, submissionPending: true,
+    };
+    if (!this.persistUnlistedServiceReviewIntent(intent)) {
+      this.commandStatus.set('The Partner review was not sent because this browser could not save its recovery identity.');
+      return;
+    }
+    this.savedUnlistedServiceReviewIntent = intent;
+    this.unlistedServiceReviewPending.set(true);
+    this.recoverableUnlistedServiceReview.set(false);
+    this.sendUnlistedServiceReviewIntent(intent);
+  }
+  private unlistedServiceReviewIntentScope(): string { return 'commercial-unlisted-service-review:' + this.id; }
+  private static validUnlistedServiceReviewIntent(value: unknown): UnlistedServiceReviewIntent | null {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const v = value as Record<string, unknown>;
+    const isGuid = (key: string) => typeof v[key] === 'string' && guidPattern.test(v[key] as string);
+    if (!isGuid('requestId') || !isGuid('actorUserId') || !isGuid('serviceRouteRequestId') ||
+        !['APPROVE_FOR_PROFILE', 'REJECT'].includes(String(v['decision'])) ||
+        typeof v['rationale'] !== 'string' || !v['rationale'].trim() || v['rationale'].length > 2000 ||
+        v['submissionPending'] !== true) return null;
+    return {
+      requestId: v['requestId'] as string, actorUserId: v['actorUserId'] as string,
+      serviceRouteRequestId: v['serviceRouteRequestId'] as string,
+      decision: v['decision'] as UnlistedServiceReviewIntent['decision'],
+      rationale: v['rationale'] as string, submissionPending: true,
+    };
+  }
+  private sameUnlistedServiceReviewIntent(a: UnlistedServiceReviewIntent, b: UnlistedServiceReviewIntent): boolean {
+    return a.requestId === b.requestId && a.actorUserId === b.actorUserId &&
+      a.serviceRouteRequestId === b.serviceRouteRequestId && a.decision === b.decision &&
+      a.rationale === b.rationale && a.submissionPending === b.submissionPending;
+  }
+  private persistUnlistedServiceReviewIntent(intent: UnlistedServiceReviewIntent): boolean {
+    this.drafts.save(this.unlistedServiceReviewIntentScope(), intent);
+    const saved = this.drafts.load(this.unlistedServiceReviewIntentScope(), Opportunities.validUnlistedServiceReviewIntent);
+    return !!saved && this.sameUnlistedServiceReviewIntent(saved, intent);
+  }
+  private restorePendingUnlistedServiceReviewIntent(): void {
+    const saved = this.drafts.load(this.unlistedServiceReviewIntentScope(), Opportunities.validUnlistedServiceReviewIntent);
+    if (!saved) return;
+    this.savedUnlistedServiceReviewIntent = saved;
+    this.serviceReviewRationales[saved.serviceRouteRequestId] = saved.rationale;
+    this.unlistedServiceReviewPending.set(true);
+    this.recoverableUnlistedServiceReview.set(false);
+    this.uncertain.set(true);
+    this.commandStatus.set('Checking the saved Partner review before allowing another decision.');
+  }
+  private sendUnlistedServiceReviewIntent(intent: UnlistedServiceReviewIntent): void {
+    if (!this.data() || this.busy()) return;
+    if (intent.actorUserId !== this.currentUserId()) {
+      this.uncertain.set(true);
+      this.recoverableUnlistedServiceReview.set(false);
+      this.commandStatus.set('This saved review belongs to another Partner identity. Sign in as the original reviewer to resolve it.');
+      return;
+    }
+    const fence = this.fence;
+    this.busy.set(true);
+    this.uncertain.set(false);
+    this.commandStatus.set('Saving the Partner service review…');
+    this.write = this.http.post<unknown>('/api/ui/unlisted-service-requests/' + intent.serviceRouteRequestId + '/decision', {
+      requestId: intent.requestId, decision: intent.decision, rationale: intent.rationale,
+    }).pipe(timeout(15000)).subscribe({
+      next: (value) => {
+        if (fence !== this.fence) return;
+        this.busy.set(false);
+        const result = value as { id?: unknown };
+        if (typeof result?.id !== 'string' || !guidPattern.test(result.id)) {
+          this.uncertain.set(true);
+          this.recoverableUnlistedServiceReview.set(true);
+          this.commandStatus.set('The Partner review response was not confirmed. Resolve the saved decision before continuing.');
+          return;
+        }
+        this.commandStatus.set('Partner review recorded.');
+        this.load();
+      },
+      error: (failure) => {
+        if (fence !== this.fence) return;
+        this.busy.set(false);
+        if (failure.status >= 400 && failure.status < 500 && failure.status !== 409) {
+          this.clearUnlistedServiceReviewIntent();
+          this.uncertain.set(false);
+          this.commandStatus.set('Partner review was refused. Refresh the request and confirm your review authority.');
+        } else {
+          this.uncertain.set(true);
+          this.recoverableUnlistedServiceReview.set(true);
+          this.commandStatus.set('Partner review outcome is unconfirmed. Refresh persisted state before retrying.');
+        }
+        if (failure.status === 401) this.session.clear();
+      },
+    });
+  }
+  resolveSavedUnlistedServiceReview(): void {
+    const intent = this.savedUnlistedServiceReviewIntent;
+    const saved = this.drafts.load(this.unlistedServiceReviewIntentScope(), Opportunities.validUnlistedServiceReviewIntent);
+    if (!intent || !saved || !this.sameUnlistedServiceReviewIntent(saved, intent) ||
+        !this.recoverableUnlistedServiceReview() || !this.unlistedServiceReviewPending() ||
+        intent.actorUserId !== this.currentUserId()) return;
+    this.sendUnlistedServiceReviewIntent(saved);
+  }
+  private reconcileUnlistedServiceReviewIntent(workspace: LeadWorkspace): void {
+    const intent = this.savedUnlistedServiceReviewIntent;
+    if (!intent) return;
+    const item = workspace.unlistedServiceRequests.find((entry) => entry.id === intent.serviceRouteRequestId);
+    if (item?.decisionRequestId === intent.requestId) {
+      const expectedStatus = intent.decision === 'APPROVE_FOR_PROFILE' ? 'APPROVED_PENDING_PROFILE' : 'REJECTED';
+      if (item.status === expectedStatus && item.reviewRationale === intent.rationale) {
+        this.clearUnlistedServiceReviewIntent();
+        this.uncertain.set(false);
+        this.commandStatus.set('Persisted Partner decision found. Its final disposition is shown below.');
+      } else {
+        this.uncertain.set(true);
+        this.recoverableUnlistedServiceReview.set(false);
+        this.commandStatus.set('This review identity is already bound to a different disposition. No retry was sent.');
+      }
+      return;
+    }
+    this.recoverableUnlistedServiceReview.set(item?.status === 'SUBMITTED' && intent.actorUserId === this.currentUserId());
+    this.uncertain.set(true);
+    this.commandStatus.set(this.recoverableUnlistedServiceReview()
+      ? 'No saved Partner decision was found. The unchanged review can be resolved with its original identity.'
+      : 'The saved review cannot be retried under the current staff identity or request status.');
+  }
+  private clearUnlistedServiceReviewIntent(): void {
+    this.drafts.clear(this.unlistedServiceReviewIntentScope());
+    this.savedUnlistedServiceReviewIntent = null;
+    this.unlistedServiceReviewPending.set(false);
+    this.recoverableUnlistedServiceReview.set(false);
+  }
   resolveSavedOpportunityRequest(): void {
     if (
       !this.data() ||
       this.busy() ||
-      !this.reviewed ||
       !this.createPending() ||
       !this.recoverableCreate()
     )
@@ -798,7 +1295,6 @@ export class Opportunities {
       !prospectiveLegalName?.trim() ||
       (prospectiveRegistrationNumber !== null && !prospectiveRegistrationNumber) ||
       (prospectiveJurisdiction !== null && !prospectiveJurisdiction) ||
-      ((prospectiveRegistrationNumber === null) !== (prospectiveJurisdiction === null)) ||
       entityScope === null ||
       v['entityScopeConfirmed'] !== true ||
       typeof v['entityScopeManuallyEdited'] !== 'boolean' ||
@@ -923,7 +1419,6 @@ export class Opportunities {
           this.createPending.set(false);
           this.recoverableCreate.set(false);
           this.discoveryEdited = false;
-          this.reviewed = false;
           this.requestId = crypto.randomUUID();
           this.commandStatus.set('Opportunity recorded.');
           this.load();
@@ -936,7 +1431,6 @@ export class Opportunities {
             this.createPending.set(false);
             this.recoverableCreate.set(false);
             this.uncertain.set(false);
-            this.reviewed = false;
             this.requestId = crypto.randomUUID();
             this.commandStatus.set(
               'Opportunity request refused. Review current access, terms and existing opportunities.',
@@ -1243,12 +1737,14 @@ export class Opportunities {
                 this.discoveryEdited = false;
               }
               this.uncertain.set(false);
-              this.reviewed = this.proposalReviewed = false;
+              this.proposalReviewed = false;
               this.selected.set(null);
               this.requestId = crypto.randomUUID();
               this.commandStatus.set('Persisted result found. Review current state.');
             }
             this.reconcileProposalIntent(v);
+            this.reconcileUnlistedServiceIntent(v);
+            this.reconcileUnlistedServiceReviewIntent(v);
           } catch {
             this.error.set('Unsupported opportunity response.');
           }

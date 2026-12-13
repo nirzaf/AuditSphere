@@ -11,7 +11,8 @@ public sealed record ChecklistItem(ChecklistQuestion Question, ChecklistAnswer? 
 
 public sealed record AcceptanceChecklist(
   Guid ClientId, long Generation, string Path, AcceptanceDecision? PriorDecision, AcceptanceDecision? CurrentDecision,
-  IReadOnlyList<ChecklistItem> Items, IReadOnlyList<SpecialistClearance> Clearances, IReadOnlyList<AcceptanceBlocker> Blockers)
+  IReadOnlyList<ChecklistItem> Items, IReadOnlyList<SpecialistClearance> Clearances, IReadOnlyList<AcceptanceBlocker> Blockers,
+  AcceptanceEvaluationSummary Evaluation)
 {
   public bool Ready => Blockers.Count == 0;
 }
@@ -80,7 +81,9 @@ public static class AcceptanceChecklistService
     var names = await db.Users.AsNoTracking().Where(x => x.FirmId == firmId && authors.Contains(x.Id))
       .ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
 
-    ChecklistAnswer? Map(EvaluationResponse? r) => r is null ? null : new(r.Bank, r.QuestionId, r.Answer, r.EvidenceReference, r.AnsweredAt, r.Revision);
+    ChecklistAnswer? Map(EvaluationResponse? r) => r is null ? null : new(r.Bank, r.QuestionId,
+      r.AnswerState == EvaluationAnswerStates.Answered ? r.Answer : null, r.EvidenceReference, r.AnsweredAt, r.Revision,
+      r.AnswerState, r.ApplicabilityReason);
     var answers = current.ToDictionary(x => (bank, x.Key), x => Map(x.Value)!);
     var scopedClearances = db.SpecialistClearances.AsNoTracking()
       .Where(x => x.FirmId == firmId && x.PracticeClientId == clientId && x.EngagementId == engagementId);
@@ -110,7 +113,10 @@ public static class AcceptanceChecklistService
     if (!string.IsNullOrWhiteSpace(serviceRoute)) currentQuery = currentQuery.Where(x => x.ServiceRoute == serviceRoute);
     var currentDecision = await currentQuery
       .OrderByDescending(x => x.DecidedAt).FirstOrDefaultAsync(ct);
-    return new(clientId, generation, path, prior, currentDecision, items, effective, blockers);
+    var approvedRules = await AcceptanceScoringService.LoadApprovedAsync(db, firmId, questions, ct);
+    var evaluation = AcceptanceRules.Summarize(questions, items, blockers, approvedRules?.Rules,
+      approvedRules?.Version, approvedRules?.RevisionId);
+    return new(clientId, generation, path, prior, currentDecision, items, effective, blockers, evaluation);
   }
 
   internal static async Task<bool> HasCurrentContinuanceAsync(IAuditSphereDbContext db, Guid firmId, Guid clientId,
@@ -185,9 +191,10 @@ public static class AcceptanceChecklistService
   }
 
   public static async Task<CommandResult> RecordAnswerAsync(
-    IAuditSphereDbContext db, ActorContext actor, Guid clientId, string questionCode, string answer, string? evidenceReference,
+    IAuditSphereDbContext db, ActorContext actor, Guid clientId, string questionCode, string? answer, string? evidenceReference,
     CancellationToken ct = default, long? expectedGeneration = null, long? expectedRevision = null,
-    string? serviceRoute = null, Guid? opportunityId = null)
+    string? serviceRoute = null, Guid? opportunityId = null, string answerState = EvaluationAnswerStates.Answered,
+    string? applicabilityReason = null)
   {
     if (opportunityId == Guid.Empty || (opportunityId.HasValue != !string.IsNullOrWhiteSpace(serviceRoute)))
       return CommandResult.Fail("acceptance.invalid", "An exact opportunity and service route must be supplied together.");
@@ -195,6 +202,9 @@ public static class AcceptanceChecklistService
     if (!auth.Succeeded) return auth;
     var evidence = string.IsNullOrWhiteSpace(evidenceReference) ? null : evidenceReference.Trim();
     if (evidence is { Length: > 500 }) return CommandResult.Fail("acceptance.invalid", "Evidence references are limited to 500 characters.");
+    var normalizedState = string.IsNullOrWhiteSpace(answerState) ? EvaluationAnswerStates.Answered : answerState.Trim().ToUpperInvariant();
+    var reason = string.IsNullOrWhiteSpace(applicabilityReason) ? null : applicabilityReason.Trim();
+    if (reason is { Length: > 2000 }) return CommandResult.Fail("acceptance.invalid", "The applicability reason is limited to 2,000 characters.");
     // Standalone commands commit their own transaction; reviewed callers publish the mutation and receipt together.
     await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
     if (!await AcceptanceCommandAuthority.LockFirmAsync(db, actor, ct))
@@ -226,18 +236,38 @@ public static class AcceptanceChecklistService
     if (item is null) return CommandResult.Fail(ErrorCodes.ScopeDenied, "Access denied."); // a question outside this path is not disclosed
     if (expectedRevision.HasValue && expectedRevision.Value != (item.Answer?.Revision ?? 0))
       return CommandResult.Fail(ErrorCodes.StaleRevision, "This answer changed. Reload it before saving.");
-    var value = item.Question.AnswerType == "BOOLEAN" ? AcceptanceRules.NormalizeBoolean(answer) : (string.IsNullOrWhiteSpace(answer) ? null : answer.Trim());
-    if (value is null || value.Length > 2000) return CommandResult.Fail("acceptance.invalid", "Answer Yes or No.");
-    if (item.Question.RequiresEvidence && evidence is null)
-      return CommandResult.Fail("acceptance.invalid", $"{item.Question.Code} needs a supporting evidence reference.");
-    if (item.Answer is { } latest && latest.Answer == value && latest.EvidenceReference == evidence) return CommandResult.Ok(); // idempotent
+    var rawAnswer = string.IsNullOrWhiteSpace(answer) ? null : answer.Trim();
+    string value;
+    switch (normalizedState)
+    {
+      case EvaluationAnswerStates.Answered:
+        value = item.Question.AnswerType == "BOOLEAN" ? AcceptanceRules.NormalizeBoolean(rawAnswer) ?? string.Empty : rawAnswer ?? string.Empty;
+        if (value.Length == 0 || value.Length > 2000) return CommandResult.Fail("acceptance.invalid", "Provide an answer or explicitly mark the question unanswered/not applicable.");
+        if (reason is not null) return CommandResult.Fail("acceptance.invalid", "An answered question cannot include a not-applicable reason.");
+        break;
+      case EvaluationAnswerStates.Unanswered:
+        if (rawAnswer is not null || evidence is not null || reason is not null)
+          return CommandResult.Fail("acceptance.invalid", "An unanswered response cannot include an answer, evidence or applicability reason.");
+        value = EvaluationAnswerStates.UnansweredValue;
+        break;
+      case EvaluationAnswerStates.NotApplicable:
+        if (rawAnswer is not null || reason is null)
+          return CommandResult.Fail("acceptance.invalid", "A not-applicable response needs a reason and cannot include a Yes/No answer.");
+        value = EvaluationAnswerStates.NotApplicableValue;
+        break;
+      default:
+        return CommandResult.Fail("acceptance.invalid", "Choose answered, unanswered or not applicable.");
+    }
+    if (item.Answer is { } latest && latest.State == normalizedState && latest.Answer == (normalizedState == EvaluationAnswerStates.Answered ? value : null) &&
+        latest.EvidenceReference == evidence && latest.ApplicabilityReason == reason) return CommandResult.Ok(); // idempotent
 
     var revision = (await db.EvaluationResponses.Where(x => x.FirmId == actor.FirmId && x.PracticeClientId == clientId &&
       x.Bank == item.Question.Bank && x.QuestionId == item.Question.Code).MaxAsync(x => (long?)x.Revision, ct) ?? 0) + 1;
     db.EvaluationResponses.Add(new EvaluationResponse
     {
       Id = Guid.CreateVersion7(), FirmId = actor.FirmId, PracticeClientId = clientId, Bank = item.Question.Bank, QuestionId = item.Question.Code,
-      Answer = value, EvidenceReference = evidence, Generation = guard.InputGeneration, Revision = revision,
+      Answer = value, AnswerState = normalizedState, ApplicabilityReason = reason, EvidenceReference = evidence,
+      Generation = guard.InputGeneration, Revision = revision,
       AnsweredByUserId = actor.UserId, AnsweredAt = DateTimeOffset.UtcNow
     });
     await db.SaveChangesAsync(ct);

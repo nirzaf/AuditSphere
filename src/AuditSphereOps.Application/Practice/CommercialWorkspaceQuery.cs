@@ -35,10 +35,17 @@ public sealed record LeadActivityItem(Guid Id, string Action, DateTimeOffset Occ
   Guid? ActorUserId, bool IsBackfill, string? FromState, string? ToState, string? SourceChannel,
   string? OwnerName, Guid? OwnerUserId, string? ServiceRoute, Guid? OpportunityId, Guid? ProposalId,
   string? ProposalRevision, Guid? ClientId);
+public sealed record UnlistedServiceRouteRequestItem(Guid Id, Guid RequestId, string RequestedServiceName,
+  string ServiceSummary, string ProspectiveLegalName, string? ProspectiveRegistrationNumber,
+  string? ProspectiveJurisdiction, string EntityScope, string PeriodStart, string PeriodEnd,
+  string Status, Guid SubmittedByUserId, string SubmittedBy, DateTimeOffset SubmittedAt, string? ReviewRationale,
+  Guid? DecisionRequestId, string? DecidedBy, DateTimeOffset? DecidedAt);
 public sealed record LeadWorkspace(Guid Id, string Name, string Status, string Source, Guid? OwnerUserId,
   string OwnerName, DateTimeOffset CreatedAt, IReadOnlyList<OpportunityItem> Opportunities,
   IReadOnlyList<LeadActivityItem> History, bool HistoryHasMore, bool HasLegacyHistoryGap,
-  bool OpportunitiesHasMore, IReadOnlyList<EngagementLetterTemplate>? ServiceRoutes = null);
+  bool OpportunitiesHasMore, IReadOnlyList<EngagementLetterTemplate>? ServiceRoutes = null,
+  IReadOnlyList<UnlistedServiceRouteRequestItem>? UnlistedServiceRequests = null,
+  bool CanReviewUnlistedServices = false);
 
 public static class CommercialWorkspaceQuery
 {
@@ -130,7 +137,18 @@ public static class CommercialWorkspaceQuery
       .OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id).Take(201).ToListAsync(ct);
     var historyHasMore = activityRows.Count > 200;
     var activity = activityRows.Take(200).OrderBy(x => x.OccurredAt).ThenBy(x => x.Id).ToArray();
+    var serviceRequestRows = await db.UnlistedServiceRouteRequests.AsNoTracking()
+      .Where(x => x.FirmId == actor.FirmId && x.LeadId == id)
+      .OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id).Take(101).ToListAsync(ct);
+    if (serviceRequestRows.Count > 100)
+      return CommandResult<LeadWorkspace>.Fail("crm.service-request-limit", "This lead's service request history exceeds the supported review bound.");
+    var serviceRequestIds = serviceRequestRows.Select(x => x.Id).ToArray();
+    var serviceDecisions = await db.UnlistedServiceRouteDecisions.AsNoTracking()
+      .Where(x => x.FirmId == actor.FirmId && serviceRequestIds.Contains(x.ServiceRouteRequestId))
+      .ToDictionaryAsync(x => x.ServiceRouteRequestId, ct);
     var userIds = activity.SelectMany(x => new[] { x.ActorUserId, x.OwnerUserId })
+      .Concat(serviceRequestRows.Select(x => (Guid?)x.SubmittedByUserId))
+      .Concat(serviceDecisions.Values.Select(x => (Guid?)x.DecidedByUserId))
       .Append(lead.OwnerUserId).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToArray();
     var names = await db.Users.AsNoTracking().Where(x => x.FirmId == actor.FirmId && userIds.Contains(x.Id))
       .ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
@@ -142,6 +160,24 @@ public static class CommercialWorkspaceQuery
       x.OwnerUserId.HasValue ? UserName(x.OwnerUserId, "Owner unavailable") : null,
       x.OwnerUserId, x.ServiceRoute, x.OpportunityId, x.ProposalId,
       x.ProposalRevision?.ToString(CultureInfo.InvariantCulture), x.ClientId)).ToArray();
+    var serviceRequests = serviceRequestRows.Select(x =>
+    {
+      var review = serviceDecisions.GetValueOrDefault(x.Id);
+      var status = review?.Decision switch
+      {
+        "APPROVE_FOR_PROFILE" => "APPROVED_PENDING_PROFILE",
+        "REJECT" => "REJECTED",
+        _ => "SUBMITTED"
+      };
+      return new UnlistedServiceRouteRequestItem(x.Id, x.RequestId, x.RequestedServiceName, x.ServiceSummary,
+        x.ProspectiveLegalName, x.ProspectiveRegistrationNumber, x.ProspectiveJurisdiction,
+        x.EntityScope, x.PeriodStart, x.PeriodEnd, status, x.SubmittedByUserId,
+        UserName(x.SubmittedByUserId, "User unavailable"),
+        x.SubmittedAt, review?.Rationale, review?.RequestId,
+        review is null ? null : UserName(review.DecidedByUserId, "User unavailable"), review?.DecidedAt);
+    }).ToArray();
+    var canReviewUnlistedServices = (await AuthorizationDecision.AuthorizeAsync(db, actor,
+      new AuthorizationRequest(actor.FirmId, RequiredRoles: ["Partner"], InternalOnly: true, RequireFirmWide: true), ct)).Succeeded;
     var hasLegacyHistoryGap = await db.LeadActivityEvents.AsNoTracking()
       .AnyAsync(x => x.FirmId == actor.FirmId && x.LeadId == id && x.IsBackfill, ct);
     var rows = opportunities.Select(o =>
@@ -176,7 +212,8 @@ public static class CommercialWorkspaceQuery
       return CommandResult<LeadWorkspace>.Fail(ErrorCodes.ScopeDenied, "Lead unavailable.");
     return CommandResult<LeadWorkspace>.Ok(new(lead.Id, lead.Name, lead.Status, lead.Source,
       lead.OwnerUserId, UserName(lead.OwnerUserId, "Not assigned"), lead.CreatedAt, rows,
-      history, historyHasMore, hasLegacyHistoryGap, opportunitiesHasMore, EngagementLetterTemplates.All));
+      history, historyHasMore, hasLegacyHistoryGap, opportunitiesHasMore, EngagementLetterTemplates.All,
+      serviceRequests, canReviewUnlistedServices));
   }
 
   public static async Task<CommandResult<ProposalWorkspace>> ProposalAsync(IAuditSphereDbContext db,

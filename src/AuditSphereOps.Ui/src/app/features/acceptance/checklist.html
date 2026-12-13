@@ -233,9 +233,72 @@
       }
     </ul>
 
+    @if (checklist.canManageScoring) {
+      <section aria-label="Firm acceptance scoring rules">
+        <h2>Firm scoring rules</h2>
+        <p>Scores use only firm-agreed rules for this questionnaire version. No scoring values or thresholds are supplied by AuditSphere.</p>
+        <p>Required questionnaire codes: {{ questionCodes(checklist) }}</p>
+        @if (!scoringWorkspace()?.active) {
+          <p role="status">No approved rules cover this questionnaire. The evaluation remains Amber until an independent Partner approves a complete rule set.</p>
+        }
+        @if (scoringLoading()) { <p role="status">Loading firm scoring revisions…</p> }
+        @if (scoringMessage()) { <p role="status">{{ scoringMessage() }}</p> }
+        @if (scoringWorkspace(); as scoring) {
+          @for (revision of scoring.revisions; track revision.id) {
+            <article aria-label="Scoring rule revision">
+              <h3>{{ revision.bank }} · {{ revision.templateVersion }} · revision {{ revision.revision }} · {{ revision.status }}</h3>
+              <p>Authored by {{ revision.createdBy }}
+                @if (revision.decidedBy) { · reviewed by {{ revision.decidedBy }} }
+              </p>
+              <p>SHA-256 {{ revision.rulesSha256 }}</p>
+              @if (revision.decisionRationale) { <p>Decision rationale: {{ revision.decisionRationale }}</p> }
+              <details>
+                <summary>Inspect the exact scoring rules</summary>
+                <pre>{{ revision.rulesJson }}</pre>
+              </details>
+              @if (canApproveScoringRevision(revision) && revision.status === 'DRAFT') {
+                <button matButton type="button" [disabled]="scoringBusy() || scoringDecisionIntent() !== null"
+                  (click)="decideScoringRevision(revision.id, 'APPROVE')">Approve scoring rules</button>
+              }
+              @if (checklist.canApproveScoring && scoring.active?.id === revision.id) {
+                <button matButton type="button" [disabled]="scoringBusy() || scoringDecisionIntent() !== null"
+                  (click)="decideScoringRevision(revision.id, 'RETIRE')">Retire active rules</button>
+              }
+              @if (scoringDecisionIntent()?.revisionId === revision.id) {
+                <button matButton type="button" [disabled]="scoringBusy()"
+                  (click)="retryScoringDecision(revision.id)">Retry exact Partner decision</button>
+              }
+            </article>
+          } @empty {
+            <p>No scoring revisions have been configured.</p>
+          }
+        }
+        @if (checklist.canApproveScoring) {
+          <label for="scoring-rationale">Partner decision rationale</label>
+          <textarea id="scoring-rationale" rows="3" maxlength="2000" [value]="scoringRationale()"
+            [disabled]="scoringBusy() || scoringDecisionIntent() !== null"
+            (input)="scoringRationale.set($any($event.target).value)"></textarea>
+          <p>A Partner cannot approve a scoring revision they authored. The API checks this independently.</p>
+        }
+        @if (checklist.canManageScoring) {
+          <h3>Propose a scoring revision</h3>
+          <p>Enter the complete JSON rule document agreed by the firm. Include every listed question and non-overlapping RED, AMBER and GREEN score bands.</p>
+          <label for="scoring-rules-json">Firm-agreed scoring rule document</label>
+          <textarea id="scoring-rules-json" rows="12" maxlength="100000" [value]="scoringRulesJson()"
+            [disabled]="scoringBusy() || scoringCreateIntent() !== null"
+            (input)="scoringRulesJson.set($any($event.target).value)"></textarea>
+          <button matButton type="button" [disabled]="scoringBusy() || scoringCreateIntent() !== null || !scoringRulesJson().trim()"
+            (click)="saveScoringRevision()">Save unapproved scoring revision</button>
+          @if (scoringCreateIntent()) {
+            <button matButton type="button" [disabled]="scoringBusy()" (click)="saveScoringRevision()">Retry exact revision request</button>
+          }
+        }
+      </section>
+    }
+
     <p>
-      Unsubmitted answers, evidence and professional notes stay in memory. A reload discards them.
-      Only a dispatched request reference is retained in this tab.
+      Saved responses remain available when you resume this evaluation. Unsaved edits stay in this tab and are
+      discarded on reload; the Partner decision remains a separate final review.
     </p>
     <button matButton [disabled]="busy() || !!preview()" (click)="refresh()">
       Refresh current evaluation
@@ -254,7 +317,11 @@
             @if (question.priorEvidence) { · Evidence reference: {{ question.priorEvidence }} }
           </p>
         }
-        @if (question.answer) {
+        @if (question.answerState === 'UNANSWERED') {
+          <p>Unanswered — this is distinct from a negative answer and is not treated as favourable.</p>
+        } @else if (question.answerState === 'NOT_APPLICABLE') {
+          <p>Not applicable · Reason: {{ question.applicabilityReason }}</p>
+        } @else if (question.answer) {
           <p>
             Recorded: {{ question.answer }} · {{ question.evidence }} · Revision
             {{ question.revision }} · {{ question.answeredBy }}
@@ -264,16 +331,39 @@
           <p>Adverse answer: specialist clearance is required.</p>
         }
         @if (checklist.canEdit) {
-          <audit-assessment-command-editor
-            [seed]="seed('answer-' + question.code)"
-            [editorKey]="'answer-' + question.code"
-            [label]="'Review answer for ' + question.code"
-            [booleanAnswer]="question.answerType === 'BOOLEAN'"
-            [requiresEvidence]="question.requiresEvidence"
-            [locked]="locked()"
-            (requested)="prepare($event)"
-            (dirtyChange)="editorChanged('answer-' + question.code, $event)"
-          />
+          <label [for]="question.code + '-response-state'">Response</label>
+          <select [id]="question.code + '-response-state'" [value]="answerState(question)"
+            [disabled]="locked()" (change)="setAnswerState(question, $any($event.target).value)">
+            <option value="UNANSWERED">Unanswered / skip</option>
+            <option value="ANSWERED">Answered</option>
+            <option value="NOT_APPLICABLE">Not applicable</option>
+          </select>
+          @if (answerState(question) === 'ANSWERED') {
+            @if (question.answerType === 'BOOLEAN') {
+              <label [for]="question.code + '-answer'">Answer</label>
+              <select [id]="question.code + '-answer'" [value]="answerValue(question)" [disabled]="locked()"
+                (change)="setAnswerField(question, 'answer', $any($event.target).value)">
+                <option value="">Choose Yes or No</option>
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+              </select>
+            } @else {
+              <label [for]="question.code + '-answer'">Answer</label>
+              <textarea [id]="question.code + '-answer'" rows="3" maxlength="2000" [value]="answerValue(question)"
+                [disabled]="locked()" (input)="setAnswerField(question, 'answer', $any($event.target).value)"></textarea>
+            }
+            <label [for]="question.code + '-evidence'">Evidence reference {{ question.requiresEvidence ? '(required before acceptance)' : '(optional)' }}</label>
+            <input [id]="question.code + '-evidence'" maxlength="500" [value]="evidenceValue(question)"
+              [disabled]="locked()" (input)="setAnswerField(question, 'evidence', $any($event.target).value)" />
+          } @else if (answerState(question) === 'NOT_APPLICABLE') {
+            <label [for]="question.code + '-applicability-reason'">Reason this question does not apply</label>
+            <textarea [id]="question.code + '-applicability-reason'" rows="2" maxlength="2000"
+              [value]="applicabilityReasonValue(question)" [disabled]="locked()"
+              (input)="setAnswerField(question, 'applicabilityReason', $any($event.target).value)"></textarea>
+          }
+          <button matButton type="button" [disabled]="!canSaveAnswer(question)" (click)="saveAnswer(question)">
+            Save response
+          </button>
         }
       </section>
     }
@@ -310,6 +400,36 @@
         (dirtyChange)="editorChanged('request', $event)"
       />
     }
+    <section aria-label="Consolidated evaluation review">
+      <h2>Consolidated evaluation review</h2>
+      <p role="status">Overall status: <strong>{{ checklist.evaluation.status }}</strong></p>
+      @if (checklist.evaluation.status === 'RED') {
+        <p role="alert">Red stops progression. A Partner cannot accept this evaluation; complete a new reviewed evaluation after resolving the underlying issues.</p>
+      } @else if (checklist.evaluation.status === 'AMBER') {
+        <p role="status">Amber holds progression until an authorized Partner records a decision. The evaluation does not advance automatically.</p>
+      } @else {
+        <p role="status">Green permits the normal next workflow stage. Required Partner approval and all other workflow gates still apply.</p>
+      }
+      <p>Score: {{ checklist.evaluation.score ?? 'Not configured' }}
+        @if (checklist.evaluation.ruleSetVersion) { · Rules {{ checklist.evaluation.ruleSetVersion }} }
+      </p>
+      <h3>Reasons</h3>
+      @if (checklist.evaluation.reasons.length) {
+        <ul>@for (reason of checklist.evaluation.reasons; track $index) { <li>{{ reason }}</li> }</ul>
+      } @else { <p>No additional reasons recorded.</p> }
+      <h3>Identified risks</h3>
+      @if (checklist.evaluation.risks.length) {
+        <ul>@for (risk of checklist.evaluation.risks; track $index) { <li>{{ risk }}</li> }</ul>
+      } @else { <p>No adverse questionnaire answers recorded.</p> }
+      <h3>Unanswered questions</h3>
+      @if (checklist.evaluation.unansweredQuestions.length) {
+        <ul>@for (code of checklist.evaluation.unansweredQuestions; track code) { <li>{{ code }}</li> }</ul>
+      } @else { <p>None.</p> }
+      <h3>Missing required evidence</h3>
+      @if (checklist.evaluation.missingEvidence.length) {
+        <ul>@for (code of checklist.evaluation.missingEvidence; track code) { <li>{{ code }}</li> }</ul>
+      } @else { <p>None.</p> }
+    </section>
     @if (checklist.canDecide) {
       <h2>Partner decision</h2>
       <p>

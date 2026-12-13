@@ -220,9 +220,8 @@ public static partial class PracticeCrmService
       return CommandResult<Guid>.Fail("crm.invalid", "A prospective legal entity name is required and must be at most 300 characters.");
     var registrationNumber = TrimOrNull(request.ProspectiveRegistrationNumber);
     var jurisdiction = TrimOrNull(request.ProspectiveJurisdiction);
-    if (registrationNumber?.Length > 64 || jurisdiction?.Length > 100 ||
-        (registrationNumber is null) != (jurisdiction is null))
-      return CommandResult<Guid>.Fail("crm.invalid", "Registration number and jurisdiction must be supplied together within their supported lengths.");
+    if (registrationNumber?.Length > 64 || jurisdiction?.Length > 100)
+      return CommandResult<Guid>.Fail("crm.invalid", "Registration number must be at most 64 characters and jurisdiction must be at most 100 characters.");
     var discoveryIdentitySha256 = Hashing.Sha256Hex(JsonSerializer.Serialize(new
     {
       LegalName = legalName,

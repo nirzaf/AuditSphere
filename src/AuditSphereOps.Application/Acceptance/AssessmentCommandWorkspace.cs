@@ -15,11 +15,13 @@ public sealed record AssessmentCommandFields(string Kind, string Generation, str
   string? Specialist = null, Guid? ReviewId = null, string? Status = null, string? ExpectedStatus = null,
   string? Conditions = null, string? ServiceRoute = null, string? Decision = null, string? Rationale = null,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? EngagementId = null,
-  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? OpportunityId = null);
+  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? OpportunityId = null,
+  string AnswerState = EvaluationAnswerStates.Answered, string? ApplicabilityReason = null);
 public sealed record AssessmentCommandRequest(Guid RequestId, AssessmentCommandFields Fields,
   string? ReviewBasis = null, string? RequestHash = null, bool Reviewed = false);
 public sealed record AssessmentCommandBefore(string Generation, string Path, string? Decision, bool Ready,
-  string? Answer, string? Evidence, string? Revision, string? ReviewStatus, string? ReviewConditions);
+  string? Answer, string? Evidence, string? Revision, string? ReviewStatus, string? ReviewConditions,
+  string? AnswerState = null, string? ApplicabilityReason = null);
 public sealed record AssessmentCommandPreview(Guid ClientId, Guid RequestId, string RequestHash, string ReviewBasis,
   AssessmentCommandFields Fields, AssessmentCommandBefore Before, string Effect);
 public sealed record AssessmentReceiptView(Guid Id, Guid ClientId, Guid ActorId, Guid RequestId, string RequestHash,
@@ -49,18 +51,26 @@ public static class AssessmentCommandWorkspace
   {
     if (f is null || !Counter(f.Generation, 1, out _) ||
       !Text(f.Answer, 2000) || !Text(f.Evidence, 500) || !Text(f.Area, 100) || !Text(f.Specialist, 200) ||
-      !Text(f.Conditions, 2000) || !Text(f.ServiceRoute, 100) || !Text(f.Rationale, 2000) || !Text(f.QuestionCode, 50)) return null;
+      !Text(f.Conditions, 2000) || !Text(f.ServiceRoute, 100) || !Text(f.Rationale, 2000) || !Text(f.QuestionCode, 50) ||
+      !Text(f.ApplicabilityReason, 2000)) return null;
     var n = f with { Kind = f.Kind?.Trim().ToUpperInvariant() ?? "", QuestionCode = Trim(f.QuestionCode)?.ToUpperInvariant(),
       Answer = Trim(f.Answer), Evidence = Trim(f.Evidence), Area = Trim(f.Area), Specialist = Trim(f.Specialist),
       Status = Trim(f.Status)?.ToUpperInvariant(), ExpectedStatus = Trim(f.ExpectedStatus)?.ToUpperInvariant(),
-      Conditions = Trim(f.Conditions), ServiceRoute = Trim(f.ServiceRoute), Decision = Trim(f.Decision), Rationale = Trim(f.Rationale) };
+      Conditions = Trim(f.Conditions), ServiceRoute = Trim(f.ServiceRoute), Decision = Trim(f.Decision), Rationale = Trim(f.Rationale),
+      AnswerState = f.AnswerState?.Trim().ToUpperInvariant() ?? EvaluationAnswerStates.Answered,
+      ApplicabilityReason = Trim(f.ApplicabilityReason) };
     // Reject irrelevant fields rather than silently accepting a different action than the caller reviewed.
     AssessmentCommandFields? shaped = n.Kind switch {
-      "ANSWER" when n.QuestionCode is not null && n.Answer is not null && Counter(n.Revision, 0, out _) &&
+      "ANSWER" when n.QuestionCode is not null && Counter(n.Revision, 0, out _) &&
+        n.AnswerState is EvaluationAnswerStates.Answered or EvaluationAnswerStates.Unanswered or EvaluationAnswerStates.NotApplicable &&
+        (n.AnswerState == EvaluationAnswerStates.Answered && n.Answer is not null && n.ApplicabilityReason is null ||
+         n.AnswerState == EvaluationAnswerStates.Unanswered && n.Answer is null && n.Evidence is null && n.ApplicabilityReason is null ||
+         n.AnswerState == EvaluationAnswerStates.NotApplicable && n.Answer is null && n.ApplicabilityReason is { Length: > 0 } && n.Evidence is null) &&
         (n.OpportunityId is null && n.ServiceRoute is null ||
          n.OpportunityId is Guid opportunity && opportunity != Guid.Empty && n.ServiceRoute is { Length: > 0 }) =>
         new(n.Kind, n.Generation, n.Revision, n.QuestionCode, n.Answer, n.Evidence,
-          ServiceRoute:n.ServiceRoute, OpportunityId:n.OpportunityId),
+          ServiceRoute:n.ServiceRoute, OpportunityId:n.OpportunityId, AnswerState:n.AnswerState,
+          ApplicabilityReason:n.ApplicabilityReason),
       "REQUEST_REVIEW" when n.Area is {Length: >=2} && n.Specialist is {Length: >=2} =>
         new(n.Kind, n.Generation, Area:n.Area, Specialist:n.Specialist),
       "RECORD_REVIEW" when n.ReviewId is Guid review && review != Guid.Empty &&
@@ -128,8 +138,10 @@ public static class AssessmentCommandWorkspace
       if (question is null) return Unavailable<AssessmentCommandPreview>();
       if (Exact(question.Answer?.Revision ?? 0) != f.Revision)
         return CommandResult<AssessmentCommandPreview>.Fail(ErrorCodes.StaleRevision, "The answer changed. Reload before review.");
-      if (question.Question.RequiresEvidence && f.Evidence is null ||
-        question.Question.AnswerType == "BOOLEAN" && AcceptanceRules.NormalizeBoolean(f.Answer!) is null)
+      if (f.AnswerState == EvaluationAnswerStates.Answered && question.Question.AnswerType == "BOOLEAN" &&
+          AcceptanceRules.NormalizeBoolean(f.Answer) is null)
+        return Invalid<AssessmentCommandPreview>();
+      if (f.AnswerState == EvaluationAnswerStates.NotApplicable && string.IsNullOrWhiteSpace(f.ApplicabilityReason))
         return Invalid<AssessmentCommandPreview>();
     }
     if (f.Kind == "RECORD_REVIEW") {
@@ -143,6 +155,8 @@ public static class AssessmentCommandWorkspace
         x.EngagementId == null && x.Area == f.Area && x.Status != "CLEARED").OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
     if (f.Kind == "DECISION" && f.Decision is "Accepted" or "AcceptedWithConditions" && !checklist.Ready)
       return CommandResult<AssessmentCommandPreview>.Fail(ErrorCodes.GateBlocked, "Resolve the checklist blockers before acceptance.");
+    if (f.Kind == "DECISION" && f.Decision is "Accepted" or "AcceptedWithConditions" && checklist.Evaluation.Status == "RED")
+      return CommandResult<AssessmentCommandPreview>.Fail(ErrorCodes.GateBlocked, "Red evaluation status stops progression.");
     if (f.Kind == "CONTINUANCE")
     {
       var accepted = db.AcceptanceDecisions.AsNoTracking().Where(x => x.FirmId == a.FirmId &&
@@ -164,7 +178,8 @@ public static class AssessmentCommandWorkspace
       Items=checklist.Items.OrderBy(x => x.Question.Code, StringComparer.Ordinal),
       Clearances=checklist.Clearances.OrderBy(x => x.Id), TargetReview=review, checklist.Blockers }));
     var before = new AssessmentCommandBefore(Exact(generation), checklist.Path, checklist.CurrentDecision?.Decision, checklist.Ready,
-      question?.Answer?.Answer, question?.Answer?.EvidenceReference, question is null ? null : Exact(question.Answer?.Revision ?? 0), review?.Status, review?.Conditions);
+      question?.Answer?.Answer, question?.Answer?.EvidenceReference, question is null ? null : Exact(question.Answer?.Revision ?? 0),
+      review?.Status, review?.Conditions, question?.Answer?.State, question?.Answer?.ApplicabilityReason);
     var effect = f.Kind switch {
       "ANSWER" => "Appends an answer revision to this client evaluation. It makes no professional acceptance decision.",
       "REQUEST_REVIEW" => "Requests specialist review or returns the existing open review. It grants no clearance or acceptance.",
@@ -234,8 +249,8 @@ public static class AssessmentCommandWorkspace
     switch (f.Kind) {
       case "ANSWER": {
         Counter(f.Revision, 0, out var revision);
-        var r = await AcceptanceChecklistService.RecordAnswerAsync(db, a, id, f.QuestionCode!, f.Answer!, f.Evidence,
-          ct, generation, revision, f.ServiceRoute, f.OpportunityId);
+        var r = await AcceptanceChecklistService.RecordAnswerAsync(db, a, id, f.QuestionCode!, f.Answer, f.Evidence,
+          ct, generation, revision, f.ServiceRoute, f.OpportunityId, f.AnswerState, f.ApplicabilityReason);
         if (!r.Succeeded) return CommandResult<Result>.Fail(r.ErrorCode!, r.Message!);
         var bank = AcceptanceRules.BankFor((await AcceptanceChecklistService.LoadAsync(db, a.FirmId, id, null, generation,
           ct, f.ServiceRoute, f.OpportunityId)).Path);

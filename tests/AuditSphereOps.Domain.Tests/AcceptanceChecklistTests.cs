@@ -318,7 +318,68 @@ public sealed partial class AcceptanceChecklistTests
   }
 
   [Fact]
-  public async Task NewClient_MustAnswerEveryOnboardingQuestionWithEvidence_AndAnAdverseAnswerIsNeverAcceptedByFillingFields()
+  public async Task SkippedAndNotApplicableResponsesPersistAndResumeWithDistinctEvidenceState()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var w = await SeedAsync(pg);
+    string skippedCode;
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      var start = (await AcceptanceChecklistService.GetAsync(db, w.Staff, w.ClientId)).Value!;
+      var skipped = start.Items.First(x => !x.Question.RequiresEvidence && x.Question.AnswerType == "BOOLEAN");
+      skippedCode = skipped.Question.Code;
+      var savedSkip = await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId,
+        skippedCode, null, null, expectedGeneration: start.Generation, expectedRevision: 0,
+        answerState: EvaluationAnswerStates.Unanswered);
+      Assert.True(savedSkip.Succeeded, savedSkip.Message);
+
+      var requiredEvidenceQuestion = start.Items.Single(x => x.Question.Code == "CE-030");
+      var notApplicable = await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId,
+        requiredEvidenceQuestion.Question.Code, null, null, expectedGeneration: start.Generation,
+        expectedRevision: 0, answerState: EvaluationAnswerStates.NotApplicable,
+        applicabilityReason: "Staff marked applicability for review; required compliance evidence remains pending.");
+      Assert.True(notApplicable.Succeeded, notApplicable.Message);
+
+      db.EvaluationResponses.Add(new EvaluationResponse
+      {
+        Id = Guid.NewGuid(), FirmId = w.FirmId, PracticeClientId = w.ClientId, Bank = "CE", QuestionId = "CE-030",
+        Answer = EvaluationAnswerStates.NotApplicableValue, AnswerState = EvaluationAnswerStates.NotApplicable,
+        ApplicabilityReason = null, Generation = start.Generation, Revision = 99,
+        AnsweredByUserId = w.Staff.UserId, AnsweredAt = DateTimeOffset.UtcNow
+      });
+      await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    await using (var resumed = new AuditSphereDbContext(pg.Options))
+    {
+      var workspace = (await AcceptanceChecklistService.GetAsync(resumed, w.Staff, w.ClientId)).Value!;
+      var skipped = Assert.Single(workspace.Items, x => x.Question.Code == skippedCode);
+      Assert.Equal(EvaluationAnswerStates.Unanswered, skipped.Answer!.State);
+      Assert.Null(skipped.Answer.Answer);
+      Assert.Contains(skippedCode, workspace.Evaluation.UnansweredQuestions);
+      Assert.DoesNotContain(workspace.Blockers, x => x.QuestionCode == skippedCode);
+      Assert.Equal("AMBER", workspace.Evaluation.Status);
+
+      var notApplicable = Assert.Single(workspace.Items, x => x.Question.Code == "CE-030");
+      Assert.Equal(EvaluationAnswerStates.NotApplicable, notApplicable.Answer!.State);
+      Assert.Equal("Staff marked applicability for review; required compliance evidence remains pending.", notApplicable.Answer.ApplicabilityReason);
+      Assert.Contains("CE-030", workspace.Evaluation.MissingEvidence);
+      Assert.Contains(workspace.Blockers, x => x.Kind == "evidence-missing" && x.QuestionCode == "CE-030");
+      Assert.False(workspace.Ready);
+
+      var resumedAnswer = await AcceptanceChecklistService.RecordAnswerAsync(resumed, w.Staff, w.ClientId,
+        skippedCode, "Yes", null, expectedGeneration: workspace.Generation, expectedRevision: skipped.Answer.Revision);
+      Assert.True(resumedAnswer.Succeeded, resumedAnswer.Message);
+      var afterResume = (await AcceptanceChecklistService.GetAsync(resumed, w.Staff, w.ClientId)).Value!;
+      var updated = Assert.Single(afterResume.Items, x => x.Question.Code == skippedCode);
+      Assert.Equal(EvaluationAnswerStates.Answered, updated.Answer!.State);
+      Assert.Equal("Yes", updated.Answer.Answer);
+      Assert.Equal(2L, updated.Answer.Revision);
+    }
+  }
+
+  [Fact]
+  public async Task NewClient_AllowsSkippedAnswersButRequiresEvidenceAndClearedAdverseAnswers()
   {
     await using var pg = await PgTestSchema.CreateAsync();
     var w = await SeedAsync(pg);
@@ -329,6 +390,9 @@ public sealed partial class AcceptanceChecklistTests
     Assert.All(start.Items, x => Assert.Equal("CE", x.Question.Bank));
     Assert.Null(start.PriorDecision);
     Assert.False(start.Ready);
+    Assert.Equal(62, start.Evaluation.UnansweredQuestions.Count);
+    Assert.DoesNotContain(start.Blockers, x => x.Kind == "unanswered");
+    Assert.Contains(start.Blockers, x => x.Kind == "evidence-missing");
 
     // Evidence-bearing questions refuse an answer without a supporting reference; garbage answers are refused.
     var noEvidence = await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "CE-030", "Yes", null);
@@ -337,10 +401,10 @@ public sealed partial class AcceptanceChecklistTests
     Assert.False((await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "CE-030", "Perhaps", "DOC")).Succeeded);
     Assert.Equal(ErrorCodes.ScopeDenied, (await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "RV-003", "No", null)).ErrorCode); // a delta question is not on this path
 
-    // Nothing answered: the Partner cannot accept.
+    // Skipped questions do not create blockers; required evidence and other compliance gates still do.
     var early = await AcceptanceDecisionService.RecordAsync(db, w.Partner, new(w.ClientId, null, "AccountingOnly", "ACCEPTED", "Reviewed.", null, 1));
     Assert.Equal(ErrorCodes.GateBlocked, early.ErrorCode);
-    Assert.Contains("62 outstanding item(s)", early.Message);
+    Assert.Contains("evidence", early.Message, StringComparison.OrdinalIgnoreCase);
 
     // Every field filled, but a sanctions match (adverse) is reported: still not acceptable.
     await AnswerAllAsync(pg, w, ("CE-032", "Yes"));

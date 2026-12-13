@@ -20,6 +20,28 @@ describe('Acceptance workspace contract', () => {
     expect(decodeChecklist(context).generation).toBe('9007199254740993');
     expect(decodeChecklist(context).ready).toBe(false);
   });
+  it('keeps legacy responses fail-closed and distinguishes skipped, negative and not-applicable answers', () => {
+    const baseline = decodeChecklist(context);
+    expect(baseline.evaluation.status).toBe('AMBER');
+    expect(baseline.evaluation.score).toBeNull();
+    expect(baseline.canManageScoring).toBe(false);
+    const question = {
+      code: 'CE-001', section: 'A', prompt: 'Question', category: 'Identity', answerType: 'BOOLEAN',
+      templateVersion: '1', requiresEvidence: false, escalatesOnChange: false, adverse: false,
+      revision: '0', evidence: null, priorAnswer: null, priorEvidence: null, answeredBy: null,
+    };
+    const decoded = decodeChecklist({
+      ...context,
+      questions: [
+        { ...question, answer: null, answerState: 'UNANSWERED', applicabilityReason: null },
+        { ...question, code: 'CE-002', answer: 'No', answerState: 'ANSWERED', applicabilityReason: null },
+        { ...question, code: 'CE-003', answer: null, answerState: 'NOT_APPLICABLE', applicabilityReason: 'Outside scope' },
+      ],
+    });
+    expect(decoded.questions.map((item) => item.answerState)).toEqual(['UNANSWERED', 'ANSWERED', 'NOT_APPLICABLE']);
+    expect(decoded.questions[1].answer).toBe('No');
+    expect(decoded.questions[2].applicabilityReason).toBe('Outside scope');
+  });
   it('rejects numeric generations and malformed evidence', () => {
     expect(() => decodeChecklist({ ...context, generation: 1 })).toThrow();
     expect(() =>

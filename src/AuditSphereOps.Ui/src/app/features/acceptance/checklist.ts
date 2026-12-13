@@ -22,6 +22,7 @@ import { NavigationProtected } from '../../core/unsaved-changes';
 import { PendingRequestReference, pendingRequestReference, TabDrafts } from '../../core/tab-drafts';
 import { AssessmentCommandEditor } from './assessment-command-editor';
 import { AssessmentNavigationDialog } from './assessment-navigation-dialog';
+import { AcceptanceScoringWorkspace, decodeAcceptanceScoringWorkspace } from './acceptance-scoring-contracts';
 import {
   AssessmentCommandFields,
   AssessmentPreview,
@@ -36,6 +37,20 @@ import {
 import { Assessment, Checklist, decodeAssessment } from './assessment-workspace-contracts';
 export { decodeAssessment, decodeChecklist } from './assessment-workspace-contracts';
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type AnswerState = 'ANSWERED' | 'UNANSWERED' | 'NOT_APPLICABLE';
+interface AnswerDraft { state: AnswerState; answer: string; evidence: string; applicabilityReason: string; }
+interface ScoringCreateIntent {
+  requestId: string;
+  bank: 'CE' | 'RV';
+  templateVersion: string;
+  rules: unknown;
+}
+interface ScoringDecisionIntent {
+  requestId: string;
+  revisionId: string;
+  decision: 'APPROVE' | 'RETIRE';
+  rationale: string;
+}
 @Component({
   selector: 'audit-acceptance-checklist',
   imports: [RouterLink, FormField, MatButtonModule, MatProgressBarModule, AssessmentCommandEditor],
@@ -66,6 +81,16 @@ export class AcceptanceChecklist implements NavigationProtected {
   readonly uncertain = signal(false);
   readonly absent = signal(false);
   readonly commandStatus = signal('');
+  readonly answerDrafts = signal<Record<string, AnswerDraft>>({});
+  readonly scoringWorkspace = signal<AcceptanceScoringWorkspace | null>(null);
+  readonly scoringRulesJson = signal('');
+  readonly scoringRationale = signal('');
+  readonly scoringBusy = signal(false);
+  readonly scoringLoading = signal(false);
+  readonly scoringMessage = signal('');
+  private scoringRequest?: Subscription;
+  readonly scoringCreateIntent = signal<ScoringCreateIntent | null>(null);
+  readonly scoringDecisionIntent = signal<ScoringDecisionIntent | null>(null);
   readonly preview = signal<AssessmentPreview | null>(null);
   readonly receipt = signal<AssessmentReceipt | null>(null);
   readonly pending = signal<PendingRequestReference | null>(null);
@@ -74,7 +99,8 @@ export class AcceptanceChecklist implements NavigationProtected {
   private readonly dirtyEditors = signal<Record<string, boolean>>({});
   private readonly editorSeeds = signal<Record<string, AssessmentCommandFields>>({});
   readonly dirty = computed(
-    () => !!this.preview() || Object.values(this.dirtyEditors()).some(Boolean),
+    () => !!this.preview() || Object.values(this.dirtyEditors()).some(Boolean) || Object.keys(this.answerDrafts()).length > 0 ||
+      this.scoringRulesJson().trim().length > 0 || !!this.scoringCreateIntent() || !!this.scoringDecisionIntent(),
   );
   readonly locked = computed(() => this.busy() || this.uncertain() || !!this.preview());
   readonly confirmationFields = form(this.confirmation, (p) => {
@@ -107,6 +133,7 @@ export class AcceptanceChecklist implements NavigationProtected {
       this.visit++;
       route.unsubscribe();
       this.request?.unsubscribe();
+      this.scoringRequest?.unsubscribe();
     });
   }
   private owner() {
@@ -157,6 +184,243 @@ export class AcceptanceChecklist implements NavigationProtected {
   seed(key: string) {
     return this.editorSeeds()[key]!;
   }
+  answerState(question: Checklist['questions'][number]): AnswerState {
+    return this.answerDrafts()[question.code]?.state ?? question.answerState;
+  }
+  answerValue(question: Checklist['questions'][number]): string {
+    const draft = this.answerDrafts()[question.code];
+    if (draft) return draft.state === 'ANSWERED' ? draft.answer : '';
+    return question.answerState === 'ANSWERED' ? question.answer ?? '' : '';
+  }
+  evidenceValue(question: Checklist['questions'][number]): string {
+    return this.answerDrafts()[question.code]?.evidence ??
+      (question.answerState === 'ANSWERED' ? question.evidence ?? '' : '');
+  }
+  applicabilityReasonValue(question: Checklist['questions'][number]): string {
+    return this.answerDrafts()[question.code]?.applicabilityReason ?? question.applicabilityReason ?? '';
+  }
+  questionCodes(checklist: Checklist): string {
+    return checklist.questions.map((question) => question.code).join(', ');
+  }
+  canApproveScoringRevision(revision: AcceptanceScoringWorkspace['revisions'][number]): boolean {
+    const userId = this.session.current()?.userId;
+    return this.data()?.canApproveScoring === true && !!userId &&
+      revision.createdByUserId.toLowerCase() !== userId.toLowerCase();
+  }
+  private draftFor(question: Checklist['questions'][number]): AnswerDraft {
+    return this.answerDrafts()[question.code] ?? {
+      state: question.answerState,
+      answer: question.answerState === 'ANSWERED' ? question.answer ?? '' : '',
+      evidence: question.answerState === 'ANSWERED' ? question.evidence ?? '' : '',
+      applicabilityReason: question.applicabilityReason ?? '',
+    };
+  }
+  setAnswerState(question: Checklist['questions'][number], state: AnswerState) {
+    const prior = this.draftFor(question);
+    const draft: AnswerDraft = {
+      state,
+      answer: state === 'ANSWERED' && prior.state === 'ANSWERED' ? prior.answer : '',
+      evidence: state === 'ANSWERED' && prior.state === 'ANSWERED' ? prior.evidence : '',
+      applicabilityReason: state === 'NOT_APPLICABLE' ? prior.applicabilityReason : '',
+    };
+    this.storeAnswerDraft(question, draft);
+  }
+  setAnswerField(question: Checklist['questions'][number], field: 'answer' | 'evidence' | 'applicabilityReason', value: string) {
+    this.storeAnswerDraft(question, { ...this.draftFor(question), [field]: value });
+  }
+  private storeAnswerDraft(question: Checklist['questions'][number], draft: AnswerDraft) {
+    this.answerDrafts.update((current) => ({ ...current, [question.code]: draft }));
+    this.editRevision++;
+    this.preview.set(null);
+    this.clearAssent();
+  }
+  canSaveAnswer(question: Checklist['questions'][number]): boolean {
+    const draft = this.answerDrafts()[question.code];
+    if (!draft || !this.data()?.canEdit || this.busy() || this.uncertain() || !!this.preview()) return false;
+    if (draft.state === 'ANSWERED' && (!draft.answer.trim() ||
+        question.answerType === 'BOOLEAN' && !['Yes', 'No'].includes(draft.answer))) return false;
+    if (draft.state === 'NOT_APPLICABLE' && !draft.applicabilityReason.trim()) return false;
+    return draft.state !== question.answerState || draft.answer !== (question.answer ?? '') ||
+      draft.evidence.trim() !== (question.evidence ?? '') ||
+      draft.applicabilityReason.trim() !== (question.applicabilityReason ?? '');
+  }
+  async saveAnswer(question: Checklist['questions'][number]) {
+    if (!this.canSaveAnswer(question) || !this.data()) return;
+    const draft = this.answerDrafts()[question.code]!;
+    const body = {
+      answer: draft.state === 'ANSWERED' ? draft.answer.trim() : null,
+      evidence: draft.state === 'ANSWERED' ? draft.evidence.trim() || null : null,
+      generation: this.data()!.generation,
+      revision: question.revision,
+      answerState: draft.state,
+      applicabilityReason: draft.state === 'NOT_APPLICABLE' ? draft.applicabilityReason.trim() : null,
+      serviceRoute: this.assessment()?.targetOpportunity?.serviceRoute ?? null,
+      opportunityId: this.assessment()?.targetOpportunity?.id ?? null,
+    };
+    const owner = this.owner();
+    this.busy.set(true);
+    this.commandStatus.set('Saving response…');
+    try {
+      await firstValueFrom(this.http.post<void>(
+        '/api/ui/clients/' + this.id + '/acceptance/answers/' + encodeURIComponent(question.code), body,
+      ).pipe(timeout(15000)));
+      if (!this.current(owner)) return;
+      this.busy.set(false);
+      this.commandStatus.set('Response saved. Refreshing the consolidated evaluation.');
+      this.load();
+    } catch (failure) {
+      if (!this.current(owner)) return;
+      this.busy.set(false);
+      const status = (failure as { status?: number }).status ?? 0;
+      if (status >= 400 && status < 500) {
+        this.commandStatus.set('Response was not saved. Review the current answer and try again.');
+      } else {
+        this.commandStatus.set('Save result is unconfirmed. Reloading the saved evaluation before another attempt.');
+        this.load();
+      }
+    }
+  }
+  private scoringScope(checklist: Checklist): { bank: 'CE' | 'RV'; templateVersion: string } | null {
+    if (!checklist.questions.length) return null;
+    const versions = [...new Set(checklist.questions.map((question) => question.templateVersion))];
+    if (versions.length !== 1 || !versions[0]) return null;
+    return { bank: checklist.path === 'CONTINUANCE' ? 'RV' : 'CE', templateVersion: versions[0] };
+  }
+  loadScoringWorkspace(checklist = this.data(), owner = this.owner()): void {
+    this.scoringRequest?.unsubscribe();
+    if (!checklist?.canManageScoring) {
+      this.scoringWorkspace.set(null);
+      return;
+    }
+    const scope = this.scoringScope(checklist);
+    if (!scope) {
+      this.scoringWorkspace.set(null);
+      this.scoringMessage.set('Scoring rules are unavailable because this questionnaire version cannot be identified.');
+      return;
+    }
+    this.scoringLoading.set(true);
+    this.scoringRequest = this.http.get<unknown>('/api/ui/acceptance/scoring/' + scope.bank)
+      .pipe(timeout(15000)).subscribe({
+        next: (raw) => {
+          if (!this.current(owner)) return;
+          try {
+            const workspace = decodeAcceptanceScoringWorkspace(raw);
+            this.scoringWorkspace.set(workspace);
+            const create = this.scoringCreateIntent();
+            if (create && workspace.revisions.some((revision) => revision.requestId === create.requestId)) {
+              this.scoringCreateIntent.set(null);
+              this.scoringRulesJson.set('');
+              this.scoringMessage.set('The saved scoring revision is confirmed. It remains inactive until an independent Partner approves it.');
+            }
+            const decision = this.scoringDecisionIntent();
+            if (decision && workspace.revisions.some((revision) => revision.decisionRequestId === decision.requestId)) {
+              this.scoringDecisionIntent.set(null);
+              this.scoringRationale.set('');
+              this.scoringMessage.set('The Partner decision is confirmed.');
+            }
+          } catch {
+            this.scoringWorkspace.set(null);
+            this.scoringMessage.set('Scoring configuration returned an unsupported response.');
+          }
+          this.scoringLoading.set(false);
+        },
+        error: () => {
+          if (!this.current(owner)) return;
+          this.scoringLoading.set(false);
+          this.scoringMessage.set('Scoring configuration could not be loaded. Retry before creating or approving a revision.');
+        },
+      });
+  }
+  async saveScoringRevision(): Promise<void> {
+    const checklist = this.data();
+    if (!checklist?.canManageScoring || this.scoringBusy() || !this.scoringScope(checklist)) return;
+    let intent = this.scoringCreateIntent();
+    if (!intent) {
+      let rules: unknown;
+      try {
+        rules = JSON.parse(this.scoringRulesJson());
+      } catch {
+        this.scoringMessage.set('Enter valid JSON for the scoring rules agreed by the firm.');
+        return;
+      }
+      const scope = this.scoringScope(checklist)!;
+      intent = { requestId: crypto.randomUUID(), bank: scope.bank, templateVersion: scope.templateVersion, rules };
+      this.scoringCreateIntent.set(intent);
+    }
+    const owner = this.owner();
+    this.scoringBusy.set(true);
+    this.scoringMessage.set('Saving an immutable scoring revision…');
+    try {
+      await firstValueFrom(this.http.post<unknown>(
+        '/api/ui/acceptance/scoring/' + intent.bank + '/revisions',
+        { requestId: intent.requestId, templateVersion: intent.templateVersion, rules: intent.rules },
+      ).pipe(timeout(15000)));
+      if (!this.current(owner)) return;
+      this.scoringCreateIntent.set(null);
+      this.scoringRulesJson.set('');
+      this.scoringMessage.set('Revision saved. It remains inactive until a different Partner approves it.');
+      this.loadScoringWorkspace(checklist, owner);
+    } catch (failure) {
+      if (!this.current(owner)) return;
+      const status = (failure as { status?: number }).status ?? 0;
+      if (status >= 400 && status < 500) {
+        this.scoringCreateIntent.set(null);
+        this.scoringMessage.set('The revision was rejected. Review the questionnaire codes, score values and bands.');
+      } else {
+        this.scoringMessage.set('The save result is unconfirmed. Reload the workspace; retry only the retained exact request.');
+        this.loadScoringWorkspace(checklist, owner);
+      }
+    } finally {
+      if (this.current(owner)) this.scoringBusy.set(false);
+    }
+  }
+  async decideScoringRevision(revisionId: string, decision: 'APPROVE' | 'RETIRE'): Promise<void> {
+    const checklist = this.data();
+    if (!checklist?.canApproveScoring || this.scoringBusy()) return;
+    let intent = this.scoringDecisionIntent();
+    if (!intent) {
+      const rationale = this.scoringRationale().trim();
+      if (!rationale || !guid.test(revisionId)) {
+        this.scoringMessage.set('Enter the Partner rationale before recording this scoring decision.');
+        return;
+      }
+      intent = { requestId: crypto.randomUUID(), revisionId, decision, rationale };
+      this.scoringDecisionIntent.set(intent);
+    }
+    if (intent.revisionId !== revisionId || intent.decision !== decision) return;
+    const scope = this.scoringScope(checklist);
+    if (!scope) return;
+    const owner = this.owner();
+    this.scoringBusy.set(true);
+    this.scoringMessage.set('Recording the Partner scoring decision…');
+    try {
+      await firstValueFrom(this.http.post<unknown>(
+        '/api/ui/acceptance/scoring/revisions/' + intent.revisionId + '/decision',
+        { requestId: intent.requestId, decision: intent.decision, rationale: intent.rationale },
+      ).pipe(timeout(15000)));
+      if (!this.current(owner)) return;
+      this.scoringDecisionIntent.set(null);
+      this.scoringRationale.set('');
+      this.scoringMessage.set('The Partner decision is saved.');
+      this.loadScoringWorkspace(checklist, owner);
+    } catch (failure) {
+      if (!this.current(owner)) return;
+      const status = (failure as { status?: number }).status ?? 0;
+      if (status >= 400 && status < 500) {
+        this.scoringDecisionIntent.set(null);
+        this.scoringMessage.set('The Partner decision was rejected. Confirm the revision is current and the reviewer is independent.');
+      } else {
+        this.scoringMessage.set('The decision result is unconfirmed. Reload the rules; retry only the retained exact request.');
+        this.loadScoringWorkspace(checklist, owner);
+      }
+    } finally {
+      if (this.current(owner)) this.scoringBusy.set(false);
+    }
+  }
+  retryScoringDecision(revisionId: string): void {
+    const intent = this.scoringDecisionIntent();
+    if (intent?.revisionId === revisionId) void this.decideScoringRevision(intent.revisionId, intent.decision);
+  }
   editorChanged(key: string, value: boolean) {
     this.editRevision++;
     if (this.dirtyEditors()[key] !== value)
@@ -171,6 +435,7 @@ export class AcceptanceChecklist implements NavigationProtected {
     this.data.set(null);
     this.editorSeeds.set({});
     this.dirtyEditors.set({});
+    this.answerDrafts.set({});
     this.preview.set(null);
     this.receipt.set(null);
     this.clearAssent();
@@ -179,6 +444,15 @@ export class AcceptanceChecklist implements NavigationProtected {
     this.visit++;
     this.editRevision++;
     this.request?.unsubscribe();
+    this.scoringRequest?.unsubscribe();
+    this.scoringWorkspace.set(null);
+    this.scoringRulesJson.set('');
+    this.scoringRationale.set('');
+    this.scoringMessage.set('');
+    this.scoringBusy.set(false);
+    this.scoringLoading.set(false);
+    this.scoringCreateIntent.set(null);
+    this.scoringDecisionIntent.set(null);
     this.clearContent();
     this.pending.set(null);
     this.uncertain.set(false);
@@ -421,10 +695,13 @@ export class AcceptanceChecklist implements NavigationProtected {
   }
   async confirmNavigation() {
     if (!this.session.current()?.staff) return true;
-    if (this.busy() || this.pending() || this.uncertain()) {
+    if (this.busy() || this.pending() || this.uncertain() || this.scoringBusy() ||
+        this.scoringCreateIntent() || this.scoringDecisionIntent()) {
       this.commandStatus.set(
         'Verify and acknowledge the retained assessment request before leaving.',
       );
+      if (this.scoringCreateIntent() || this.scoringDecisionIntent())
+        this.scoringMessage.set('Reconcile the scoring revision or Partner decision before leaving this page.');
       return false;
     }
     if (!this.dirty()) return true;
@@ -440,7 +717,8 @@ export class AcceptanceChecklist implements NavigationProtected {
     return false;
   }
   @HostListener('window:beforeunload', ['$event']) beforeUnload(e: BeforeUnloadEvent) {
-    if (this.dirty() || this.busy() || this.pending() || this.uncertain()) {
+    if (this.dirty() || this.busy() || this.pending() || this.uncertain() || this.scoringBusy() ||
+        this.scoringCreateIntent() || this.scoringDecisionIntent()) {
       e.preventDefault();
       e.returnValue = '';
     }
@@ -522,6 +800,7 @@ export class AcceptanceChecklist implements NavigationProtected {
             this.buildSeeds(c, workspace.targetEngagement, workspace.targetOpportunity);
             this.assessment.set(workspace);
             this.data.set(c);
+            this.loadScoringWorkspace(c, owner);
             const recovered = this.drafts.readPendingRequest(this.scope());
             if (recovered.state === 'ready') {
               this.pending.set(recovered.draft.value);

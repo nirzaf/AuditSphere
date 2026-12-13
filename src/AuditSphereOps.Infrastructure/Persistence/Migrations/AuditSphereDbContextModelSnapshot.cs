@@ -100,6 +100,10 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("rationale");
 
+                    b.Property<Guid?>("ScoringRuleSetRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scoring_rule_set_revision_id");
+
                     b.Property<string>("ServiceRoute")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -117,6 +121,9 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                     b.HasIndex("FirmId", "PracticeClientId", "Generation")
                         .HasDatabaseName("ix_acceptance_client_generation");
 
+                    b.HasIndex("FirmId", "ScoringRuleSetRevisionId")
+                        .HasDatabaseName("ix_acceptance_decision_scoring_rule_revision");
+
                     b.ToTable("acceptance_decisions", null, t =>
                         {
                             t.HasCheckConstraint("ck_acceptance_decision_evidence", "((decision = 'Pending') OR (length(trim(rationale)) > 0 AND length(trim(evaluation_template_version)) > 0 AND evaluation_snapshot_digest ~ '^[0-9a-f]{64}$')) AND ((decision = 'AcceptedWithConditions' AND length(trim(conditions)) > 0) OR decision <> 'AcceptedWithConditions') AND ((opportunity_id IS NULL AND opportunity_basis_sha256 IS NULL) OR (opportunity_id IS NOT NULL AND ((decision = 'Pending' AND opportunity_basis_sha256 IS NULL) OR (decision <> 'Pending' AND opportunity_basis_sha256 ~ '^[0-9a-f]{64}$'))))");
@@ -124,6 +131,141 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_acceptance_decision_path", "path IN ('NEW_CLIENT','CONTINUANCE') AND (path = 'CONTINUANCE' OR prior_decision_id IS NULL)");
 
                             t.HasCheckConstraint("ck_acceptance_decision_values", "generation >= 1 AND length(trim(service_route)) > 0 AND decision IN ('Pending','Accepted','AcceptedWithConditions','Declined','Deferred') AND ((decision IN ('Accepted','AcceptedWithConditions','Declined','Deferred') AND decided_at IS NOT NULL        AND decided_by_user_id IS NOT NULL) OR decision = 'Pending')");
+                        });
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AcceptanceScoringRuleSetDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("decision");
+
+                    b.Property<Guid>("FirmId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firm_id");
+
+                    b.Property<string>("Rationale")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("rationale");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("RequestSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_sha256");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FirmId", "DecidedByUserId")
+                        .HasDatabaseName("ix_acceptance_scoring_decision_partner");
+
+                    b.HasIndex("FirmId", "RequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_acceptance_scoring_decision_request");
+
+                    b.HasIndex("FirmId", "RevisionId", "DecidedAt", "Id")
+                        .HasDatabaseName("ix_acceptance_scoring_decision_history");
+
+                    b.ToTable("acceptance_scoring_rule_set_decisions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_acceptance_scoring_decision", "decision IN ('APPROVE','RETIRE') AND request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND request_sha256 ~ '^[0-9a-f]{64}$' AND length(trim(rationale)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AcceptanceScoringRuleSetRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bank")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("bank");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("FirmId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firm_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("RulesJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rules_json");
+
+                    b.Property<string>("RulesSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("rules_sha256");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("TemplateVersion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("template_version");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("FirmId", "Id")
+                        .HasName("AK_acceptance_scoring_revisions_firm_id_id");
+
+                    b.HasIndex("FirmId", "Bank", "TemplateVersion", "Revision")
+                        .IsUnique()
+                        .HasDatabaseName("ux_acceptance_scoring_revision");
+
+                    b.HasIndex("FirmId", "CreatedByUserId")
+                        .HasDatabaseName("ix_acceptance_scoring_revision_creator");
+
+                    b.HasIndex("FirmId", "RequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_acceptance_scoring_revision_request");
+
+                    b.ToTable("acceptance_scoring_rule_set_revisions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_acceptance_scoring_revision", "bank IN ('CE','RV') AND revision >= 1 AND length(trim(template_version)) > 0 AND rules_sha256 ~ '^[0-9a-f]{64}$' AND request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND length(rules_json::text) BETWEEN 1 AND 200000");
                         });
                 });
 
@@ -219,6 +361,14 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("answer");
 
+                    b.Property<string>("AnswerState")
+                        .ValueGeneratedOnAdd()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasDefaultValue("ANSWERED")
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("answer_state");
+
                     b.Property<DateTimeOffset>("AnsweredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("answered_at");
@@ -237,6 +387,11 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("evidence_reference");
+
+                    b.Property<string>("ApplicabilityReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("applicability_reason");
 
                     b.Property<Guid>("FirmId")
                         .HasColumnType("uuid")
@@ -268,7 +423,7 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
 
                     b.ToTable("evaluation_responses", null, t =>
                         {
-                            t.HasCheckConstraint("ck_evaluation_response_values", "bank IN ('CE','RV') AND revision >= 1 AND generation >= 1 AND length(trim(question_id)) > 0 AND length(trim(answer)) > 0");
+                            t.HasCheckConstraint("ck_evaluation_response_values", "bank IN ('CE','RV') AND revision >= 1 AND generation >= 1 AND length(trim(question_id)) > 0 AND length(trim(answer)) > 0 AND ((answer_state = 'ANSWERED' AND answer NOT IN ('__UNANSWERED__','__NOT_APPLICABLE__') AND applicability_reason IS NULL) OR (answer_state = 'UNANSWERED' AND answer = '__UNANSWERED__' AND evidence_reference IS NULL AND applicability_reason IS NULL) OR (answer_state = 'NOT_APPLICABLE' AND answer = '__NOT_APPLICABLE__' AND applicability_reason IS NOT NULL AND length(trim(applicability_reason)) > 0))");
                         });
                 });
 
@@ -28523,6 +28678,173 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.UnlistedServiceRouteDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("decision");
+
+                    b.Property<Guid>("FirmId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firm_id");
+
+                    b.Property<string>("Rationale")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("rationale");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("RequestSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_sha256");
+
+                    b.Property<Guid>("ServiceRouteRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_route_request_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("FirmId", "Id")
+                        .HasName("AK_unlisted_service_route_decisions_firm_id_id");
+
+                    b.HasIndex("FirmId", "DecidedByUserId")
+                        .HasDatabaseName("ix_unlisted_service_route_decision_partner");
+
+                    b.HasIndex("FirmId", "RequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_unlisted_service_route_decision_idempotency");
+
+                    b.HasIndex("FirmId", "ServiceRouteRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_unlisted_service_route_decision_once");
+
+                    b.ToTable("unlisted_service_route_decisions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_unlisted_service_route_decision_values", "request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND request_sha256 ~ '^[0-9a-f]{64}$' AND decision IN ('APPROVE_FOR_PROFILE','REJECT') AND length(trim(rationale)) BETWEEN 1 AND 2000");
+                        });
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.UnlistedServiceRouteRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("EntityScope")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("entity_scope");
+
+                    b.Property<Guid>("FirmId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firm_id");
+
+                    b.Property<Guid>("LeadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lead_id");
+
+                    b.Property<string>("PeriodEnd")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("period_end");
+
+                    b.Property<string>("PeriodStart")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("period_start");
+
+                    b.Property<string>("ProspectiveJurisdiction")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("prospective_jurisdiction");
+
+                    b.Property<string>("ProspectiveLegalName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("prospective_legal_name");
+
+                    b.Property<string>("ProspectiveRegistrationNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("prospective_registration_number");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("RequestSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_sha256");
+
+                    b.Property<string>("RequestedServiceName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("requested_service_name");
+
+                    b.Property<string>("ServiceSummary")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("service_summary");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid>("SubmittedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("FirmId", "Id")
+                        .HasName("AK_unlisted_service_route_requests_firm_id_id");
+
+                    b.HasIndex("FirmId", "LeadId", "SubmittedAt", "Id")
+                        .HasDatabaseName("ix_unlisted_service_route_request_lead");
+
+                    b.HasIndex("FirmId", "RequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_unlisted_service_route_request_idempotency");
+
+                    b.HasIndex("FirmId", "SubmittedByUserId")
+                        .HasDatabaseName("ix_unlisted_service_route_request_submitter");
+
+                    b.ToTable("unlisted_service_route_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_unlisted_service_route_request_values", "request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND request_sha256 ~ '^[0-9a-f]{64}$' AND length(trim(requested_service_name)) BETWEEN 1 AND 100 AND length(trim(service_summary)) BETWEEN 1 AND 4000 AND length(trim(prospective_legal_name)) BETWEEN 1 AND 300 AND (prospective_registration_number IS NULL OR length(trim(prospective_registration_number)) BETWEEN 1 AND 64) AND (prospective_jurisdiction IS NULL OR length(trim(prospective_jurisdiction)) BETWEEN 1 AND 100) AND length(trim(entity_scope)) BETWEEN 1 AND 10000 AND length(period_start) = 10 AND length(period_end) = 10 AND period_start <= period_end");
+                        });
+                });
+
             modelBuilder.Entity("AuditSphereOps.Domain.Practice.LedgerPostingReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -34698,6 +35020,13 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AcceptanceDecision", b =>
                 {
+                    b.HasOne("AuditSphereOps.Domain.Acceptance.AcceptanceScoringRuleSetRevision", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "ScoringRuleSetRevisionId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_acceptance_decision_scoring_rule_revision");
+
                     b.HasOne("AuditSphereOps.Domain.Practice.Opportunity", null)
                         .WithMany()
                         .HasForeignKey("FirmId", "OpportunityId")
@@ -34710,6 +35039,44 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("FirmId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AcceptanceScoringRuleSetDecision", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Acceptance.AcceptanceScoringRuleSetRevision", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "RevisionId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_acceptance_scoring_decision_revision");
+
+                    b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "DecidedByUserId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_acceptance_scoring_decision_partner");
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AcceptanceScoringRuleSetRevision", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Completion.FirmSafetyState", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId")
+                        .HasPrincipalKey("Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_acceptance_scoring_revision_firm");
+
+                    b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "CreatedByUserId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_acceptance_scoring_revision_creator");
                 });
 
             modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AssessmentCommandReceipt", b =>
@@ -41018,6 +41385,44 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("FirmId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.UnlistedServiceRouteDecision", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Practice.UnlistedServiceRouteRequest", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "ServiceRouteRequestId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unlisted_service_route_decision_request");
+
+                    b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "DecidedByUserId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unlisted_service_route_decision_partner");
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Practice.UnlistedServiceRouteRequest", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Practice.Lead", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "LeadId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unlisted_service_route_request_lead");
+
+                    b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "SubmittedByUserId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unlisted_service_route_request_submitter");
                 });
 
             modelBuilder.Entity("AuditSphereOps.Domain.Practice.LedgerSourceLink", b =>

@@ -1,4 +1,5 @@
 using AuditSphereOps.Application.Acceptance;
+using AuditSphereOps.Domain.Acceptance;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Api.Authentication;
@@ -13,8 +14,32 @@ public static partial class UiEndpoints
   public sealed record ReviewResultInput(string Status, string? Evidence, string? Conditions, string Generation, string ExpectedStatus);
   public sealed record AcceptanceDecisionInput(string ServiceRoute, string Decision, string Rationale, string? Conditions, string Generation);
   public sealed record ContinuanceInput(string Generation);
+  public sealed record CreateAcceptanceScoringRevisionInput(Guid RequestId, string TemplateVersion, AcceptanceScoringRuleDocument Rules);
+  public sealed record DecideAcceptanceScoringRevisionInput(Guid RequestId, string Decision, string Rationale);
   private static void MapAcceptanceCommands(RouteGroupBuilder group)
   {
+    var scoringWorkspace = group.MapGet("/acceptance/scoring/{bank}", (string bank, HttpContext http) =>
+      ReadAsync(http, (db, actor, ct) => AcceptanceScoringService.GetAsync(db, actor, bank, ct)))
+      .WithSummary("Read firm acceptance scoring rules")
+      .WithDescription("Returns scoring revisions visible to firm-wide Managers and Partners. Only independently Partner-approved rules affect evaluations.");
+    WithUiValueResponse<AcceptanceScoringRulesWorkspace>(scoringWorkspace);
+
+    var scoringRevision = group.MapPost("/acceptance/scoring/{bank}/revisions", (string bank,
+      CreateAcceptanceScoringRevisionInput input, HttpContext http) =>
+      CommandAsync(http, (db, actor, ct) => AcceptanceScoringService.CreateRevisionAsync(db, actor,
+        new(input.RequestId, bank, input.TemplateVersion, input.Rules), ct)))
+      .WithSummary("Create a firm acceptance scoring revision")
+      .WithDescription("Creates an immutable unapproved scoring revision for an active questionnaire version.");
+    WithUiValueResponse<Guid>(scoringRevision);
+
+    var decideScoringRevision = group.MapPost("/acceptance/scoring/revisions/{id:guid}/decision", (Guid id,
+      DecideAcceptanceScoringRevisionInput input, HttpContext http) =>
+      CommandAsync(http, (db, actor, ct) => AcceptanceScoringService.DecideRevisionAsync(db, actor,
+        new(input.RequestId, id, input.Decision, input.Rationale), ct)))
+      .WithSummary("Approve or retire acceptance scoring rules")
+      .WithDescription("Records an independent Partner approval or retirement against the exact scoring revision.");
+    WithUiValueResponse<Guid>(decideScoringRevision);
+
     var preview = group.MapPost("/clients/{id:guid}/assessment/preview", (Guid id, AssessmentCommandRequest input, HttpContext http) =>
       CommandAsync(http, (db, actor, ct) => AssessmentCommandWorkspace.PreviewAsync(db, actor, id, input, ct)))
       .WithSummary("Preview a client assessment action")

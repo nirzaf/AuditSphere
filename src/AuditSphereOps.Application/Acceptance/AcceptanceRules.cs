@@ -6,11 +6,17 @@ public sealed record ChecklistQuestion(
   string Bank, string Code, string Section, string Prompt, string Category, string AnswerType,
   bool RequiresEvidence, string? AdverseAnswer, bool EscalatesOnChange, int SortOrder, string TemplateVersion = "");
 
-public sealed record ChecklistAnswer(string Bank, string Code, string Answer, string? EvidenceReference, DateTimeOffset AnsweredAt, long Revision);
+public sealed record ChecklistAnswer(string Bank, string Code, string? Answer, string? EvidenceReference,
+  DateTimeOffset AnsweredAt, long Revision, string State = EvaluationAnswerStates.Answered,
+  string? ApplicabilityReason = null);
 
 public sealed record ChecklistClearance(string Area, string Status, string? EvidenceReference, DateTimeOffset? ClearedAt);
 
 public sealed record AcceptanceBlocker(string Kind, string Message, string? QuestionCode = null);
+
+public sealed record AcceptanceEvaluationSummary(string Status, decimal? Score, string? RuleSetVersion, Guid? RuleSetRevisionId,
+  IReadOnlyList<string> Reasons, IReadOnlyList<string> Risks, IReadOnlyList<string> UnansweredQuestions,
+  IReadOnlyList<string> MissingEvidence);
 
 /// <summary>
 /// Pure acceptance-readiness evaluation. Filling every answer is not enough: answers that need evidence must carry a
@@ -27,7 +33,7 @@ public static class AcceptanceRules
 
   public static bool IsAdverse(ChecklistQuestion question, ChecklistAnswer? answer)
   {
-    if (answer is null || question.AdverseAnswer is null) return false;
+    if (answer is null || answer.State != EvaluationAnswerStates.Answered || answer.Answer is null || question.AdverseAnswer is null) return false;
     return string.Equals(answer.Answer.Trim(), question.AdverseAnswer, StringComparison.OrdinalIgnoreCase);
   }
 
@@ -50,11 +56,27 @@ public static class AcceptanceRules
 
     foreach (var question in questions.OrderBy(x => x.SortOrder))
     {
-      if (!answers.TryGetValue((question.Bank, question.Code), out var answer) || string.IsNullOrWhiteSpace(answer.Answer))
+      if (!answers.TryGetValue((question.Bank, question.Code), out var answer))
       {
-        blockers.Add(new("unanswered", $"{question.Code} is unanswered.", question.Code));
+        // A missing answer remains resumable, but it cannot satisfy a question's mandatory evidence gate.
+        if (question.RequiresEvidence)
+          blockers.Add(new("evidence-missing", $"{question.Code} needs a supporting evidence reference before progression.", question.Code));
         continue;
       }
+      if (answer.State == EvaluationAnswerStates.Unanswered)
+      {
+        if (question.RequiresEvidence)
+          blockers.Add(new("evidence-missing", $"{question.Code} needs a supporting evidence reference before progression.", question.Code));
+        continue;
+      }
+      if (answer.State == EvaluationAnswerStates.NotApplicable)
+      {
+        // An applicability note cannot replace a mandatory evidence-bearing check such as KYC/CDD.
+        if (question.RequiresEvidence)
+          blockers.Add(new("evidence-missing", $"{question.Code} still needs its required answer and supporting evidence before progression.", question.Code));
+        continue;
+      }
+      if (answer.State != EvaluationAnswerStates.Answered || string.IsNullOrWhiteSpace(answer.Answer)) continue;
       if (question.RequiresEvidence && string.IsNullOrWhiteSpace(answer.EvidenceReference))
         blockers.Add(new("evidence-missing", $"{question.Code} needs a supporting evidence reference.", question.Code));
       if (!IsAdverse(question, answer)) continue;
@@ -69,5 +91,102 @@ public static class AcceptanceRules
     foreach (var open in clearances.Where(c => c.Status != "CLEARED"))
       blockers.Add(new("clearance-open", $"The {open.Area} specialist review is {open.Status}."));
     return blockers;
+  }
+
+  /// <summary>
+  /// Evaluates only against an approved firm rule revision. An absent, incomplete or non-covering rule set is Amber;
+  /// unanswered questions never contribute points and can never turn an otherwise Green score into Green.
+  /// </summary>
+  public static AcceptanceEvaluationSummary Summarize(
+    IReadOnlyList<ChecklistQuestion> questions,
+    IReadOnlyList<ChecklistItem> items,
+    IReadOnlyList<AcceptanceBlocker> blockers,
+    AcceptanceScoringRuleDocument? rules,
+    string? ruleSetVersion,
+    Guid? ruleSetRevisionId = null)
+  {
+    var unanswered = items.Where(x => x.Answer is null || x.Answer.State == EvaluationAnswerStates.Unanswered)
+      .Select(x => x.Question.Code).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+    var missingEvidence = items.Where(x => x.Question.RequiresEvidence &&
+        (x.Answer is null || x.Answer.State != EvaluationAnswerStates.Answered ||
+         string.IsNullOrWhiteSpace(x.Answer.EvidenceReference)))
+      .Select(x => x.Question.Code).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+    var risks = items.Where(x => x.Adverse).Select(x => $"{x.Question.Code}: {x.Question.Prompt}")
+      .OrderBy(x => x, StringComparer.Ordinal).ToArray();
+    var reasons = new List<string>();
+    decimal? score = null;
+    var status = "AMBER";
+
+    if (rules is null || !RuleSetCovers(questions, rules))
+    {
+      reasons.Add("No approved scoring rule set covers this questionnaire version; no score was calculated and Partner review is required.");
+    }
+    else
+    {
+      var ruleByCode = rules.Questions.ToDictionary(x => x.QuestionCode, StringComparer.OrdinalIgnoreCase);
+      var total = 0m;
+      foreach (var item in items)
+      {
+        var answer = item.Answer;
+        if (answer is null || answer.State == EvaluationAnswerStates.Unanswered ||
+            answer.State == EvaluationAnswerStates.Answered && answer.Answer is null) continue;
+        var rule = ruleByCode[item.Question.Code];
+        var contribution = answer.State == EvaluationAnswerStates.NotApplicable
+          ? rule.NotApplicable
+          : string.Equals(item.Question.AnswerType, "BOOLEAN", StringComparison.OrdinalIgnoreCase)
+            ? string.Equals(answer.Answer, "Yes", StringComparison.OrdinalIgnoreCase) ? rule.Yes : rule.No
+            : rule.Answered;
+        total += contribution;
+        var responseLabel = answer.State == EvaluationAnswerStates.NotApplicable
+          ? "not applicable"
+          : string.Equals(item.Question.AnswerType, "BOOLEAN", StringComparison.OrdinalIgnoreCase)
+            ? answer.Answer ?? "answered"
+            : "answered";
+        reasons.Add($"{item.Question.Code} contributed {contribution} under the approved rule for its {responseLabel} response.");
+      }
+      score = total;
+      var band = rules.Bands.SingleOrDefault(x => total >= x.Minimum && total <= x.Maximum);
+      if (band is null)
+      {
+        reasons.Add($"The score {total} is outside the approved score bands; Partner review is required.");
+      }
+      else
+      {
+        status = band.Status;
+        reasons.Add($"Score {total} falls within the firm-approved {band.Status} band ({band.Minimum} to {band.Maximum}).");
+      }
+      if (status == "GREEN" && (unanswered.Length > 0 || missingEvidence.Length > 0 || blockers.Count > 0))
+      {
+        status = "AMBER";
+        reasons.Add("Incomplete answers or unresolved mandatory evidence and specialist checks prevent Green progression.");
+      }
+    }
+
+    if (unanswered.Length > 0)
+      reasons.Add($"{unanswered.Length} question(s) are unanswered; unanswered items did not contribute favorable points.");
+    if (missingEvidence.Length > 0)
+      reasons.Add($"{missingEvidence.Length} required evidence reference(s) are missing.");
+    var unresolved = blockers.Where(x => x.Kind is "adverse-uncleared" or "clearance-open").ToArray();
+    if (unresolved.Length > 0)
+      reasons.Add($"{unresolved.Length} adverse-answer or specialist-clearance item(s) remain unresolved.");
+    if (status == "AMBER" && !reasons.Any(x => x.Contains("Partner review", StringComparison.Ordinal)))
+      reasons.Add("Partner decision is required before progression.");
+    return new(status, score, ruleSetVersion, ruleSetRevisionId, reasons, risks, unanswered, missingEvidence);
+  }
+
+  public static bool RuleSetCovers(IReadOnlyList<ChecklistQuestion> questions, AcceptanceScoringRuleDocument rules)
+  {
+    if (rules.SchemaVersion != 1 || questions.Count == 0 || rules.Questions.Count != questions.Count ||
+        rules.Bands.Count < 3) return false;
+    var rulesByCode = new Dictionary<string, AcceptanceQuestionScoreRule>(StringComparer.OrdinalIgnoreCase);
+    foreach (var rule in rules.Questions)
+      if (string.IsNullOrWhiteSpace(rule.QuestionCode) || !rulesByCode.TryAdd(rule.QuestionCode, rule)) return false;
+    if (questions.Any(q => !rulesByCode.ContainsKey(q.Code))) return false;
+    var bands = rules.Bands.OrderBy(x => x.Minimum).ToArray();
+    if (bands.Any(x => x.Minimum > x.Maximum || x.Status is not ("RED" or "AMBER" or "GREEN")) ||
+        bands.Select(x => x.Status).Distinct(StringComparer.Ordinal).Count() != 3) return false;
+    for (var i = 1; i < bands.Length; i++)
+      if (bands[i].Minimum <= bands[i - 1].Maximum) return false;
+    return true;
   }
 }

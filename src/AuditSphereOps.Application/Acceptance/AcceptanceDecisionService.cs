@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Application.Security;
@@ -108,6 +109,9 @@ public static class AcceptanceDecisionService
     if (checklist.CurrentDecision is not null)
       return CommandResult<Guid>.Fail(ErrorCodes.ProtectedState,
         "A decision already exists for this client evaluation generation; start a new review before deciding another opportunity.");
+    if (decision is "Accepted" or "AcceptedWithConditions" && checklist.Evaluation.Status == "RED")
+      return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked,
+        "Red evaluation status stops progression. Record a non-acceptance decision or complete a new reviewed evaluation.");
     if (decision is "Accepted" or "AcceptedWithConditions" && !checklist.Ready)
     {
       var shown = string.Join(" ", checklist.Blockers.Take(3).Select(x => x.Message));
@@ -119,9 +123,15 @@ public static class AcceptanceDecisionService
     var templateVersion = checklist.Items.Count == 0 ? "NONE" : string.Join("|", checklist.Items
       .Select(x => $"{x.Question.Bank}:{x.Question.TemplateVersion}").Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal)
       .Append(checklist.Path));
-    var snapshot = string.Join("|", checklist.Items.Where(x => x.Answer is not null)
-      .OrderBy(x => x.Question.Bank, StringComparer.Ordinal).ThenBy(x => x.Question.Code, StringComparer.Ordinal)
-      .Select(x => $"{x.Question.Bank}:{x.Question.Code}:{x.Answer!.Revision}:{x.Answer.Answer}:{x.Answer.EvidenceReference}"));
+    var snapshot = JsonSerializer.Serialize(new
+    {
+      checklist.Path,
+      checklist.Evaluation,
+      Answers = checklist.Items.Where(x => x.Answer is not null)
+        .OrderBy(x => x.Question.Bank, StringComparer.Ordinal).ThenBy(x => x.Question.Code, StringComparer.Ordinal)
+        .Select(x => new { x.Question.Bank, x.Question.Code, x.Answer!.Revision, x.Answer.State, x.Answer.Answer,
+          x.Answer.EvidenceReference, x.Answer.ApplicabilityReason })
+    });
     var acceptance = new AcceptanceDecision
     {
       Id = Guid.CreateVersion7(), FirmId = actor.FirmId, PracticeClientId = client.Id,
@@ -131,7 +141,8 @@ public static class AcceptanceDecisionService
       Generation = clientGuard.InputGeneration, Rationale = request.Rationale.Trim(),
       Conditions = TrimOrNull(request.Conditions), Path = checklist.Path, PriorDecisionId = checklist.PriorDecision?.Id,
       EvaluationTemplateVersion = templateVersion,
-      EvaluationSnapshotDigest = Digest(snapshot), DecidedByUserId = actor.UserId, DecidedAt = DateTimeOffset.UtcNow
+      EvaluationSnapshotDigest = Digest(snapshot), ScoringRuleSetRevisionId = checklist.Evaluation.RuleSetRevisionId,
+      DecidedByUserId = actor.UserId, DecidedAt = DateTimeOffset.UtcNow
     };
     db.AcceptanceDecisions.Add(acceptance);
 

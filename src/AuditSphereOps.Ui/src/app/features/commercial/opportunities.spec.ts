@@ -44,6 +44,26 @@ const history = {
   proposalRevision: '1',
   clientId: id,
 };
+const unlistedServiceRequest = {
+  id: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+  requestId: 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+  requestedServiceName: 'Forensic digital asset tracing',
+  serviceSummary: 'Trace ownership and movement of digital assets for a defined review.',
+  prospectiveLegalName: 'Gulf Trading LLC',
+  prospectiveRegistrationNumber: null,
+  prospectiveJurisdiction: 'Qatar',
+  entityScope: 'Specified transaction population only.',
+  periodStart: '2026-01-01',
+  periodEnd: '2026-12-31',
+  status: 'APPROVED_PENDING_PROFILE',
+  submittedByUserId: id,
+  submittedBy: 'Relationship Manager',
+  submittedAt: '2026-10-18T10:00:00Z',
+  reviewRationale: 'Develop a service profile for separate approval.',
+  decisionRequestId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  decidedBy: 'Partner',
+  decidedAt: '2026-10-18T11:00:00Z',
+};
 const lead = {
   id,
   name: 'Lead',
@@ -57,6 +77,8 @@ const lead = {
   history: [history],
   historyHasMore: false,
   hasLegacyHistoryGap: false,
+  unlistedServiceRequests: [] as typeof unlistedServiceRequest[],
+  canReviewUnlistedServices: false,
   serviceRoutes: [
     { id: 'EL-STATUTORY-AUDIT-ISA210-v1', serviceRoute: 'FinancialStatementAudit',
       heading: 'Statutory audit engagement — ISA 210',
@@ -91,6 +113,14 @@ describe('Opportunity contract', () => {
     expect(result.history[0].action).toBe('CLIENT_CONVERSION_LINKED');
     expect(result.history[0].proposalRevision).toBe('1');
     expect(result.history[0].clientId).toBe(id);
+  });
+  it('decodes a Partner approval as pending profile and never as an available route', () => {
+    const result = decodeOpportunities({ ...lead, unlistedServiceRequests: [unlistedServiceRequest], canReviewUnlistedServices: false });
+    expect(result.unlistedServiceRequests[0].status).toBe('APPROVED_PENDING_PROFILE');
+    expect(result.canReviewUnlistedServices).toBe(false);
+    expect(result.serviceRoutes.some((route) => route.serviceRoute === unlistedServiceRequest.requestedServiceName)).toBe(false);
+    expect(decodeOpportunities({ ...lead, unlistedServiceRequests: undefined, canReviewUnlistedServices: undefined }).unlistedServiceRequests).toEqual([]);
+    expect(() => decodeOpportunities({ ...lead, unlistedServiceRequests: [{ ...unlistedServiceRequest, status: 'SUPPORTED' }] })).toThrow();
   });
   it('rejects unknown activity and malformed conversion identities', () => {
     for (const change of [{ action: 'IMPLIED_APPROVAL' }, { clientId: 'unknown' }])
@@ -156,6 +186,22 @@ describe('Opportunity workspace paging and focus recovery', () => {
     fixture.detectChanges();
     return fixture;
   }
+  it('defaults the discovery jurisdiction to Qatar while keeping registration optional', () => {
+    const fixture = open();
+    expect(fixture.componentInstance.draft.prospectiveJurisdiction).toBe('Qatar');
+    const registration = fixture.nativeElement.querySelector('input[name="registration"]') as HTMLInputElement;
+    const jurisdiction = fixture.nativeElement.querySelector('input[name="jurisdiction"]') as HTMLInputElement;
+    expect(registration.required).toBe(false);
+    expect(jurisdiction.required).toBe(false);
+    fixture.destroy();
+  });
+  it('shows approved unlisted services as profile work and keeps them outside supported routes', () => {
+    const fixture = open({ unlistedServiceRequests: [unlistedServiceRequest] });
+    expect(fixture.nativeElement.textContent).toContain('not yet a supported route');
+    expect(fixture.componentInstance.data()?.serviceRoutes.some((route) =>
+      route.serviceRoute === unlistedServiceRequest.requestedServiceName)).toBe(false);
+    fixture.destroy();
+  });
   function loadOlder(fixture: ReturnType<typeof open>) {
     const button = [...fixture.nativeElement.querySelectorAll('button')]
       .find((element) => element.textContent.trim() === 'Load older activity') as HTMLButtonElement;

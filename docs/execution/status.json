@@ -1,11 +1,12 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-12T18:32:06Z",
+  "observedAtUtc": "2026-12-13T01:47:49Z",
   "source": {
     "branch": "master",
-    "baseSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
-    "originMasterSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
-    "workingTree": "Code commit 687abcd3 is local; the aligned documentation checkpoint is prepared for commit; origin/master remains a7f92447.",
+    "baseSha": "029dfbc65de7c6ed0e4864466183e0a38cd51c13",
+    "baseTreeSha": "b2f5eeeb3a0fb661cb11bbfc3076f920817c9234",
+    "originMasterSha": "029dfbc65de7c6ed0e4864466183e0a38cd51c13",
+    "workingTree": "Walkthrough slice is uncommitted in the main worktree; two pre-existing peer test edits are preserved.",
     "wholeAssignment": "INCOMPLETE"
   },
   "activeWork": {
@@ -161,21 +162,21 @@
   },
   "release": "NOT_RELEASED; exact current-source full CI and owner/external acceptance gates remain open; no deployment.",
   "currentFullCi": {
-    "sourceSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
-    "runId": 49010802225,
-    "status": "IN_PROGRESS on base a7f92447; exact candidate 687abcd3 not yet dispatched."
+    "sourceSha": "029dfbc65de7c6ed0e4864466183e0a38cd51c13",
+    "priorRunId": 49010802225,
+    "status": "NOT_RUN_FOR_CURRENT_CANDIDATE; prior run failed on base a7f92447 and does not verify the current source."
   },
   "currentFastCi": {
-    "sourceSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
-    "runId": 49010743598,
-    "status": "PASS on base a7f92447; this does not verify unpushed code commit 687abcd3."
+    "sourceSha": "029dfbc65de7c6ed0e4864466183e0a38cd51c13",
+    "runId": 49015521309,
+    "status": "PASS on the current base SHA only; uncommitted walkthrough edits are not verified."
   },
   "currentImagesCi": {
-    "sourceSha": "a7f92447d1d1c139cc884befa28ff3afa3256120",
-    "runId": 49013601684,
-    "status": "SUCCESS: private images built; BETA_HOLD=true; release helper exited before SSH; no deployment."
+    "sourceSha": "029dfbc65de7c6ed0e4864466183e0a38cd51c13",
+    "runId": 49017827801,
+    "status": "SUCCESS for the current base SHA; AUDITSPHERE_BETA_HOLD=true and release helper stopped before SSH; no deployment."
   },
-  "updatedAtUtc": "2026-12-12T19:19:11Z",
+  "updatedAtUtc": "2026-12-13T01:47:49Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -246,105 +247,11 @@
     "unattendedDeployment": "NOT_RUN"
   },
   "taskFirstWorkspaces20261201": {
-    "observedAtUtc": "2026-12-01T10:08:00Z",
-    "proposal": {
-      "sourceSha": "ec82472fb83d2b3087fa8d624226fee533062eeb",
-      "status": "DEPLOYED",
-      "fastCiRunId": 46610200674,
-      "betaRunId": 46615684629,
-      "betaRunAttempt": 1,
-      "betaReset": false,
-      "fullVerification": "NOT_RUN"
-    },
-    "portfolio": {
-      "implementationSha": "caca45a0301803a4024badc07cae8da38275f1dd",
-      "candidateSha": "0703fcefe516e20b757454a005a292e2eaa52b04",
-      "fastCiRunId": 46622947370,
-      "localVerification": "VERIFIED",
-      "rollout": "AWAITING_FAST_CI_AT_OBSERVATION",
-      "performanceFixture": {
-        "seededClients": 120,
-        "samples": 2,
-        "legacyEngagementListSqlReads": 48,
-        "legacyEngagementListMilliseconds": [
-          19,
-          46
-        ],
-        "clientTrackerListSqlReads": 25,
-        "clientTrackerListMilliseconds": [
-          19,
-          20
-        ],
-        "filteredEngagementContinuationPages": 6,
-        "filteredEngagementContinuationSqlReads": 120,
-        "filteredEngagementContinuationMilliseconds": [
-          88,
-          99
-        ],
-        "comparison": "Warm fixture observations across different result shapes. Cold-cache and capacity measurements were not performed."
-      }
-    },
-    "operations": "Focused synthetic browser and regression checks cover commercial navigation and recovery, My Work, client and engagement identity, intake, mapping, fieldwork, statements, completion, invoice history, search focus and the responsive shell. See exact source receipts for rollout evidence.",
-    "observedFollowUp": {
-      "observedAtUtc": "2026-12-01T15:30:25Z",
-      "portfolioBeta": {
-        "sourceSha": "d89e7d24e65eec7a4d3b29c13fcb65539ef7bd6c",
-        "fastCiRunId": 46627116777,
-        "betaRunId": 46633025719,
-        "betaRunAttempt": 1,
-        "healthyAtUtc": "2026-12-01T11:40:46Z",
-        "betaReset": false,
-        "authenticatedBrowser": "Opened the tracker and Proposal with an authorized staff session. Tracker refresh returned one successful list read and an empty result in the current authorized filter. Verified Proposal section navigation from the keyboard."
-      },
-      "fullRepairRegression": {
-        "sourceSha": "e44278b2c1efcf38dad57b52c7af26d285ee23bb",
-        "fastCiRunId": 46646065065,
-        "betaRunId": 46651340519,
-        "betaRunAttempt": 2,
-        "healthyAtUtc": "2026-12-01T13:16:16Z",
-        "betaReset": false,
-        "fullRunId": 46651546101,
-        "status": "FULL_CI_PASS",
-        "domainTestsPassed": 2135,
-        "contractEvidenceArtifactId": 15497817328
-      },
-      "commercialBeta": {
-        "sourceSha": "7cf7b0e13f0b750c2af6b79e6f2501f216835ed5",
-        "fastCiRunId": 46668550497,
-        "betaRunId": 46675900079,
-        "betaRunAttempt": 1,
-        "healthyAtUtc": "2026-12-01T15:15:31Z",
-        "betaReset": false,
-        "scope": "Commercial workspace through conversion and settings",
-        "fullVerification": "NOT_RUN_AT_OBSERVATION"
-      },
-      "isolatedChrome": {
-        "viewportWidthsCssPixels": [
-          320,
-          390,
-          768,
-          910,
-          1024,
-          1440
-        ],
-        "workspaceViewsAndProposalSections": 29,
-        "browserZoomPercent": 200,
-        "zoomChecks": 58,
-        "pageLevelHorizontalOverflow": "None observed",
-        "invoiceLines": "Named invoice line table received focus and scrolled with the keyboard at 320 CSS px."
-      },
-      "trackerWarmQueryFixture": {
-        "seededClients": 120,
-        "samplesPerView": 30,
-        "clientListMedianMilliseconds": 11.26,
-        "clientListP95Milliseconds": 15.9,
-        "clientListSqlReads": 25,
-        "firstExpansionPageMedianMilliseconds": 12.03,
-        "firstExpansionPageP95Milliseconds": 13.17,
-        "firstExpansionPageSqlReads": 20,
-        "basis": "Application query wall time against one isolated PostgreSQL fixture. Client-list and engagement views have distinct result shapes."
-      }
-    }
+    "status": "HISTORICAL_ARCHIVED",
+    "archive": "archive/auditsphere-status-history-20261213.json",
+    "sourceStatusSha256": "2a9e04fd70647dd45b2204c7e32d439a1b70df43db3dbe06a758f3f1b5b3f486",
+    "entrySha256": "57319b9e6eb804d9c8c8688dfc35fdb711514a438d11d7382083211cdffed74b",
+    "entryBytes": 3822
   },
   "betaDeliveryObservation20261203": {
     "observedAtUtc": "2026-12-03T19:36:06Z",
@@ -1251,5 +1158,31 @@
     "status": "CODE_COMMITTED_LOCAL; APP_BUILD_PASS; SIBLING_ISOLATION_1_OF_1; PUSH_PENDING",
     "evidence": ".local/autonomous/evidence/activation-projection-transaction-read-20261212.json",
     "nextAction": "Push under the observed beta hold; run exact-source fast and full CI."
+  },
+  "walkthroughDiscoveryAcceptanceEnhancements20261213": {
+    "status": "IMPLEMENTATION_READY_FOR_EXACT_SOURCE_CI; APPLICATION_BUILD_PASS; INFRA_BLOCKED_LOCAL_RESOURCE; DATABASE_BROWSER_CI_PENDING",
+    "sourceSha": "029dfbc65de7c6ed0e4864466183e0a38cd51c13",
+    "sourceTreeSha": "b2f5eeeb3a0fb661cb11bbfc3076f920817c9234",
+    "codeFilesSnapshotSha256": "9a0c479f8199d1ba91ab756250428db6b3b79a44ff01564a3a43c6d656816f4a",
+    "codeFileCount": 35,
+    "workingTree": "UNCOMMITTED on the single main worktree at master; two pre-existing peer test edits remain preserved and excluded from this slice's commit.",
+    "scope": "Discovery supports optional registration, editable Qatar-default jurisdiction and idempotent Partner review for unlisted services; approvals stay pending D03 profile approval. Acceptance is resumable with explicit answer states, firm-approved scoring only and Red/Amber/Green outcomes, subject to existing evidence, specialist, authorization and workflow gates.",
+    "verification": "Earlier focused Domain/Application/API Release builds, Angular 28/28 and acceptance scoring 3/3 passed before the final mandatory-evidence guard correction. After the correction, Application Release build passed with 0 warnings/errors in 59.71s; `/usr/bin/time` wrapper elapsed 1:00.20 and reported 136656 KB max RSS, while direct csc sampling observed 1434072 KB. After the final-review template move, checklist.spec.ts passed 9/9 in 5.52s/605700 KB and Angular production build passed in 33.53s/1995500 KB, versus 35.78s/2015968 KB in the earlier run (non-controlled comparison). Documentation health, filename, narrative metrics, JSON, archive digest and diff checks passed after the checkpoint refresh. PostgreSQL readiness handshake is not a DB assertion. New persistence tests are not compiled/run.",
+    "infrastructure": "BLOCKED_LOCAL_RESOURCE. Source-matched Infrastructure-only Release attempt reused restore and matching references, retained analyzers, and disabled shared compilation; stopped after 37:42 under sustained paging, sampled csc RSS about 12426000 KB, 10948000 major faults, about 9.4 GiB swap use and 390 MiB available RAM; csc exited 130 on intentional interrupt with no compiler diagnostics or new assembly. `/usr/bin/time` measured the wrapper, not csc. Earlier attempts stopped at 1:00:27 and 0:53:40 with comparable severe paging. No builds overlapped; build-server shutdown released retained workers. See current-slice checkpoint.",
+    "openGates": "Migration and snapshot source are present with append-only guards and downgrade refusal, but are not compiled, EF drift-checked or applied. Focused PostgreSQL tests, OpenAPI generation/contract, authenticated browser journey, exact-source fast/full CI and deployment remain unverified.",
+    "localValidationFinding": "Reuse locked restore and incremental outputs; build changed projects serially and avoid overlapping heavy compiles. The Infrastructure compile is not trustworthy on this host, so exact-source hosted CI is the next compile/model/DB path; do not repeat the same local attempt. The latest Application compile passed in 1:00.20 wrapper elapsed, with a 1.43 GB direct csc sample versus 136656 KB reported for its parent wrapper. No comparable same-project baseline is available, so no speedup is claimed. UI-only changes use focused Angular checks; persistence changes need Infrastructure, EF drift and targeted PostgreSQL verification once per checkpoint. Full CI/release gates remain unchanged.",
+    "releaseAuthorization": "APPROVED_BY_OWNER; release not executed because source-current migration/database, exact-source CI, browser and release gates are incomplete. Base SHA CI run 49015521309 and Hostinger image run 49017827801 do not verify these edits; the latter observed AUDITSPHERE_BETA_HOLD=true and stopped before SSH. Keep the hold until current-source gates pass.",
+    "nextAction": "Origin/master was fetched and equals base 029dfbc; stage and commit only this coherent slice while excluding the two preserved peer test edits, push under the verified beta hold, repair any exact-source Fast CI failure, then complete full release verification and an authenticated browser journey before using the authorized Hostinger beta workflow.",
+    "deployment": "NOT_PERFORMED",
+    "commitSha": null,
+    "evidencePath": "docs/execution/auditsphere-execution-current-slice.md#stakeholder-walkthrough-discovery-and-acceptance-2026-12-13"
+  },
+  "statusHistoryArchive20261213": {
+    "path": "docs/execution/archive/auditsphere-status-history-20261213.json",
+    "sha256": "8a1762cbc486668a7e9dc39305aa96ec03f89da97dd5f5ac07516ba20544932d",
+    "records": [
+      "taskFirstWorkspaces20261201"
+    ],
+    "reason": "Moved closed Dec 1 workspace/release history out of the bounded live ledger without changing its content."
   }
 }

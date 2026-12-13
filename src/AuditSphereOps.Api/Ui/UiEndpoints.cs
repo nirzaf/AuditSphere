@@ -1,6 +1,7 @@
 using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Application.Search;
 using AuditSphereOps.Application.Acceptance;
+using AuditSphereOps.Domain.Acceptance;
 using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Api.Authentication;
 using AuditSphereOps.Api.HttpBoundary;
@@ -19,7 +20,8 @@ public static partial class UiEndpoints
   public sealed record StaffingInput(Guid UserId, string Level, bool ReviewedClientSiteAccess);
   public sealed record BudgetInput(string Currency, string ExpectedVersion, IReadOnlyList<BudgetLineRequest> Lines);
   public sealed record EngagementInput(string ServiceRoute, string PeriodStart, string PeriodEnd, string ServiceProfile);
-  public sealed record AcceptanceAnswerInput(string Answer, string? Evidence, string Generation, string Revision);
+  public sealed record AcceptanceAnswerInput(string? Answer, string? Evidence, string Generation, string Revision,
+    string? AnswerState = null, string? ApplicabilityReason = null, string? ServiceRoute = null, Guid? OpportunityId = null);
   public static void MapUiEndpoints(this WebApplication app)
   {
     var canonical = AngularRouteOwnership.Canonical(app.Configuration);
@@ -144,7 +146,8 @@ public static partial class UiEndpoints
         return Results.Json(new { code = "request.invalid" }, statusCode: 400);
       await using var db = await factory.CreateDbContextAsync(http.RequestAborted);
       var result = await AcceptanceChecklistService.RecordAnswerAsync(db, actor, id, code, input.Answer, input.Evidence,
-        http.RequestAborted, generation, revision);
+        http.RequestAborted, generation, revision, input.ServiceRoute, input.OpportunityId,
+        input.AnswerState ?? EvaluationAnswerStates.Answered, input.ApplicabilityReason);
       return result.Succeeded ? Results.NoContent() : Results.Json(new { code = result.ErrorCode }, statusCode: result.ErrorCode == "scope.denied" ? 403 : 400);
     }).WithSummary("Record a client acceptance answer")
       .WithDescription("Records an answer and optional evidence against the supplied client acceptance question and generation/revision basis.")

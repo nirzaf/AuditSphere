@@ -560,6 +560,12 @@ public sealed partial class AuditSphereDbContext
     acceptance.HasOne<PracticeClient>().WithMany()
       .HasForeignKey(x => new { x.FirmId, x.PracticeClientId })
       .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    acceptance.HasOne<AcceptanceScoringRuleSetRevision>().WithMany()
+      .HasForeignKey(x => new { x.FirmId, x.ScoringRuleSetRevisionId })
+      .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict)
+      .HasConstraintName("fk_acceptance_decision_scoring_rule_revision");
+    acceptance.HasIndex(x => new { x.FirmId, x.ScoringRuleSetRevisionId })
+      .HasDatabaseName("ix_acceptance_decision_scoring_rule_revision");
     acceptance.ToTable("acceptance_decisions", t =>
     {
       t.HasCheckConstraint("ck_acceptance_decision_values",
@@ -579,6 +585,8 @@ public sealed partial class AuditSphereDbContext
     evaluation.Property(x => x.Bank).HasMaxLength(4);
     evaluation.Property(x => x.QuestionId).HasMaxLength(50);
     evaluation.Property(x => x.Answer).HasMaxLength(2000);
+    evaluation.Property(x => x.AnswerState).HasMaxLength(20).HasDefaultValue(EvaluationAnswerStates.Answered);
+    evaluation.Property(x => x.ApplicabilityReason).HasMaxLength(2000);
     evaluation.HasIndex(x => new { x.FirmId, x.PracticeClientId, x.Bank, x.QuestionId, x.Revision }).IsUnique()
       .HasDatabaseName("ux_evaluation_response_question");
     evaluation.HasOne<PracticeClient>().WithMany()
@@ -586,7 +594,54 @@ public sealed partial class AuditSphereDbContext
       .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     evaluation.Property(x => x.EvidenceReference).HasMaxLength(500);
     evaluation.ToTable("evaluation_responses", t => t.HasCheckConstraint("ck_evaluation_response_values",
-      "bank IN ('CE','RV') AND revision >= 1 AND generation >= 1 AND length(trim(question_id)) > 0 AND length(trim(answer)) > 0"));
+      "bank IN ('CE','RV') AND revision >= 1 AND generation >= 1 AND length(trim(question_id)) > 0 AND length(trim(answer)) > 0 " +
+      "AND ((answer_state = 'ANSWERED' AND answer NOT IN ('__UNANSWERED__','__NOT_APPLICABLE__') AND applicability_reason IS NULL) " +
+      "OR (answer_state = 'UNANSWERED' AND answer = '__UNANSWERED__' AND evidence_reference IS NULL AND applicability_reason IS NULL) " +
+      "OR (answer_state = 'NOT_APPLICABLE' AND answer = '__NOT_APPLICABLE__' AND applicability_reason IS NOT NULL AND length(trim(applicability_reason)) > 0))"));
+
+    var scoringRevision = b.Entity<AcceptanceScoringRuleSetRevision>();
+    scoringRevision.HasAlternateKey(x => new { x.FirmId, x.Id }).HasName("AK_acceptance_scoring_revisions_firm_id_id");
+    scoringRevision.Property(x => x.Bank).HasMaxLength(4);
+    scoringRevision.Property(x => x.TemplateVersion).HasMaxLength(50);
+    scoringRevision.Property(x => x.RulesSha256).HasMaxLength(64);
+    scoringRevision.Property(x => x.RulesJson).HasColumnType("text");
+    scoringRevision.HasIndex(x => new { x.FirmId, x.Bank, x.TemplateVersion, x.Revision }).IsUnique()
+      .HasDatabaseName("ux_acceptance_scoring_revision");
+    scoringRevision.HasIndex(x => new { x.FirmId, x.RequestId }).IsUnique()
+      .HasDatabaseName("ux_acceptance_scoring_revision_request");
+    scoringRevision.HasIndex(x => new { x.FirmId, x.CreatedByUserId })
+      .HasDatabaseName("ix_acceptance_scoring_revision_creator");
+    scoringRevision.HasOne<FirmSafetyState>().WithMany().HasForeignKey(x => x.FirmId)
+      .HasPrincipalKey(x => x.Id).OnDelete(DeleteBehavior.Restrict)
+      .HasConstraintName("fk_acceptance_scoring_revision_firm");
+    scoringRevision.HasOne<AppUser>().WithMany().HasForeignKey(x => new { x.FirmId, x.CreatedByUserId })
+      .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict)
+      .HasConstraintName("fk_acceptance_scoring_revision_creator");
+    scoringRevision.ToTable("acceptance_scoring_rule_set_revisions", t => t.HasCheckConstraint("ck_acceptance_scoring_revision",
+      "bank IN ('CE','RV') AND revision >= 1 AND length(trim(template_version)) > 0 " +
+      "AND rules_sha256 ~ '^[0-9a-f]{64}$' AND request_id <> '00000000-0000-0000-0000-000000000000'::uuid " +
+      "AND length(rules_json::text) BETWEEN 1 AND 200000"));
+
+    var scoringDecision = b.Entity<AcceptanceScoringRuleSetDecision>();
+    scoringDecision.Property(x => x.Decision).HasMaxLength(10);
+    scoringDecision.Property(x => x.RequestSha256).HasMaxLength(64);
+    scoringDecision.Property(x => x.Rationale).HasMaxLength(2000);
+    scoringDecision.HasIndex(x => new { x.FirmId, x.RequestId }).IsUnique()
+      .HasDatabaseName("ux_acceptance_scoring_decision_request");
+    scoringDecision.HasIndex(x => new { x.FirmId, x.RevisionId, x.DecidedAt, x.Id })
+      .HasDatabaseName("ix_acceptance_scoring_decision_history");
+    scoringDecision.HasIndex(x => new { x.FirmId, x.DecidedByUserId })
+      .HasDatabaseName("ix_acceptance_scoring_decision_partner");
+    scoringDecision.HasOne<AcceptanceScoringRuleSetRevision>().WithMany()
+      .HasForeignKey(x => new { x.FirmId, x.RevisionId })
+      .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict)
+      .HasConstraintName("fk_acceptance_scoring_decision_revision");
+    scoringDecision.HasOne<AppUser>().WithMany().HasForeignKey(x => new { x.FirmId, x.DecidedByUserId })
+      .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict)
+      .HasConstraintName("fk_acceptance_scoring_decision_partner");
+    scoringDecision.ToTable("acceptance_scoring_rule_set_decisions", t => t.HasCheckConstraint("ck_acceptance_scoring_decision",
+      "decision IN ('APPROVE','RETIRE') AND request_id <> '00000000-0000-0000-0000-000000000000'::uuid " +
+      "AND request_sha256 ~ '^[0-9a-f]{64}$' AND length(trim(rationale)) > 0"));
 
     var mappingRule = b.Entity<MappingRule>();
     mappingRule.Property(x => x.MappingCode).HasMaxLength(50);

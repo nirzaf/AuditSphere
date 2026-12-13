@@ -96,6 +96,92 @@ public sealed class PracticeCrmTests
       12000m, "QAR", "2026-01-01", "2026-12-31", expectedRevision);
 
   [Fact]
+  public async Task UnlistedServiceApprovalIsAppendOnlyAndDoesNotPublishASupportedRoute()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var fixture = await SeedAsync(pg);
+    Guid leadId;
+    Guid serviceRequestId;
+    Guid decisionId;
+    var createRequest = new CreateUnlistedServiceRouteRequest(Guid.NewGuid(), Guid.Empty,
+      "Forensic digital asset tracing", "Trace ownership and movement of digital assets for a defined review.",
+      "Gulf Trading LLC", null, null, "Specified transaction population only.", "2026-01-01", "2026-12-31");
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      leadId = await CreateQualifiedLeadAsync(db, fixture.Actor, "Unlisted service lead");
+      createRequest = createRequest with { LeadId = leadId };
+      var created = await UnlistedServiceRouteRequestService.CreateAsync(db, fixture.Actor, createRequest);
+      Assert.True(created.Succeeded, created.Message);
+      serviceRequestId = created.Value;
+      var replay = await UnlistedServiceRouteRequestService.CreateAsync(db, fixture.Actor, createRequest);
+      Assert.True(replay.Succeeded, replay.Message);
+      Assert.Equal(serviceRequestId, replay.Value);
+
+      var changedRequest = await UnlistedServiceRouteRequestService.CreateAsync(db, fixture.Actor,
+        createRequest with { ServiceSummary = "Changed after the first request." });
+      Assert.False(changedRequest.Succeeded);
+      Assert.Equal(ErrorCodes.IdempotencyConflict, changedRequest.ErrorCode);
+
+      var reviewRequest = new DecideUnlistedServiceRouteRequest(Guid.NewGuid(), serviceRequestId,
+        "APPROVE_FOR_PROFILE", "Develop a service and reporting profile for separate approval.");
+      var unauthorizedReview = await UnlistedServiceRouteRequestService.DecideAsync(db, fixture.Actor,
+        reviewRequest);
+      Assert.False(unauthorizedReview.Succeeded);
+      Assert.Equal(ErrorCodes.ScopeDenied, unauthorizedReview.ErrorCode);
+      var reviewed = await UnlistedServiceRouteRequestService.DecideAsync(db, fixture.Reviewer, reviewRequest);
+      Assert.True(reviewed.Succeeded, reviewed.Message);
+      decisionId = reviewed.Value;
+      var reviewReplay = await UnlistedServiceRouteRequestService.DecideAsync(db, fixture.Reviewer, reviewRequest);
+      Assert.True(reviewReplay.Succeeded, reviewReplay.Message);
+      Assert.Equal(decisionId, reviewReplay.Value);
+
+      var workspace = await CommercialWorkspaceQuery.LeadAsync(db, fixture.Actor, leadId);
+      Assert.True(workspace.Succeeded, workspace.Message);
+      var item = Assert.Single(workspace.Value!.UnlistedServiceRequests!);
+      Assert.Equal("APPROVED_PENDING_PROFILE", item.Status);
+      Assert.Equal(fixture.User.DisplayName, item.SubmittedBy);
+      Assert.Contains("separate approval", item.ReviewRationale);
+      Assert.DoesNotContain("Forensic digital asset tracing",
+        workspace.Value.ServiceRoutes!.Select(route => route.ServiceRoute), StringComparer.OrdinalIgnoreCase);
+
+      var unauthorizedRoute = await PracticeCrmService.CreateOpportunityAsync(db, fixture.Actor,
+        new CreateOpportunityRequest(leadId, createRequest.RequestedServiceName, createRequest.EntityScope,
+          createRequest.PeriodStart, createRequest.PeriodEnd, null, null, 60m, RequestId: Guid.NewGuid(),
+          ProspectiveLegalName: createRequest.ProspectiveLegalName, EntityScopeConfirmed: true));
+      Assert.False(unauthorizedRoute.Succeeded);
+    }
+
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      var immutableUpdate = await Record.ExceptionAsync(() => db.Database.ExecuteSqlAsync(
+        $"UPDATE unlisted_service_route_decisions SET rationale = 'rewritten' WHERE firm_id = {fixture.FirmId} AND id = {decisionId}"));
+      Assert.NotNull(immutableUpdate);
+      Assert.Contains("append-only", immutableUpdate.ToString(), StringComparison.OrdinalIgnoreCase);
+      var immutableDelete = await Record.ExceptionAsync(() => db.Database.ExecuteSqlAsync(
+        $"DELETE FROM unlisted_service_route_requests WHERE firm_id = {fixture.FirmId} AND id = {serviceRequestId}"));
+      Assert.NotNull(immutableDelete);
+      Assert.Contains("append-only", immutableDelete.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+  }
+
+  [Fact]
+  public async Task UnlistedServiceAuthorCannotReviewTheirOwnRequest()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var fixture = await SeedAsync(pg);
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var leadId = await CreateQualifiedLeadAsync(db, fixture.Reviewer, "Partner-submitted service lead");
+    var created = await UnlistedServiceRouteRequestService.CreateAsync(db, fixture.Reviewer,
+      new(Guid.NewGuid(), leadId, "Specialist valuation support", "Independent valuation procedures.",
+        "Gulf Trading LLC", null, "Qatar", "One entity and one reporting period.", "2026-01-01", "2026-12-31"));
+    Assert.True(created.Succeeded, created.Message);
+    var decision = await UnlistedServiceRouteRequestService.DecideAsync(db, fixture.Reviewer,
+      new(Guid.NewGuid(), created.Value, "APPROVE_FOR_PROFILE", "Attempted self-review."));
+    Assert.False(decision.Succeeded);
+    Assert.Equal(ErrorCodes.GateBlocked, decision.ErrorCode);
+  }
+
+  [Fact]
   public async Task LeadCreation_ReconcilesExactRetry_AndRejectsRequestIdentityReuse()
   {
     await using var pg = await PgTestSchema.CreateAsync();
