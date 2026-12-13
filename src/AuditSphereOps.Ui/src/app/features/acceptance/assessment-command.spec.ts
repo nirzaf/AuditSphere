@@ -20,7 +20,8 @@ const id = '11111111-1111-4111-8111-111111111111',
   other = '22222222-2222-4222-8222-222222222222';
 const hash = 'a'.repeat(64),
   basis = 'b'.repeat(64),
-  url = '/api/ui/clients/' + id + '/assessment';
+  url = '/api/ui/clients/' + id + '/assessment',
+  answerUrl = '/api/ui/clients/' + id + '/acceptance/answers/';
 const question = {
   code: 'CE-001',
   section: 'Identity',
@@ -31,6 +32,8 @@ const question = {
   escalatesOnChange: true,
   adverse: false,
   answer: null,
+  answerState: 'UNANSWERED',
+  applicabilityReason: null,
   evidence: null,
   revision: '0',
   priorAnswer: null,
@@ -95,6 +98,35 @@ function preview(requestId: string, f = fields) {
       reviewConditions: null,
     },
     effect: 'Appends exact assessment evidence; no professional decision is inferred.',
+  };
+}
+function responseWorkspace(
+  answerState: 'ANSWERED' | 'UNANSWERED' | 'NOT_APPLICABLE',
+  answer: string | null = null,
+  evidence: string | null = null,
+  applicabilityReason: string | null = null,
+) {
+  const answered = answerState !== 'UNANSWERED' ? 1 : 0;
+  return {
+    ...workspace,
+    answered,
+    sections: [{ section: 'Identity', answered, total: 1 }],
+    checklist: {
+      ...workspace.checklist,
+      questions: [{
+        ...question,
+        answerState,
+        answer: answerState === 'ANSWERED' ? answer : null,
+        evidence: answerState === 'ANSWERED' ? evidence : null,
+        applicabilityReason: answerState === 'NOT_APPLICABLE' ? applicabilityReason : null,
+      }],
+      evaluation: {
+        status: 'AMBER', score: null, ruleSetVersion: null, ruleSetRevisionId: null,
+        reasons: ['No approved scoring rule set is available.'], risks: [],
+        unansweredQuestions: answerState === 'UNANSWERED' ? ['CE-001'] : [],
+        missingEvidence: answerState === 'NOT_APPLICABLE' ? ['CE-001'] : [],
+      },
+    },
   };
 }
 function receipt(p: ReturnType<typeof preview>) {
@@ -215,10 +247,6 @@ describe('Assessment Signal Forms and retained request recovery', () => {
     TestBed.tick();
     return p;
   }
-  function answerEditor(f: ReturnType<typeof open>) {
-    return f.debugElement.queryAll(By.directive(AssessmentCommandEditor))[0]
-      .componentInstance as AssessmentCommandEditor;
-  }
   it('binds a target-scoped decision, refuses a changed target and clears it on navigation', async () => {
     queries.next(convertToParamMap({ engagementId: other }));
     const f = open();
@@ -238,23 +266,74 @@ describe('Assessment Signal Forms and retained request recovery', () => {
     expect(f.componentInstance.assessment()).toBeNull();
     expect(f.componentInstance.error()).toContain('target is invalid');
   });
-  it('validates evidence, bounds and conditional decisions before any review', () => {
+  it('saves skipped, incomplete and not-applicable responses with distinct states', async () => {
+    const f = open();
+    read(responseWorkspace('ANSWERED', 'No', 'SYN-OLD-RESPONSE'));
+    const component = f.componentInstance,
+      http = TestBed.inject(HttpTestingController);
+    let item = component.data()!.questions[0];
+
+    component.setAnswerState(item, 'UNANSWERED');
+    expect(component.canSaveAnswer(item)).toBe(true);
+    let save = component.saveAnswer(item), request = http.expectOne(answerUrl + 'CE-001');
+    expect(request.request.body).toMatchObject({
+      answer: null, evidence: null, generation: workspace.checklist.generation,
+      revision: '0', answerState: 'UNANSWERED', applicabilityReason: null,
+    });
+    request.flush(null);
+    await save;
+    read(responseWorkspace('UNANSWERED'));
+
+    item = component.data()!.questions[0];
+    component.setAnswerState(item, 'ANSWERED');
+    component.setAnswerField(item, 'answer', 'Yes');
+    component.setAnswerField(item, 'evidence', 'x'.repeat(501));
+    expect(component.canSaveAnswer(item)).toBe(false);
+    component.setAnswerField(item, 'evidence', '');
+    expect(component.canSaveAnswer(item)).toBe(true);
+    save = component.saveAnswer(item);
+    request = http.expectOne(answerUrl + 'CE-001');
+    expect(request.request.body).toMatchObject({
+      answer: 'Yes', evidence: null, generation: workspace.checklist.generation,
+      revision: '0', answerState: 'ANSWERED', applicabilityReason: null,
+    });
+    request.flush(null);
+    await save;
+    read(responseWorkspace('ANSWERED', 'Yes'));
+
+    item = component.data()!.questions[0];
+    component.setAnswerState(item, 'NOT_APPLICABLE');
+    expect(component.canSaveAnswer(item)).toBe(false);
+    component.setAnswerField(item, 'applicabilityReason', 'Outside this engagement scope');
+    expect(component.canSaveAnswer(item)).toBe(true);
+    save = component.saveAnswer(item);
+    request = http.expectOne(answerUrl + 'CE-001');
+    expect(request.request.body).toMatchObject({
+      answer: null, evidence: null, generation: workspace.checklist.generation,
+      revision: '0', answerState: 'NOT_APPLICABLE',
+      applicabilityReason: 'Outside this engagement scope',
+    });
+    request.flush(null);
+    await save;
+    read(responseWorkspace('NOT_APPLICABLE', null, null, 'Outside this engagement scope'));
+    expect(f.nativeElement.textContent).toContain('Missing required evidence');
+    expect(f.nativeElement.textContent).toContain('CE-001');
+    http.expectNone(url + '/preview');
+  });
+  it('validates specialist and Partner decision constraints before any review', () => {
     const f = open();
     read();
-    const editor = answerEditor(f);
-    editor.model.update((m) => ({ ...m, answer: 'Yes', evidence: ' ' }));
-    TestBed.tick();
-    expect(editor.valid()).toBe(false);
-    editor.model.update((m) => ({ ...m, evidence: 'DOC' }));
-    TestBed.tick();
-    expect(editor.valid()).toBe(true);
-    editor.model.update((m) => ({ ...m, evidence: 'x'.repeat(501) }));
-    TestBed.tick();
-    expect(editor.valid()).toBe(false);
-    const decision = f.debugElement
+    const editors = f.debugElement
       .queryAll(By.directive(AssessmentCommandEditor))
-      .map((d) => d.componentInstance as AssessmentCommandEditor)
-      .find((c) => c.seed().kind === 'DECISION')!;
+      .map((d) => d.componentInstance as AssessmentCommandEditor);
+    const review = editors.find((c) => c.seed().kind === 'REQUEST_REVIEW')!;
+    review.model.update((m) => ({ ...m, area: 'KYC', specialist: 'Compliance' }));
+    TestBed.tick();
+    expect(review.valid()).toBe(true);
+    review.model.update((m) => ({ ...m, area: 'a'.repeat(101) }));
+    TestBed.tick();
+    expect(review.valid()).toBe(false);
+    const decision = editors.find((c) => c.seed().kind === 'DECISION')!;
     decision.model.update((m) => ({
       ...m,
       rationale: 'Human review',
@@ -295,7 +374,9 @@ describe('Assessment Signal Forms and retained request recovery', () => {
     TestBed.inject(HttpTestingController).expectNone(url + '/commands');
     c.setReviewed(true);
     expect(c.reviewed).toBe(true);
-    answerEditor(f).model.update((m) => ({ ...m, answer: 'No' }));
+    const item = c.data()!.questions[0];
+    c.setAnswerState(item, 'ANSWERED');
+    c.setAnswerField(item, 'answer', 'No');
     TestBed.tick();
     expect(c.reviewed).toBe(false);
     expect(c.preview()).toBeNull();

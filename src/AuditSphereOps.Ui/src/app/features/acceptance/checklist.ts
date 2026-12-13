@@ -237,6 +237,10 @@ export class AcceptanceChecklist implements NavigationProtected {
   canSaveAnswer(question: Checklist['questions'][number]): boolean {
     const draft = this.answerDrafts()[question.code];
     if (!draft || !this.data()?.canEdit || this.busy() || this.uncertain() || !!this.preview()) return false;
+    const bounded = (value: string, maximum: number) =>
+      value.length <= maximum && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value);
+    if (!bounded(draft.answer, 2000) || !bounded(draft.evidence, 500) ||
+        !bounded(draft.applicabilityReason, 2000)) return false;
     if (draft.state === 'ANSWERED' && (!draft.answer.trim() ||
         question.answerType === 'BOOLEAN' && !['Yes', 'No'].includes(draft.answer))) return false;
     if (draft.state === 'NOT_APPLICABLE' && !draft.applicabilityReason.trim()) return false;
