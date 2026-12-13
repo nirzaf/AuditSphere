@@ -105,12 +105,13 @@ jobs:
             "$RESULT" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
 
   # On master pushes and manual master CI runs, compile the .NET scope independently of Angular.
+  # One named candidate branch is enabled only for the requested non-deploying runner diagnostic.
   # The checked Release outputs are passed to the fast gate and can later be reused by exact-source
   # full verification. Other events retain the clean build path in dotnet-build. UI-spec-only
   # pushes keep the complete Angular gate while skipping this unrelated solution compilation.
   dotnet-release-compile:
     needs: [change-scope]
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' && (needs.change-scope.result != 'success' || needs.change-scope.outputs.dotnet_build != 'false') }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/master' || (github.event_name == 'push' && github.ref == 'refs/heads/codex/diagnose-release-compile-20261213')) && (needs.change-scope.result != 'success' || needs.change-scope.outputs.dotnet_build != 'false') }}
     name: Build · .NET Release outputs
     runs-on: ubuntu-24.04
     # Leave time for checkout, restore and artifact upload after the cold .NET 11 build.
@@ -173,23 +174,37 @@ jobs:
           # build step was cancelled; cgroup OOM counters were unavailable. Keep MSBuild and
           # Roslyn single-worker until a later exact run demonstrates adequate memory headroom.
           free -b
-          python3 scripts/release/ci-api-resource-sampler.py "$diagnostics/resources.jsonl" DOTNET_BUILD_RESOURCES &
-          sampler_pid=$!
+          sampler_pid=''
           cleanup_sampler() {
             local running
             for running in $(jobs -pr); do
-              if [[ $running == "$sampler_pid" ]]; then kill "$sampler_pid" 2>/dev/null || :; fi
+              if [[ -n "$sampler_pid" && $running == "$sampler_pid" ]]; then kill "$sampler_pid" 2>/dev/null || :; fi
             done
-            wait "$sampler_pid" 2>/dev/null || :
+            if [[ -n "$sampler_pid" ]]; then wait "$sampler_pid" 2>/dev/null || :; fi
             if [[ -f "$diagnostics/compiler-time.txt" ]]; then
               cat "$diagnostics/compiler-time.txt" || :
             fi
           }
           trap cleanup_sampler EXIT
-          /usr/bin/time -v -o "$diagnostics/compiler-time.txt" dotnet build AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1 \
-            -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
-            -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
-            -clp:PerformanceSummary
+          if [[ "$GITHUB_REF" == "refs/heads/codex/diagnose-release-compile-20261213" ]]; then
+            # Candidate-only diagnostics. The binlog stays in runner temp and is never uploaded;
+            # live fixed-field samples remain in Actions logs if the runner disconnects.
+            binlog="$diagnostics/compile.binlog"
+            build_log="$diagnostics/build.log"
+            python3 scripts/release/ci-dotnet-compile-diagnostic.py \
+              --output "$diagnostics/resources.jsonl" --build-log "$build_log" --binlog "$binlog" --interval-seconds 30 \
+              -- dotnet build AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1 \
+              -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
+              -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
+              -clp:PerformanceSummary "-bl:$binlog"
+          else
+            python3 scripts/release/ci-api-resource-sampler.py "$diagnostics/resources.jsonl" DOTNET_BUILD_RESOURCES &
+            sampler_pid=$!
+            /usr/bin/time -v -o "$diagnostics/compiler-time.txt" dotnet build AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1 \
+              -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
+              -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
+              -clp:PerformanceSummary
+          fi
 
       - name: Retain failed Release compile diagnostics
         if: ${{ failure() && steps.compile-release-outputs.outcome == 'failure' }}
@@ -286,7 +301,7 @@ jobs:
 
       - name: Download exact-run Release outputs
         id: download-parallel-build
-        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/master' || (github.event_name == 'push' && github.ref == 'refs/heads/codex/diagnose-release-compile-20261213')) }}
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
