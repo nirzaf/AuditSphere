@@ -77,8 +77,8 @@ def _compiler_project(pid: int) -> str | None:
     return "unknown-assembly"
 
 
-def _process_tree(root_pid: int) -> tuple[int, int, int, list[str]]:
-    """Return build-tree RSS, CPU ticks, process count and active assembly names."""
+def _process_snapshot() -> tuple[dict[int, tuple[int, int]], dict[int, list[int]]]:
+    """Read process parent/CPU state and build a parent-to-child index."""
     processes: dict[int, tuple[int, int]] = {}
     try:
         for entry in Path("/proc").iterdir():
@@ -88,13 +88,18 @@ def _process_tree(root_pid: int) -> tuple[int, int, int, list[str]]:
             if fields is not None:
                 processes[int(entry.name)] = fields
     except OSError:
-        return 0, 0, 0, []
+        return {}, {}
 
     children: dict[int, list[int]] = {}
     for pid, (parent_pid, _) in processes.items():
         children.setdefault(parent_pid, []).append(pid)
-    members: list[int] = []
-    pending = [root_pid]
+    return processes, children
+
+
+def _tree_members(root_pids: list[int], processes: dict[int, tuple[int, int]], children: dict[int, list[int]]) -> set[int]:
+    """Find process roots and descendants, including those in a different process group."""
+    members: set[int] = set()
+    pending = list(root_pids)
     seen: set[int] = set()
     while pending:
         pid = pending.pop()
@@ -102,22 +107,31 @@ def _process_tree(root_pid: int) -> tuple[int, int, int, list[str]]:
             continue
         seen.add(pid)
         if pid in processes:
-            members.append(pid)
+            members.add(pid)
         pending.extend(children.get(pid, ()))
+    return members
 
+
+def _tree_metrics(members: set[int], processes: dict[int, tuple[int, int]]) -> tuple[int, int, int]:
     rss = 0
     cpu_ticks = 0
-    projects: set[str] = set()
     for pid in members:
         _, ticks = processes[pid]
         current_rss = _rss_kib(pid)
         if current_rss is not None:
             rss += current_rss
         cpu_ticks += ticks
+    return rss, cpu_ticks, len(members)
+
+
+def _compiler_processes(processes: dict[int, tuple[int, int]]) -> dict[int, str]:
+    """Find active Roslyn csc processes even when an MSBuild server owns them."""
+    projects: dict[int, str] = {}
+    for pid in processes:
         project = _compiler_project(pid)
         if project is not None:
-            projects.add(project)
-    return rss, cpu_ticks, len(members), sorted(projects)
+            projects[pid] = project
+    return projects
 
 
 def _memory() -> tuple[dict[str, int | None], dict[str, int | None], dict[str, int | None]]:
@@ -144,7 +158,13 @@ def _sample_record(
     baseline_vm: int | None,
     baseline_cgroup: dict[str, int | None],
 ) -> tuple[dict[str, object], dict[str, int | None], dict[str, int | None]]:
-    rss, cpu_ticks, process_count, projects = _process_tree(root_pid)
+    processes, children = _process_snapshot()
+    build_members = _tree_members([root_pid], processes, children)
+    build_rss, build_cpu_ticks, build_process_count = _tree_metrics(build_members, processes)
+    compiler_processes = _compiler_processes(processes)
+    compiler_members = _tree_members(list(compiler_processes), processes, children)
+    rss, cpu_ticks, process_count = _tree_metrics(compiler_members, processes)
+    projects = sorted(set(compiler_processes.values()))
     host, vm, cgroup = _memory()
     return ({
         "kind": "DOTNET_COMPILE_RESOURCE_SAMPLE",
@@ -152,10 +172,14 @@ def _sample_record(
         "phase": "RoslynCompiler" if projects else "MSBuild",
         "active_project_assemblies": projects,
         "elapsed_seconds": round(elapsed, 1),
-        # Summed VmRSS below dotnet-build, excluding this Python sampler. Shared pages can count twice.
+        # The compiler trees are rooted at active csc.dll processes and exclude this Python sampler.
+        # Shared pages can count twice when a compiler has child processes.
         "compiler_tree_rss_kib": rss,
         "compiler_tree_process_count": process_count,
         "compiler_tree_cpu_seconds": round(cpu_ticks / clock_ticks, 1),
+        "build_process_tree_rss_kib": build_rss,
+        "build_process_tree_process_count": build_process_count,
+        "build_process_tree_cpu_seconds": round(build_cpu_ticks / clock_ticks, 1),
         "host_mem_available_kib": host.get("MemAvailable"),
         "host_swap_total_kib": host.get("SwapTotal"),
         "host_swap_free_kib": host.get("SwapFree"),
