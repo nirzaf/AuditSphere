@@ -35,17 +35,17 @@ def _key_values(path: str, keys: tuple[str, ...]) -> dict[str, int | None]:
 
 
 def _process_fields(path: Path) -> tuple[int, int] | None:
-    """Return process group ID and CPU ticks from /proc/PID/stat."""
+    """Return parent PID and CPU ticks from /proc/PID/stat."""
     try:
         stat = path.read_text(encoding="utf-8")
         closing = stat.rfind(")")
         if closing < 0:
             return None
-        # The list starts at stat field 3 (state); pgrp is field 5, then utime/stime 14/15.
+        # The list starts at stat field 3 (state); ppid is field 4, utime/stime 14/15.
         fields = stat[closing + 2 :].split()
         if len(fields) <= 12:
             return None
-        return int(fields[2]), int(fields[11]) + int(fields[12])
+        return int(fields[1]), int(fields[11]) + int(fields[12])
     except (OSError, ValueError, IndexError):
         return None
 
@@ -77,23 +77,39 @@ def _compiler_project(pid: int) -> str | None:
     return "unknown-assembly"
 
 
-def _process_group(process_group: int) -> tuple[int, int, int, list[str]]:
-    """Return summed RSS, CPU ticks, process count and active C# assembly names."""
-    members: list[tuple[int, int]] = []
+def _process_tree(root_pid: int) -> tuple[int, int, int, list[str]]:
+    """Return build-tree RSS, CPU ticks, process count and active assembly names."""
+    processes: dict[int, tuple[int, int]] = {}
     try:
         for entry in Path("/proc").iterdir():
             if not entry.name.isdigit():
                 continue
             fields = _process_fields(entry / "stat")
-            if fields is not None and fields[0] == process_group:
-                members.append((int(entry.name), fields[1]))
+            if fields is not None:
+                processes[int(entry.name)] = fields
     except OSError:
         return 0, 0, 0, []
+
+    children: dict[int, list[int]] = {}
+    for pid, (parent_pid, _) in processes.items():
+        children.setdefault(parent_pid, []).append(pid)
+    members: list[int] = []
+    pending = [root_pid]
+    seen: set[int] = set()
+    while pending:
+        pid = pending.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        if pid in processes:
+            members.append(pid)
+        pending.extend(children.get(pid, ()))
 
     rss = 0
     cpu_ticks = 0
     projects: set[str] = set()
-    for pid, ticks in members:
+    for pid in members:
+        _, ticks = processes[pid]
         current_rss = _rss_kib(pid)
         if current_rss is not None:
             rss += current_rss
@@ -122,13 +138,13 @@ def _delta(current: int | None, baseline: int | None) -> int | None:
 
 
 def _sample_record(
-    process_group: int,
+    root_pid: int,
     elapsed: float,
     clock_ticks: int,
     baseline_vm: int | None,
     baseline_cgroup: dict[str, int | None],
 ) -> tuple[dict[str, object], dict[str, int | None], dict[str, int | None]]:
-    rss, cpu_ticks, process_count, projects = _process_group(process_group)
+    rss, cpu_ticks, process_count, projects = _process_tree(root_pid)
     host, vm, cgroup = _memory()
     return ({
         "kind": "DOTNET_COMPILE_RESOURCE_SAMPLE",
@@ -136,7 +152,7 @@ def _sample_record(
         "phase": "RoslynCompiler" if projects else "MSBuild",
         "active_project_assemblies": projects,
         "elapsed_seconds": round(elapsed, 1),
-        # Summed VmRSS for the isolated dotnet-build process group. Shared pages can count twice.
+        # Summed VmRSS below dotnet-build, excluding this Python sampler. Shared pages can count twice.
         "compiler_tree_rss_kib": rss,
         "compiler_tree_process_count": process_count,
         "compiler_tree_cpu_seconds": round(cpu_ticks / clock_ticks, 1),
@@ -172,7 +188,7 @@ def run(args: argparse.Namespace, command: list[str]) -> int:
     try:
         with args.build_log.open("w", encoding="utf-8") as build_log:
             process = subprocess.Popen(command, stdout=build_log, stderr=subprocess.STDOUT, start_new_session=True)
-            process_group = process.pid
+            build_pid = process.pid
             peak_rss = 0
             peak_projects: list[str] = []
             peak_at: str | None = None
@@ -189,7 +205,7 @@ def run(args: argparse.Namespace, command: list[str]) -> int:
             while process.poll() is None:
                 now = time.monotonic()
                 record, last_vm, last_cgroup = _sample_record(
-                    process_group,
+                    build_pid,
                     now - started,
                     clock_ticks,
                     baseline_vm.get("oom_kill"),
@@ -229,7 +245,7 @@ def run(args: argparse.Namespace, command: list[str]) -> int:
             process.wait()
             end_elapsed = time.monotonic() - started
             final, last_vm, last_cgroup = _sample_record(
-                process_group,
+                build_pid,
                 end_elapsed,
                 clock_ticks,
                 baseline_vm.get("oom_kill"),
