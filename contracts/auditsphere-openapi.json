@@ -715,6 +715,350 @@
         ]
       }
     },
+    "/api/ui/acceptance/scoring/{bank}": {
+      "get": {
+        "tags": [
+          "AuditSphereOps.Api"
+        ],
+        "summary": "Read firm acceptance scoring rules",
+        "description": "Returns scoring revisions visible to firm-wide Managers and Partners. Only independently Partner-approved rules affect evaluations.",
+        "parameters": [
+          {
+            "name": "bank",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiValueResponseOfAcceptanceScoringRulesWorkspace"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The boundary rate limit rejected the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ui/acceptance/scoring/{bank}/revisions": {
+      "post": {
+        "tags": [
+          "AuditSphereOps.Api"
+        ],
+        "summary": "Create a firm acceptance scoring revision",
+        "description": "Creates an immutable unapproved scoring revision for an active questionnaire version.",
+        "parameters": [
+          {
+            "name": "bank",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAcceptanceScoringRevisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiValueResponseOfGuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The boundary rate limit rejected the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON command body exceeded the accepted size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ui/acceptance/scoring/revisions/{id}/decision": {
+      "post": {
+        "tags": [
+          "AuditSphereOps.Api"
+        ],
+        "summary": "Approve or retire acceptance scoring rules",
+        "description": "Records an independent Partner approval or retirement against the exact scoring revision.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAcceptanceScoringRevisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiValueResponseOfGuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiFailureResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The boundary rate limit rejected the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON command body exceeded the accepted size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": [ ]
+          }
+        ]
+      }
+    },
     "/api/ui/clients/{id}/assessment/preview": {
       "post": {
         "tags": [
@@ -1684,6 +2028,290 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiCodeErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No current AuditSphere session. Cookie challenges may have an empty body; handler refusals return the UI error JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "required": [
+                        "code"
+                      ],
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The boundary rate limit rejected the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON command body exceeded the accepted size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ui/leads/{id}/unlisted-service-requests": {
+      "post": {
+        "tags": [
+          "AuditSphereOps.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlistedServiceRouteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiIdentifierResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiCodeErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiCodeErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiCodeErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No current AuditSphere session. Cookie challenges may have an empty body; handler refusals return the UI error JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "required": [
+                        "code"
+                      ],
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The boundary rate limit rejected the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON command body exceeded the accepted size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ui/unlisted-service-requests/{id}/decision": {
+      "post": {
+        "tags": [
+          "AuditSphereOps.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlistedServiceRouteDecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiIdentifierResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiCodeErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiCodeErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -109320,7 +109948,10 @@
         "type": "object",
         "properties": {
           "answer": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "evidence": {
             "type": [
@@ -109333,6 +109964,31 @@
           },
           "revision": {
             "type": "string"
+          },
+          "answerState": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "applicabilityReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceRoute": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "opportunityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -109438,6 +110094,104 @@
           }
         }
       },
+      "AcceptanceEvaluationSummary": {
+        "required": [
+          "status",
+          "score",
+          "ruleSetVersion",
+          "ruleSetRevisionId",
+          "reasons",
+          "risks",
+          "unansweredQuestions",
+          "missingEvidence"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "score": {
+            "pattern": "^-?[0-9]{1,29}(?:\\.[0-9]{1,28})?$",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Exact invariant decimal strings are canonical on output. Request bodies also accept JSON numbers for compatibility; amount-specific range and scale are enforced by the owning command."
+          },
+          "ruleSetVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ruleSetRevisionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unansweredQuestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missingEvidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AcceptanceQuestionScoreRule": {
+        "required": [
+          "questionCode",
+          "yes",
+          "no",
+          "notApplicable",
+          "answered"
+        ],
+        "type": "object",
+        "properties": {
+          "questionCode": {
+            "type": "string"
+          },
+          "yes": {
+            "pattern": "^-?[0-9]{1,29}(?:\\.[0-9]{1,28})?$",
+            "type": "string",
+            "description": "Exact invariant decimal strings are canonical on output. Request bodies also accept JSON numbers for compatibility; amount-specific range and scale are enforced by the owning command."
+          },
+          "no": {
+            "pattern": "^-?[0-9]{1,29}(?:\\.[0-9]{1,28})?$",
+            "type": "string",
+            "description": "Exact invariant decimal strings are canonical on output. Request bodies also accept JSON numbers for compatibility; amount-specific range and scale are enforced by the owning command."
+          },
+          "notApplicable": {
+            "pattern": "^-?[0-9]{1,29}(?:\\.[0-9]{1,28})?$",
+            "type": "string",
+            "description": "Exact invariant decimal strings are canonical on output. Request bodies also accept JSON numbers for compatibility; amount-specific range and scale are enforced by the owning command."
+          },
+          "answered": {
+            "pattern": "^-?[0-9]{1,29}(?:\\.[0-9]{1,28})?$",
+            "type": "string",
+            "description": "Exact invariant decimal strings are canonical on output. Request bodies also accept JSON numbers for compatibility; amount-specific range and scale are enforced by the owning command."
+          }
+        }
+      },
       "AcceptanceQuestionView": {
         "required": [
           "code",
@@ -109445,6 +110199,7 @@
           "prompt",
           "category",
           "answerType",
+          "templateVersion",
           "requiresEvidence",
           "escalatesOnChange",
           "adverse",
@@ -109453,7 +110208,9 @@
           "revision",
           "priorAnswer",
           "priorEvidence",
-          "answeredBy"
+          "answeredBy",
+          "answerState",
+          "applicabilityReason"
         ],
         "type": "object",
         "properties": {
@@ -109470,6 +110227,9 @@
             "type": "string"
           },
           "answerType": {
+            "type": "string"
+          },
+          "templateVersion": {
             "type": "string"
           },
           "requiresEvidence": {
@@ -109513,6 +110273,178 @@
               "null",
               "string"
             ]
+          },
+          "answerState": {
+            "type": "string"
+          },
+          "applicabilityReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AcceptanceScoreBand": {
+        "required": [
+          "minimum",
+          "maximum",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "minimum": {
+            "pattern": "^-?[0-9]{1,29}(?:\\.[0-9]{1,28})?$",
+            "type": "string",
+            "description": "Exact invariant decimal strings are canonical on output. Request bodies also accept JSON numbers for compatibility; amount-specific range and scale are enforced by the owning command."
+          },
+          "maximum": {
+            "pattern": "^-?[0-9]{1,29}(?:\\.[0-9]{1,28})?$",
+            "type": "string",
+            "description": "Exact invariant decimal strings are canonical on output. Request bodies also accept JSON numbers for compatibility; amount-specific range and scale are enforced by the owning command."
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "AcceptanceScoringRevisionView": {
+        "required": [
+          "id",
+          "bank",
+          "templateVersion",
+          "revision",
+          "requestId",
+          "createdByUserId",
+          "createdBy",
+          "rulesJson",
+          "rulesSha256",
+          "status",
+          "decisionRationale",
+          "decisionRequestId",
+          "decidedBy",
+          "decidedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bank": {
+            "type": "string"
+          },
+          "templateVersion": {
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "rulesJson": {
+            "type": "string"
+          },
+          "rulesSha256": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "decisionRationale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionRequestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "decidedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AcceptanceScoringRuleDocument": {
+        "required": [
+          "schemaVersion",
+          "questions",
+          "bands"
+        ],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptanceQuestionScoreRule"
+            }
+          },
+          "bands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptanceScoreBand"
+            }
+          }
+        }
+      },
+      "AcceptanceScoringRulesWorkspace": {
+        "required": [
+          "revisions",
+          "active"
+        ],
+        "type": "object",
+        "properties": {
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptanceScoringRevisionView"
+            }
+          },
+          "active": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AcceptanceScoringRevisionView"
+              }
+            ]
           }
         }
       },
@@ -109530,7 +110462,8 @@
           "canStartContinuance",
           "questions",
           "clearances",
-          "blockers"
+          "blockers",
+          "evaluation"
         ],
         "type": "object",
         "properties": {
@@ -109588,6 +110521,17 @@
             "items": {
               "$ref": "#/components/schemas/AcceptanceBlocker"
             }
+          },
+          "evaluation": {
+            "$ref": "#/components/schemas/AcceptanceEvaluationSummary"
+          },
+          "canManageScoring": {
+            "type": "boolean",
+            "default": false
+          },
+          "canApproveScoring": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -115286,6 +116230,18 @@
               "null",
               "string"
             ]
+          },
+          "answerState": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "applicabilityReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -115394,6 +116350,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "answerState": {
+            "type": "string",
+            "default": "ANSWERED"
+          },
+          "applicabilityReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -134206,6 +135172,26 @@
           }
         }
       },
+      "CreateAcceptanceScoringRevisionInput": {
+        "required": [
+          "requestId",
+          "templateVersion",
+          "rules"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "templateVersion": {
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/AcceptanceScoringRuleDocument"
+          }
+        }
+      },
       "CreateArchiveCopyTargetRevisionRequest": {
         "required": [
           "clientId",
@@ -135221,6 +136207,26 @@
               "string"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "DecideAcceptanceScoringRevisionInput": {
+        "required": [
+          "requestId",
+          "decision",
+          "rationale"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
           }
         }
       },
@@ -149922,6 +150928,19 @@
             "items": {
               "$ref": "#/components/schemas/EngagementLetterTemplate"
             }
+          },
+          "unlistedServiceRequests": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/UnlistedServiceRouteRequestItem"
+            }
+          },
+          "canReviewUnlistedServices": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -178207,6 +179226,24 @@
           }
         }
       },
+      "UiValueResponseOfAcceptanceScoringRulesWorkspace": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AcceptanceScoringRulesWorkspace"
+              }
+            ]
+          }
+        }
+      },
       "UiValueResponseOfAnalyticalPreparationPreview": {
         "required": [
           "value"
@@ -180934,6 +181971,179 @@
           },
           "reviewed": {
             "type": "boolean"
+          }
+        }
+      },
+      "UnlistedServiceRouteDecisionInput": {
+        "required": [
+          "requestId",
+          "decision",
+          "rationale"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          }
+        }
+      },
+      "UnlistedServiceRouteInput": {
+        "required": [
+          "requestId",
+          "requestedServiceName",
+          "serviceSummary",
+          "prospectiveLegalName",
+          "prospectiveRegistrationNumber",
+          "prospectiveJurisdiction",
+          "entityScope",
+          "periodStart",
+          "periodEnd"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedServiceName": {
+            "type": "string"
+          },
+          "serviceSummary": {
+            "type": "string"
+          },
+          "prospectiveLegalName": {
+            "type": "string"
+          },
+          "prospectiveRegistrationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prospectiveJurisdiction": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityScope": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": "string"
+          },
+          "periodEnd": {
+            "type": "string"
+          }
+        }
+      },
+      "UnlistedServiceRouteRequestItem": {
+        "required": [
+          "id",
+          "requestId",
+          "requestedServiceName",
+          "serviceSummary",
+          "prospectiveLegalName",
+          "prospectiveRegistrationNumber",
+          "prospectiveJurisdiction",
+          "entityScope",
+          "periodStart",
+          "periodEnd",
+          "status",
+          "submittedByUserId",
+          "submittedBy",
+          "submittedAt",
+          "reviewRationale",
+          "decisionRequestId",
+          "decidedBy",
+          "decidedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedServiceName": {
+            "type": "string"
+          },
+          "serviceSummary": {
+            "type": "string"
+          },
+          "prospectiveLegalName": {
+            "type": "string"
+          },
+          "prospectiveRegistrationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prospectiveJurisdiction": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityScope": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": "string"
+          },
+          "periodEnd": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "submittedByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "submittedBy": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewRationale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionRequestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "decidedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
