@@ -67,7 +67,8 @@ def api_fixture(folder, repository, source, run_id, attempt, *, runner_group=Non
     warmup_peak_rss = 2 * 1024 ** 3
     save(f"{warmup_artifact}.exit.json", dict(
         exit=0, reason=None, groupDrained=True,
-        rssLimitBytes=shards.API_TEMPLATE_WARMUP_RSS_LIMIT, peakRssBytes=warmup_peak_rss))
+        rssLimitBytes=shards.API_TEMPLATE_WARMUP_RSS_LIMIT, processGroup=123, rssEnforced=True,
+        peakRssBytes=warmup_peak_rss))
     (output / f"{warmup_artifact}.log").write_text(
         f"API_TEMPLATE phase=complete migrations=1 sha256={setup['migrationSetSha256']}\n", encoding="utf-8")
     template_warmups = [dict(
@@ -80,7 +81,8 @@ def api_fixture(folder, repository, source, run_id, attempt, *, runner_group=Non
         collections=len({row["collection"] for row in rows}),
         concurrency=1, maxRowsPerShard=shards.MAX_ROWS, maxCollectionsPerShard=shards.MAX_COLLECTIONS,
         caseIsolatedCases=len(shards.ISOLATED_API_CASES),
-        rssLimitBytes=shards.RSS_LIMIT, dotnetGcHeapHardLimitBytes=shards.DOTNET_GC_HEAP_HARD_LIMIT,
+        rssLimitBytes=shards.RSS_LIMIT, testShardRssPolicy=shards.API_TEST_SHARD_RSS_POLICY,
+        templateWarmupRssPolicy="enforced", dotnetGcHeapHardLimitBytes=shards.DOTNET_GC_HEAP_HARD_LIMIT,
         helpers=helper_hashes, binaryManifestSha256=shards.digest(output / "binary-hashes.json"),
         templateWarmups=template_warmups, shards=[])
     ns = "{" + shards.NS["t"] + "}"
@@ -101,9 +103,16 @@ def api_fixture(folder, repository, source, run_id, attempt, *, runner_group=Non
         element(summary, "Counters", total=str(len(ids)), executed=str(len(ids)), passed=str(len(ids)), failed="0", notExecuted="0")
         ET.ElementTree(root).write(output / name / "results.trx")
         save(name + "/events.json", dict(complete=True, errors=[], total=len(ids), results=[dict(id=i, outcome="Passed") for i in ids]))
-        save(name + ".exit.json", dict(exit=0, reason=None, groupDrained=True, peakRssBytes=100, seconds=1.0))
+        shard_peak = 100
+        save(name + ".exit.json", dict(exit=0, reason=None, groupDrained=True, peakRssBytes=shard_peak,
+            rssLimitBytes=shards.RSS_LIMIT, processGroup=123, rssPolicy=shards.API_TEST_SHARD_RSS_POLICY,
+            rssEnforced=False, rssThresholdExceeded=False,
+            memoryBreakdown=dict(processCount=1,
+                topProcesses=[dict(pid=123, rssBytes=shard_peak, leader=True)]), seconds=1.0))
         coverage["shards"].append(dict(index=index, passed=len(ids), trxSha256=shards.digest(output / name / "results.trx"),
-                                       eventsSha256=shards.digest(output / name / "events.json")))
+            eventsSha256=shards.digest(output / name / "events.json"), peakRssBytes=shard_peak,
+            rssLimitBytes=shards.RSS_LIMIT, rssPolicy=shards.API_TEST_SHARD_RSS_POLICY,
+            rssThresholdExceeded=False))
     for name, reason in (("deadline", "Deadline"), ("cancel", "Synthetic cancellation"), ("leader-exit", None)):
         save("supervisor-checks/" + name + ".exit.json", dict(exit=0 if reason is None else -9, reason=reason, groupDrained=True, seconds=1.0))
     save("coverage.json", coverage)
@@ -124,6 +133,16 @@ class ReleaseEvidenceTests(unittest.TestCase):
                 target = inputs / f"api-runner-group-{group}" / "api-shards"
                 shutil.copytree(baseline, target)
                 manifest = json.loads((target / "coverage.json").read_text())
+                if group == 0:
+                    index = next(item["index"] for item in manifest["shards"] if item["index"] % 2 == group)
+                    peak = shards.RSS_LIMIT + 1
+                    exit_path = target / f"shard-{index:03}.exit.json"
+                    exit_evidence = json.loads(exit_path.read_text())
+                    exit_evidence.update(peakRssBytes=peak, rssThresholdExceeded=True,
+                        memoryBreakdown={"processCount": 1,
+                            "topProcesses": [{"pid": 42, "rssBytes": peak, "leader": True}]})
+                    exit_path.write_text(json.dumps(exit_evidence))
+                    manifest["shards"][index].update(peakRssBytes=peak, rssThresholdExceeded=True)
                 for item in manifest["shards"]:
                     index = item["index"]
                     if index % 2 != group:
@@ -292,6 +311,11 @@ class ReleaseEvidenceTests(unittest.TestCase):
         def bad_binary(output):
             path = output / 'binary-hashes.json'; path.write_text('{}')
             update(output / 'coverage.json', lambda c: c.update(binaryManifestSha256=shards.digest(path)))
+        def missing_rss_breakdown(output):
+            update(output / 'shard-000.exit.json', lambda c: c.update(
+                peakRssBytes=shards.RSS_LIMIT + 1, rssThresholdExceeded=True))
+            update(output / 'coverage.json', lambda c: c['shards'][0].update(
+                peakRssBytes=shards.RSS_LIMIT + 1, rssThresholdExceeded=True))
         mutations = {
             'missing manifest': lambda p: (p / 'coverage.json').unlink(),
             'missing template warmup evidence': lambda p: update(p / 'coverage.json', lambda c: c.pop('templateWarmups')),
@@ -324,7 +348,9 @@ class ReleaseEvidenceTests(unittest.TestCase):
             'undrained shard': lambda p: update(p / 'shard-000.exit.json', lambda c: c.update(groupDrained=False)),
             'callback mismatch with matching digest': changed_event,
             'aborted summary with matching digest': aborted,
-            'RSS exceeded': lambda p: update(p / 'shard-000.exit.json', lambda c: c.update(peakRssBytes=shards.RSS_LIMIT + 1)),
+            'RSS telemetry threshold mismatch': lambda p: update(p / 'shard-000.exit.json',
+                lambda c: c.update(peakRssBytes=shards.RSS_LIMIT + 1)),
+            'missing RSS process breakdown': missing_rss_breakdown,
             'deadline exceeded': lambda p: update(p / 'shard-000.exit.json', lambda c: c.update(seconds=1291)),
             'NaN seconds': lambda p: update(p / 'shard-000.exit.json', lambda c: c.update(seconds=float('nan'))),
             'missing seconds': lambda p: update(p / 'shard-000.exit.json', lambda c: c.pop('seconds')),

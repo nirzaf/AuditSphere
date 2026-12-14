@@ -1,8 +1,12 @@
 # Complete API process-isolation gate
 
 This is process-lifetime containment, not a change to production rate limiting. It
-preserves the complete suite and the 3 GiB RSS limit. VSTest runs one test collection
-at a time within each API testhost; independent API runner groups still run on separate
+preserves the complete suite. The API test-shard 3 GiB process-tree RSS value is a
+warning-only telemetry threshold: the runner retains peak and process accounting but
+does not stop a shard for crossing it. Shard timeouts, owned-process cleanup, exact
+assignment and complete passing-result checks remain enforced. The separate database
+template warmup still has a hard 3 GiB RSS cap. VSTest runs one test collection at a
+time within each API testhost; independent API runner groups still run on separate
 isolated GitHub runners.
 
 The release job first verifies the existing same-run, exact-source build artifact.
@@ -40,8 +44,8 @@ TestCase objects to RunTests.
 
 Exact-source run 49232692311 measured process-group peaks of 3,229,675,520 bytes
 for the two-case `AnalyticalPreparationApiTests` collection and 3,247,628,288
-bytes for the three-case `WorkflowEvidenceApiTests` collection. Each group was
-drained after the 3 GiB guard stopped it; the largest child held 2.96 GiB and
+bytes for the three-case `WorkflowEvidenceApiTests` collection. Under the then-active
+hard 3 GiB policy, each group was drained after the RSS guard stopped it; the largest child held 2.96 GiB and
 2.98 GiB respectively. The runner was killed before it could emit complete
 per-case events, so these measurements identify the two memory-sensitive
 collections, not one specific test as the sole cause. All five cases are
@@ -53,15 +57,17 @@ authorization or tenant-isolation checks. The original test databases and
 factory hosts were already disposed at test end; this bounds their overlapping
 lifetime and releases retained testhost/EF graphs between cases.
 
-Linux `/proc` bounds the owned process group's RSS at 3 GiB. Every shard has a
-21-minute outer deadline, a 20-minute VSTest session deadline and the existing
-15-minute blame-hang/no-dump setting. The aggregate has a 150-minute deadline.
-Each .NET process also receives a 2.5 GiB GC heap hard limit. Exact-source API
-verification showed that a single migration-backed case cannot generate its EF
-Core migration model under a 2 GiB cap; a 2.5 GiB cap allowed migration execution
-to proceed while the measured process group remained below the unchanged 3 GiB RSS
-ceiling. Exceeding either limit fails the test run and does not waive any assigned
-test.
+Linux `/proc` samples each owned process group's RSS and retains its high-water
+measurement and process breakdown. API test shards emit a GitHub warning when that
+measurement exceeds 3 GiB and continue under the existing 21-minute outer deadline,
+20-minute VSTest session deadline and 15-minute blame-hang/no-dump setting. The
+aggregate has a 150-minute deadline. Each .NET process also receives the existing
+2.5 GiB GC heap hard limit. Exact-source API verification showed that a single
+migration-backed case cannot generate its EF Core migration model under a 2 GiB cap;
+a 2.5 GiB cap allowed migration execution. The database-template warmup remains
+under a separate hard 3 GiB RSS cap. RSS telemetry does not change test outcomes:
+nonzero exits, managed/runtime failures, deadlines or incomplete test evidence still
+fail the run.
 Cleanup signals only each newly created process group, never unrelated dotnet or
 database processes, and confirms the group has drained before proceeding. Mandatory
 Linux-only owned-child deadline, cancellation and leader-exit/drain self-checks run

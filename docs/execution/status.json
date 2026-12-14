@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-14T14:50:56Z",
+  "observedAtUtc": "2026-12-14T18:52:13Z",
   "source": {
     "branch": "master",
-    "baseSha": "4aacf6365a6427cfe951c857dd763434b0caa3a1",
-    "baseTreeSha": "c729e4620d23fee3e7dc70acb577e5be4cab3cea",
-    "originMasterSha": "7ed9ed401bbe08efb738f85373bb9bba2abd143a",
-    "workingTree": "CI/CD test-case removal plus beta hold-status correction; workflow, policy and execution documentation changes, one focused helper regression. API verification follow-up remains safely stashed.",
-    "wholeAssignment": "LOCAL_WORKFLOW_AND_DOCUMENTATION_VERIFIED; exact-source Actions candidate run and beta real-user acceptance pending. No deployment."
+    "baseSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
+    "baseTreeSha": "216ac789c415210b801f8da446f818e07ebe378c",
+    "originMasterSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
+    "workingTree": "Local API shard RSS warning-only candidate, protocol/evidence tests and docs; separate unverified EF migration-helper edit remains unstaged.",
+    "wholeAssignment": "LOCAL_RSS_POLICY_AND_EVIDENCE_CHECKS_PASS; predecessor exact-source full run remains active; candidate Actions verification pending; no beta deployment."
   },
   "activeWork": {
-    "practiceManagement": "INCOMPLETE; CRM hierarchy page query code commit 687abcd3 is local. Focused Release build/test passed. Exact-source CI is pending; full run 49010802225 remains active on base a7f92447. Hostinger BETA_HOLD=true was verified on run 49013601684; no deployment.",
+    "practiceManagement": "API shard RSS warning-only candidate passed focused protocol/evidence validation locally; not yet pushed. Predecessor run 49346048831 ended failed under its prior hard RSS kill policy; both API groups crossed the old cap and E2E shard 1/4 had a separate assertion failure. AUDITSPHERE_BETA_HOLD=true; no beta deployment.",
     "autonomousLedger": {
       "validator": "scripts/agent/verify-completion-state.py",
       "result": "PASS_PARTIAL",
       "taskRows": 48,
       "activeTaskId": "WU-001",
-      "nextAction": "Finish the docs checkpoint, push code commit 687abcd3 under the verified beta hold, poll exact-source fast CI, and then run full verification for the current candidate after prior full run 49010802225 finishes. Preserve peer test edits."
+      "nextAction": "Commit and push the scoped API RSS telemetry candidate; inspect exact-source fast CI, then run one full exact-source verification for this runner-policy change. Preserve the separate EF helper diff. Keep the beta hold; do not deploy until existing release gates pass."
     },
     "productionIdentity20261120": {
       "status": "APP_AND_SP_CREATED; FIC_AND_RBAC_BLOCKED",
@@ -160,23 +160,24 @@
       "evidence": ".local/autonomous/evidence/pg19-live-readonly-5d38e40e-20261121T061336Z/role-sheet-readonly-summary.json"
     }
   },
-  "release": "NOT_RELEASED; candidate Actions checks are pending; AUDITSPHERE_BETA_HOLD=true; no deployment.",
+  "release": "NOT_RELEASED; warning-only RSS policy candidate not yet pushed or GitHub-verified; AUDITSPHERE_BETA_HOLD=true; no deployment.",
   "currentFullCi": {
-    "sourceSha": "e149ccac236f6cb99200f1569e18ed911251044d",
-    "runId": 49289403601,
-    "status": "FAILURE: API shard 007 reached 3,232,849,920 bytes against 3,221,225,472-byte cap; shard 034 had a stale acceptance-fixture failure. Not current-source evidence. Full suite workflow has been restored but no candidate run started."
+    "sourceSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
+    "runId": 49346048831,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49346048831",
+    "status": "FAILURE on predecessor source with old RSS-kill policy: Release, Angular, contracts and Domain passed; API group 0 shard 024 hit 3,255,201,792 bytes and group 1 shard 037 hit 3,235,164,160 bytes, both old RSS kills with exit -9. Host OOM-kill delta was zero. E2E shards 2/4-4/4 passed; shard 1/4 failed AngularFirmBooksJourneyTests.AngularFirmBooksKeepsExpenseReviewIndependentAndPostsBalancedTrialBalance (expected 1, actual 0, line 64). Not verification of warning-only candidate."
   },
   "currentFastCi": {
-    "sourceSha": "778d35cf8f318310011c38a6ee0c2f37b3d88a49",
-    "runId": 49314137721,
-    "status": "PASS: Docs, change scope, Playwright tooling, Angular, .NET Release outputs and final publication passed on exact source. This is the base for the uncommitted API-fixture and test-assignment repair, not verification of that repair."
+    "sourceSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
+    "runId": 49328866509,
+    "status": "FAILURE: Docs, change-scope, Playwright tooling and Angular passed. .NET Release compile ended after 1h 2m 2s with hosted-runner communication loss; no compile log/artifact or compiler/OOM diagnosis."
   },
   "currentImagesCi": {
-    "sourceSha": "778d35cf8f318310011c38a6ee0c2f37b3d88a49",
-    "runId": 49318745595,
-    "status": "PASS as hold-gate workflow only: AUDITSPHERE_BETA_HOLD=true; images, transport and deploy skipped; no GitHub deployment object created; beta unchanged."
+    "sourceSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
+    "runId": 49342455303,
+    "status": "SKIPPED: all candidate image/transport/deployment jobs skipped after fast CI failed; no images or beta deployment."
   },
-  "updatedAtUtc": "2026-12-14T15:59:06Z",
+  "updatedAtUtc": "2026-12-14T18:52:13Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1100,29 +1101,56 @@
     "evidence": "docs/execution/auditsphere-execution-current-slice.md#ci-cd-test-case-execution-policy-history--2026-12-14"
   },
   "betaHoldDeploymentStatus20261214": {
-    "status": "CAUSE_CONFIRMED; FIX_PUSHED; FAST_CI_PASS; HOLD_NO_DEPLOYMENT_VERIFIED",
+    "status": "CAUSE_CONFIRMED; FIX_ON_MASTER; FAST_CI_PASS; HOLD_NO_DEPLOYMENT_VERIFIED; FALSE_SUCCESS_STATUS_CORRECTED_INACTIVE",
     "runId": 49308322765,
     "sourceSha": "7ed9ed401bbe08efb738f85373bb9bba2abd143a",
     "deploymentId": 8538030138,
+    "correctiveStatusId": 24796848777,
+    "correctiveStatus": "inactive; auto_inactive=false; explicit no-rollout explanation; linked to original job log",
+    "priorSuccessfulDeploymentId": 8531098444,
+    "priorSuccessfulDeploymentStatus": "success; unchanged",
+    "prUi": "PR 66 now displays No deployments yet after the false successful status was marked inactive.",
     "fixSha": "778d35cf8f318310011c38a6ee0c2f37b3d88a49",
     "fastCiRunId": 49314137721,
     "holdGateRunId": 49318745595,
     "evidence": "docs/execution/auditsphere-execution-current-slice.md#beta-hold-deployment-status-correction--2026-12-14",
-    "beta": "NOT_DEPLOYED; hold preserved; verified held run creates no deployment record."
+    "beta": "NOT_DEPLOYED; AUDITSPHERE_BETA_HOLD=true; held run creates no deployment record; erroneous success status now inactive."
   },
   "apiReleaseVerificationRepair20261214": {
-    "status": "LOCAL_FOCUSED_PASS; CANDIDATE_FAST_CI_PENDING; HIGH_RISK_FULL_VALIDATION_NOT_RUN",
-    "baseSha": "778d35cf8f318310011c38a6ee0c2f37b3d88a49",
+    "status": "LOCAL_RSS_POLICY_AND_EVIDENCE_TESTS_PASS; PREDECESSOR_FULL_RUNNING_WITH_OLD_API_CAP_FAILURES; CANDIDATE_NOT_PUSHED; NOT_DEPLOYED",
+    "baseSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
     "failedFullRunId": 49289403601,
     "apiGroup1ArtifactId": 16755016853,
     "apiGroup0ArtifactId": 16756541407,
-    "changes": "Repaired accepted quotation fixture ordering; split the API host lifecycle and retained-receipt check into fresh-process cases; the retained-receipt case executes the migration's exact first Down SQL operation against a latest-schema synthetic database, avoiding an unrelated full historical migration walk. Restored full suites to scheduled/manual release verification and high-risk use. Beta full-regression status remains separate; no extra full-suite gate is added to each low-risk beta iteration. RSS cap remains 3 GiB.",
+    "changes": "Prior API test fixture and assignment repair is on master 693fb4d. Current local runner change keeps the 3 GiB API test-shard RSS value as warning-only telemetry, records peak/process breakdown, and preserves exact assignment, passing-result, timeout and cleanup gates. The migration-template warmup retains its hard cap; the 2.5 GiB GC heap limit is unchanged. The EF downgrade-guard helper optimization remains a separate unverified local edit.",
     "focusedBuild": "Exact-source base artifact run 49314137721, SHA 778d35cf8f318310011c38a6ee0c2f37b3d88a49, verified/extracted by ci_build_artifact.py inside Ubuntu 24.04 with SDK 11.0.101. Locked restore passed. Changed API test project built with 0 warnings/errors in 14.65 seconds; peak process-tree RSS 799059968 bytes.",
     "focusedReleaseGateTests": "No additional full-regression beta prerequisite remains in the candidate; existing fast-CI, image-provenance, smoke/readiness and protected hold checks remain unchanged.",
     "apiCases": "PASS 3/3 under separate fresh process groups and 3221225472-byte RSS cap: receivables 33.38s / 783892480 bytes; setup API/CSRF/receipt 18.57s / 629309440 bytes; retained-receipt migration guard 8.28s / 473075712 bytes.",
-    "fullVerification": "NOT_RUN_FOR_CANDIDATE; run 49289403601 failed on older source e149ccac236f6cb99200f1569e18ed911251044d. One exact-source full run will validate the high-risk API shard assignment after push; it is not a new full-suite gate for each low-risk beta iteration.",
-    "beta": "NOT_DEPLOYED; AUDITSPHERE_BETA_HOLD=true remains unchanged.",
-    "nextAction": "Finish workflow/docs validation, commit and push; wait for exact-source fast CI and dispatch one full exact-source run for the high-risk API test-assignment change. Preserve AUDITSPHERE_BETA_HOLD=true; do not claim deployment."
+    "fullVerification": "Predecessor run 49346048831 completed failed on exact SHA 693fb4d6094eb5f744a6cdfe9497ef74d765949f. API shards 024 and 037 were killed by the previous 3 GiB RSS guard at 3,255,201,792 and 3,235,164,160 bytes; host OOM-kill delta was zero. E2E 1/4 failed an independent firm-books assertion (expected 1, actual 0); E2E 2/4-4/4 passed. Release, Angular, contracts and Domain passed. The current warning-only change is not included.",
+    "beta": "NOT_DEPLOYED; AUDITSPHERE_BETA_HOLD=true unchanged; candidate Hostinger workflow 49342455303 was skipped.",
+    "nextAction": "Push the scoped warning-only RSS candidate; verify exact-source fast CI and one full run. Keep AUDITSPHERE_BETA_HOLD=true; no deployment until existing checks permit it.",
+    "candidateSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
+    "fastCiRunId": 49328866509,
+    "fastCiUrl": "https://github.com/nirzaf/AuditSphere/actions/runs/49328866509",
+    "fastCiResult": "Docs, change-scope classifier, Playwright tooling and Angular passed. .NET Release job 151792402712 failed after 1h 2m 2s in Compile Release outputs with the GitHub annotation: hosted runner lost communication with the server. Logs unavailable; failed-diagnostic step never started; no .NET artifact. This is not evidence of a compiler error or OOM.",
+    "priorControlledDiagnostic": {
+      "runId": 49089059499,
+      "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49089059499",
+      "sourceSha": "70d1fb8a1d4cb38608a58c75c7c3a4dd611d2f31",
+      "sourceComparison": "Same src/ tree as candidate 693fb4d; earlier test/workflow revision.",
+      "buildResult": "Release compile succeeded in 18m 17.53s.",
+      "infrastructureProjectMilliseconds": 950985,
+      "cscTaskTotalMilliseconds": 1081867,
+      "sampleCount": 38,
+      "minimumHostMemAvailableKiB": 108340,
+      "maximumSwapUsedKiB": 1212864,
+      "hostOomKillDelta": 0,
+      "cgroupMemoryEvents": "Unavailable",
+      "compilerTreeRss": "0 KiB and zero compiler processes in every emitted sample; compiler peak RSS is unknown.",
+      "minimumEmittedHostMemAvailableKiB": 139996,
+      "maximumBuildProcessTreeRssKiB": 155504,
+      "buildProcessTreePeak": "One process observed; no Roslyn process detected."
+    }
   },
   "statusHistoryArchive20261214": {
     "path": "docs/execution/archive/auditsphere-status-history-20261214.json",
@@ -1131,5 +1159,14 @@
       "r23M1TraceAndToolchainRefresh20261212"
     ],
     "reason": "Moved the closed Dec 12 trace/toolchain refresh record out of the bounded live status ledger without changing its content."
+  },
+  "apiShardRssTelemetry20261214": {
+    "baseSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
+    "policy": "3 GiB process-tree RSS crossing warns and records peak process accounting for API test shards; it does not kill the test process.",
+    "preserved": "Exact test discovery, assignment, provenance, TRX/runner result reconciliation, independent test failures, timeouts and process-group cleanup. Separate migration-template warmup retains its hard cap; 2.5 GiB DOTNET_GCHeapHardLimit unchanged.",
+    "localVerification": "PASS: runner protocol 15/15; release-source evidence 11/11; Python compilation, git diff --check, JSON parsing and narrative metrics validator.",
+    "predecessorRun": "49346048831 FAILURE on old source 693fb4d. API groups hit old RSS kills at 3,255,201,792 and 3,235,164,160 bytes; host OOM-kill delta 0. E2E 1/4 failed AngularFirmBooksJourneyTests (expected 1, actual 0); 2/4-4/4 passed.",
+    "candidateActions": "NOT_RUN; local changes await commit and exact-source CI.",
+    "beta": "NOT_DEPLOYED; AUDITSPHERE_BETA_HOLD=true."
   }
 }

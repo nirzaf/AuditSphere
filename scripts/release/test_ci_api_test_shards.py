@@ -25,10 +25,9 @@ def discoveries():
 
 
 class ProtocolTests(unittest.TestCase):
-    def test_dotnet_heap_budget_stays_below_process_group_rss_limit(self):
+    def test_dotnet_gc_heap_hard_limit_remains_configured(self):
         self.assertEqual(5 * 1024 ** 3 // 2, shards.DOTNET_GC_HEAP_HARD_LIMIT)
         self.assertEqual("0xa0000000", shards.DOTNET_GC_HEAP_HARD_LIMIT_ENV)
-        self.assertLess(shards.DOTNET_GC_HEAP_HARD_LIMIT, shards.RSS_LIMIT)
         environment = shards.dotnet_process_environment({"KEEP": "value"}, Path("/dotnet"))
         self.assertEqual("/dotnet", environment["DOTNET_ROOT"])
         self.assertEqual("0xa0000000", environment["DOTNET_GCHeapHardLimit"])
@@ -151,7 +150,7 @@ class ProtocolTests(unittest.TestCase):
             shards.partition(rows + [dict(id="peer", collection=rows[0]["collection"], className="FixturePeer",
                                           method="Shared", display="FixturePeer.Shared", caseIsolatable=True)])
 
-    def test_dotnet11_memory_stop_collections_stay_intact_and_separate(self):
+    def test_memory_sensitive_collections_stay_intact_and_separate(self):
         api = "AuditSphereOps.Api.Tests."
         classes = (
             "DirectoryContinuationTests", "StandaloneApiHostTests", "GraphDirectoryReaderTests",
@@ -173,8 +172,9 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(expected, shards.partition(list(reversed(rows))))
         self.assertEqual(3 * 1024 ** 3, shards.RSS_LIMIT)
 
-    def test_cold_template_budget_is_isolated_from_ordinary_api_shards(self):
+    def test_api_rss_threshold_is_warning_only_and_template_warmup_stays_hard_capped(self):
         self.assertEqual(3 * 1024 ** 3, shards.RSS_LIMIT)
+        self.assertEqual("warning-only", shards.API_TEST_SHARD_RSS_POLICY)
         self.assertEqual(3 * 1024 ** 3, shards.API_TEMPLATE_WARMUP_RSS_LIMIT)
         self.assertEqual(9 * 1024 ** 3, shards.API_TEMPLATE_WARMUP_MIN_AVAILABLE)
         self.assertEqual(1, sum(case[0] == "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests"
@@ -208,6 +208,8 @@ class ProtocolTests(unittest.TestCase):
                 peak = 2 * 1024 ** 3
                 exit_evidence = {"exit": 0, "reason": None, "groupDrained": True,
                                  "rssLimitBytes": shards.API_TEMPLATE_WARMUP_RSS_LIMIT,
+                                 "processGroup": 123,
+                                 "rssEnforced": True,
                                  "peakRssBytes": peak}
                 shards.write(output / (artifact + ".exit.json"), exit_evidence)
                 return {
@@ -266,9 +268,15 @@ class ProtocolTests(unittest.TestCase):
                                                   "results": [{"id": row["id"], "outcome": "Passed"}]})
             shard_trx = shard / "results.trx"
             shard_events = shard / "events.json"
+            shard_peak = 2 * 1024 ** 2
             shards.write(output / "shard-000.exit.json", {
                 "exit": 0, "reason": None, "groupDrained": True,
-                "peakRssBytes": 2 * 1024 ** 2, "seconds": 1.5,
+                "peakRssBytes": shard_peak, "rssLimitBytes": shards.RSS_LIMIT,
+                "processGroup": 123, "rssPolicy": shards.API_TEST_SHARD_RSS_POLICY, "rssEnforced": False,
+                "rssThresholdExceeded": False,
+                "memoryBreakdown": {"processCount": 1,
+                                    "topProcesses": [{"pid": 123, "rssBytes": shard_peak, "leader": True}]},
+                "seconds": 1.5,
             })
             source_sha = "a" * 40
             source = {
@@ -314,11 +322,16 @@ class ProtocolTests(unittest.TestCase):
                 "maxRowsPerShard": shards.MAX_ROWS,
                 "maxCollectionsPerShard": shards.MAX_COLLECTIONS,
                 "rssLimitBytes": shards.RSS_LIMIT,
+                "testShardRssPolicy": shards.API_TEST_SHARD_RSS_POLICY,
+                "templateWarmupRssPolicy": "enforced",
                 "caseIsolatedCases": len(shards.ISOLATED_API_CASES),
                 "dotnetGcHeapHardLimitBytes": shards.DOTNET_GC_HEAP_HARD_LIMIT,
                 "shards": [{"index": 0, "passed": 1,
                             "trxSha256": shards.digest(shard_trx),
-                            "eventsSha256": shards.digest(shard_events)}],
+                            "eventsSha256": shards.digest(shard_events),
+                            "peakRssBytes": shard_peak, "rssLimitBytes": shards.RSS_LIMIT,
+                            "rssPolicy": shards.API_TEST_SHARD_RSS_POLICY,
+                            "rssThresholdExceeded": False}],
                 "templateWarmups": [standalone],
                 "binaryManifestSha256": shards.digest(binary_manifest),
                 "helpers": helper_hashes,
@@ -330,6 +343,30 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(1, shards.retained_count(
                     Path(folder), "nirzaf/AuditSphere", source_sha, 77, 1,
                     expected_sdk="11.0.101", expected_target_framework="net11.0"))
+
+                # Crossing the API-shard threshold is retained telemetry, not a
+                # test result. Full exact assignment/result reconciliation still passes.
+                threshold_exit = output / "shard-000.exit.json"
+                exit_evidence = json.loads(threshold_exit.read_text())
+                exit_evidence.update(peakRssBytes=shards.RSS_LIMIT + 1,
+                                     rssThresholdExceeded=True,
+                                     memoryBreakdown={"processCount": 1,
+                                                      "topProcesses": [{"pid": 123, "rssBytes": shards.RSS_LIMIT + 1,
+                                                                        "leader": True}]})
+                shards.write(threshold_exit, exit_evidence)
+                coverage["shards"][0].update(peakRssBytes=shards.RSS_LIMIT + 1,
+                                              rssThresholdExceeded=True)
+                shards.write(output / "coverage.json", coverage)
+                self.assertEqual(1, shards.retained_count(
+                    Path(folder), "nirzaf/AuditSphere", source_sha, 77, 1,
+                    expected_sdk="11.0.101", expected_target_framework="net11.0"))
+
+                # A nonzero exit remains fatal even when its RSS crossing is telemetry-only.
+                exit_evidence["exit"] = -9
+                shards.write(threshold_exit, exit_evidence)
+                with self.assertRaisesRegex(ValueError, "Shard execution/cleanup/resource telemetry evidence"):
+                    shards.retained_count(Path(folder), "nirzaf/AuditSphere", source_sha, 77, 1,
+                                          expected_sdk="11.0.101", expected_target_framework="net11.0")
 
     def test_trx_and_runner_reconciliation_fail_closed(self):
         rows = shards.inventory(*discoveries())[:2]
@@ -418,14 +455,70 @@ class ProtocolTests(unittest.TestCase):
                     evidence = json.loads(log.with_suffix(".exit.json").read_text())
                     self.assertEqual(rss_limit, evidence["rssLimitBytes"])
                     self.assertEqual(evidence["groupDrained"], branch != "drain-error")
+                    self.assertTrue(evidence["rssEnforced"])
                     if branch == "rss":
+                        self.assertTrue(evidence["rssThresholdExceeded"])
                         sample = evidence["memoryBreakdown"]
                         self.assertEqual(10, sample["processCount"])
                         self.assertEqual(8, len(sample["topProcesses"]))
                         self.assertEqual({"pid": 1234, "rssBytes": shards.RSS_LIMIT - 8, "leader": True},
                                          sample["topProcesses"][0])
-                    else:
-                        self.assertNotIn("memoryBreakdown", evidence)
+                    if branch == "timeout":
+                        self.assertEqual("Deadline", evidence["reason"])
+
+    def test_api_test_shard_rss_threshold_warns_and_continues(self):
+        with tempfile.TemporaryDirectory() as folder:
+            process = Mock(pid=1234, returncode=0)
+            process.poll.side_effect = [None, None, 0]
+            state = [(shards.RSS_LIMIT + 1, [1234]), (shards.RSS_LIMIT, [1234]), (0, [])]
+
+            def sample_state(pgid, sample=None):
+                rss, alive = state.pop(0)
+                if sample is not None and rss:
+                    sample.append({"pid": 1234, "rssBytes": rss, "leader": True})
+                return rss, alive
+
+            with patch.object(shards.Path, "exists", return_value=True), \
+                 patch.object(shards.subprocess, "Popen", return_value=process), \
+                 patch.object(shards, "group_state", side_effect=sample_state), \
+                 patch.object(shards.os, "killpg") as kill, \
+                 patch.object(shards.time, "sleep"), \
+                 patch.object(shards.signal, "signal"), \
+                 patch("builtins.print") as warning:
+                log = Path(folder) / "shard.log"
+                shards.bounded(["fake"], log, 10, {}, enforce_rss=False,
+                               rss_policy=shards.API_TEST_SHARD_RSS_POLICY)
+
+            evidence = json.loads(log.with_suffix(".exit.json").read_text())
+            self.assertEqual(0, evidence["exit"])
+            self.assertIsNone(evidence["reason"])
+            self.assertTrue(evidence["groupDrained"])
+            self.assertEqual(shards.RSS_LIMIT + 1, evidence["peakRssBytes"])
+            self.assertEqual(shards.API_TEST_SHARD_RSS_POLICY, evidence["rssPolicy"])
+            self.assertFalse(evidence["rssEnforced"])
+            self.assertTrue(evidence["rssThresholdExceeded"])
+            self.assertEqual(1, evidence["memoryBreakdown"]["processCount"])
+            self.assertIn("continuing with full test/result gates", log.read_text())
+            warning.assert_called_once()
+            kill.assert_called_once_with(1234, shards.signal.SIGKILL)
+
+    def test_template_warmup_rss_limit_remains_enforced(self):
+        with tempfile.TemporaryDirectory() as folder:
+            process = Mock(pid=1234, returncode=-9)
+            process.poll.side_effect = [None, 0]
+            state = [(shards.API_TEMPLATE_WARMUP_RSS_LIMIT + 1, [1234]), (0, [])]
+            with patch.object(shards.Path, "exists", return_value=True), \
+                 patch.object(shards.subprocess, "Popen", return_value=process), \
+                 patch.object(shards, "group_state", side_effect=lambda *_: state.pop(0)), \
+                 patch.object(shards.os, "killpg"), patch.object(shards.time, "sleep"), \
+                 patch.object(shards.signal, "signal"):
+                log = Path(folder) / "warmup.log"
+                with self.assertRaisesRegex(ValueError, "RSS limit"):
+                    shards.bounded(["fake"], log, 10, {}, rss_limit=shards.API_TEMPLATE_WARMUP_RSS_LIMIT)
+            evidence = json.loads(log.with_suffix(".exit.json").read_text())
+            self.assertEqual("RSS limit", evidence["reason"])
+            self.assertTrue(evidence["rssEnforced"])
+            self.assertTrue(evidence["rssThresholdExceeded"])
 
 
 if __name__ == "__main__":

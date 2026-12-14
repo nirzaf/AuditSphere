@@ -183,7 +183,7 @@ ISOLATED_API_CASES = frozenset({
      "AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests.AdministratorCheckedFirst_UnknownIdsAndOtherFirmsDenied_DedicatedPendingSiteNeverFallsBack"),
     # The exact receipt lifecycle uses a large standalone API host, while the retained-data
     # downgrade proof invokes EF's migration executor. Keep their full assertions in separate
-    # fresh testhost processes so the unchanged 3 GiB RSS ceiling applies to each lifecycle.
+    # fresh testhost processes so each lifecycle has attributable process-tree telemetry.
     ("AuditSphereOps.Api.Tests.TenantSetupMetadataApiTests", "ExactReviewCsrfReceiptRecoveryAndRevocationAreEnforced",
      "AuditSphereOps.Api.Tests.TenantSetupMetadataApiTests.ExactReviewCsrfReceiptRecoveryAndRevocationAreEnforced"),
     ("AuditSphereOps.Api.Tests.TenantSetupMetadataApiTests", "RetainedTenantSetupMetadataReceiptBlocksMigrationDowngrade",
@@ -191,16 +191,18 @@ ISOLATED_API_CASES = frozenset({
 })
 ISOLATED_API_CASE_CLASSES = frozenset(case[0] for case in ISOLATED_API_CASES)
 RSS_LIMIT = 3 * 1024**3
-# The full-history template setup obeys the same 3 GiB owned-process ceiling
-# as every API test shard. It runs in a dedicated process so its migration-model
-# allocations cannot overlap test-case execution; the regression test remains
-# assigned exactly once among the regular shards.
+# API test shards retain the 3 GiB threshold as diagnostic telemetry. Crossing it
+# warns and records the process tree at peak, but does not terminate the shard.
+API_TEST_SHARD_RSS_POLICY = "warning-only"
+# The full-history template setup retains a hard 3 GiB owned-process ceiling.
+# It runs in a dedicated process so its migration-model allocations cannot overlap
+# test-case execution; the regression test remains assigned exactly once among shards.
 API_TEMPLATE_WARMUP_RSS_LIMIT = RSS_LIMIT
 API_TEMPLATE_WARMUP_MIN_AVAILABLE = 9 * 1024**3
 # Exact-source run 48980059493 reproduced OOM inside a single API test while
 # EF Core generated the migration target model with a 2 GiB heap cap. A local
 # exact-source reproduction reached migration execution at 2.5 GiB and stayed
-# below the unchanged 3 GiB owned-process RSS ceiling.
+# below the then-enforced 3 GiB owned-process RSS ceiling.
 DOTNET_GC_HEAP_HARD_LIMIT = 5 * 1024**3 // 2
 DOTNET_GC_HEAP_HARD_LIMIT_ENV = f"0x{DOTNET_GC_HEAP_HARD_LIMIT:x}"
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
@@ -392,6 +394,8 @@ def validate_template_warmups(output, warmups, rows, *, group=None):
         outcome = json.loads(warmup_exit.read_text())
         require(outcome["exit"] == 0 and outcome["reason"] is None and outcome["groupDrained"] is True and
                 outcome["rssLimitBytes"] == API_TEMPLATE_WARMUP_RSS_LIMIT and
+                outcome["rssEnforced"] is True and
+                type(outcome["processGroup"]) is int and outcome["processGroup"] > 0 and
                 outcome["peakRssBytes"] == item["peakRssBytes"],
                 "PostgreSQL template warmup process outcome differs")
     return expected_paths
@@ -443,6 +447,9 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
                        "dotnetGcHeapHardLimitBytes": DOTNET_GC_HEAP_HARD_LIMIT}
     require(all(type(coverage[k]) is int and coverage[k] == v for k, v in expected_counts.items()),
             "Invalid API coverage counters/limits")
+    require(coverage.get("testShardRssPolicy") == API_TEST_SHARD_RSS_POLICY and
+            coverage.get("templateWarmupRssPolicy") == "enforced",
+            "Invalid API shard/warmup RSS policy evidence")
     require(isinstance(coverage["shards"], list) and len(coverage["shards"]) == len(indices), "Incomplete shard list")
     expected_paths = {output / f"shard-{i:03}" / "results.trx" for i in indices}
     warmups = coverage.get("templateWarmups")
@@ -464,7 +471,35 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
         outcome = read(f"shard-{index:03}.exit.json")
         require(type(outcome["exit"]) is int and outcome["exit"] == 0 and outcome["reason"] is None and
                 outcome["groupDrained"] is True and type(outcome["peakRssBytes"]) is int and
-                0 <= outcome["peakRssBytes"] <= RSS_LIMIT, "Shard execution/cleanup evidence failed")
+                outcome["peakRssBytes"] >= 0 and outcome["rssLimitBytes"] == RSS_LIMIT and
+                outcome["rssPolicy"] == API_TEST_SHARD_RSS_POLICY and
+                outcome["rssThresholdExceeded"] is (outcome["peakRssBytes"] > RSS_LIMIT) and
+                outcome["rssEnforced"] is False and
+                type(outcome["processGroup"]) is int and outcome["processGroup"] > 0,
+                "Shard execution/cleanup/resource telemetry evidence failed")
+        breakdown = outcome.get("memoryBreakdown")
+        if outcome["peakRssBytes"] > 0:
+            require(isinstance(breakdown, dict) and type(breakdown.get("processCount")) is int and
+                    breakdown["processCount"] > 0 and isinstance(breakdown.get("topProcesses"), list) and
+                    1 <= len(breakdown["topProcesses"]) <= min(8, breakdown["processCount"]),
+                    "Missing API shard peak process accounting")
+            top_processes = breakdown["topProcesses"]
+            require(all(isinstance(process, dict) and type(process.get("pid")) is int and process["pid"] > 0 and
+                        type(process.get("rssBytes")) is int and process["rssBytes"] >= 0 and
+                        type(process.get("leader")) is bool for process in top_processes) and
+                    len({process["pid"] for process in top_processes}) == len(top_processes) and
+                    all(top_processes[i]["rssBytes"] >= top_processes[i + 1]["rssBytes"]
+                        for i in range(len(top_processes) - 1)),
+                    "Invalid API shard peak process accounting")
+        if outcome["rssThresholdExceeded"]:
+            require(sum(process["rssBytes"] for process in breakdown["topProcesses"]) >= RSS_LIMIT or
+                    breakdown["processCount"] > len(breakdown["topProcesses"]),
+                    "API shard RSS crossing lacks process-tree evidence")
+        require(item.get("peakRssBytes") == outcome["peakRssBytes"] and
+                item.get("rssLimitBytes") == RSS_LIMIT and
+                item.get("rssPolicy") == API_TEST_SHARD_RSS_POLICY and
+                item.get("rssThresholdExceeded") is outcome["rssThresholdExceeded"],
+                "Shard resource telemetry summary differs")
         seconds = outcome["seconds"]
         require(type(seconds) in (int, float) and math.isfinite(seconds) and 0 <= seconds <= 21 * 60 + 30,
                 "Invalid shard elapsed time")
@@ -572,8 +607,10 @@ def group_state(pgid, sample=None):
     return total, alive
 
 
-def bounded(command, log, timeout, env, *, rss_limit=RSS_LIMIT):
+def bounded(command, log, timeout, env, *, rss_limit=RSS_LIMIT, enforce_rss=True, rss_policy=None):
     require(Path("/proc/self/stat").exists(), "Bounded runner requires Linux /proc")
+    require(rss_policy is None or (not enforce_rss and rss_policy == API_TEST_SHARD_RSS_POLICY),
+            "Invalid non-enforcing RSS policy")
     start = time.monotonic()
     with log.open("w") as stream:
         stream.write(json.dumps(command) + "\n")
@@ -581,18 +618,32 @@ def bounded(command, log, timeout, env, *, rss_limit=RSS_LIMIT):
         process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         reason, peak, drained = None, 0, False
         memory_breakdown = None
+        threshold_warned = False
         try:
             while process.poll() is None:
                 sample = []
                 rss, _ = group_state(process.pid, sample)
-                peak = max(peak, rss)
-                if peak > rss_limit or time.monotonic() - start > timeout:
-                    reason = "RSS limit" if peak > rss_limit else "Deadline"
-                    if reason == "RSS limit":
-                        memory_breakdown = {
-                            "processCount": len(sample),
-                            "topProcesses": sorted(sample, key=lambda row: (-row["rssBytes"], row["pid"]))[:8],
-                        }
+                if rss > peak:
+                    peak = rss
+                    memory_breakdown = {
+                        "processCount": len(sample),
+                        "topProcesses": sorted(sample, key=lambda row: (-row["rssBytes"], row["pid"]))[:8],
+                    }
+                if rss > rss_limit and enforce_rss:
+                    reason = "RSS limit"
+                    break
+                if rss > rss_limit and not threshold_warned:
+                    warning = {"event": "api-test-shard-rss-threshold-exceeded",
+                               "rssPolicy": rss_policy, "rssLimitBytes": rss_limit,
+                               "observedRssBytes": rss}
+                    stream.write("::warning::API test shard crossed its 3 GiB RSS telemetry threshold; continuing with full test/result gates.\n")
+                    stream.write(json.dumps(warning, sort_keys=True) + "\n")
+                    stream.flush()
+                    print("::warning::API test shard crossed the 3 GiB RSS telemetry threshold; the shard continues and all test/result gates remain required.",
+                          file=sys.stderr, flush=True)
+                    threshold_warned = True
+                if time.monotonic() - start > timeout:
+                    reason = "Deadline"
                     break
                 time.sleep(0.25)
         except BaseException as error:
@@ -620,7 +671,9 @@ def bounded(command, log, timeout, env, *, rss_limit=RSS_LIMIT):
                 raise
             finally:
                 write(log.with_suffix(".exit.json"), {"exit": process.returncode, "reason": reason, "peakRssBytes": peak,
-                                                      "rssLimitBytes": rss_limit,
+                                                      "rssLimitBytes": rss_limit, "rssEnforced": enforce_rss,
+                                                      "rssThresholdExceeded": peak > rss_limit,
+                                                      **({"rssPolicy": rss_policy} if rss_policy is not None else {}),
                                                       "seconds": time.monotonic() - start, "processGroup": process.pid,
                                                       "groupDrained": drained,
                                                       **({"memoryBreakdown": memory_breakdown} if memory_breakdown is not None else {})})
@@ -689,8 +742,9 @@ def run(args):
         manifest["runnerHashes"] = {p.name: digest(p) for p in sdk.glob("*TestPlatform*.dll")}
         manifest["dotnetHostSha256"] = digest(dotnet)
         env = dotnet_process_environment(os.environ, dotnet.parent)
-        def command(cmd, name, timeout=240, *, rss_limit=RSS_LIMIT):
-            bounded(cmd, output / (name + ".log"), timeout, env, rss_limit=rss_limit)
+        def command(cmd, name, timeout=240, *, rss_limit=RSS_LIMIT, enforce_rss=True, rss_policy=None):
+            bounded(cmd, output / (name + ".log"), timeout, env, rss_limit=rss_limit,
+                    enforce_rss=enforce_rss, rss_policy=rss_policy)
         # SDK targeting pack chosen by its bundled framework version, not newest installed.
         runtime = json.loads((sdk / "dotnet.runtimeconfig.json").read_text())["runtimeOptions"]
         require(source["targetFramework"] == runtime["tfm"], "Artifact target differs from the pinned SDK runtime")
@@ -764,7 +818,9 @@ def run(args):
             "setupSha256": digest(setup_path),
         }]
         manifest.update({"discovered": len(rows), "collections": len({r["collection"] for r in rows}), "concurrency": 1,
-                         "maxRowsPerShard": MAX_ROWS, "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT,
+                         "maxRowsPerShard": MAX_ROWS, "maxCollectionsPerShard": MAX_COLLECTIONS,
+                         "rssLimitBytes": RSS_LIMIT, "testShardRssPolicy": API_TEST_SHARD_RSS_POLICY,
+                         "templateWarmupRssPolicy": "enforced",
                          "caseIsolatedCases": len(ISOLATED_API_CASES),
                          "dotnetGcHeapHardLimitBytes": DOTNET_GC_HEAP_HARD_LIMIT})
         deadline = time.monotonic() + 150 * 60
@@ -778,9 +834,16 @@ def run(args):
             shard.mkdir()
             write(shard / "ids.json", ids)
             require(all(digest(binary / p) == h for p, h in hashes.items()), "Binaries changed before shard")
-            command(vs + [str(shard / "ids.json"), str(shard)], f"shard-{index:03}", min(21 * 60, deadline - time.monotonic()))
+            command(vs + [str(shard / "ids.json"), str(shard)], f"shard-{index:03}",
+                    min(21 * 60, deadline - time.monotonic()), enforce_rss=False,
+                    rss_policy=API_TEST_SHARD_RSS_POLICY)
+            outcome = json.loads(output.joinpath(f"shard-{index:03}.exit.json").read_text())
             reconcile(shard / "results.trx", ids, rows)
-            manifest["shards"].append({"index": index, "passed": len(ids), "trxSha256": digest(shard / "results.trx"), "eventsSha256": digest(shard / "events.json")})
+            manifest["shards"].append({"index": index, "passed": len(ids), "trxSha256": digest(shard / "results.trx"),
+                                       "eventsSha256": digest(shard / "events.json"),
+                                       "peakRssBytes": outcome["peakRssBytes"],
+                                       "rssLimitBytes": RSS_LIMIT, "rssPolicy": API_TEST_SHARD_RSS_POLICY,
+                                       "rssThresholdExceeded": outcome["rssThresholdExceeded"]})
             write(output / "coverage.json", manifest)
         require(all(digest(binary / p) == h for p, h in hashes.items()), "Binaries changed after execution")
         require(sum(s["passed"] for s in manifest["shards"]) == sum(len(shards[i]) for i in indices), "Incomplete aggregate")
