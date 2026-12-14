@@ -74,33 +74,39 @@ public sealed partial class WorkflowEvidenceApiTests
     Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(path + "/history?afterId=" + Guid.NewGuid())).StatusCode);
     Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(path + "/receipts/" + proposal.IdempotencyKey)).StatusCode);
 
-    using var staffFactory = Factory(pg, f.Staff);
-    using var staff = staffFactory.CreateClient();
-    var staffCsrf = await SignIn(staff);
-    Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync(path)).StatusCode);
-    Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(path + "/receipts/" + proposal.IdempotencyKey)).StatusCode);
-    Assert.Equal(HttpStatusCode.Forbidden, (await Post(staff, staffCsrf, path + "/proposals", new
+    using (var staffFactory = Factory(pg, f.Staff))
+    using (var staff = staffFactory.CreateClient())
     {
-      proposal.SourceReceiptId, proposal.ExpectedTaskRevision, proposal.ExpectedProposalId, proposal.BasisHash,
-      proposal.Reason, proposal.IdempotencyKey, proposal.Reviewed, ActorUserId = f.Admin.Id, Roles = new[] { "Administrator" }
-    })).StatusCode);
-    using var outsideFactory = Factory(pg, foreign.Admin);
-    using var outside = outsideFactory.CreateClient();
-    await SignIn(outside);
-    using var known = await outside.GetAsync(path);
-    using var unknown = await outside.GetAsync($"/api/ui/engagements/{Guid.NewGuid()}/workflow/tasks/{Guid.NewGuid()}/applicability");
-    Assert.Equal(HttpStatusCode.Forbidden, known.StatusCode);
-    Assert.Equal(await unknown.Content.ReadAsStringAsync(), await known.Content.ReadAsStringAsync());
+      var staffCsrf = await SignIn(staff);
+      Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync(path)).StatusCode);
+      Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(path + "/receipts/" + proposal.IdempotencyKey)).StatusCode);
+      Assert.Equal(HttpStatusCode.Forbidden, (await Post(staff, staffCsrf, path + "/proposals", new
+      {
+        proposal.SourceReceiptId, proposal.ExpectedTaskRevision, proposal.ExpectedProposalId, proposal.BasisHash,
+        proposal.Reason, proposal.IdempotencyKey, proposal.Reviewed, ActorUserId = f.Admin.Id, Roles = new[] { "Administrator" }
+      })).StatusCode);
+    }
+    using (var outsideFactory = Factory(pg, foreign.Admin))
+    using (var outside = outsideFactory.CreateClient())
+    {
+      await SignIn(outside);
+      using var known = await outside.GetAsync(path);
+      using var unknown = await outside.GetAsync($"/api/ui/engagements/{Guid.NewGuid()}/workflow/tasks/{Guid.NewGuid()}/applicability");
+      Assert.Equal(HttpStatusCode.Forbidden, known.StatusCode);
+      Assert.Equal(await unknown.Content.ReadAsStringAsync(), await known.Content.ReadAsStringAsync());
+    }
 
-    using var disabledFactory = Factory(pg, f.Admin, false);
-    using var disabled = disabledFactory.CreateClient();
-    var disabledCsrf = await SignIn(disabled);
-    foreach (var suffix in new[] { "", "/history", "/receipts/" + proposal.IdempotencyKey })
-      Assert.Equal(HttpStatusCode.NotFound, (await disabled.GetAsync(path + suffix)).StatusCode);
-    Assert.Equal(HttpStatusCode.NotFound, (await Post(disabled, disabledCsrf, path + "/proposals", proposal)).StatusCode);
-    Assert.Equal(HttpStatusCode.NotFound, (await Post(disabled, disabledCsrf, path + "/decisions",
-      new UiEndpoints.WorkflowApplicabilityDecisionInput(Guid.NewGuid(), null, "APPROVE", proposal.ExpectedTaskRevision,
-        proposal.BasisHash, proposal.Reason, Guid.NewGuid(), true))).StatusCode);
+    using (var disabledFactory = Factory(pg, f.Admin, false))
+    using (var disabled = disabledFactory.CreateClient())
+    {
+      var disabledCsrf = await SignIn(disabled);
+      foreach (var suffix in new[] { "", "/history", "/receipts/" + proposal.IdempotencyKey })
+        Assert.Equal(HttpStatusCode.NotFound, (await disabled.GetAsync(path + suffix)).StatusCode);
+      Assert.Equal(HttpStatusCode.NotFound, (await Post(disabled, disabledCsrf, path + "/proposals", proposal)).StatusCode);
+      Assert.Equal(HttpStatusCode.NotFound, (await Post(disabled, disabledCsrf, path + "/decisions",
+        new UiEndpoints.WorkflowApplicabilityDecisionInput(Guid.NewGuid(), null, "APPROVE", proposal.ExpectedTaskRevision,
+          proposal.BasisHash, proposal.Reason, Guid.NewGuid(), true))).StatusCode);
+    }
     await using var verify = new AuditSphereDbContext(pg.Options);
     Assert.Empty(await verify.WorkflowTaskApplicabilityProposals.ToListAsync());
     Assert.Empty(await verify.WorkflowTaskApplicabilityDecisions.ToListAsync());

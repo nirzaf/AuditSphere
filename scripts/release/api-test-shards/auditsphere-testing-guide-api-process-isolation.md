@@ -38,6 +38,21 @@ those graphs when the process exits. Each fresh process rediscovers and
 exactly matches the frozen VSTest inventory, then passes the actual discovered
 TestCase objects to RunTests.
 
+Exact-source run 49232692311 measured process-group peaks of 3,229,675,520 bytes
+for the two-case `AnalyticalPreparationApiTests` collection and 3,247,628,288
+bytes for the three-case `WorkflowEvidenceApiTests` collection. Each group was
+drained after the 3 GiB guard stopped it; the largest child held 2.96 GiB and
+2.98 GiB respectively. The runner was killed before it could emit complete
+per-case events, so these measurements identify the two memory-sensitive
+collections, not one specific test as the sole cause. All five cases are
+collection-fixture-free and now receive separate processes. Source inspection
+also found cross-role `WebApplicationFactory` instances kept alive together in
+two workflow-evidence tests. Their staff, outsider and disabled-feature hosts
+are now disposed immediately after their assertions, without reducing the
+authorization or tenant-isolation checks. The original test databases and
+factory hosts were already disposed at test end; this bounds their overlapping
+lifetime and releases retained testhost/EF graphs between cases.
+
 Linux `/proc` bounds the owned process group's RSS at 3 GiB. Every shard has a
 21-minute outer deadline, a 20-minute VSTest session deadline and the existing
 15-minute blame-hang/no-dump setting. The aggregate has a 150-minute deadline.

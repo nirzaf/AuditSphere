@@ -22,7 +22,7 @@ The Release outputs and fallback build steps set Roslyn's processor count to one
 
 The full release workflow uses the artifact finder's GitHub step outputs to locate the exact-source fast Release build. It verifies provenance and contents before reusing the binaries. When reuse is unavailable, the clean build uses the same single-worker MSBuild graph and single-processor Roslyn setting as the Release outputs job, matching the build-artifact provenance manifest.
 
-Full release verification assigns whole Playwright/xUnit collections to four independent hosted runners, each with its own PostgreSQL service and browser. `scripts/release/e2e_test_shards.py` reconciles xUnit and VSTest inventories, rediscovered adapter identities and exact TRX/callback results, then requires all four same-source, same-run shards before producing the canonical browser evidence. The final release check still requires Angular, Domain, API, browser, contract and publication checks.
+Full release verification assigns API and Playwright/xUnit work to isolated hosted runners, each with its own PostgreSQL service; browser shards also own their browser. `scripts/release/api_test_shards.py` reconciles exact xUnit/VSTest inventories, bounds each process group at 3 GiB RSS, and runs measured memory-sensitive cases in fresh processes without dropping test IDs. `scripts/release/e2e_test_shards.py` reconciles browser inventories, rediscovered adapter identities and exact TRX/callback results, then requires all four same-source, same-run shards before producing canonical browser evidence. The final release check still requires Angular, Domain, API, browser, contract and publication checks.
 
 ## PostgreSQL major-upgrade preflight ownership
 
@@ -931,3 +931,19 @@ Opening-CTA investigation: `CurrencyTranslationService.TranslateComponentAsync` 
 
 - PMS opening-balance product connection: `Application/Audit/AuditPlanningCompletionService.cs` remains the preparation/independent-review owner; `AuditOpeningBalanceWorkspace.cs` projects exact date/record/revision state and actor-bound intent. `OpeningBalanceCommandReceipt` is retained atomically inside the owner transaction and supplies immutable original-outcome recovery. Existing preparation evidence and optional same-engagement procedure rules remain unchanged; preparation comparison is distinct from current independent review, and amendment retains historical review metadata without treating it as current approval. `UiEndpoints.Completion.cs` and Angular `features/audit/opening-balances*` expose the bounded connection within completion. This adds no source-ledger posting or universal release gate; verification and remaining hold/freeze limits belong in the execution ledger.
 - The opening-balance recovery journey captures the actual receipt lookup response before fulfilling the intercepted browser request. It then checks that the browser clears the pending request, refreshes the reviewed basis and retains exactly one review and receipt.
+
+
+## Verification-only Pull Request build reuse
+
+A successful same-repository PR CI run can retain separate, short-lived build
+outputs for its synthetic merge commit. Ordinary PR checks still compile and
+validate the merge result. To opt in, manually dispatch **AuditSphere release
+verification** from protected `master` with the immutable synthetic merge SHA
+as `ref` and the successful Fast CI run ID as `pr_ci_run_id`. The workflow
+requires a current open, same-repository PR targeting `master`, both merge
+parents, unchanged producer workflow definition, a successful matching run,
+and a compatible archive bound to the actual SHA and run attempt. A stale or
+missing archive uses a clean build. A PR head SHA is not a merge SHA and
+never reuses these outputs. This mode runs the complete verification suite
+but cannot create releasable evidence or qualify beta or production deployment.
+Existing master artifact lookup and deployment inputs do not accept PR outputs.

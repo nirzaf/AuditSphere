@@ -55,6 +55,40 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: python3 scripts/release/ci_change_scope.py
 
+  playwright-cli:
+    needs: [change-scope]
+    if: ${{ always() && (needs.change-scope.result != 'success' || needs.change-scope.outputs.full_build != 'false') }}
+    name: Verify · Codex browser tooling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install the locked browser CLI package
+        run: |
+          set -euo pipefail
+          expected_bun="$(python3 -c 'import json; print(json.load(open("tools/auditsphere-browser/package.json"))["packageManager"].split("@", 1)[1])')"
+          test "$(bun --version)" = "$expected_bun"
+          bun install --cwd tools/auditsphere-browser --frozen-lockfile
+
+      - name: Verify CLI version and install the agent skill
+        run: |
+          set -euo pipefail
+          expected_cli="$(python3 -c 'import json; print(json.load(open("tools/auditsphere-browser/package.json"))["devDependencies"]["@playwright/cli"])')"
+          cli=./tools/auditsphere-browser/node_modules/.bin/playwright-cli
+          test "$("$cli" --version)" = "$expected_cli"
+          "$cli" install --skills=agents
+          test -s .agents/skills/playwright-cli/SKILL.md
+
   # Angular presentation gate: production build, then the Vitest specs. Runs before the
   # .NET publication gate; its browser bundle is handed to the API publish verification through a build
   # artifact (the Api publish target globs ../AuditSphereOps.Ui/dist/auditsphere-ui/browser).
@@ -72,7 +106,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/AuditSphereOps.Ui/.nvmrc
           cache: npm
@@ -88,7 +122,7 @@ jobs:
           npm run test:ci
 
       - name: Upload Angular browser bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: angular-ui-browser
           path: src/AuditSphereOps.Ui/dist/auditsphere-ui/browser
@@ -127,7 +161,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           cache: true
@@ -193,7 +227,7 @@ jobs:
 
       - name: Retain failed Release compile diagnostics
         if: ${{ failure() && steps.compile-release-outputs.outcome == 'failure' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auditsphere-release-compile-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -225,7 +259,7 @@ jobs:
       - name: Upload exact-run Release outputs
         if: ${{ success() && steps.package-parallel-build.outcome == 'success' }}
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auditsphere-release-build-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/auditsphere-release-build
@@ -258,7 +292,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           cache: true
@@ -288,7 +322,7 @@ jobs:
         id: download-parallel-build
         if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' }}
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: auditsphere-release-build-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/auditsphere-release-build
@@ -323,7 +357,7 @@ jobs:
       - name: Retain Release artifact rejection diagnostic
         if: ${{ steps.verify-parallel-build.outcome == 'failure' }}
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auditsphere-release-build-rejection-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/auditsphere-release-build-rejection.txt
@@ -355,6 +389,19 @@ jobs:
             -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
             -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
             -clp:PerformanceSummary
+
+      - name: Package exact PR merge outputs for verification only
+        id: package-pr-merge-build
+        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master' }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/release/ci_build_artifact.py create \
+            --root "$GITHUB_WORKSPACE" --output-dir "$RUNNER_TEMP/auditsphere-pr-merge-build" \
+            --repository "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --source-sha "$GITHUB_SHA" --dotnet-sdk "$(dotnet --version)" \
+            --runner-image ubuntu-24.04 --runner-version "${ImageVersion:-unknown}"
 
       - name: Run fast database-free architecture and rounding guards
         run: |
@@ -413,7 +460,7 @@ jobs:
 
       - name: Upload fast guard results
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fast-ci-guards
           path: ${{ runner.temp }}/fast-ci-results
@@ -427,7 +474,7 @@ jobs:
             --startup-project src/AuditSphereOps.Api --no-build --configuration Release
 
       - name: Download Angular browser bundle
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: angular-ui-browser
           path: src/AuditSphereOps.Ui/dist/auditsphere-ui/browser
@@ -457,7 +504,7 @@ jobs:
 
       - name: Retain exact-source API publication for the beta image
         if: ${{ github.ref == 'refs/heads/master' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auditsphere-api-publish-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/api-publish.tar
@@ -484,7 +531,7 @@ jobs:
       - name: Retain exact-source Worker publication for the beta image
         if: ${{ steps.package-worker.outcome == 'success' }}
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auditsphere-worker-publish-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/worker-publish.tar
@@ -515,13 +562,24 @@ jobs:
       - name: Retain exact-source migration bundle for the beta image
         if: ${{ steps.package-migration-bundle.outcome == 'success' }}
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auditsphere-migration-bundle-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/efbundle
           compression-level: 1
           if-no-files-found: error
           retention-days: 7
+
+      - name: Upload exact PR merge outputs for verification only
+        if: ${{ success() && steps.package-pr-merge-build.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auditsphere-pr-merge-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/auditsphere-pr-merge-build
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
       - name: Summarize
         if: ${{ always() }}
@@ -540,7 +598,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/AuditSphereOps.Ui/.nvmrc
           cache: npm

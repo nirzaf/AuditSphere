@@ -565,6 +565,89 @@ def _select_fast_build_artifact(
     return {"available": False, "reason": "no matching successful fast-CI artifact"}
 
 
+def find_pr_merge_artifact(
+    *, api_url: str, token: str, repository: str, branch: str, source_sha: str, pr_run_id: int,
+) -> dict[str, Any]:
+    """Locate verification-only output for the exact current synthetic merge of a same-repo PR."""
+    unavailable = {"available": False, "reason": "no trusted exact PR merge build artifact"}
+    _validate_sha(source_sha)
+    if (not token or branch != "master" or type(pr_run_id) is not int or pr_run_id < 1
+            or re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None):
+        return unavailable
+    root = "/repos/" + urllib.parse.quote(repository, safe="/")
+
+    def get(path):
+        return _github_json(api_url, token, root + path)
+
+    def own(value):
+        return isinstance(value, dict) and value.get("full_name") == repository
+
+    try:
+        workflow = get("/actions/workflows/ci.yml")
+        run = get(f"/actions/runs/{pr_run_id}")
+        prs = run.get("pull_requests")
+        attempt = run.get("run_attempt")
+        if (run.get("id") != pr_run_id or run.get("event") != "pull_request"
+                or run.get("workflow_id") != workflow.get("id") or type(workflow.get("id")) is not int
+                or run.get("path", "").split("@", 1)[0] != ".github/workflows/ci.yml"
+                or run.get("status") != "completed" or run.get("conclusion") != "success"
+                or not own(run.get("repository")) or not own(run.get("head_repository"))
+                or type(attempt) is not int or attempt < 1 or not isinstance(prs, list) or len(prs) != 1):
+            return unavailable
+        recorded = prs[0]
+        number = recorded.get("number")
+        if type(number) is not int or number < 1:
+            return unavailable
+        pr = get(f"/pulls/{number}")
+        if (pr.get("state") != "open" or pr.get("number") != number or pr.get("merge_commit_sha") != source_sha
+                or not all(own(pr[side]["repo"]) for side in ("head", "base"))
+                or not all(recorded[side]["repo"]["id"] == pr[side]["repo"]["id"] for side in ("head", "base"))
+                or pr["base"]["ref"] != branch or recorded["base"]["ref"] != branch
+                or run.get("head_branch") != pr["head"]["ref"] or recorded["head"]["ref"] != pr["head"]["ref"]
+                or run.get("head_sha") != pr["head"]["sha"]
+                or any(recorded[side]["sha"] != pr[side]["sha"] for side in ("base", "head"))):
+            return unavailable
+        base, head = pr["base"]["sha"], pr["head"]["sha"]
+        _validate_sha(base)
+        _validate_sha(head)
+        commit = get(f"/git/commits/{source_sha}")
+        if commit.get("sha") != source_sha or [item["sha"] for item in commit["parents"]] != [base, head]:
+            return unavailable
+        workflow_base = get(f"/contents/.github/workflows/ci.yml?ref={base}").get("sha")
+        if not workflow_base or get(f"/contents/.github/workflows/ci.yml?ref={source_sha}").get("sha") != workflow_base:
+            return unavailable
+        jobs = get(f"/actions/runs/{pr_run_id}/attempts/{attempt}/jobs?per_page=100")["jobs"]
+        producers = [job for job in jobs if job.get("name") == "Build · .NET Release"]
+        if len(producers) != 1:
+            return unavailable
+        producer = producers[0]
+        if (producer.get("head_sha") != head or producer.get("run_id") != pr_run_id
+                or producer.get("run_attempt") != attempt or producer.get("conclusion") != "success"):
+            return unavailable
+        steps = [step for step in producer["steps"]
+                 if step.get("name") == "Upload exact PR merge outputs for verification only"]
+        if len(steps) != 1 or steps[0].get("conclusion") != "success":
+            return unavailable
+        step = steps[0]
+        name = f"auditsphere-pr-merge-build-{pr_run_id}-{attempt}"
+        artifacts = get(f"/actions/runs/{pr_run_id}/artifacts?per_page=100")["artifacts"]
+        matching = [a for a in artifacts if a.get("name") == name]
+        if len(matching) != 1:
+            return unavailable
+        artifact = matching[0]
+        stamps = step.get("started_at"), artifact.get("created_at"), step.get("completed_at")
+        if (artifact.get("expired") is not False or type(artifact.get("id")) is not int or artifact["id"] < 1
+                or type(artifact.get("size_in_bytes")) is not int or artifact["size_in_bytes"] < 1
+                or not all(isinstance(t, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", t) for t in stamps)
+                or not stamps[0] <= stamps[1] <= stamps[2]):
+            return unavailable
+    except (OSError, urllib.error.URLError, ValueError, KeyError, AttributeError, TypeError):
+        return unavailable
+    return {"available": True, "reason": "trusted PR merge artifact for verification only",
+            "runId": pr_run_id, "runAttempt": attempt, "artifactId": artifact["id"],
+            "artifactName": name, "sourceSha": source_sha}
+
+
 def find_angular_bundle_artifact(
     *,
     api_url: str,
@@ -734,6 +817,14 @@ def _parser() -> argparse.ArgumentParser:
     find.add_argument("--workflow-id", default="ci.yml")
     find.add_argument("--github-output", type=Path)
 
+    find_pr = commands.add_parser("find-pr-merge", help="find verification-only same-repository PR merge artifacts")
+    find_pr.add_argument("--api-url", required=True)
+    find_pr.add_argument("--repository", required=True)
+    find_pr.add_argument("--branch", required=True)
+    find_pr.add_argument("--source-sha", required=True)
+    find_pr.add_argument("--pr-run-id", required=True, type=int)
+    find_pr.add_argument("--github-output", type=Path)
+
     find_angular = commands.add_parser(
         "find-angular-bundle", help="locate a retained exact-source Angular CI artifact"
     )
@@ -780,15 +871,19 @@ def main() -> int:
                 runner_image=args.runner_image,
                 runner_version=args.runner_version,
             )
-        elif args.command in {"find", "find-angular-bundle"}:
-            finder = find_fast_build_artifact if args.command == "find" else find_angular_bundle_artifact
+        elif args.command in {"find", "find-angular-bundle", "find-pr-merge"}:
+            finders = {"find": find_fast_build_artifact, "find-angular-bundle": find_angular_bundle_artifact,
+                       "find-pr-merge": find_pr_merge_artifact}
+            extension = ({"pr_run_id": args.pr_run_id} if args.command == "find-pr-merge"
+                         else {"workflow_id": args.workflow_id})
+            finder = finders[args.command]
             result = finder(
                 api_url=args.api_url,
                 token=os.environ.get("GH_TOKEN", ""),
                 repository=args.repository,
                 branch=args.branch,
                 source_sha=args.source_sha,
-                workflow_id=args.workflow_id,
+                **extension,
             )
             if args.github_output:
                 output = {

@@ -100,6 +100,13 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(sorted(r["id"] for r in rows), sorted(x for group in expected for x in group))
 
     def test_verified_heavy_cases_get_fresh_processes_without_splitting_fixtures(self):
+        self.assertTrue({
+            "AuditSphereOps.Api.Tests.AnalyticalPreparationApiTests.PeriodScopeAndClosedOrRevokedSessionsFailClosed",
+            "AuditSphereOps.Api.Tests.AnalyticalPreparationApiTests.ReviewedAnalyticalPreparationIsScopedIdempotentAndKeepsIndependentReviewWritable",
+            "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.DisabledExperienceDoesNotExposePrerequisiteOrReceiptRoutes",
+            "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.ApplicabilityBoundaryPreservesExactInt64CookieCsrfScopeAndMandatoryTaskProtection",
+            "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.EvidenceChangesRequireCookieCsrfManagerScopeAndCurrentRevisionAndRecoverOnlyTheOwnersReceipt",
+        }.issubset({case[2] for case in shards.ISOLATED_API_CASES}))
         self.assertEqual({
             "AuditSphereOps.Api.Tests.RemeasurementApiTests.ExactScope_ExpiredWiderGrant_GuessedIds_AndEpochRevocation_DoNotDiscloseInputs",
             "AuditSphereOps.Api.Tests.RemeasurementApiTests.ReviewedPreparation_IsExact_Idempotent_AndRequiresIndependentCurrentApproval",
@@ -116,6 +123,12 @@ class ProtocolTests(unittest.TestCase):
             "AuditSphereOps.Api.Tests.MappingApprovalApiTests.FreshIndependentReviewSerializesConcurrentApprovalAndPreservesAllocations",
         }, {case[2] for case in shards.ISOLATED_API_CASES
             if case[0] == "AuditSphereOps.Api.Tests.MappingApprovalApiTests"})
+        self.assertEqual({
+            "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.MissingUnsupportedStaleClosedAndRevokedInputsNeverCreateValuations",
+            "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.SourceOnlyReconciliationBlocksValuationPreparationForBothMethods",
+            "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.CurrentPreparationSchemaCannotBeDowngradedAndSourceRemainsUnchanged",
+        }, {case[2] for case in shards.ISOLATED_API_CASES
+            if case[0] == "AuditSphereOps.Api.Tests.ValuationPreparationApiTests"})
         rows = [dict(id=f"case-{i:02}", collection=f"collection-{case[0]}", className=case[0],
                      method=case[1], display=case[2], caseIsolatable=True)
                 for i, case in enumerate(sorted(shards.ISOLATED_API_CASES))]

@@ -19,7 +19,14 @@ internal static class Program
 {
     static async Task<int> Main(string[] args)
     {
+        var templateWarmup = args.Length == 5 && args[3] == "--warmup-template";
+        var testAssemblyResolver = templateWarmup
+            ? new AssemblyDependencyResolver(Path.GetFullPath(args[1]))
+            : null;
         AssemblyLoadContext.Default.Resolving += (_, name) => {
+            var dependencyPath = testAssemblyResolver?.ResolveAssemblyToPath(name);
+            if (dependencyPath is not null)
+                return AssemblyLoadContext.Default.LoadFromAssemblyPath(dependencyPath);
             var path = Path.Combine(args[0], name.Name + ".dll");
             return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;
         };
