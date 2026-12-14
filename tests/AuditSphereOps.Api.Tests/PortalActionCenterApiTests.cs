@@ -201,9 +201,8 @@ public sealed class PortalActionCenterApiTests
     var receiptMigration = Assert.Single(migrations, x => x.EndsWith("_PbcReplyReceipts", StringComparison.Ordinal));
     var receiptMigrationIndex = Array.IndexOf(migrations, receiptMigration);
     Assert.True(receiptMigrationIndex > 0);
-    var downgradeFailure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+    var downgradeRefusal = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
       verify.GetService<IMigrator>().MigrateAsync(migrations[receiptMigrationIndex - 1]));
-    var downgradeRefusal = Assert.IsType<Npgsql.PostgresException>(downgradeFailure.InnerException);
     Assert.Equal("55000", downgradeRefusal.SqlState);
     Assert.Equal(1, await verify.PbcCommunications.CountAsync(x => x.Id == communicationId));
 

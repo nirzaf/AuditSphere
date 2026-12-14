@@ -118,6 +118,8 @@ def requires_http_boundary_checks(paths: list[str]) -> bool:
         "src/AuditSphereOps.Api/ApiHost.HttpBoundary.cs",
         "src/AuditSphereOps.Api/Ui/UiEndpoints.cs",
         "tests/AuditSphereOps.Api.Tests/HttpBoundarySecurityTests.cs",
+        "tests/AuditSphereOps.Api.Tests/PortalActionCenterApiTests.cs",
+        "tests/AuditSphereOps.Api.Tests/ClientOffboardingCloseoutRecoveryApiTests.cs",
     }
     return not paths or any(path in owners or path.startswith(prefixes) for path in paths)
 

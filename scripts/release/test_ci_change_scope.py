@@ -326,6 +326,8 @@ class CiChangeScopeTests(unittest.TestCase):
             "src/AuditSphereOps.Api/HttpBoundary/SecurityHeadersMiddleware.cs",
             "src/AuditSphereOps.Api/Ui/UiEndpoints.cs",
             "tests/AuditSphereOps.Api.Tests/HttpBoundarySecurityTests.cs",
+            "tests/AuditSphereOps.Api.Tests/PortalActionCenterApiTests.cs",
+            "tests/AuditSphereOps.Api.Tests/ClientOffboardingCloseoutRecoveryApiTests.cs",
         ):
             with self.subTest(path=path):
                 self.assertTrue(ci_change_scope.requires_http_boundary_checks([path]))

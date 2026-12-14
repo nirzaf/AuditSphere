@@ -4,7 +4,7 @@ Closed execution and release observations are preserved in the [history archive]
 
 ## CI compilation optimization — 2026-12-14
 
-The exact `e149ccac` compile baseline and pending process-tree diagnostic are recorded in the [CI compilation journal](../testing/auditsphere-ci-compilation-optimization-journal-20261214.md) and `status.json#ciCompilationOptimization20261214`. No performance change is claimed yet.
+The `e149ccac` baseline and completed diagnostic [run 49273614167](https://github.com/nirzaf/AuditSphere/actions/runs/49273614167) are recorded in the [CI compilation journal](../testing/auditsphere-ci-compilation-optimization-journal-20261214.md) and `status.json#ciCompilationOptimization20261214`. The compile passed in 21:46.82, but host memory reached 94.3 MiB available and used swap peaked at 2,006 MiB. The initial sampler undercounted detached MSBuild workers, so compiler peak RSS remains unknown; a corrected sampler and focused API failure fixes are in progress. No performance improvement is claimed.
 
 ## Stakeholder walkthrough discovery and acceptance — 2026-12-13
 

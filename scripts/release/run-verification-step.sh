@@ -41,12 +41,21 @@ stop_sampler() {
     sampler_pid=
   fi
 }
-if [ "${TEST_PROJECT_KEY:-}" = api ] && { [ "$label" = 'Full api test project (no --filter)' ] || [ "$label" = 'Complete API suite via verified process-isolated shards' ]; }; then
+resource_kind=
+if [ "${TEST_PROJECT_KEY:-}" = api ] && \
+  { [ "$label" = 'Full api test project (no --filter)' ] || [ "$label" = 'Complete API suite via verified process-isolated shards' ]; }; then
+  resource_kind=API_RUNNER_RESOURCES
+elif [ "${TEST_PROJECT_KEY:-}" = domain ] && [ "$label" = 'Full domain test project (no --filter)' ]; then
+  resource_kind=DOMAIN_RUNNER_RESOURCES
+elif [ "${TEST_PROJECT_KEY:-}" = e2e ] && [[ "$label" == 'Verified isolated browser shard '* ]]; then
+  resource_kind=E2E_RUNNER_RESOURCES
+fi
+if [ -n "$resource_kind" ]; then
   trap stop_sampler EXIT
   trap 'exit 143' TERM
   trap 'exit 130' INT
   python3 -B "$(dirname "$0")/ci-api-resource-sampler.py" \
-    "$log_file" API_RUNNER_RESOURCES 60 "$$" &
+    "$log_file" "$resource_kind" 60 "$$" &
   sampler_pid=$!
 fi
 "$@" 2>&1 | tee -a "$log_file"

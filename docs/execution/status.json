@@ -1186,13 +1186,13 @@
     "reason": "Moved closed Dec 1 workspace/release history out of the bounded live ledger without changing its content."
   },
   "ciCompilationOptimization20261214": {
-    "observedAtUtc": "2026-12-14T11:08:56Z",
-    "sourceSha": "e149ccac236f6cb99200f1569e18ed911251044d",
+    "observedAtUtc": "2026-12-14T11:43:43Z",
+    "sourceSha": "d1fdea259820ac2a5bb8de8f2bbc22318c4392eb",
     "candidateBranch": "codex/ci-compilation-optimization",
-    "status": "BASELINE_RECORDED; PROFILE_PENDING",
-    "baseline": "See testing journal; baseline Actions run 49252785993 at e149; compiler process RSS unknown.",
-    "activeFullRun": "49262831474 active at e149; two API failures detailed in testing journal.",
-    "workingTree": "Profiler/docs uncommitted.",
-    "nextAction": "Commit and measure one diagnostic run; then optimize from evidence."
+    "status": "BASELINE_RECORDED; PROFILE_RSS_INVALID",
+    "baseline": "Baseline e149; 49252785993. Profile 49273614167 passed but process RSS was undercounted; memory pressure and swap confirmed.",
+    "activeFullRun": "49262831474 failed at e149 after 3947s; Domain/E2E passed, two API failures are detailed in the journal.",
+    "workingTree": "Profile sampler correction and focused API fixes uncommitted.",
+    "nextAction": "Verify corrected sampler; commit API fixes; profile source graph after migration optimization."
   }
 }

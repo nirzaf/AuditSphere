@@ -577,6 +577,18 @@ jobs:
               --filter 'FullyQualifiedName~AuditSphereOps.Api.Tests.HttpBoundarySecurityTests|FullyQualifiedName~PortfolioWorkspaceApiTests.CurrentCookieScopeCsrfExportAndRevocationFenceEveryProjection' \
               --logger 'trx;LogFileName=beta-http-boundary.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
             python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-http-boundary.trx"
+            dotnet test tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj --no-build --no-restore \
+              --configuration Release --maxcpucount:1 \
+              --filter 'FullyQualifiedName~AuditSphereOps.Api.Tests.PortalActionCenterApiTests.PortalReplyReceiptReplaysAfterCloseAndRechecksCurrentParticipantAuthority' \
+              --logger 'trx;LogFileName=beta-portal-retained-receipt.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
+            python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-portal-retained-receipt.trx"
+            AUDITSPHERE_TEST_MEMORY_DIAGNOSTICS_PATH="$RUNNER_TEMP/fast-ci-results/offboarding-memory.jsonl" \
+              dotnet test tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj --no-build --no-restore \
+                --configuration Release --maxcpucount:1 \
+                --filter 'FullyQualifiedName~AuditSphereOps.Api.Tests.ClientOffboardingCloseoutRecoveryApiTests.RecoveryRouteReturnsOnlyServerProvenTerminalNonCommitAfterArchiveRevisionAdvances' \
+                --logger 'trx;LogFileName=beta-offboarding-memory.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
+            python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-offboarding-memory.trx"
+            cat "$RUNNER_TEMP/fast-ci-results/offboarding-memory.jsonl"
           fi
 
       # This class generates the real contract in an in-process Test host. It does not

@@ -38,9 +38,38 @@ def process_tree_pids(root_pid, parent_by_pid, exclude=()):
     return sorted(result)
 
 
+def process_scope_pids(root_pid, parent_by_pid, process_group_by_pid, exclude=()):
+    """Capture descendants and detached MSBuild peers that retain the workload process group."""
+    if root_pid is None or root_pid not in parent_by_pid:
+        return []
+    excluded = set(exclude)
+    root_group = process_group_by_pid.get(root_pid)
+    members = {root_pid}
+    if root_group is not None:
+        members.update(pid for pid, group in process_group_by_pid.items() if group == root_group)
+    children = defaultdict(list)
+    for pid, parent in parent_by_pid.items():
+        children[parent].append(pid)
+    result = set()
+    pending = list(members)
+    while pending:
+        pid = pending.pop()
+        if pid in excluded or pid in result:
+            continue
+        result.add(pid)
+        pending.extend(children[pid])
+    return sorted(result)
+
+
 def sample(kind='API_RUNNER_RESOURCES', root_pid=None, elapsed_seconds=0):
     # Host totals, not a claim about just the test process. Never read /proc/*/cmdline.
-    result = {'kind': kind, 'phase': 'release-compile' if kind == 'DOTNET_BUILD_RESOURCES' else 'api-tests',
+    phase = {
+        'DOTNET_BUILD_RESOURCES': 'release-compile',
+        'API_RUNNER_RESOURCES': 'api-tests',
+        'DOMAIN_RUNNER_RESOURCES': 'domain-tests',
+        'E2E_RUNNER_RESOURCES': 'e2e-shard',
+    }[kind]
+    result = {'kind': kind, 'phase': phase,
               'sampler_pid': os.getpid(), 'unix_seconds': int(time.time()),
               'elapsed_seconds': elapsed_seconds,
               'memory_kib': counters('/proc/meminfo', ('MemTotal', 'MemAvailable', 'SwapTotal', 'SwapFree')),
@@ -62,7 +91,9 @@ def sample(kind='API_RUNNER_RESOURCES', root_pid=None, elapsed_seconds=0):
     rss = 0
     count = 0
     parent_by_pid = {}
+    process_group_by_pid = {}
     rss_by_pid = {}
+    comm_by_pid = {}
     try:
         for entry in Path('/proc').iterdir():
             if entry.name.isdigit():
@@ -71,6 +102,8 @@ def sample(kind='API_RUNNER_RESOURCES', root_pid=None, elapsed_seconds=0):
                     stat = (entry / 'stat').read_text()
                     fields = stat[stat.rfind(')') + 1:].split()
                     parent_by_pid[pid] = int(fields[1])
+                    process_group_by_pid[pid] = int(fields[2])
+                    comm_by_pid[pid] = (entry / 'comm').read_text().strip()
                 except (OSError, ValueError, IndexError):
                     continue
                 value = counters(entry / 'status', ('VmRSS',))['VmRSS']
@@ -81,16 +114,22 @@ def sample(kind='API_RUNNER_RESOURCES', root_pid=None, elapsed_seconds=0):
         result.update(host_process_rss_kib=rss, host_process_count=count)
     except OSError:
         result.update(host_process_rss_kib=None, host_process_count=None)
-    tree = process_tree_pids(root_pid, parent_by_pid, exclude=(os.getpid(),))
+    tree = process_scope_pids(root_pid, parent_by_pid, process_group_by_pid,
+                              exclude=(os.getpid(),))
     result['process_tree_root_pid'] = root_pid
+    result['process_tree_process_group_id'] = process_group_by_pid.get(root_pid)
     result['process_tree_rss_kib'] = sum(rss_by_pid[pid] for pid in tree if pid in rss_by_pid) if tree else None
     result['process_tree_process_count'] = sum(pid in rss_by_pid for pid in tree) if tree else None
+    dotnet_pids = [pid for pid, comm in comm_by_pid.items() if comm == 'dotnet']
+    result['workload_dotnet_rss_kib'] = sum(rss_by_pid[pid] for pid in dotnet_pids if pid in rss_by_pid)
+    result['workload_dotnet_process_count'] = sum(pid in rss_by_pid for pid in dotnet_pids)
     return result
 
 
 def main():
     kind = sys.argv[2] if len(sys.argv) > 2 else 'API_RUNNER_RESOURCES'
-    if kind not in ('API_RUNNER_RESOURCES', 'DOTNET_BUILD_RESOURCES'):
+    if kind not in ('API_RUNNER_RESOURCES', 'DOTNET_BUILD_RESOURCES',
+                    'DOMAIN_RUNNER_RESOURCES', 'E2E_RUNNER_RESOURCES'):
         raise SystemExit('Unsupported resource sample kind')
     interval_seconds = int(sys.argv[3]) if len(sys.argv) > 3 else 60
     if interval_seconds < 1 or interval_seconds > 3600:
