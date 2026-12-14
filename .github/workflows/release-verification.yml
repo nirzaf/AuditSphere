@@ -1,5 +1,5 @@
 name: AuditSphere release verification
-run-name: AuditSphere release verification · ${{ inputs.ref || 'default branch' }}${{ inputs.correlation && format(' · {0}', inputs.correlation) || '' }}
+run-name: ${{ inputs.pr_ci_run_id != '' && 'AuditSphere PR artifact verification only' || 'AuditSphere release verification' }} · ${{ inputs.ref || 'default branch' }}${{ inputs.correlation && format(' · {0}', inputs.correlation) || '' }}
 
 # Full release contract on one resolved commit. The fast gate in ci.yml keeps its own triggers and
 # focused jobs; this workflow is separate and never runs on push or pull_request. The complete
@@ -26,6 +26,11 @@ on:
     inputs:
       ref:
         description: Branch, tag or full commit SHA to verify. Leave empty to verify the default branch.
+        required: false
+        default: ''
+        type: string
+      pr_ci_run_id:
+        description: Optional successful same-repository PR CI run ID; requires its immutable merge SHA as ref. Verification only.
         required: false
         default: ''
         type: string
@@ -66,6 +71,18 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Enforce the verification-only dispatch boundary
+        if: ${{ inputs.pr_ci_run_id != '' }}
+        env:
+          PR_CI_RUN_ID: ${{ inputs.pr_ci_run_id }}
+          REQUESTED_SHA: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/master
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/release-verification.yml@refs/heads/master"
+          [[ "$PR_CI_RUN_ID" =~ ^[1-9][0-9]{0,17}$ && "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
       - name: Check out the requested ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -738,14 +755,36 @@ jobs:
       # OS, architecture, source, run identity, SDK, build properties, digest and paths are checked
       # below. Any absent or incompatible artifact uses the clean solution-build path. The outputs
       # let full .NET tests and contract checks start independently as soon as this job completes.
+      - name: Require an unused trusted-helper checkout path
+        if: ${{ inputs.pr_ci_run_id != '' }}
+        run: test ! -e .trusted-pr-artifact-helper && test ! -L .trusted-pr-artifact-helper
+
+      - name: Check out trusted PR artifact verification helpers
+        if: ${{ inputs.pr_ci_run_id != '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .trusted-pr-artifact-helper
+          sparse-checkout: scripts/release/ci_build_artifact.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Locate a successful exact-source fast-CI build artifact
         id: fast-build
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           API_URL: ${{ github.api_url }}
           SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+          PR_CI_RUN_ID: ${{ inputs.pr_ci_run_id }}
         run: |
           set -euo pipefail
+          if [[ -n "$PR_CI_RUN_ID" ]]; then
+            python3 .trusted-pr-artifact-helper/scripts/release/ci_build_artifact.py find-pr-merge \
+              --api-url "$API_URL" --repository "$GITHUB_REPOSITORY" --branch master \
+              --source-sha "$SOURCE_COMMIT" --pr-run-id "$PR_CI_RUN_ID" --github-output "$GITHUB_OUTPUT"
+            exit
+          fi
           python3 scripts/release/ci_build_artifact.py find \
             --api-url "$API_URL" \
             --repository "$GITHUB_REPOSITORY" \
@@ -770,13 +809,29 @@ jobs:
         continue-on-error: true
         env:
           REPOSITORY: ${{ github.repository }}
+          PR_CI_RUN_ID: ${{ inputs.pr_ci_run_id }}
+          API_URL: ${{ github.api_url }}
+          GH_TOKEN: ${{ github.token }}
+          FAST_ARTIFACT_ID: ${{ steps.fast-build.outputs.artifact_id }}
           FAST_RUN_ID: ${{ steps.fast-build.outputs.run_id }}
           FAST_RUN_ATTEMPT: ${{ steps.fast-build.outputs.run_attempt }}
           SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
         run: |
           set -euo pipefail
           result_file="$RUNNER_TEMP/auditsphere-fast-build-restore.json"
-          if python3 scripts/release/ci_build_artifact.py verify-and-extract \
+          helper=scripts/release/ci_build_artifact.py
+          if [[ -n "$PR_CI_RUN_ID" ]]; then
+            helper=".trusted-pr-artifact-helper/$helper"
+            # Revalidate the mutable PR pointers after downloading; the archive is
+            # additionally bound to the immutable merge and exact run/attempt.
+            pr_check=$(python3 "$helper" find-pr-merge --api-url "$API_URL" \
+              --repository "$REPOSITORY" --branch master --source-sha "$SOURCE_COMMIT" \
+              --pr-run-id "$PR_CI_RUN_ID")
+            jq -e --arg id "$FAST_ARTIFACT_ID" --arg run "$FAST_RUN_ID" --arg attempt "$FAST_RUN_ATTEMPT" \
+              '.available and (.artifactId | tostring) == $id and (.runId | tostring) == $run and (.runAttempt | tostring) == $attempt' \
+              <<< "$pr_check" >/dev/null
+          fi
+          if python3 "$helper" verify-and-extract \
             --root "$GITHUB_WORKSPACE" \
             --artifact-dir "$RUNNER_TEMP/auditsphere-fast-release-build" \
             --repository "$REPOSITORY" \
@@ -1359,6 +1414,7 @@ jobs:
           path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-e2e
 
       - name: Record full-regression evidence for the resolved source
+        if: ${{ inputs.pr_ci_run_id == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -1389,6 +1445,7 @@ jobs:
             --output "$RUNNER_TEMP/release-verification/release-verification-evidence.json"
 
       - name: Upload exact-source full-regression evidence
+        if: ${{ inputs.pr_ci_run_id == '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-evidence-${{ needs.resolve-ref.outputs.commit }}

@@ -397,3 +397,16 @@ class ReleaseEvidenceTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PrVerificationPurposeTests(unittest.TestCase):
+    def test_verification_only_run_cannot_authorize_release(self):
+        repo = "owner/repo"
+        record = dict(id=9, workflow_id=3, path=".github/workflows/release-verification.yml",
+                      repository={"full_name": repo}, head_repository={"full_name": repo}, event="workflow_dispatch",
+                      head_branch="master", status="completed", conclusion="success",
+                      run_attempt=1, head_sha="a" * 40)
+        self.assertEqual([], verify_source.run_reasons(repo, "master", {"id": 3}, record, 9))
+        record["display_title"] = "AuditSphere PR artifact verification only · " + "b" * 40
+        self.assertEqual(["PR-artifact verification runs cannot supply release evidence"],
+                         verify_source.run_reasons(repo, "master", {"id": 3}, record, 9))

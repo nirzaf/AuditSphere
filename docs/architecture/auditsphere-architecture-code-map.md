@@ -931,3 +931,19 @@ Opening-CTA investigation: `CurrencyTranslationService.TranslateComponentAsync` 
 
 - PMS opening-balance product connection: `Application/Audit/AuditPlanningCompletionService.cs` remains the preparation/independent-review owner; `AuditOpeningBalanceWorkspace.cs` projects exact date/record/revision state and actor-bound intent. `OpeningBalanceCommandReceipt` is retained atomically inside the owner transaction and supplies immutable original-outcome recovery. Existing preparation evidence and optional same-engagement procedure rules remain unchanged; preparation comparison is distinct from current independent review, and amendment retains historical review metadata without treating it as current approval. `UiEndpoints.Completion.cs` and Angular `features/audit/opening-balances*` expose the bounded connection within completion. This adds no source-ledger posting or universal release gate; verification and remaining hold/freeze limits belong in the execution ledger.
 - The opening-balance recovery journey captures the actual receipt lookup response before fulfilling the intercepted browser request. It then checks that the browser clears the pending request, refreshes the reviewed basis and retains exactly one review and receipt.
+
+
+## Verification-only Pull Request build reuse
+
+A successful same-repository PR CI run can retain separate, short-lived build
+outputs for its synthetic merge commit. Ordinary PR checks still compile and
+validate the merge result. To opt in, manually dispatch **AuditSphere release
+verification** from protected `master` with the immutable synthetic merge SHA
+as `ref` and the successful Fast CI run ID as `pr_ci_run_id`. The workflow
+requires a current open, same-repository PR targeting `master`, both merge
+parents, unchanged producer workflow definition, a successful matching run,
+and a compatible archive bound to the actual SHA and run attempt. A stale or
+missing archive uses a clean build. A PR head SHA is not a merge SHA and
+never reuses these outputs. This mode runs the complete verification suite
+but cannot create releasable evidence or qualify beta or production deployment.
+Existing master artifact lookup and deployment inputs do not accept PR outputs.

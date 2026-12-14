@@ -20,6 +20,18 @@ INPUTS = "b" * 64
 REFS = {name: f"image:{name}" for name in ("api", "worker", "migrations")}
 
 
+class BetaPrVerificationPurposeTests(unittest.TestCase):
+    def test_skips_pr_artifact_verification_even_for_the_exact_candidate(self):
+        repo = {"full_name": source.REPO}
+        run = dict(head_branch="master", head_repository=repo, repository=repo,
+                   event="workflow_dispatch", status="completed", conclusion="success",
+                   display_title=f"AuditSphere PR artifact verification only · {SHA}")
+        with patch.object(source, "api", return_value={"workflow_runs": [run]}), \
+                patch.object(source, "artifact") as lookup:
+            self.assertEqual("NOT_RUN", source.full_verification(SHA))
+            lookup.assert_not_called()
+
+
 def release_request():
     records = {
         name: create_image_record(metadata={"containerimage.digest": "sha256:" + INPUTS},
