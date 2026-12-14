@@ -5,8 +5,10 @@ using AuditSphereOps.Application.Microsoft365;
 using AuditSphereOps.Domain.Microsoft365;
 using AuditSphereOps.Domain.Tests;
 using AuditSphereOps.Infrastructure.Persistence;
+using AuditSphereOps.Infrastructure.Persistence.Migrations;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Npgsql;
 
 namespace AuditSphereOps.Api.Tests;
@@ -14,7 +16,7 @@ namespace AuditSphereOps.Api.Tests;
 public sealed class TenantSetupMetadataApiTests
 {
   [Fact]
-  public async Task ExactReviewCsrfReceiptRecoveryRevocationAndRetainedMigrationAreEnforced()
+  public async Task ExactReviewCsrfReceiptRecoveryAndRevocationAreEnforced()
   {
     await using var pg = await OwnedPostgresDatabase.CreateAsync("API-TENANT-SETUP-RECEIPT");
     var f = await PbcSeed.SeedAsync(pg);
@@ -88,12 +90,90 @@ public sealed class TenantSetupMetadataApiTests
         Assert.Equal(HttpStatusCode.Unauthorized,revokedRuntime.StatusCode);
     }
 
-    // Dispose the full API host before exercising EF's migration executor to keep their
-    // independent service graphs from contributing to one test process's peak RSS.
-    await using (var db=new AuditSphereDbContext(pg.Options))
+  }
+
+  [Fact]
+  public async Task RetainedTenantSetupMetadataReceiptBlocksMigrationDowngrade()
+  {
+    await using var pg = await OwnedPostgresDatabase.CreateAsync("API-TENANT-SETUP-RETAINED-MIGRATION");
+    var seed = await PbcSeed.SeedAsync(pg);
+    var sessionId = Guid.CreateVersion7();
+    var draftId = Guid.CreateVersion7();
+    var requestId = Guid.CreateVersion7();
+    var requestHash = new string('c', 64);
+    var now = DateTimeOffset.UtcNow;
+
+    await using (var db = new AuditSphereDbContext(pg.Options))
     {
-      await PermanentFileFreezeMigrationAssertions.AssertDowngradeBlockedAsync(db,"_NativeTenantSetupMetadataReceipts");
-      Assert.Single(await db.Microsoft365AdministrationEvents.Where(x=>x.SetupRequestId==request.RequestId).ToListAsync());
+      db.Microsoft365SetupSessions.Add(new Microsoft365SetupSession
+      {
+        Id = sessionId,
+        FirmId = seed.FirmId,
+        InstallationId = "synthetic-retained-metadata-test",
+        BootstrapProofHash = new string('a', 64),
+        CapabilityHash = new string('b', 64),
+        ClaimedByUserId = seed.Admin.Id,
+        ClaimedAt = now,
+        ExpiresAt = now.AddHours(1)
+      });
+      db.Microsoft365SetupDrafts.Add(new Microsoft365SetupDraft
+      {
+        Id = draftId,
+        FirmId = seed.FirmId,
+        SetupSessionId = sessionId,
+        ExpectedTenantId = "tenant-test",
+        State = Microsoft365RevisionStates.Draft,
+        CreatedAt = now,
+        UpdatedAt = now
+      });
+      db.Microsoft365AdministrationEvents.Add(new Microsoft365AdministrationEvent
+      {
+        Id = Guid.CreateVersion7(),
+        FirmId = seed.FirmId,
+        ActorUserId = seed.Admin.Id,
+        Operation = "TENANT_SETUP_METADATA_SAVED",
+        SetupRequestId = requestId,
+        SetupRequestHash = requestHash,
+        SetupDraftId = draftId,
+        SetupRevisionAfter = 2,
+        TargetTenantId = "tenant-test",
+        OldState = new string('d', 64),
+        NewState = new string('e', 64),
+        Reason = "Synthetic retained-receipt downgrade safety fixture.",
+        Result = "SAVED_LOCAL_METADATA",
+        CreatedAt = now
+      });
+      await db.SaveChangesAsync();
+    }
+
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
+      // The EF migrator would roll hundreds of unrelated later migrations back to reach this
+      // historical boundary, retaining their generated models in one testhost. Exercise the
+      // exact first SQL operation from this migration's Down sequence instead; it is the
+      // retained-receipt guard that must fail before any schema operation can run.
+      var migration = new NativeTenantSetupMetadataReceipts();
+      var guard = Assert.IsType<SqlOperation>(migration.DownOperations[0]);
+      Assert.True(guard.Sql.Contains(
+        "Retained tenant setup receipts prohibit destructive rollback", StringComparison.Ordinal));
+
+      var appliedBefore = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+      Assert.Contains("20261003153640_NativeTenantSetupMetadataReceipts", appliedBefore);
+      Assert.Contains("20261009141822_PermanentFileFreeze", appliedBefore);
+      await using (var transaction = await db.Database.BeginTransactionAsync())
+      {
+        var refusal = await Assert.ThrowsAsync<PostgresException>(
+          () => db.Database.ExecuteSqlRawAsync(guard.Sql));
+        Assert.Equal("P0001", refusal.SqlState);
+        Assert.Contains("retained", refusal.MessageText, StringComparison.OrdinalIgnoreCase);
+        await transaction.RollbackAsync();
+      }
+
+      Assert.Equal(appliedBefore, (await db.Database.GetAppliedMigrationsAsync()).ToArray());
+      var retained = await db.Microsoft365AdministrationEvents.SingleAsync(x => x.SetupRequestId == requestId);
+      Assert.Equal(requestHash, retained.SetupRequestHash);
+      Assert.Equal(draftId, retained.SetupDraftId);
+      Assert.Equal(2, retained.SetupRevisionAfter);
     }
   }
   private static async Task<HttpResponseMessage> Post(HttpClient client,string csrf,string path,object value)

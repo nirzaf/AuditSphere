@@ -1,21 +1,25 @@
 name: AuditSphere release verification
 run-name: ${{ inputs.pr_ci_run_id != '' && 'AuditSphere PR artifact verification only' || 'AuditSphere release verification' }} · ${{ inputs.ref || 'default branch' }}${{ inputs.correlation && format(' · {0}', inputs.correlation) || '' }}
 
-# Exact-source Release build, Angular lint/build, contract and publication checks.
-# Test cases are run locally only; no application, script, browser or offline-unit test cases
-# execute in this workflow. It never runs on push or pull_request.
+# Full release contract on one resolved commit. The fast gate in ci.yml keeps its own triggers and
+# focused jobs; this workflow is separate and never runs on push or pull_request. The complete
+# .NET suite runs with a separate ephemeral PostgreSQL service for
+# every matrix job. A single Release solution build supplies run- and SHA-bound test binaries to the
+# matrix, and the Angular production bundle is built once and shared with the API/E2E tests. No test
+# project is omitted: Domain runs unfiltered; API uses verified process-isolated shards.
+# Browser E2E collections run on four isolated runners with an exact-coverage aggregate.
 #
 # Every verification command runs through scripts/release/run-verification-step.sh, which records
-# its command and exact exit status in the job summary and preserves the full log. Logs are retained
-# as artifacts. Fast-CI build artifact download/verification is best-effort; a rejected artifact
-# uses the clean Release build fallback.
+# its command and exact exit status in the job summary and preserves the full log. Per-project logs
+# and TRX files are uploaded as artifacts. Playwright cache restore/save and fast-CI build
+# artifact download/verification are best-effort; their failures do not waive verification.
 #
 # Resolve the operator's exact requested ref once, then check out that immutable commit in every
 # job. This preserves workflow_dispatch ref selection while preventing moving branches/tags from
 # making parallel jobs verify different source revisions.
 #
-# The protected release workflow separately records local full-suite evidence for human review.
-# This workflow remains nightly/manual and is not added to the PR check matrix.
+# The release workflow consumes the retained aggregate evidence from this workflow before protected
+# release actions. This workflow remains nightly/manual and is not added to the PR check matrix.
 
 on:
   workflow_dispatch:
@@ -54,6 +58,7 @@ env:
   ExternalEffects__Enabled: 'false'
   Application__AllowSimulationAdapters: 'true'
   DevelopmentIdentity__Enabled: 'false'
+  E2E_BROWSER: chrome
 
 jobs:
   resolve-ref:
@@ -136,7 +141,7 @@ jobs:
           overwrite: true
 
   angular:
-    name: Build · Angular lint and production bundle
+    name: Build · Angular and full specs
     needs: resolve-ref
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -157,8 +162,9 @@ jobs:
         run: |
           set -euo pipefail
           evidence="$RUNNER_TEMP/release-verification"
-          mkdir -p "$evidence/logs"
+          mkdir -p "$evidence/logs" "$evidence/trx"
           echo "VERIFICATION_LOG_DIR=$evidence/logs" >> "$GITHUB_ENV"
+          echo "VERIFICATION_TRX_DIR=$evidence/trx" >> "$GITHUB_ENV"
           {
             echo "## Angular verification"
             echo
@@ -176,7 +182,7 @@ jobs:
           cache: npm
           cache-dependency-path: src/AuditSphereOps.Ui/package-lock.json
 
-      - name: Angular install, lint and production build
+      - name: Angular install, production build and full specs
         env:
           REQUESTED_REF: ${{ inputs.ref || github.event.repository.default_branch }}
           RESOLVED_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
@@ -218,6 +224,8 @@ jobs:
             npm --prefix src/AuditSphereOps.Ui run lint:ci
           bash scripts/release/run-verification-step.sh "Angular production build" \
             npm --prefix src/AuditSphereOps.Ui run build
+          bash scripts/release/run-verification-step.sh "Angular full specs (test:ci)" \
+            npm --prefix src/AuditSphereOps.Ui run test:ci
 
       - name: Upload Angular browser bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -258,8 +266,396 @@ jobs:
             echo "Commit: \`$SOURCE_COMMIT\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  dotnet-tests:
+    name: Test · .NET ${{ matrix.name }} (complete suite)
+    needs: [resolve-ref, angular, release-build-artifacts]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Domain
+            key: domain
+            project: tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj
+            assembly: AuditSphereOps.Domain.Tests
+          - name: API 1/2
+            key: api
+            shard: 0
+            project: tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj
+            assembly: AuditSphereOps.Api.Tests
+          - name: API 2/2
+            key: api
+            shard: 1
+            project: tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj
+            assembly: AuditSphereOps.Api.Tests
+          - name: Playwright E2E 1/4
+            key: e2e
+            shard: 0
+            project: tests/AuditSphereOps.E2E.Tests/AuditSphereOps.E2E.Tests.csproj
+            assembly: AuditSphereOps.E2E.Tests
+          - name: Playwright E2E 2/4
+            key: e2e
+            shard: 1
+            project: tests/AuditSphereOps.E2E.Tests/AuditSphereOps.E2E.Tests.csproj
+            assembly: AuditSphereOps.E2E.Tests
+          - name: Playwright E2E 3/4
+            key: e2e
+            shard: 2
+            project: tests/AuditSphereOps.E2E.Tests/AuditSphereOps.E2E.Tests.csproj
+            assembly: AuditSphereOps.E2E.Tests
+          - name: Playwright E2E 4/4
+            key: e2e
+            shard: 3
+            project: tests/AuditSphereOps.E2E.Tests/AuditSphereOps.E2E.Tests.csproj
+            assembly: AuditSphereOps.E2E.Tests
+    services:
+      # Each matrix child runs on its own runner and receives its own PostgreSQL service/container.
+      postgres:
+        image: postgres:19.0-bookworm
+        env:
+          POSTGRES_DB: auditsphere_tests
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        # --init makes a minimal init process PID 1. Without it PostgreSQL is PID 1, reaps health-check processes
+        # orphaned by a timeout, and treats their non-zero exit as a backend crash ("untracked child process ...
+        # exited with exit code 2"), restarting every connection mid-suite. The longer timeout keeps checks from
+        # timing out while template databases are being copied; the larger /dev/shm serves parallel queries.
+        options: >-
+          --init
+          --shm-size 1g
+          --health-cmd "pg_isready -U postgres -d auditsphere_tests"
+          --health-interval 10s
+          --health-timeout 30s
+          --health-retries 10
+    # Bound Roslyn and test-host GC memory while compiling the large EF migration model.
+    env:
+      DOTNET_gcServer: '0'
+      DOTNET_GCConserveMemory: '9'
+      AUDITSPHERE_TEST_CONNECTION: Host=127.0.0.1;Port=5432;Database=auditsphere_tests;Username=postgres;Password=postgres;Pooling=false
+      TEST_PROJECT: ${{ matrix.project }}
+      TEST_PROJECT_KEY: ${{ matrix.key }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the resolved requested ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve-ref.outputs.commit }}
+          persist-credentials: false
+
+      - name: Prepare evidence directories and project outcome summary
+        env:
+          REQUESTED_REF: ${{ inputs.ref || github.event.repository.default_branch }}
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+          TEST_PROJECT_NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/release-verification"
+          mkdir -p "$evidence/logs" "$evidence/trx"
+          echo "VERIFICATION_LOG_DIR=$evidence/logs" >> "$GITHUB_ENV"
+          echo "VERIFICATION_TRX_DIR=$evidence/trx" >> "$GITHUB_ENV"
+          {
+            echo "## .NET test project: $TEST_PROJECT_NAME"
+            echo
+            echo "- Requested ref: \`$REQUESTED_REF\`"
+            echo "- Commit: \`$SOURCE_COMMIT\`"
+            echo "- Project: \`$TEST_PROJECT\`"
+            echo "- PostgreSQL: isolated service for this matrix job"
+            echo
+            echo "| Step | Command | Exit status | Result |"
+            echo "| --- | --- | ---: | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up the pinned .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Verify pinned SDK and restore project dependencies
+        run: |
+          set -euo pipefail
+          bash scripts/release/run-verification-step.sh "Pinned .NET SDK disables roll-forward" \
+            jq -e '.sdk.rollForward == "disable"' global.json
+          bash scripts/release/run-verification-step.sh "Selected .NET SDK matches global.json" \
+            bash -c 'test "$(dotnet --version)" = "$(jq -r .sdk.version global.json)"'
+          bash scripts/release/run-verification-step.sh "dotnet restore (locked mode, $TEST_PROJECT_KEY)" \
+            dotnet restore "$TEST_PROJECT" --locked-mode
+
+      - name: Download Angular browser bundle for API and E2E hosts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: angular-ui-browser
+          path: src/AuditSphereOps.Ui/dist/auditsphere-ui/browser
+
+      - name: Download source-bound test build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-${{ matrix.key }}
+          path: ${{ runner.temp }}/release-verification-test-build
+
+      - name: Verify artifact provenance and restore Release output
+        env:
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+          TEST_ASSEMBLY: ${{ matrix.assembly }}
+          EXPECTED_BUILD_ARTIFACT: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          bash scripts/release/run-verification-step.sh "Verify source-bound test build artifact ($TEST_PROJECT_KEY)" bash -c '
+            set -euo pipefail
+            manifest="$RUNNER_TEMP/release-verification-test-build/source.json"
+            binary_root="$RUNNER_TEMP/release-verification-test-build/bin/Release/net11.0"
+            output_root="${TEST_PROJECT%/*}/bin/Release/net11.0"
+            expected_sdk="$(jq -r .sdk.version global.json)"
+            actual_sdk="$(dotnet --version)"
+            expected_hosts="[]"
+            if [ "$TEST_PROJECT_KEY" = e2e ]; then
+              expected_hosts="[{\"key\":\"api\",\"project\":\"src/AuditSphereOps.Api/AuditSphereOps.Api.csproj\",\"assembly\":\"AuditSphereOps.Api\",\"objPath\":\"hosts/obj/AuditSphereOps.Api/release\"},{\"key\":\"worker\",\"project\":\"src/AuditSphereOps.Worker/AuditSphereOps.Worker.csproj\",\"assembly\":\"AuditSphereOps.Worker\",\"objPath\":\"hosts/obj/AuditSphereOps.Worker/release\"},{\"key\":\"infrastructure\",\"project\":\"src/AuditSphereOps.Infrastructure/AuditSphereOps.Infrastructure.csproj\",\"assembly\":\"AuditSphereOps.Infrastructure\",\"objPath\":\"hosts/obj/AuditSphereOps.Infrastructure/release\"},{\"key\":\"application\",\"project\":\"src/AuditSphereOps.Application/AuditSphereOps.Application.csproj\",\"assembly\":\"AuditSphereOps.Application\",\"objPath\":\"hosts/obj/AuditSphereOps.Application/release\"},{\"key\":\"domain\",\"project\":\"src/AuditSphereOps.Domain/AuditSphereOps.Domain.csproj\",\"assembly\":\"AuditSphereOps.Domain\",\"objPath\":\"hosts/obj/AuditSphereOps.Domain/release\"},{\"key\":\"openapi-emitter\",\"project\":\"tools/AuditSphereOps.OpenApiEmitter/AuditSphereOps.OpenApiEmitter.csproj\",\"assembly\":\"AuditSphereOps.OpenApiEmitter\",\"objPath\":\"hosts/obj/AuditSphereOps.OpenApiEmitter/release\"}]"
+            fi
+            test "$actual_sdk" = "$expected_sdk"
+            jq -e \
+              --arg artifact "$EXPECTED_BUILD_ARTIFACT" \
+              --arg repository "$GITHUB_REPOSITORY" \
+              --arg commit "$SOURCE_COMMIT" \
+              --arg project "$TEST_PROJECT" \
+              --arg assembly "$TEST_ASSEMBLY" \
+              --arg sdk "$actual_sdk" \
+              --arg runId "$GITHUB_RUN_ID" \
+              --arg runAttempt "$GITHUB_RUN_ATTEMPT" \
+              --arg machine "$(uname -m)" \
+              --arg operatingSystem "$(uname -s)" \
+              --argjson expectedHosts "$expected_hosts" \
+              ".schemaVersion == 1 and .artifactName == \$artifact and .repository == \$repository and .resolvedCommit == \$commit and .project == \$project and .assembly == \$assembly and .configuration == \"Release\" and .targetFramework == \"net11.0\" and .dotnetSdk == \$sdk and .runId == (\$runId | tonumber) and .runAttempt >= 1 and .runAttempt <= (\$runAttempt | tonumber) and .machine == \$machine and .operatingSystem == \$operatingSystem and .hostArtifacts == \$expectedHosts" \
+              "$manifest" >/dev/null
+            test -s "$binary_root/$TEST_ASSEMBLY.dll"
+            test -s "$binary_root/$TEST_ASSEMBLY.deps.json"
+            test -s "$binary_root/$TEST_ASSEMBLY.runtimeconfig.json"
+            if [ "$TEST_PROJECT_KEY" = e2e ]; then
+              test -s "$binary_root/playwright.ps1"
+              test -s "$binary_root/.playwright/node/linux-x64/node"
+              test -s "$binary_root/.playwright/package/lib/coreBundle.js"
+              for host in api worker infrastructure application domain openapi-emitter; do
+                case "$host" in
+                  api) host_assembly=AuditSphereOps.Api ;;
+                  worker) host_assembly=AuditSphereOps.Worker ;;
+                  infrastructure) host_assembly=AuditSphereOps.Infrastructure ;;
+                  application) host_assembly=AuditSphereOps.Application ;;
+                  domain) host_assembly=AuditSphereOps.Domain ;;
+                  openapi-emitter) host_assembly=AuditSphereOps.OpenApiEmitter ;;
+                esac
+                host_binary_root="$RUNNER_TEMP/release-verification-test-build/hosts/bin/$host_assembly/release"
+                test -s "$host_binary_root/$host_assembly.dll"
+                test -s "$host_binary_root/$host_assembly.deps.json"
+                case "$host" in
+                  infrastructure|application|domain) ;;
+                  *) test -s "$host_binary_root/$host_assembly.runtimeconfig.json" ;;
+                esac
+              done
+              echo "AUDITSPHERE_TEST_ARTIFACTS_ROOT=$RUNNER_TEMP/release-verification-test-build/hosts" >> "$GITHUB_ENV"
+            fi
+            mkdir -p "$output_root"
+            cp -a "$binary_root/." "$output_root/"
+            echo "Verified $EXPECTED_BUILD_ARTIFACT for $SOURCE_COMMIT, workflow run $GITHUB_RUN_ID, build attempt $(jq -r .runAttempt "$manifest"), SDK $actual_sdk, $TEST_PROJECT."
+          '
+
+      - name: Cache lockfile-associated Playwright support files
+        if: ${{ matrix.key == 'e2e' }}
+        id: playwright-cache
+        uses: actions/cache/restore@a7833574556fa59680c1b7cb190c1735db73ebf0 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chrome-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'tests/AuditSphereOps.E2E.Tests/packages.lock.json') }}
+          # Chrome is selected as the system Google Chrome channel. This cache retains
+          # Playwright support binaries; the install step below prepares the Chrome channel.
+          restore-keys: |
+            playwright-chrome-${{ runner.os }}-
+
+      - name: Prepare Google Chrome and system dependencies
+        if: ${{ matrix.key == 'e2e' }}
+        id: playwright-install
+        run: |
+          set -euo pipefail
+          # The Playwright suite owns and starts the real API and worker hosts. Their Release
+          # outputs are verified in the same-run E2E artifact; restore project assets for this
+          # clean runner. The preceding locked restore of the E2E test project covers its API
+          # and Worker ProjectReferences, so do not restore the entire solution a second time.
+          for host_project in src/AuditSphereOps.Api src/AuditSphereOps.Worker; do
+            test -s "$host_project/obj/project.assets.json"
+          done
+          # Reuse the verified exact-SHA host binaries without rebuilding.
+          # The artifact round trip drops the executable bit from Playwright's packaged Node binary.
+          bash scripts/release/run-verification-step.sh "Restore Playwright Node executable bit" \
+            chmod u+x tests/AuditSphereOps.E2E.Tests/bin/Release/net11.0/.playwright/node/linux-x64/node
+          test -x tests/AuditSphereOps.E2E.Tests/bin/Release/net11.0/.playwright/node/linux-x64/node
+          bash scripts/release/run-verification-step.sh "Playwright Google Chrome install" \
+            pwsh tests/AuditSphereOps.E2E.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chrome
+
+      - name: Verify Hostinger PostgreSQL 19 role bootstrap on isolated service
+        if: ${{ matrix.key == 'api' }}
+        run: |
+          set -euo pipefail
+          container_id="$(docker ps -q --filter 'ancestor=postgres:19.0-bookworm' | head -n 1)"
+          test -n "$container_id"
+          bash scripts/release/run-verification-step.sh "PostgreSQL 19 Hostinger role bootstrap integration" \
+            bash scripts/db/tests/verify_postgres_role_bootstrap.sh "$container_id"
+
+      - name: Save Playwright cache before the long E2E suite
+        if: ${{ always() && matrix.key == 'e2e' && steps.playwright-install.outcome == 'success' && steps.playwright-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@a7833574556fa59680c1b7cb190c1735db73ebf0 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chrome-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'tests/AuditSphereOps.E2E.Tests/packages.lock.json') }}
+
+      - name: Build and run the complete unfiltered test project
+        if: ${{ matrix.key == 'domain' }}
+        run: |
+          set -euo pipefail
+          bash scripts/release/run-verification-step.sh "Full $TEST_PROJECT_KEY test project (no --filter)" \
+            dotnet test "$TEST_PROJECT" --no-build --no-restore --configuration Release --maxcpucount:1 \
+            --logger "trx;LogFileName=$TEST_PROJECT_KEY.trx" --logger "console;verbosity=normal" \
+            --blame-hang --blame-hang-timeout 15m --blame-hang-dump-type none \
+            --results-directory "$VERIFICATION_TRX_DIR"
+
+      - name: Run one verified Playwright collection shard
+        if: ${{ matrix.key == 'e2e' }}
+        env:
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+          E2E_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          bash scripts/release/run-verification-step.sh "Verified isolated browser shard $E2E_SHARD" \
+            python3 scripts/release/e2e_test_shards.py run \
+            --assembly tests/AuditSphereOps.E2E.Tests/bin/Release/net11.0/AuditSphereOps.E2E.Tests.dll \
+            --shard "$E2E_SHARD" --source "$SOURCE_COMMIT" --output "$VERIFICATION_TRX_DIR/browser-shard"
+
+      - name: Retain browser shard discovery, results and execution evidence
+        if: ${{ always() && matrix.key == 'e2e' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-e2e-shard-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/release-verification/trx/browser-shard/*.json
+            ${{ runner.temp }}/release-verification/trx/browser-shard/results.trx
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Run complete API suite via verified process-isolated shards
+        if: ${{ matrix.key == 'api' }}
+        env:
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+          API_RUNNER_GROUP: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          bash scripts/release/run-verification-step.sh "Complete API suite via verified process-isolated shards" \
+            python3 scripts/release/api_test_shards.py \
+            --assembly tests/AuditSphereOps.Api.Tests/bin/Release/net11.0/AuditSphereOps.Api.Tests.dll \
+            --provenance "$RUNNER_TEMP/release-verification-test-build/source.json" \
+            --source "$SOURCE_COMMIT" --output "$VERIFICATION_TRX_DIR/api-shards" --group "$API_RUNNER_GROUP"
+
+      - name: Capture PostgreSQL service diagnostics
+        if: ${{ always() }}
+        run: |
+          set -uo pipefail
+          diagnostics_dir="${VERIFICATION_LOG_DIR:-${RUNNER_TEMP:-/tmp}/release-verification/logs}"
+          mkdir -p "$diagnostics_dir"
+          container_id="$(docker ps -aq --filter 'ancestor=postgres:19.0-bookworm' | head -n 1)"
+          if [ -n "$container_id" ]; then
+            docker logs "$container_id" > "$diagnostics_dir/postgres-service.log" 2>&1 || true
+          else
+            printf 'PostgreSQL service container was not available for log capture.\n' \
+              > "$diagnostics_dir/postgres-service.log"
+          fi
+
+      - name: Upload ${{ matrix.name }} command logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification-logs-${{ matrix.key }}${{ matrix.key != 'domain' && format('-shard-{0}', matrix.shard) || '' }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-verification/logs
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload ${{ matrix.name }} TRX results
+        if: ${{ always() && matrix.key != 'e2e' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.key == 'api' && format('api-runner-group-{0}', matrix.shard) || 'release-verification-trx-domain' }}
+          path: ${{ runner.temp }}/release-verification/trx
+          if-no-files-found: warn
+          retention-days: 30
+          overwrite: true
+
+      - name: Record ${{ matrix.name }} project outcome
+        if: ${{ always() }}
+        env:
+          RESULT: ${{ job.status }}
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+        run: |
+          set -euo pipefail
+          {
+            echo
+            echo "$TEST_PROJECT_KEY test outcome: \`$RESULT\`"
+            echo "Project: \`$TEST_PROJECT\`"
+            echo "Commit: \`$SOURCE_COMMIT\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  browser-coverage:
+    name: Verify · Complete browser shard coverage
+    needs: [resolve-ref, dotnet-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve-ref.outputs.commit }}
+          persist-credentials: false
+
+      - name: Download the four independent browser shard artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: browser-e2e-shard-*
+          path: ${{ runner.temp }}/browser-shards
+          merge-multiple: false
+
+      - name: Require exact and entirely passing browser coverage
+        env:
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release/e2e_test_shards.py aggregate --source "$SOURCE_COMMIT" \
+            --artifacts "$RUNNER_TEMP/browser-shards" --output "$RUNNER_TEMP/verified-browser-trx"
+          cat "$RUNNER_TEMP/verified-browser-trx/coverage.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload canonical browser TRX aggregate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification-trx-e2e
+          path: ${{ runner.temp }}/verified-browser-trx
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Upload canonical browser coverage evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification-logs-e2e-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verified-browser-trx/coverage.json
+          if-no-files-found: error
+          retention-days: 30
+
   release-build-artifacts:
-    name: Build · Exact-source Release outputs
+    name: Build · Exact-source Release and test artifacts
     needs: [resolve-ref]
     runs-on: ubuntu-24.04
     # Allow the scheduled reuse window plus the existing clean-build budget.
@@ -288,10 +684,11 @@ jobs:
         run: |
           set -euo pipefail
           evidence="$RUNNER_TEMP/release-verification"
-          mkdir -p "$evidence/logs"
+          mkdir -p "$evidence/logs" "$evidence/trx"
           echo "VERIFICATION_LOG_DIR=$evidence/logs" >> "$GITHUB_ENV"
+          echo "VERIFICATION_TRX_DIR=$evidence/trx" >> "$GITHUB_ENV"
           {
-            echo "## Exact-source Release host build outputs"
+            echo "## Exact-source Release build and test artifacts"
             echo
             echo "- Requested ref: \`$REQUESTED_REF\`"
             echo "- Commit: \`$SOURCE_COMMIT\`"
@@ -357,7 +754,7 @@ jobs:
       # releases can differ between jobs, so the producer version is provenance; image family,
       # OS, architecture, source, run identity, SDK, build properties, digest and paths are checked
       # below. Any absent or incompatible artifact uses the clean solution-build path. The outputs
-      # let source-bound contract and publication checks start as soon as this job completes.
+      # let full .NET tests and contract checks start independently as soon as this job completes.
       - name: Require an unused trusted-helper checkout path
         if: ${{ inputs.pr_ci_run_id != '' }}
         run: test ! -e .trusted-pr-artifact-helper && test ! -L .trusted-pr-artifact-helper
@@ -447,7 +844,7 @@ jobs:
             cat "$result_file"
             printf 'reused=true\n' >> "$GITHUB_OUTPUT"
             {
-              echo "Fast-CI Release outputs matched the exact source, SDK, runner image, run attempt, and archive digest; exact-source build and contract checks will reuse these outputs."
+              echo "Fast-CI Release outputs matched the exact source, SDK, runner image, run attempt, and archive digest; the complete .NET suites will now run against these compiled outputs."
               echo
               echo "Restore proof: $(cat "$result_file")"
             } >> "$GITHUB_STEP_SUMMARY"
@@ -483,7 +880,7 @@ jobs:
               -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
               -clp:PerformanceSummary
 
-      - name: Stage source-bound production host build outputs
+      - name: Stage source-bound complete test outputs
         env:
           SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
         run: |
@@ -491,48 +888,88 @@ jobs:
           expected_sdk="$(jq -r .sdk.version global.json)"
           actual_sdk="$(dotnet --version)"
           test "$actual_sdk" = "$expected_sdk"
-          artifact_root="$RUNNER_TEMP/release-verification-host-build"
-          mkdir -p "$artifact_root/hosts/bin" "$artifact_root/hosts/obj"
-          for host in api worker infrastructure application domain openapi-emitter; do
-            case "$host" in
-              api) project=src/AuditSphereOps.Api/AuditSphereOps.Api.csproj; assembly=AuditSphereOps.Api ;;
-              worker) project=src/AuditSphereOps.Worker/AuditSphereOps.Worker.csproj; assembly=AuditSphereOps.Worker ;;
-              infrastructure) project=src/AuditSphereOps.Infrastructure/AuditSphereOps.Infrastructure.csproj; assembly=AuditSphereOps.Infrastructure ;;
-              application) project=src/AuditSphereOps.Application/AuditSphereOps.Application.csproj; assembly=AuditSphereOps.Application ;;
-              domain) project=src/AuditSphereOps.Domain/AuditSphereOps.Domain.csproj; assembly=AuditSphereOps.Domain ;;
-              openapi-emitter) project=tools/AuditSphereOps.OpenApiEmitter/AuditSphereOps.OpenApiEmitter.csproj; assembly=AuditSphereOps.OpenApiEmitter ;;
-              *) echo "Unexpected host key: $host" >&2; exit 2 ;;
+          artifact_root="$RUNNER_TEMP/release-verification-test-build"
+          mkdir -p "$artifact_root"
+          for key in domain api e2e; do
+            case "$key" in
+              domain) project=tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj ;;
+              api) project=tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj ;;
+              e2e) project=tests/AuditSphereOps.E2E.Tests/AuditSphereOps.E2E.Tests.csproj ;;
+              *) echo "Unexpected test project key: $key" >&2; exit 2 ;;
             esac
-            source="${project%/*}/bin/Release/net11.0"
-            obj_source="${project%/*}/obj/Release/net11.0"
-            bin_staging="$artifact_root/hosts/bin/$assembly/release"
-            obj_staging="$artifact_root/hosts/obj/$assembly/release"
-            test -s "$source/$assembly.dll"
-            test -s "$source/$assembly.deps.json"
-            case "$host" in
-              infrastructure|application|domain) ;;
-              *) test -s "$source/$assembly.runtimeconfig.json" ;;
-            esac
-            if [ "$host" = openapi-emitter ]; then
-              test -s "$source/$assembly"
+            assembly="$(basename "$project" .csproj)"
+            source_output="${project%/*}/bin/Release/net11.0"
+            staging="$artifact_root/$key"
+            test -s "$source_output/$assembly.dll"
+            test -s "$source_output/$assembly.deps.json"
+            test -s "$source_output/$assembly.runtimeconfig.json"
+            if [ "$key" = e2e ]; then
+              test -s "$source_output/playwright.ps1"
+              test -s "$source_output/.playwright/node/linux-x64/node"
+              test -s "$source_output/.playwright/package/lib/coreBundle.js"
+              # The contract job also runs no-build EF and publish checks from these exact outputs.
+              for host in api worker infrastructure application domain openapi-emitter; do
+                case "$host" in
+                  api)
+                    host_project=src/AuditSphereOps.Api/AuditSphereOps.Api.csproj
+                    host_assembly=AuditSphereOps.Api
+                    ;;
+                  worker)
+                    host_project=src/AuditSphereOps.Worker/AuditSphereOps.Worker.csproj
+                    host_assembly=AuditSphereOps.Worker
+                    ;;
+                  infrastructure)
+                    host_project=src/AuditSphereOps.Infrastructure/AuditSphereOps.Infrastructure.csproj
+                    host_assembly=AuditSphereOps.Infrastructure
+                    ;;
+                  application)
+                    host_project=src/AuditSphereOps.Application/AuditSphereOps.Application.csproj
+                    host_assembly=AuditSphereOps.Application
+                    ;;
+                  domain)
+                    host_project=src/AuditSphereOps.Domain/AuditSphereOps.Domain.csproj
+                    host_assembly=AuditSphereOps.Domain
+                    ;;
+                  openapi-emitter)
+                    host_project=tools/AuditSphereOps.OpenApiEmitter/AuditSphereOps.OpenApiEmitter.csproj
+                    host_assembly=AuditSphereOps.OpenApiEmitter
+                    ;;
+                esac
+                host_source="${host_project%/*}/bin/Release/net11.0"
+                host_staging="$staging/hosts/bin/$host_assembly/release"
+                host_obj_source="${host_project%/*}/obj/Release/net11.0"
+                host_obj_staging="$staging/hosts/obj/$host_assembly/release"
+                test -s "$host_source/$host_assembly.dll"
+                test -s "$host_source/$host_assembly.deps.json"
+                case "$host" in
+                  infrastructure|application|domain) ;;
+                  *) test -s "$host_source/$host_assembly.runtimeconfig.json" ;;
+                esac
+                if [ "$host" = openapi-emitter ]; then
+                  test -s "$host_source/$host_assembly"
+                fi
+                test -d "${host_project%/*}/obj/Release/net11.0"
+                mkdir -p "$host_staging" "$host_obj_staging"
+                cp -a "$host_source/." "$host_staging/"
+                cp -a "$host_obj_source/." "$host_obj_staging/"
+              done
             fi
-            test -d "$obj_source"
-            mkdir -p "$bin_staging" "$obj_staging"
-            cp -a "$source/." "$bin_staging/"
-            cp -a "$obj_source/." "$obj_staging/"
-          done
-          ARTIFACT_NAME="release-verification-host-build-${SOURCE_COMMIT}-${GITHUB_RUN_ID}" \
-            SOURCE_COMMIT="$SOURCE_COMMIT" DOTNET_SDK="$actual_sdk" \
-            python3 - "$artifact_root/source.json" <<'PY'
+            mkdir -p "$staging/bin/Release/net11.0"
+            cp -a "$source_output/." "$staging/bin/Release/net11.0/"
+            ARTIFACT_NAME="release-verification-test-build-${SOURCE_COMMIT}-${GITHUB_RUN_ID}-${key}" \
+              PROJECT="$project" ASSEMBLY="$assembly" PROJECT_KEY="$key" DOTNET_SDK="$actual_sdk" \
+              python3 - "$staging/source.json" <<'PY'
           import json, os, platform, sys
-          hosts = [
-              {"key": "api", "project": "src/AuditSphereOps.Api/AuditSphereOps.Api.csproj", "assembly": "AuditSphereOps.Api", "objPath": "hosts/obj/AuditSphereOps.Api/release"},
-              {"key": "worker", "project": "src/AuditSphereOps.Worker/AuditSphereOps.Worker.csproj", "assembly": "AuditSphereOps.Worker", "objPath": "hosts/obj/AuditSphereOps.Worker/release"},
-              {"key": "infrastructure", "project": "src/AuditSphereOps.Infrastructure/AuditSphereOps.Infrastructure.csproj", "assembly": "AuditSphereOps.Infrastructure", "objPath": "hosts/obj/AuditSphereOps.Infrastructure/release"},
-              {"key": "application", "project": "src/AuditSphereOps.Application/AuditSphereOps.Application.csproj", "assembly": "AuditSphereOps.Application", "objPath": "hosts/obj/AuditSphereOps.Application/release"},
-              {"key": "domain", "project": "src/AuditSphereOps.Domain/AuditSphereOps.Domain.csproj", "assembly": "AuditSphereOps.Domain", "objPath": "hosts/obj/AuditSphereOps.Domain/release"},
-              {"key": "openapi-emitter", "project": "tools/AuditSphereOps.OpenApiEmitter/AuditSphereOps.OpenApiEmitter.csproj", "assembly": "AuditSphereOps.OpenApiEmitter", "objPath": "hosts/obj/AuditSphereOps.OpenApiEmitter/release"},
-          ]
+          host_artifacts = []
+          if os.environ["PROJECT_KEY"] == "e2e":
+              host_artifacts = [
+                  {"key": "api", "project": "src/AuditSphereOps.Api/AuditSphereOps.Api.csproj", "assembly": "AuditSphereOps.Api", "objPath": "hosts/obj/AuditSphereOps.Api/release"},
+                  {"key": "worker", "project": "src/AuditSphereOps.Worker/AuditSphereOps.Worker.csproj", "assembly": "AuditSphereOps.Worker", "objPath": "hosts/obj/AuditSphereOps.Worker/release"},
+                  {"key": "infrastructure", "project": "src/AuditSphereOps.Infrastructure/AuditSphereOps.Infrastructure.csproj", "assembly": "AuditSphereOps.Infrastructure", "objPath": "hosts/obj/AuditSphereOps.Infrastructure/release"},
+                  {"key": "application", "project": "src/AuditSphereOps.Application/AuditSphereOps.Application.csproj", "assembly": "AuditSphereOps.Application", "objPath": "hosts/obj/AuditSphereOps.Application/release"},
+                  {"key": "domain", "project": "src/AuditSphereOps.Domain/AuditSphereOps.Domain.csproj", "assembly": "AuditSphereOps.Domain", "objPath": "hosts/obj/AuditSphereOps.Domain/release"},
+                  {"key": "openapi-emitter", "project": "tools/AuditSphereOps.OpenApiEmitter/AuditSphereOps.OpenApiEmitter.csproj", "assembly": "AuditSphereOps.OpenApiEmitter", "objPath": "hosts/obj/AuditSphereOps.OpenApiEmitter/release"},
+              ]
           json.dump({
               "schemaVersion": 1,
               "artifactName": os.environ["ARTIFACT_NAME"],
@@ -540,20 +977,43 @@ jobs:
               "runId": int(os.environ["GITHUB_RUN_ID"]),
               "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
               "resolvedCommit": os.environ["SOURCE_COMMIT"],
+              "project": os.environ["PROJECT"],
+              "assembly": os.environ["ASSEMBLY"],
               "configuration": "Release",
               "targetFramework": "net11.0",
               "dotnetSdk": os.environ["DOTNET_SDK"],
               "operatingSystem": platform.system(),
               "machine": platform.machine(),
-              "hostArtifacts": hosts,
+              "hostArtifacts": host_artifacts,
           }, open(sys.argv[1], "w"), indent=2)
           PY
+          done
 
-      - name: Upload source-bound production host outputs
+      - name: Upload source-bound Domain test build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-verification-host-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/release-verification-host-build
+          name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-domain
+          path: ${{ runner.temp }}/release-verification-test-build/domain
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+          include-hidden-files: true
+
+      - name: Upload source-bound API test build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-api
+          path: ${{ runner.temp }}/release-verification-test-build/api
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+          include-hidden-files: true
+
+      - name: Upload source-bound E2E test and host build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-e2e
+          path: ${{ runner.temp }}/release-verification-test-build/e2e
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -608,8 +1068,9 @@ jobs:
         run: |
           set -euo pipefail
           evidence="$RUNNER_TEMP/release-verification"
-          mkdir -p "$evidence/logs"
+          mkdir -p "$evidence/logs" "$evidence/trx"
           echo "VERIFICATION_LOG_DIR=$evidence/logs" >> "$GITHUB_ENV"
+          echo "VERIFICATION_TRX_DIR=$evidence/trx" >> "$GITHUB_ENV"
           {
             echo "## Contract and publication verification"
             echo
@@ -638,25 +1099,25 @@ jobs:
           bash scripts/release/run-verification-step.sh "dotnet restore (locked mode)" \
             dotnet restore AuditSphereOps.slnx --locked-mode
 
-      - name: Download source-bound production host build
+      - name: Download source-bound E2E test and host build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-verification-host-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/release-verification-host-build
+          name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-e2e
+          path: ${{ runner.temp }}/release-verification-e2e-build
 
       - name: Verify and restore exact-source contract host outputs
         env:
           SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
         run: |
           set -euo pipefail
-          artifact="$RUNNER_TEMP/release-verification-host-build"
+          artifact="$RUNNER_TEMP/release-verification-e2e-build"
           manifest="$artifact/source.json"
           expected_sdk="$(jq -r .sdk.version global.json)"
           actual_sdk="$(dotnet --version)"
           expected_hosts='[{"key":"api","project":"src/AuditSphereOps.Api/AuditSphereOps.Api.csproj","assembly":"AuditSphereOps.Api","objPath":"hosts/obj/AuditSphereOps.Api/release"},{"key":"worker","project":"src/AuditSphereOps.Worker/AuditSphereOps.Worker.csproj","assembly":"AuditSphereOps.Worker","objPath":"hosts/obj/AuditSphereOps.Worker/release"},{"key":"infrastructure","project":"src/AuditSphereOps.Infrastructure/AuditSphereOps.Infrastructure.csproj","assembly":"AuditSphereOps.Infrastructure","objPath":"hosts/obj/AuditSphereOps.Infrastructure/release"},{"key":"application","project":"src/AuditSphereOps.Application/AuditSphereOps.Application.csproj","assembly":"AuditSphereOps.Application","objPath":"hosts/obj/AuditSphereOps.Application/release"},{"key":"domain","project":"src/AuditSphereOps.Domain/AuditSphereOps.Domain.csproj","assembly":"AuditSphereOps.Domain","objPath":"hosts/obj/AuditSphereOps.Domain/release"},{"key":"openapi-emitter","project":"tools/AuditSphereOps.OpenApiEmitter/AuditSphereOps.OpenApiEmitter.csproj","assembly":"AuditSphereOps.OpenApiEmitter","objPath":"hosts/obj/AuditSphereOps.OpenApiEmitter/release"}]'
           test "$actual_sdk" = "$expected_sdk"
           jq -e \
-            --arg artifact "release-verification-host-build-${SOURCE_COMMIT}-${GITHUB_RUN_ID}" \
+            --arg artifact "release-verification-test-build-${SOURCE_COMMIT}-${GITHUB_RUN_ID}-e2e" \
             --arg repository "$GITHUB_REPOSITORY" \
             --arg commit "$SOURCE_COMMIT" \
             --arg sdk "$actual_sdk" \
@@ -665,7 +1126,7 @@ jobs:
             --arg machine "$(uname -m)" \
             --arg operatingSystem "$(uname -s)" \
             --argjson expectedHosts "$expected_hosts" \
-            '.schemaVersion == 1 and .artifactName == $artifact and .repository == $repository and .resolvedCommit == $commit and .configuration == "Release" and .targetFramework == "net11.0" and .dotnetSdk == $sdk and .runId == ($runId | tonumber) and (.runAttempt >= 1 and .runAttempt <= ($runAttempt | tonumber)) and .machine == $machine and .operatingSystem == $operatingSystem and .hostArtifacts == $expectedHosts' \
+            '.schemaVersion == 1 and .artifactName == $artifact and .repository == $repository and .resolvedCommit == $commit and .project == "tests/AuditSphereOps.E2E.Tests/AuditSphereOps.E2E.Tests.csproj" and .assembly == "AuditSphereOps.E2E.Tests" and .configuration == "Release" and .targetFramework == "net11.0" and .dotnetSdk == $sdk and .runId == ($runId | tonumber) and (.runAttempt >= 1 and .runAttempt <= ($runAttempt | tonumber)) and .machine == $machine and .operatingSystem == $operatingSystem and .hostArtifacts == $expectedHosts' \
             "$manifest" >/dev/null
           for host in api worker infrastructure application domain openapi-emitter; do
             case "$host" in
@@ -767,6 +1228,36 @@ jobs:
             python3 scripts/docs/validate-narrative-metrics.py
           bash scripts/release/run-verification-step.sh "Agent capability catalog" \
             python3 scripts/agent/agent-check.py --validate-catalog
+          bash scripts/release/run-verification-step.sh "Agent runner safety unit tests" \
+            python3 -m unittest discover -s scripts/agent -p 'test_*.py'
+          bash scripts/release/run-verification-step.sh "Exact-source release evidence unit tests" \
+            python3 -m unittest discover -s scripts/release -p 'test_verify_release_source.py'
+          bash scripts/release/run-verification-step.sh "Exact-source CI build artifact unit tests" \
+            python3 -m unittest discover -s scripts/release -p 'test_ci_build_artifact.py'
+          bash scripts/release/run-verification-step.sh "Hostinger immutable image manifest unit tests" \
+            python3 -m unittest discover -s scripts/release -p 'test_hostinger_image_manifest.py'
+          bash scripts/release/run-verification-step.sh "Verification evidence guard unit tests" \
+            python3 -m unittest discover -s scripts/verification -p 'test_*.py'
+          bash scripts/release/run-verification-step.sh "M365 result contract unit tests" \
+            python3 -m unittest discover -s scripts/m365 -p 'test_*.py'
+          bash scripts/release/run-verification-step.sh "Offline M365 prerequisite and plan checks" \
+            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 -Unit WU-017 -Offline
+          bash scripts/release/run-verification-step.sh "Offline Entra registration reconciliation" \
+            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 -Unit WU-018 -Offline
+          bash scripts/release/run-verification-step.sh "Offline Entra permission grant reconciliation" \
+            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 -Unit WU-019 -Offline
+          bash scripts/release/run-verification-step.sh "Offline selected document sites reconciliation" \
+            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 -Unit WU-020 -Offline
+          bash scripts/release/run-verification-step.sh "Offline SharePoint client sites reconciliation" \
+            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 -Unit WU-021 -Offline
+          bash scripts/release/run-verification-step.sh "Offline mail permission-model plan boundaries" \
+            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 -Unit WU-022 -Offline
+          bash scripts/release/run-verification-step.sh "Offline secondary archive evidence boundaries" \
+            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 -Unit WU-023 -Offline
+          bash scripts/release/run-verification-step.sh "Offline deployment credential binding boundaries" \
+            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 -Unit WU-024 -Offline
+          bash scripts/release/run-verification-step.sh "Offline M365 readiness evidence boundaries" \
+            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 -Unit WU-025 -Offline
           bash scripts/release/run-verification-step.sh "UI source discovery drift" \
             python3 scripts/ui/inventory.py --check
 
@@ -803,27 +1294,37 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   release-gate:
-    name: Verify · Exact-source build and contracts
+    name: Verify · Full release contract
     if: ${{ always() }}
-    needs: [resolve-ref, angular, release-build-artifacts, release-contract]
+    needs: [resolve-ref, angular, release-build-artifacts, dotnet-tests, browser-coverage, release-contract]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     defaults:
       run:
         shell: bash
     steps:
-      - name: Require every build and contract gate to pass
+      - name: Check out the resolved source for evidence generation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve-ref.outputs.commit }}
+          persist-credentials: false
+
+      - name: Require every release verification job to pass
         env:
           SOURCE_RESULT: ${{ needs.resolve-ref.result }}
           ANGULAR_RESULT: ${{ needs.angular.result }}
-          BUILD_RESULT: ${{ needs.release-build-artifacts.result }}
+          BUILD_ARTIFACTS_RESULT: ${{ needs.release-build-artifacts.result }}
+          DOTNET_RESULT: ${{ needs.dotnet-tests.result == 'success' && needs.browser-coverage.result || needs.dotnet-tests.result }}
           CONTRACT_RESULT: ${{ needs.release-contract.result }}
           REQUESTED_REF: ${{ inputs.ref || github.event.repository.default_branch }}
           SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
         run: |
           set -euo pipefail
           {
-            echo "## Exact-source build and contract aggregate"
+            echo "## Full release contract aggregate"
             echo
             echo "- Requested ref: \`$REQUESTED_REF\`"
             echo "- Resolved commit: \`$SOURCE_COMMIT\`"
@@ -831,13 +1332,124 @@ jobs:
             echo "| Required gate | Result |"
             echo "| --- | --- |"
             echo "| Resolve requested ref | $SOURCE_RESULT |"
-            echo "| Angular lint and production build | $ANGULAR_RESULT |"
-            echo "| Exact-source Release build outputs | $BUILD_RESULT |"
-            echo "| Contracts, model drift and publication | $CONTRACT_RESULT |"
+            echo "| Angular build and full specs | $ANGULAR_RESULT |"
+            echo "| Exact-source Release/test artifact preparation | $BUILD_ARTIFACTS_RESULT |"
+            echo "| All complete .NET project suites | $DOTNET_RESULT |"
+            echo "| Contracts and publication | $CONTRACT_RESULT |"
           } >> "$GITHUB_STEP_SUMMARY"
+
           if [[ "$SOURCE_RESULT" != success || "$ANGULAR_RESULT" != success || \
-                "$BUILD_RESULT" != success || "$CONTRACT_RESULT" != success ]]; then
-            echo "Exact-source build and contract verification failed." >&2
+                "$BUILD_ARTIFACTS_RESULT" != success || \
+                "$DOTNET_RESULT" != success || "$CONTRACT_RESULT" != success ]]; then
+            echo "Release verification failed: one or more required gates did not succeed." >&2
             exit 1
           fi
-          echo "All release build, contract and publication gates passed for $SOURCE_COMMIT."
+          echo "All release verification gates passed for $SOURCE_COMMIT."
+
+      - name: Download independent API runner evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: api-runner-group-*
+          path: ${{ runner.temp }}/api-runner-evidence
+          merge-multiple: false
+
+      - name: Download API runner diagnostics
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-verification-logs-api-shard-*
+          path: ${{ runner.temp }}/api-runner-logs
+          merge-multiple: false
+
+      - name: Upload canonical API diagnostics
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification-logs-api-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/api-runner-logs
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Reconcile complete API coverage
+        env:
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+          PYTHONPATH: scripts/release
+        run: |
+          python3 - <<'PY'
+          import json, os, xml.etree.ElementTree as ET
+          from pathlib import Path
+          from api_test_shards import aggregate_groups
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          sdk = json.loads(Path("global.json").read_text())["sdk"]["version"]
+          framework = ET.parse("Directory.Build.props").findtext("./PropertyGroup/TargetFramework")
+          passed = aggregate_groups(
+              temp / "api-runner-evidence", temp / "release-verification/retained-trx/release-verification-trx-api",
+              os.environ["GITHUB_REPOSITORY"], os.environ["SOURCE_COMMIT"],
+              int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              expected_sdk=sdk, expected_target_framework=framework)
+          print(f"Verified {passed} passing API tests across two isolated runners.")
+          PY
+
+      - name: Upload canonical API TRX aggregate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification-trx-api
+          path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-api
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      # The API aggregate was already reconciled in this job. Download only the
+      # outputs of the other jobs, so artifact indexing cannot race an API overwrite.
+      - name: Download Domain test results for evidence counting
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-verification-trx-domain
+          path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-domain
+
+      - name: Download browser test results for evidence counting
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-verification-trx-e2e
+          path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-e2e
+
+      - name: Record full-regression evidence for the resolved source
+        if: ${{ inputs.pr_ci_run_id == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          REQUESTED_REF: ${{ inputs.ref || github.event.repository.default_branch }}
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+          SOURCE_RESULT: ${{ needs.resolve-ref.result }}
+          ANGULAR_RESULT: ${{ needs.angular.result }}
+          DOTNET_RESULT: ${{ needs.dotnet-tests.result == 'success' && needs.browser-coverage.result || needs.dotnet-tests.result }}
+          CONTRACT_RESULT: ${{ needs.release-contract.result }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
+            > "$RUNNER_TEMP/release-verification/run-artifacts.json"
+          python3 scripts/release/verify-release-source.py record \
+            --repository "$REPOSITORY" --workflow-ref "$WORKFLOW_REF" --workflow-sha "$WORKFLOW_SHA" \
+            --run-id "$RUN_ID" --run-attempt "$RUN_ATTEMPT" --event "$EVENT_NAME" --head-sha "$HEAD_SHA" \
+            --requested-ref "$REQUESTED_REF" --resolved-commit "$SOURCE_COMMIT" \
+            --job "resolve-ref=$SOURCE_RESULT" --job "angular=$ANGULAR_RESULT" \
+            --job "dotnet-tests=$DOTNET_RESULT" --job "release-contract=$CONTRACT_RESULT" \
+            --trx-root "$RUNNER_TEMP/release-verification/retained-trx" \
+            --run-artifacts "$RUNNER_TEMP/release-verification/run-artifacts.json" \
+            --output "$RUNNER_TEMP/release-verification/release-verification-evidence.json"
+
+      - name: Upload exact-source full-regression evidence
+        if: ${{ inputs.pr_ci_run_id == '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification-evidence-${{ needs.resolve-ref.outputs.commit }}
+          path: ${{ runner.temp }}/release-verification/release-verification-evidence.json
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true

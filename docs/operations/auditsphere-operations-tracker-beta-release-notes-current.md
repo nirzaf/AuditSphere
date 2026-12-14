@@ -2,11 +2,11 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
-## CI test policy and beta hold status correction — 2026-12-14 (unreleased)
+## CI lanes and beta hold status correction — 2026-12-14 (unreleased)
 
-- Fast CI and exact-source release verification no longer execute automated test cases. The complete suites remain local-only; beta acceptance is performed by real users. Build, lint, contract/model, artifact-provenance, readiness and hold gates remain.
+- Routine fast CI remains limited to builds, affected checks and critical safeguards. Full .NET, Angular and Playwright/PostgreSQL regression remains in scheduled/manual exact-source release verification and owner-designated high-risk changes. The beta lane records full-regression status separately and does not add a second full-suite gate to each low-risk iteration.
 - Hostinger run [49308322765](https://github.com/nirzaf/AuditSphere/actions/runs/49308322765) on `7ed9ed401bbe08efb738f85373bb9bba2abd143a` built and published images while the environment-scoped `AUDITSPHERE_BETA_HOLD` was `true`. The deploy helper exited successfully before SSH, but the environment job created deployment `8538030138` with status `success`; the beta was not updated. This was a workflow status error, not a deployment.
-- The candidate adds a `deployment: false` environment hold gate before image builds, skips image publication and the deployment job while held, and makes the transport-only check create no deployment record. The rollout helper fails closed if invoked while held. Focused local verification: actionlint on all four workflows; `bash -n` on all 85 embedded Bash run blocks across those workflows; the held-helper regression passed 1/1; documentation validators and `git diff --check` passed. Post-change GitHub verification and beta real-user acceptance are pending. No deployment occurred.
+- The candidate adds a `deployment: false` environment hold gate before image builds, skips image publication and the deployment job while held, and makes the transport-only check create no deployment record. The rollout helper fails closed if invoked while held. Exact-source fast CI [49314137721](https://github.com/nirzaf/AuditSphere/actions/runs/49314137721) passed on `778d35cf8f318310011c38a6ee0c2f37b3d88a49`; held run [49318745595](https://github.com/nirzaf/AuditSphere/actions/runs/49318745595) created no deployment object. Three focused API cases for the current repair passed locally under the unchanged 3 GiB process-tree cap. Exact-source verification of this repair is pending. `AUDITSPHERE_BETA_HOLD=true`; no deployment occurred.
 
 ## .NET 11 dependency modernization (PR #63)
 

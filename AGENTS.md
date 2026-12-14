@@ -44,9 +44,9 @@ Use existing partial capability files (`<Service>.<Capability>.cs`, `AuditSphere
 - **Development loop:** reuse the active backend/Angular servers. For a fresh loop use `scripts/dev/backend-watch.sh` (Debug, no restore, process-local noncanonical Angular routes) and `npm --prefix src/AuditSphereOps.Ui start`. Do not run competing builds against the same project/configuration outputs. Avoid a separate build when the selected test already compiles the affected code. Never use stale `--no-build` binaries.
 - Never claim a simulation, TODO, proposed story, UI route or passing compile proves production readiness.
 
-## 4. Test policy — all test cases run locally
+## 4. Test policy — local targeted; full suite in CI/CD
 
-**No workflow may execute test cases.** Run focused and complete .NET, Angular, Playwright, Python, and PowerShell test suites locally. CI/CD is limited to builds, linting, static and contract validation, migration/model checks, artifact integrity, and deployment readiness. Real-user beta acceptance is separate and never replaces required local engineering verification or professional approvals.
+**Default:** full test suites run through CI/CD only. Do not run the complete .NET, Angular, Playwright, Python, or PowerShell suites locally. For a coherent development slice, select the smallest credible local checks that cover the changed behavior and risk; run them once after the slice rather than after every edit. Real-user beta acceptance is separate and never replaces required engineering verification or professional approvals.
 
 | Change | Minimal local verification |
 | --- | --- |
@@ -67,7 +67,7 @@ Prefer existing bounded task packets when relevant:
 
 Database packets pin `127.0.0.1:5433/auditsphere_tests`. Set `AUDITSPHERE_TEST_DB_ROLE` to an existing local role when the test cluster uses a role other than `postgres`. Leave `AUDITSPHERE_TEST_CONNECTION` unset for these packets.
 
-For routine development select one named test. For complete regression, run all suites locally; CI/CD must not execute any cases:
+For routine development select one named test. The complete regression suite runs in the exact-source nightly/manual release-verification workflow, not locally:
 
 ```bash
 # Substitute an existing class/method name.
@@ -77,10 +77,6 @@ dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj
 # Substitute the existing affected Angular spec path.
 npm --prefix src/AuditSphereOps.Ui run test:ci -- --include 'src/app/**/affected.spec.ts'
 
-# Complete local suites only; requires the approved local PostgreSQL and browser setup.
-dotnet test AuditSphereOps.slnx --no-restore -c Release --maxcpucount:1
-npm --prefix src/AuditSphereOps.Ui run test:ci
-
 git diff --check
 ```
 
@@ -88,7 +84,7 @@ Use `tests/AuditSphereOps.Api.Tests/` or `tests/AuditSphereOps.E2E.Tests/` only 
 
 For browser-visible changes, use the repository-pinned Microsoft Playwright CLI for focused dynamic verification: open the target local/synthetic page, exercise the relevant flow, check responsive rendering and inspect console/network errors. Use the built-in browser when the CLI cannot expose required runtime evidence. Record what was and was not verified.
 
-Run additional checks only when impacted: EF model drift after model/migration changes, `bash scripts/contracts/verify-openapi.sh` after API contract changes, targeted .NET Release build for changed project, Angular build after substantive template changes. CI/CD runs builds, lint, contracts, migrations, documentation and artifact/readiness gates only.
+Run additional checks only when impacted: EF model drift after model/migration changes, `bash scripts/contracts/verify-openapi.sh` after API contract changes, targeted .NET Release build for changed project, Angular build after substantive template changes. Full unfiltered suites run only in CI/CD release verification.
 
 ### Minimize the number of tests, not their value
 
@@ -100,14 +96,14 @@ Run additional checks only when impacted: EF model drift after model/migration c
 
 ### CI/CD responsibilities (existing workflows)
 
-- `.github/workflows/ci.yml`: fast push/PR gate with Angular lint/build, Release compilation, EF/OpenAPI drift, publication, static validation and docs. It runs no test cases.
+- `.github/workflows/ci.yml`: fast push/PR gate with Angular lint/build, Release compilation, EF/OpenAPI drift, publication, static validation and docs. It does not run complete test suites.
 - For workflow edits, validate affected YAML with `./scripts/agent/actionlint.sh .github/workflows/<workflow>.yml`; the wrapper downloads only the checksum-verified pinned actionlint release into ignored `.local/` state.
 - The `Verify · Codex browser tooling` CI check verifies the locked CLI package and installed agent skill; it does not execute browser tests.
-- `.github/workflows/release-verification.yml`: nightly/manual exact-source build, lint, contract, model-drift, documentation and publication checks. It executes no test cases.
-- `.github/workflows/release.yml`: requires exact-source fast CI and records a reference plus SHA-256 for the locally run full-suite report; the protected environment approver reviews that evidence. No test cases run in the release workflow.
-- `.github/workflows/hostinger-acceptance-images.yml`: evaluate the environment-scoped beta hold in a job with `deployment: false` before building images. A held or invalid candidate must create no deployment status; the rollout helper also fails closed if reached while held.
-- Do not add test execution to any CI/CD workflow. Reproduce and rerun failed cases locally. Record exact commands, outcomes, source SHA and any blocked environment.
-- Report local tests executed and exact SHA. Distinguish `NOT_RUN`, `BLOCKED_TEST_ENV`, `LOCAL_FOCUSED_PASS`, `LOCAL_FULL_SUITE_PASS`, `FAST_CI_PASS` and `BLOCKED_EXTERNAL`.
+- `.github/workflows/release-verification.yml`: nightly/manual full exact-source gate: complete unfiltered Domain, API via verified process-isolated shards, Angular specs, Playwright/PostgreSQL suites, release contracts and evidence reconciliation. All cases must be assigned and pass.
+- `.github/workflows/release.yml`: protected production release requires successful fast CI and complete release-verification evidence for the exact source SHA.
+- `.github/workflows/hostinger-acceptance-images.yml`: evaluate the environment-scoped beta hold in a job with `deployment: false` before building images. Beta iterations use trusted exact-source fast CI, immutable image provenance and the existing smoke/readiness checks; the workflow records full-regression status separately. Do not add a second full-suite certification gate to each low-risk beta iteration. A held or invalid candidate must create no deployment status; the rollout helper also fails closed if reached while held.
+- Do not put complete suites in routine fast CI. Keep them in scheduled/manual release verification and run them for owner-designated high-risk changes. Focused local checks may reproduce the failed cohort. Record exact commands, outcomes, source SHA and any blocked environment.
+- Report tests executed with results, deferred suites and exact SHA. Distinguish `NOT_RUN`, `BLOCKED_TEST_ENV`, `FAST_CI_PASS`, `FULL_CI_PASS` and `BLOCKED_EXTERNAL`.
 
 ## 5. Product invariants — never compromise
 
@@ -137,7 +133,7 @@ Scope and execution detail: [`docs/architecture/auditsphere-autonomous-completio
 
 The owner authorizes routine, reversible AuditSphere engineering and verification within the current approved scope without per-task review or repeated permission requests. Apply existing approved decisions, choose the smallest correct implementation, run focused checks, conduct technical review, follow the current allowed Git workflow, and continue to the next ready task.
 
-Monitor the exact automated beta release through healthy, source-verified deployment or a verified runtime-equivalent no-op. A push, passing fast CI, published image or pending deployment is an intermediate state. Repair evidenced recoverable failures, verify the affected cohort and retain the runtime receipt. Run full regression locally and report its actual status. Do not ask the owner whether to repair an evidenced in-scope failure.
+Monitor the exact automated beta release through healthy, source-verified deployment or a verified runtime-equivalent no-op. A push, passing fast CI, published image or pending deployment is an intermediate state. Repair evidenced recoverable failures, verify the affected cohort and retain the runtime receipt. Run full regression through exact-source release verification in CI/CD and report its actual status. Do not ask the owner whether to repair an evidenced in-scope failure.
 
 Write a short entry for each improvement in the [beta release notes](docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md) as part of the delivery slice. Use the verified run summary and receipt to record each release's observed source, outcome and verification. Fold prior verified entries into the history during regular changes. Keep release notes free of client records and credentials, and avoid receipt-only commits.
 
@@ -149,6 +145,6 @@ Use terminal/PowerShell and structured tools first. When insufficient, use the a
 
 Separate implementation, local verification, browser verification, exact-source CI and external/professional acceptance. A human screen-reader review or tenant credential can block its dependent acceptance leaf, not all independent engineering. Never fabricate a real human decision or live-provider pass.
 
-Preserve .NET/Angular/PostgreSQL architecture, financial boundaries, authorization, append-only evidence, exact monetary/revision values and idempotency. Reuse existing tests; all test execution remains local-only. No test weakening, silent scope reduction, source-history rewriting or invented completion percentage.
+Preserve .NET/Angular/PostgreSQL architecture, financial boundaries, authorization, append-only evidence, exact monetary/revision values and idempotency. Reuse existing tests; focused checks may run locally and full suites remain in CI/CD release verification. No test weakening, silent scope reduction, source-history rewriting or invented completion percentage.
 
 When process/context limits intervene, atomically checkpoint task, diff, exact source, pending requests/CI and next action so the configured supervisor can resume without a new user instruction. Exit as completed only when the applicable completion function passes. If every remaining action needs unavailable external input, record WAITING_EXTERNAL truthfully, preserve resume state and issue one consolidated dependency report instead of repeated approval prompts.

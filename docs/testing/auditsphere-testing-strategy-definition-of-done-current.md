@@ -4,28 +4,28 @@ Functional acceptance expectations come from the [Revision 2.3 approved requirem
 
 **Status: CURRENT · Consolidated testing policy**
 
-`AGENTS.md` controls test selection, safety, and the local/CI boundary. This document combines the strategy, E2E guidance, and test-catalog navigation. All automated test cases run locally; no CI/CD workflow executes cases. Real-user beta acceptance and professional approvals remain separate evidence.
+`AGENTS.md` controls test selection, safety, and the local/CI boundary. This document combines the strategy, E2E guidance, and test-catalog navigation. Local development runs focused cohorts only; complete .NET, Angular, Playwright/PostgreSQL, and supporting release-contract suites run in the nightly/manual exact-source release-verification workflow. Real-user beta acceptance and professional approvals remain separate evidence.
 
 The [historical CI optimization review at revision `0400e2fe`](https://github.com/nirzaf/AuditSphere/blob/0400e2fe11f500dd4ffe0579986c4064c05398ff/docs/auditsphere-ci-optimization-report.md) records its exact source, workflow decisions and run evidence. It proposed no workflow change or measured speedup; its observations do not qualify a later source revision.
 
 ## Verification tiers
 
-1. **Local checks:** select the smallest existing named test for routine development and add a minimal regression case when needed. Run complete .NET, Angular, Playwright, Python and PowerShell suites locally when performing full regression verification.
+1. **Local checks:** select the smallest existing named test for routine development and add a minimal regression case when needed. Do not run complete suites locally; use exact-source release verification for full regression evidence.
 2. **Browser checks:** for a user-visible change, prefer the repository-pinned Microsoft Playwright CLI to exercise the affected local/synthetic workflow, inspect visible results, responsive layout, console and network errors, and persistence/authorization where observable. Reuse a named ephemeral session and active app servers, use bounded semantic waits, and check 320 CSS px and 640 CSS px reflow. State exactly what was and was not exercised.
-3. **CI/CD:** `.github/workflows/ci.yml` runs builds, linting, static checks, contract/model drift validation, publication and documentation checks. `.github/workflows/release-verification.yml` repeats exact-source build, lint, contract, model-drift, documentation and publication checks. Neither workflow executes test cases. The complete regression suite is executed locally and recorded against its exact source SHA; GitHub Actions status is reported separately as `FAST_CI_PASS`.
+3. **CI/CD:** `.github/workflows/ci.yml` runs fast build, lint, contract/model-drift, publication, static and documentation checks without complete suites. `.github/workflows/release-verification.yml` runs unfiltered Domain and Angular suites, complete API coverage through verified process-isolated shards, every Playwright/PostgreSQL browser shard, release contracts and exact-source evidence reconciliation. The protected release workflow requires successful exact-source release-verification evidence. Report fast and full results separately.
 4. **External/professional acceptance:** tenant consent, provider behavior, human audit/accounting decisions, accessibility acceptance, and deployment are separate evidence leaves. Tests and green CI do not supply them.
 
 Pin third-party actions and checkout to full commit SHAs. Prefer native Node 24 actions on GitHub-hosted runners and preserve existing checkout options when updating pins. Pass workflow inputs and upstream step outputs through environment variables before using them as quoted shell arguments.
 
-For ordinary implementation, push the finished slice directly to `master` and follow the [automatic beta rollout](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy) through exact image and health verification. A hold prevents deployment. Build, contract, readiness and runtime gates remain required. Full tests run locally and real-user acceptance runs on beta. Production/retained-data releases keep protected approvals, local-suite evidence review and recovery requirements.
+For ordinary implementation, push the finished slice directly to `master` and follow the [automatic beta rollout](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy) through exact image and health verification. A hold prevents deployment. Beta uses trusted exact-source fast CI, immutable image provenance and existing smoke/readiness checks; the full-regression status is recorded separately. Run complete suites through scheduled/manual release verification and for owner-designated high-risk changes, without adding a second full-suite certification gate to each low-risk beta iteration. Real-user acceptance runs on beta. Production/retained-data releases keep their protected approvals and recovery requirements.
 
-CI/CD no longer executes focused or complete application, script, browser or offline-unit test cases. It retains source classification, builds, lint, OpenAPI/EF checks, publication, security/static validation and deployment readiness. Run the affected access, accounting, API, browser and database cohorts locally.
+Routine fast CI does not run full regression suites. It retains source classification, builds, lint, OpenAPI/EF checks, publication, security/static validation and deployment readiness. Run affected named access, accounting, API, browser and database cohorts locally; release verification retains the complete suites.
 
 Root `AGENTS.md` guidance and eligible documentation changes use the documentation checks. The beta lane verifies a runtime-equivalent no-op when the deployed inputs match.
 
-For release checks, use the completed fast build for the same commit when its outputs are still available. Exact-source build verification checks artifact provenance and falls back to a clean Release build when reuse is unavailable. Starting workflows in parallel can repeat compilation. The production dispatch records the local full-suite report reference and digest for protected human review.
+For release checks, use the completed fast build for the same commit when its outputs are still available. Exact-source build verification checks artifact provenance and falls back to a clean Release build when reuse is unavailable. Starting workflows in parallel can repeat compilation. Production release requires successful full-suite evidence for the exact candidate SHA.
 
-For a failed local test, retain its command output and TRX, fix the cause, and rerun the affected cohort locally. Workflow artifacts retain build and contract diagnostics, not test results.
+For a failed local or CI test, retain its command output and TRX, fix the cause, and rerun only the affected cohort. Full verification artifacts bind all results to the exact source SHA.
 
 ## Risk-based coverage
 
@@ -47,7 +47,7 @@ E2E journeys should exercise observable user outcomes at a supported boundary wi
 
 All Playwright journeys use the installed Google Chrome channel (`E2E_BROWSER=chrome`; unset also defaults to Chrome). Other browser engines are rejected by the shared launcher and browser preflight; Edge is neither installed nor used.
 
-For focused Codex browser checks, install the pinned `@playwright/cli` package from `tools/auditsphere-browser/` with Bun and install its agent skill into `.agents/skills/`. The CLI is preferred for interactive browser testing and debugging; it complements locally executed Angular specs and .NET Playwright regression suites. CI verifies only the locked CLI package and skill installation.
+For focused Codex browser checks, install the pinned `@playwright/cli` package from `tools/auditsphere-browser/` with Bun and install its agent skill into `.agents/skills/`. The CLI is preferred for interactive browser testing and debugging; it complements targeted local checks and the .NET Playwright regression suite in full CI. CI verifies the locked CLI package and skill installation.
 
 The archive handoff journey waits for the deferred planning read to finish before following either engagement link, then verifies the exact handoff URL and archive ID. The variance recovery journey captures the exact receipt response before delivering it to the browser and still verifies the refreshed period, persisted receipt, and absence of a duplicate write.
 
@@ -57,8 +57,8 @@ For offboarding and reconciliation, verify the UI decoder matches the server con
 
 - `NOT_RUN`: no relevant execution was observed.
 - `BLOCKED_TEST_ENV`: an applicable test could not start because its approved test environment was unavailable; assertions did not run.
-- `LOCAL_FULL_SUITE_PASS`: all required local .NET, Angular and Playwright suites passed on the recorded source SHA.
 - `FAST_CI_PASS`: the required non-test build and contract workflow succeeded on the exact recorded commit.
+- `FULL_CI_PASS`: every required release-verification cohort and aggregate passed on one immutable SHA.
 - `BLOCKED_EXTERNAL`: a dependent acceptance requires unavailable tenant, provider, professional, human, or operator evidence.
 - `FAIL`: an observed check failed and remains unresolved; identify the exact step and evidence.
 

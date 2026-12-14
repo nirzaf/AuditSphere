@@ -8,7 +8,7 @@ The 30 November 2026 owner decision supersedes earlier software deployment appro
 
 ### Entry points and release evidence
 
-- An authorized change pushed to `master` automatically enters [Hostinger acceptance images](../../.github/workflows/hostinger-acceptance-images.yml) after that commit's trusted fast CI. Pull requests have no deployment access. An explicit repair or redeploy uses the same workflow. Check for a live matching run first.
+- An authorized change pushed to `master` enters [Hostinger acceptance images](../../.github/workflows/hostinger-acceptance-images.yml) after that commit's trusted fast CI. The beta lane reuses exact-source build artifacts when available and verifies immutable image provenance, deployment readiness and runtime health. Full regression runs on its scheduled/manual lane and for owner-designated high-risk changes; its status is recorded separately from each low-risk beta rollout. Pull requests have no deployment access. Check for a live matching run first.
 - Set the environment variable `AUDITSPHERE_BETA_HOLD=true` before a held push. A no-deployment gate reads this protected environment variable before image builds. While held, the run reports `NO_DEPLOYMENT`, skips image publication and the deployment job, and creates no GitHub deployment record. The transport-only check also uses the environment without creating a deployment record. The rollout helper independently fails closed if called while held. A root-owned `private/beta-release/HOLD` on the enrolled host fences queued or direct rollout requests. Remove the applicable hold only on owner instruction.
 - For an explicit release with no matching live run, use:
 
@@ -18,7 +18,7 @@ The 30 November 2026 owner decision supersedes earlier software deployment appro
   ```
 
 - The lane joins exact-source CI, starts a missing CI run for repair, and reuses existing immutable image manifests. If GitHub's SHA filter returns no matching run, the resolver also checks the workflow's 30 most recent runs for the same trusted repository, master branch and source. It uses the selected CI run metadata to locate the retained build artifact. Docs-only changes can return `VERIFIED_NO_OP` after matching the runtime inputs and checking live images and health. A docs change that cannot be shown equivalent takes the normal build path. Task cards bundled by the API count as runtime inputs.
-- Read the run's `hostinger-beta-receipt-<run>-<attempt>` artifact for requested and observed source, image references, migration, reset, health, smoke outcome and attributed timing. No CI/CD workflow runs test cases. Complete automated suites run locally; real-user acceptance is performed on beta. Record the exact source and observed outcome separately. Fast beta success has no production or professional meaning.
+- Read the run's `hostinger-beta-receipt-<run>-<attempt>` artifact for requested and observed source, image references, migration, reset, health, smoke outcome and attributed timing. Real-user acceptance is performed on beta. Record the exact source and observed outcome separately. Fast CI success alone has no production or professional meaning.
 - The run summary links the exact candidate's [improvement notes](../../docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md) and records the verified outcome. Use the receipt to distinguish the requested and observed source when the run verifies a no-op.
 
 ### Enrolled transport and recovery

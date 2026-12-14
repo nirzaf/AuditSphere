@@ -181,6 +181,13 @@ ISOLATED_API_CASES = frozenset({
      "AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests.ExactReviewedTargets_CreateOnce_VerifySeparately_AndRetainActorReasonAndScopeEvidence"),
     ("AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests", "AdministratorCheckedFirst_UnknownIdsAndOtherFirmsDenied_DedicatedPendingSiteNeverFallsBack",
      "AuditSphereOps.Api.Tests.WorkspaceProvisioningApiTests.AdministratorCheckedFirst_UnknownIdsAndOtherFirmsDenied_DedicatedPendingSiteNeverFallsBack"),
+    # The exact receipt lifecycle uses a large standalone API host, while the retained-data
+    # downgrade proof invokes EF's migration executor. Keep their full assertions in separate
+    # fresh testhost processes so the unchanged 3 GiB RSS ceiling applies to each lifecycle.
+    ("AuditSphereOps.Api.Tests.TenantSetupMetadataApiTests", "ExactReviewCsrfReceiptRecoveryAndRevocationAreEnforced",
+     "AuditSphereOps.Api.Tests.TenantSetupMetadataApiTests.ExactReviewCsrfReceiptRecoveryAndRevocationAreEnforced"),
+    ("AuditSphereOps.Api.Tests.TenantSetupMetadataApiTests", "RetainedTenantSetupMetadataReceiptBlocksMigrationDowngrade",
+     "AuditSphereOps.Api.Tests.TenantSetupMetadataApiTests.RetainedTenantSetupMetadataReceiptBlocksMigrationDowngrade"),
 })
 ISOLATED_API_CASE_CLASSES = frozenset(case[0] for case in ISOLATED_API_CASES)
 RSS_LIMIT = 3 * 1024**3

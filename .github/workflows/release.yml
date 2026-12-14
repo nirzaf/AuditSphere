@@ -12,16 +12,16 @@
 #     created in the environment Key Vault through the approved secret process.
 # Until that plumbing exists, every live step remains BLOCKED_EXTERNAL and is not faked here.
 #
-# Release preconditions: exact-source fast CI must pass and the dispatch must record the
-# locally executed full-suite report reference and digest. CI/CD does not execute test cases.
-# Credential-free image builds then run before protected approval. Azure
+# Release preconditions: exact-source fast CI must pass before candidate work starts. After that,
+# the read-only full-regression evidence check and credential-free image builds can run in parallel.
+# The protected release job still requires both gates and all three verified archives; Azure
 # authentication, ACR writes and deployment remain inside that protected environment job.
 #
 # Deployment order per the architecture contract:
 #   verify exact-source fast CI (read-only)
-#     -> record exact-source local full-suite evidence and build source-bound image archives
+#     -> in parallel: verify exact-source full CI evidence and build source-bound image archives
 #        without registry credentials
-#     -> require fast CI, the local evidence attestation and all image archives before release
+#     -> require both full evidence and all image archives before protected release
 #     -> approve the protected environment, then publish captured tags and deploy registry digests
 #     -> run the migration job (failure blocks the release)
 #     -> deploy API + worker revisions
@@ -59,14 +59,6 @@ on:
         description: Deployment name prefix used by the environment definition
         required: true
         default: auditsphere-prod
-      local_full_suite_report_reference:
-        description: Local full-suite report reference for this exact SHA; the protected approver must inspect it.
-        required: true
-        type: string
-      local_full_suite_report_sha256:
-        description: Lowercase SHA-256 of the local full-suite report for this exact SHA.
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -130,41 +122,72 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
 
-  verify-local-full-suite:
-    name: Precondition · Local full-suite evidence recorded
+  verify-release-source:
+    name: Precondition · Full regression passed for this commit
     needs: verify-ci-passed
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     env:
+      GH_TOKEN: ${{ github.token }}
       RELEASE_SHA: ${{ github.sha }}
-      REPORT_REFERENCE: ${{ inputs.local_full_suite_report_reference }}
-      REPORT_SHA256: ${{ inputs.local_full_suite_report_sha256 }}
+      REPOSITORY: ${{ github.repository }}
+      EVIDENCE_NAME: release-verification-evidence-${{ github.sha }}
     defaults:
       run:
         shell: bash
     steps:
-      - name: Record local test report for protected human review
+      - name: Check out the exact release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Collect trusted verification evidence and refuse stale or incomplete candidates
         run: |
           set -euo pipefail
-          [[ "$REPORT_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-          reference = os.environ["REPORT_REFERENCE"]
-          if not reference or len(reference) > 512 or not reference.isprintable():
-              raise SystemExit("Local full-suite report reference must be printable and 1..512 characters.")
-          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
-          with summary.open("a", encoding="utf-8") as stream:
-              stream.write("## Local full-suite evidence\n\n")
-              stream.write(f"- Candidate SHA: `{os.environ['RELEASE_SHA']}`\n")
-              stream.write(f"- Report reference: `{reference}`\n")
-              stream.write(f"- Report SHA-256: `{os.environ['REPORT_SHA256']}`\n")
-              stream.write("- Tests are not executed by CI/CD; the protected environment approver must inspect the referenced local report for this exact SHA.\n")
-          PY
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -p "$tmp/runs" "$tmp/evidence"
+          gh api "repos/${REPOSITORY}/actions/workflows/release-verification.yml" > "$tmp/workflow.json"
+          gh api "repos/${REPOSITORY}" > "$tmp/repository.json"
+          gh api --paginate "repos/${REPOSITORY}/actions/artifacts?per_page=100" \
+            -f name="$EVIDENCE_NAME" > "$tmp/artifacts.json"
+
+          jq -s -r --arg name "$EVIDENCE_NAME" \
+            '[.[] | .artifacts[]? | select(.name == $name and .workflow_run.id != null and .expired == false and .size_in_bytes > 0 and (.expires_at | fromdateiso8601) > now)] | sort_by(.id) | reverse | .[0:10][] | [.id, .workflow_run.id] | @tsv' \
+            "$tmp/artifacts.json" > "$tmp/candidates.tsv"
+          if [ ! -s "$tmp/candidates.tsv" ]; then
+            echo "::error::No full-regression evidence artifact exists for ${RELEASE_SHA}; release refused." >&2
+            exit 1
+          fi
+
+          while IFS=$'\t' read -r artifact_id run_id; do
+            [ -n "$artifact_id" ] && [ -n "$run_id" ] || continue
+            if [ ! -f "$tmp/runs/${run_id}.json" ]; then
+              if ! gh api "repos/${REPOSITORY}/actions/runs/${run_id}" > "$tmp/runs/${run_id}.json" || \
+                 ! gh api "repos/${REPOSITORY}/actions/runs/${run_id}/artifacts?per_page=100" > "$tmp/runs/${run_id}.artifacts.json"; then
+                rm -f "$tmp/runs/${run_id}.json" "$tmp/runs/${run_id}.artifacts.json"
+                continue
+              fi
+            fi
+            if ! gh api "repos/${REPOSITORY}/actions/artifacts/${artifact_id}/zip" > "$tmp/evidence/${artifact_id}.zip"; then
+              rm -f "$tmp/evidence/${artifact_id}.zip"
+            fi
+          done < "$tmp/candidates.tsv"
+
+          trusted_branch="$(jq -r '.default_branch' "$tmp/repository.json")"
+          python3 scripts/release/verify-release-source.py verify \
+            --candidate-sha "$RELEASE_SHA" --repository "$REPOSITORY" --trusted-branch "$trusted_branch" \
+            --workflow "$tmp/workflow.json" --artifacts "$tmp/artifacts.json" \
+            --runs-dir "$tmp/runs" --evidence-dir "$tmp/evidence" \
+            --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
   build-images:
     name: Build · ${{ matrix.name }} image from fast-CI-qualified source
-    needs: [verify-ci-passed, verify-local-full-suite]
+    needs: [verify-ci-passed]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -357,7 +380,7 @@ jobs:
           compression-level: 1
 
   release:
-    needs: [verify-ci-passed, verify-local-full-suite, build-images]
+    needs: [verify-ci-passed, verify-release-source, build-images]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment: ${{ inputs.environment }}

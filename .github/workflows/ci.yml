@@ -27,7 +27,7 @@ jobs:
   # Narrow paths are limited to content-only documentation, the exact read-only PG19
   # preflight script/test pair, local agent packets, and Angular specs plus documentation.
   # Pull requests, manual dispatches, empty diffs, mixed or unknown paths, and diff failures
-  # take the normal application build gate. No test cases run in CI/CD; full testing is local.
+  # take the normal application build gate. Full regression suites run in release-verification.yml.
   change-scope:
     name: Classify · Fast CI change scope
     runs-on: ubuntu-24.04
@@ -265,8 +265,8 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  # Full application-scope push/PR gate: compile Release outputs, check model/contract drift,
-  # and verify publication. Test cases run locally, outside all CI/CD workflows.
+  # Fast application-scope push/PR gate: compile Release outputs, check model/contract drift,
+  # and verify publication. Full regression suites remain in release-verification.yml.
   dotnet-build:
     needs: [change-scope, ui-build, dotnet-release-compile]
     if: ${{ always() && (needs.change-scope.result != 'success' || (needs.change-scope.outputs.dotnet_build != 'false' && (needs.change-scope.outputs.full_build == 'false' || needs.ui-build.result == 'success') && (needs.dotnet-release-compile.result == 'success' || needs.dotnet-release-compile.result == 'skipped'))) }}

@@ -63,8 +63,6 @@ public sealed class FirmReceivablesAgingApiTests
       });
       await db.SaveChangesAsync();
 
-      await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(db, seed.FirmId,
-        seed.ClientId, seed.Admin.Id, proposal.Id);
       await ProposalDispatchTestSetup.EnsureCurrentQuotationArtifactAsync(db, PbcSeed.Actor(seed.Admin, "Partner"), proposal.Id);
       var renderedOffer = await db.CommercialDocuments.AsNoTracking()
         .SingleAsync(x => x.FirmId == seed.FirmId && x.ProposalId == proposal.Id && x.Kind == CommercialDocumentKinds.Quotation);
@@ -94,6 +92,9 @@ public sealed class FirmReceivablesAgingApiTests
         RecordedByUserId = seed.Admin.Id, RecordedAt = now
       });
       await db.SaveChangesAsync();
+
+      await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(db, seed.FirmId,
+        seed.ClientId, seed.Admin.Id, proposal.Id);
 
       var agreement = await FeeAgreementService.CreateAgreementAsync(db, PbcSeed.Actor(seed.Admin, "Partner"), proposal.Id);
       Assert.True(agreement.Succeeded, agreement.Message);
