@@ -492,10 +492,10 @@ def aggregate_groups(root, output, repository, source, run_id, attempt, *, expec
     for name, manifest in zip(names, manifests, strict=True):
         warmup = manifest["templateWarmups"][0]
         warmup_artifact = warmup["artifact"]
-        shutil.copytree(root / name / "api-shards" / warmup_artifact, output / warmup_artifact)
+        shutil.copytree(root / name / "api-shards" / warmup_artifact, target / warmup_artifact)
         for suffix in (".log", ".exit.json"):
             shutil.copyfile(root / name / "api-shards" / (warmup_artifact + suffix),
-                            output / (warmup_artifact + suffix))
+                            target / (warmup_artifact + suffix))
         for item in manifest["shards"]:
             label = f"shard-{item['index']:03}"
             evidence = root / name / "api-shards"

@@ -18,7 +18,7 @@ verify_source = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(verify_source)
 
 
-def api_fixture(folder, repository, source, run_id, attempt):
+def api_fixture(folder, repository, source, run_id, attempt, *, runner_group=None):
     output = folder / "api-shards"
     output.mkdir()
     def save(name, value):
@@ -53,12 +53,36 @@ def api_fixture(folder, repository, source, run_id, attempt):
     for name in ("Discover.cs", "VsDiscover.cs"):
         (output / "helper-source" / name).write_text("// Synthetic retained helper " + name)
     helper_hashes = {name: shards.digest(output / "helper-source" / name) for name in ("Discover.cs", "VsDiscover.cs")}
+    warmup_identity = (
+        "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests",
+        "CompleteMigrationTemplateClonesAllAppliedMigrations",
+        "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests.CompleteMigrationTemplateClonesAllAppliedMigrations",
+    )
+    warmup_row = next(row for row in rows
+                      if (row["className"], row["method"], row["display"]) == warmup_identity)
+    warmup_artifact = "template-warmup-all" if runner_group is None else f"template-warmup-group-{runner_group}"
+    setup = dict(status="PASSED", migrationCount=1, migrationSetSha256="a" * 64)
+    setup_path = output / warmup_artifact / "setup.json"
+    save(f"{warmup_artifact}/setup.json", setup)
+    warmup_peak_rss = 2 * 1024 ** 3
+    save(f"{warmup_artifact}.exit.json", dict(
+        exit=0, reason=None, groupDrained=True,
+        rssLimitBytes=shards.API_TEMPLATE_WARMUP_RSS_LIMIT, peakRssBytes=warmup_peak_rss))
+    (output / f"{warmup_artifact}.log").write_text(
+        f"API_TEMPLATE phase=complete migrations=1 sha256={setup['migrationSetSha256']}\n", encoding="utf-8")
+    template_warmups = [dict(
+        artifact=warmup_artifact, regressionTestId=warmup_row["id"], runnerGroup=runner_group,
+        seconds=1.0, peakRssBytes=warmup_peak_rss,
+        rssLimitBytes=shards.API_TEMPLATE_WARMUP_RSS_LIMIT, groupDrained=True,
+        migrationCount=setup["migrationCount"], migrationSetSha256=setup["migrationSetSha256"],
+        setupSha256=shards.digest(setup_path))]
     coverage = dict(status="PASSED", source=source, sdk="10.0.300", discovered=len(rows),
         collections=len({row["collection"] for row in rows}),
         concurrency=1, maxRowsPerShard=shards.MAX_ROWS, maxCollectionsPerShard=shards.MAX_COLLECTIONS,
         caseIsolatedCases=len(shards.ISOLATED_API_CASES),
         rssLimitBytes=shards.RSS_LIMIT, dotnetGcHeapHardLimitBytes=shards.DOTNET_GC_HEAP_HARD_LIMIT,
-        helpers=helper_hashes, binaryManifestSha256=shards.digest(output / "binary-hashes.json"), shards=[])
+        helpers=helper_hashes, binaryManifestSha256=shards.digest(output / "binary-hashes.json"),
+        templateWarmups=template_warmups, shards=[])
     ns = "{" + shards.NS["t"] + "}"
     def element(parent, tag, **attrs):
         return ET.SubElement(parent, ns + tag, attrs)
@@ -92,11 +116,11 @@ class ReleaseEvidenceTests(unittest.TestCase):
             root = Path(folder)
             inputs = root / "groups"
             inputs.mkdir()
-            original = root / "fixture"
-            original.mkdir()
             source = "b" * 40
-            baseline = api_fixture(original, "nirzaf/AuditSphere", source, 12, 1)
             for group in range(2):
+                original = root / f"fixture-{group}"
+                original.mkdir()
+                baseline = api_fixture(original, "nirzaf/AuditSphere", source, 12, 1, runner_group=group)
                 target = inputs / f"api-runner-group-{group}" / "api-shards"
                 shutil.copytree(baseline, target)
                 manifest = json.loads((target / "coverage.json").read_text())
@@ -270,6 +294,10 @@ class ReleaseEvidenceTests(unittest.TestCase):
             update(output / 'coverage.json', lambda c: c.update(binaryManifestSha256=shards.digest(path)))
         mutations = {
             'missing manifest': lambda p: (p / 'coverage.json').unlink(),
+            'missing template warmup evidence': lambda p: update(p / 'coverage.json', lambda c: c.pop('templateWarmups')),
+            'changed template setup digest': lambda p: update(p / 'coverage.json', lambda c: c['templateWarmups'][0].update(setupSha256='0' * 64)),
+            'template warmup RSS exceeded': lambda p: update(p / 'template-warmup-all.exit.json',
+                lambda c: c.update(peakRssBytes=shards.API_TEMPLATE_WARMUP_RSS_LIMIT + 1)),
             'malformed manifest': lambda p: (p / 'coverage.json').write_text('{'),
             'legacy top-level only': lambda p: shutil.rmtree(p),
             'partial status': lambda p: update(p / 'coverage.json', lambda c: c.update(status='FAILED')),
@@ -314,7 +342,12 @@ class ReleaseEvidenceTests(unittest.TestCase):
                     self.repo, f'{self.repo}/{verify_source.WORKFLOW_PATH}@refs/heads/master', self.workflow_sha,
                     self.run_id, self.attempt, 'workflow_dispatch', self.workflow_sha, 'master', self.candidate,
                     {job: 'success' for job in verify_source.REQUIRED_JOBS}, self.trx_root, self.run_artifacts, self.now, toolchain=self.toolchain)
-                self.assertIn('api shard evidence is missing, malformed, incomplete or unbound', errors)
+                self.assertTrue(any(error.startswith((
+                    'api shard evidence is missing, malformed, incomplete or unbound',
+                    'api shard evidence contains invalid JSON:',
+                )) for error in errors), errors)
+                if label == 'missing template warmup evidence':
+                    self.assertTrue(any('Missing PostgreSQL template warmup evidence' in error for error in errors), errors)
 
 
     def test_api_artifact_root_symlink_is_refused(self):
@@ -358,7 +391,8 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.assertEqual(10 + len(shards.ISOLATED_API_CASES), record['testCohorts']['api']['passed'])
         for wrong in (self.toolchain, dict(contract, sourceSha='c' * 40)):
             _, errors = verify_source.build_record(*args, toolchain=wrong)
-            self.assertIn('api shard evidence is missing, malformed, incomplete or unbound', errors)
+            self.assertTrue(any(error.startswith('api shard evidence is missing, malformed, incomplete or unbound')
+                                for error in errors), errors)
 
 
 if __name__ == '__main__':
