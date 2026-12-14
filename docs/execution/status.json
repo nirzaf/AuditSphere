@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-14T18:52:13Z",
+  "observedAtUtc": "2026-12-14T18:59:12Z",
   "source": {
     "branch": "master",
-    "baseSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
-    "baseTreeSha": "216ac789c415210b801f8da446f818e07ebe378c",
-    "originMasterSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
-    "workingTree": "Local API shard RSS warning-only candidate, protocol/evidence tests and docs; separate unverified EF migration-helper edit remains unstaged.",
-    "wholeAssignment": "LOCAL_RSS_POLICY_AND_EVIDENCE_CHECKS_PASS; predecessor exact-source full run remains active; candidate Actions verification pending; no beta deployment."
+    "baseSha": "8cec2109f6ec37d0f98114b9ebdab3e254827b04",
+    "baseTreeSha": "63d96592693ab9ef4f6e168c6e96476a55ae44e9",
+    "originMasterSha": "8cec2109f6ec37d0f98114b9ebdab3e254827b04",
+    "workingTree": "RSS policy commit 8cec2109 is pushed. Local docs are being reduced to satisfy validator budgets; separate unverified EF helper edit remains.",
+    "wholeAssignment": "API RSS policy targeted checks pass; exact-source fast CI 49365718978 is active. Docs Health is red on committed ledger size; local repair awaits safe push after the in-flight .NET build. No full run or deployment."
   },
   "activeWork": {
-    "practiceManagement": "API shard RSS warning-only candidate passed focused protocol/evidence validation locally; not yet pushed. Predecessor run 49346048831 ended failed under its prior hard RSS kill policy; both API groups crossed the old cap and E2E shard 1/4 had a separate assertion failure. AUDITSPHERE_BETA_HOLD=true; no beta deployment.",
+    "practiceManagement": "RSS policy commit 8cec2109 is pushed; exact fast CI 49365718978 active. Change-scope, tooling and Angular passed; Docs Health failed ledger size; .NET Release active. No full candidate verification or beta deployment.",
     "autonomousLedger": {
       "validator": "scripts/agent/verify-completion-state.py",
       "result": "PASS_PARTIAL",
       "taskRows": 48,
       "activeTaskId": "WU-001",
-      "nextAction": "Commit and push the scoped API RSS telemetry candidate; inspect exact-source fast CI, then run one full exact-source verification for this runner-policy change. Preserve the separate EF helper diff. Keep the beta hold; do not deploy until existing release gates pass."
+      "nextAction": "Let current CI build finish without cancellation. Push the local docs-ledger size correction; rerun exact-source fast CI, then one full verification. Keep beta hold; preserve separate EF helper diff."
     },
     "productionIdentity20261120": {
       "status": "APP_AND_SP_CREATED; FIC_AND_RBAC_BLOCKED",
@@ -160,24 +160,24 @@
       "evidence": ".local/autonomous/evidence/pg19-live-readonly-5d38e40e-20261121T061336Z/role-sheet-readonly-summary.json"
     }
   },
-  "release": "NOT_RELEASED; warning-only RSS policy candidate not yet pushed or GitHub-verified; AUDITSPHERE_BETA_HOLD=true; no deployment.",
+  "release": "NOT_RELEASED; exact-source fast CI 49365718978 active, Docs Health failed, .NET build active; BETA_HOLD=true; no deployment.",
   "currentFullCi": {
     "sourceSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
     "runId": 49346048831,
     "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49346048831",
-    "status": "FAILURE on predecessor source with old RSS-kill policy: Release, Angular, contracts and Domain passed; API group 0 shard 024 hit 3,255,201,792 bytes and group 1 shard 037 hit 3,235,164,160 bytes, both old RSS kills with exit -9. Host OOM-kill delta was zero. E2E shards 2/4-4/4 passed; shard 1/4 failed AngularFirmBooksJourneyTests.AngularFirmBooksKeepsExpenseReviewIndependentAndPostsBalancedTrialBalance (expected 1, actual 0, line 64). Not verification of warning-only candidate."
+    "status": "PREDECESSOR 49346048831 FAILURE on 693fb4d with old RSS kills in API shards and a separate E2E 1/4 firm-books assertion failure. Full detail is recorded under apiShardRssTelemetry20261214; no full verification has run on 8cec2109."
   },
   "currentFastCi": {
-    "sourceSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
-    "runId": 49328866509,
-    "status": "FAILURE: Docs, change-scope, Playwright tooling and Angular passed. .NET Release compile ended after 1h 2m 2s with hosted-runner communication loss; no compile log/artifact or compiler/OOM diagnosis."
+    "sourceSha": "8cec2109f6ec37d0f98114b9ebdab3e254827b04",
+    "runId": 49365718978,
+    "status": "IN_PROGRESS: change-scope, Playwright tooling and Angular passed. Docs Health failed because committed status/current-slice exceeded documented size budgets; .NET Release remains active. Local documentation reduction is validated but not yet pushed."
   },
   "currentImagesCi": {
     "sourceSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
     "runId": 49342455303,
     "status": "SKIPPED: all candidate image/transport/deployment jobs skipped after fast CI failed; no images or beta deployment."
   },
-  "updatedAtUtc": "2026-12-14T18:52:13Z",
+  "updatedAtUtc": "2026-12-14T18:59:12Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1126,9 +1126,9 @@
     "focusedBuild": "Exact-source base artifact run 49314137721, SHA 778d35cf8f318310011c38a6ee0c2f37b3d88a49, verified/extracted by ci_build_artifact.py inside Ubuntu 24.04 with SDK 11.0.101. Locked restore passed. Changed API test project built with 0 warnings/errors in 14.65 seconds; peak process-tree RSS 799059968 bytes.",
     "focusedReleaseGateTests": "No additional full-regression beta prerequisite remains in the candidate; existing fast-CI, image-provenance, smoke/readiness and protected hold checks remain unchanged.",
     "apiCases": "PASS 3/3 under separate fresh process groups and 3221225472-byte RSS cap: receivables 33.38s / 783892480 bytes; setup API/CSRF/receipt 18.57s / 629309440 bytes; retained-receipt migration guard 8.28s / 473075712 bytes.",
-    "fullVerification": "Predecessor run 49346048831 completed failed on exact SHA 693fb4d6094eb5f744a6cdfe9497ef74d765949f. API shards 024 and 037 were killed by the previous 3 GiB RSS guard at 3,255,201,792 and 3,235,164,160 bytes; host OOM-kill delta was zero. E2E 1/4 failed an independent firm-books assertion (expected 1, actual 0); E2E 2/4-4/4 passed. Release, Angular, contracts and Domain passed. The current warning-only change is not included.",
+    "fullVerification": "Predecessor run 49346048831 failed on old source/policy; exact API RSS and E2E results are in apiShardRssTelemetry20261214. Candidate 8cec2109 full verification has not run.",
     "beta": "NOT_DEPLOYED; AUDITSPHERE_BETA_HOLD=true unchanged; candidate Hostinger workflow 49342455303 was skipped.",
-    "nextAction": "Push the scoped warning-only RSS candidate; verify exact-source fast CI and one full run. Keep AUDITSPHERE_BETA_HOLD=true; no deployment until existing checks permit it.",
+    "nextAction": "Repair Docs Health size budget without cancelling active build; then verify exact-source fast CI and one full candidate run. Keep BETA_HOLD=true.",
     "candidateSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
     "fastCiRunId": 49328866509,
     "fastCiUrl": "https://github.com/nirzaf/AuditSphere/actions/runs/49328866509",
@@ -1161,12 +1161,15 @@
     "reason": "Moved the closed Dec 12 trace/toolchain refresh record out of the bounded live status ledger without changing its content."
   },
   "apiShardRssTelemetry20261214": {
-    "baseSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
+    "baseSha": "8cec2109f6ec37d0f98114b9ebdab3e254827b04",
     "policy": "3 GiB process-tree RSS crossing warns and records peak process accounting for API test shards; it does not kill the test process.",
     "preserved": "Exact test discovery, assignment, provenance, TRX/runner result reconciliation, independent test failures, timeouts and process-group cleanup. Separate migration-template warmup retains its hard cap; 2.5 GiB DOTNET_GCHeapHardLimit unchanged.",
     "localVerification": "PASS: runner protocol 15/15; release-source evidence 11/11; Python compilation, git diff --check, JSON parsing and narrative metrics validator.",
     "predecessorRun": "49346048831 FAILURE on old source 693fb4d. API groups hit old RSS kills at 3,255,201,792 and 3,235,164,160 bytes; host OOM-kill delta 0. E2E 1/4 failed AngularFirmBooksJourneyTests (expected 1, actual 0); 2/4-4/4 passed.",
-    "candidateActions": "NOT_RUN; local changes await commit and exact-source CI.",
-    "beta": "NOT_DEPLOYED; AUDITSPHERE_BETA_HOLD=true."
+    "candidateActions": "Commit 8cec2109 pushed; fast CI 49365718978 active. Docs Health fails ledger size; local reduction passes, waiting for the active .NET build before pushing docs-only repair.",
+    "beta": "NOT_DEPLOYED; AUDITSPHERE_BETA_HOLD=true.",
+    "fastCiRunId": 49365718978,
+    "fastCiUrl": "https://github.com/nirzaf/AuditSphere/actions/runs/49365718978",
+    "fullVerification": "NOT_RUN for candidate; wait for green exact-source fast CI."
   }
 }
