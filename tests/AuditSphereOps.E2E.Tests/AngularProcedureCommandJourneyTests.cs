@@ -109,8 +109,7 @@ public sealed class AngularProcedureCommandJourneyTests
     };
     var origin = await host.StartApiForIdentityAsync(f.Staff,
       new Dictionary<string, string>(angular) { ["Storage__PbcStagingRoot"] = stagedUpload.StagingRoot });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var preparerContext = await browser.NewContextAsync();
     var preparerPage = await preparerContext.NewPageAsync();
     var pageErrors = new List<string>();

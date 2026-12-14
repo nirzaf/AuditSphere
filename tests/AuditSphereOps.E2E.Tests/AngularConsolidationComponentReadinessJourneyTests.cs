@@ -58,8 +58,7 @@ public sealed class AngularConsolidationComponentReadinessJourneyTests
     {
       ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var attemptedPosts = 0;
@@ -183,8 +182,7 @@ public sealed class AngularConsolidationComponentReadinessJourneyTests
       ["AngularUi__CanonicalRoutes"] = "true"
     });
     var path = $"/app/consolidation/scopes/{seeded.ScopeId:D}";
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var pageErrors = new List<string>();
@@ -341,8 +339,7 @@ public sealed class AngularConsolidationComponentReadinessJourneyTests
     var origin = await host.StartApiForIdentityAsync(f.Reviewer, settings);
     var path = $"/app/consolidation/scopes/{scopeId:D}";
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var pageErrors = new List<string>();
@@ -535,8 +532,7 @@ public sealed class AngularConsolidationComponentReadinessJourneyTests
     var origin = await host.StartApiForIdentityAsync(f.Staff, settings);
     var sourcePath = $"/app/consolidation/scopes/{seeded.ScopeId:D}";
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var pageErrors = new List<string>();
@@ -752,8 +748,7 @@ public sealed class AngularConsolidationComponentReadinessJourneyTests
     var origin = await host.StartApiForIdentityAsync(f.Reviewer, settings);
     var path = $"/app/consolidation/scopes/{seeded.ScopeId:D}";
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var pageErrors = new List<string>();

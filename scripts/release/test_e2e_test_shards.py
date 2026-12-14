@@ -5,7 +5,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from api_test_shards import NS, digest, inventory, write
-from e2e_test_shards import aggregate, assignments, load, load_duration_profile, SHARD_COUNT
+from e2e_test_shards import DURATION_PROFILE, aggregate, assignments, load, load_duration_profile, profile_from_artifacts, SHARD_COUNT
 from test_ci_api_test_shards import discoveries
 
 
@@ -33,6 +33,47 @@ class BrowserCoverageTests(unittest.TestCase):
                                                 testCount=1)]))
             with self.assertRaisesRegex(ValueError, "provenance"):
                 load_duration_profile(path)
+
+    def test_failed_but_complete_timings_inform_profile_without_passing_release_gate(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            artifacts = root / "artifacts"
+            artifacts.mkdir()
+            self.fixture(artifacts)
+            shard = artifacts / "browser-e2e-shard-0"
+            events = load(shard / "events.json")
+            events["errors"] = ["Synthetic assertion failure"]
+            events["results"][0]["outcome"] = "Failed"
+            write(shard / "events.json", events)
+
+            tree = ET.parse(shard / "results.trx")
+            ns = "{" + NS["t"] + "}"
+            result = tree.getroot().find(".//" + ns + "UnitTestResult")
+            result.set("outcome", "Failed")
+            result.set("duration", "00:00:05.000")
+            counters = tree.getroot().find(".//" + ns + "Counters")
+            counters.set("passed", str(int(counters.get("passed")) - 1))
+            counters.set("failed", "1")
+            tree.getroot().find(".//" + ns + "ResultSummary").set("outcome", "Failed")
+            tree.write(shard / "results.trx")
+
+            receipt = load(shard / "receipt.json")
+            receipt["eventsSha256"] = digest(shard / "events.json")
+            receipt["trxSha256"] = digest(shard / "results.trx")
+            write(shard / "receipt.json", receipt)
+
+            profile = profile_from_artifacts(artifacts, "a" * 40, 10, DURATION_PROFILE)
+            profile_path = root / "measured-profile.json"
+            write(profile_path, profile)
+            observation = load_duration_profile(profile_path)["observations"][0]
+            self.assertEqual("completed_with_failures", observation["conclusion"])
+            self.assertTrue(observation["exactAssignmentComplete"])
+            self.assertFalse(observation["fullRegressionPassed"])
+            self.assertEqual(8, observation["testCount"])
+
+            with self.assertRaisesRegex(ValueError, "Non-passing TRX outcome"):
+                aggregate(artifacts, root / "release-gate", "a" * 40, "owner/repo", 10, 1)
+            self.assertFalse((root / "release-gate").exists())
 
     def test_duration_weighting_balances_measured_work_without_splitting_collections(self):
         weights = [1000, 900, 800, 700, 600, 10, 10, 10]
@@ -74,11 +115,14 @@ class BrowserCoverageTests(unittest.TestCase):
             results, definitions, entries, summary = (ET.SubElement(tree, ns + tag) for tag in
                                                        ("Results", "TestDefinitions", "TestEntries", "ResultSummary"))
             summary.set("outcome", "Completed")
-            ET.SubElement(summary, ns + "Counters", {key: str(len(ids)) for key in ("total", "executed", "passed")})
+            ET.SubElement(summary, ns + "Counters", {
+                "total": str(len(ids)), "executed": str(len(ids)), "passed": str(len(ids)),
+                "failed": "0", "error": "0", "timeout": "0", "aborted": "0",
+            })
             for row in (row for row in rows if row["id"] in ids):
                 id_ = row["id"]
                 ET.SubElement(results, ns + "UnitTestResult", testId=id_, testName=row["display"],
-                              outcome="Passed", executionId=id_)
+                              outcome="Passed", executionId=id_, duration="00:00:01.000")
                 definition = ET.SubElement(definitions, ns + "UnitTest", id=id_, name=row["display"])
                 ET.SubElement(definition, ns + "Execution", id=id_)
                 ET.SubElement(definition, ns + "TestMethod", className=row["className"], name=row["method"])

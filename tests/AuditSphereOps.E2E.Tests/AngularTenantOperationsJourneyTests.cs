@@ -17,7 +17,7 @@ public sealed class AngularTenantOperationsJourneyTests
     var seeded = await TenantAdministrationSeed.SeedAsync(host, verified: true);
     var settings = TenantAdministrationSeed.Simulation(seeded); settings["AngularUi__Enabled"] = "true";
     var origin = await host.StartApiForIdentityAsync(seeded.Admin, settings);
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync();
     var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fui%2Fapp%2Fadministration%2Fusers");
@@ -126,7 +126,7 @@ public sealed class AngularTenantOperationsJourneyTests
     var seeded = await TenantAdministrationSeed.SeedAsync(host, verified: true);
     var settings = TenantAdministrationSeed.Simulation(seeded); settings["AngularUi__Enabled"] = "true";
     var origin = await host.StartApiForIdentityAsync(seeded.Admin, settings);
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync();
     var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fui%2Fapp%2Fadministration%2Fusers");

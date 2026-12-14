@@ -17,7 +17,7 @@ public sealed class AngularGeneralLedgerAcceptanceJourneyTests
       periodId = await db.SourceImportBatches.AsNoTracking().Where(x => x.Id == first).Select(x => x.PeriodId).SingleAsync();
     var second = await Seed(host, reportingPeriodId: periodId);
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Admin, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var pw = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(pw);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString($"/ui/app/engagements/{host.Fixture.EngagementId}/general-ledger"));
     await page.GetByRole(AriaRole.Button, new() { Name = $"Inspect ledger {first:D}", Exact = true }).First.ClickAsync();
@@ -61,7 +61,7 @@ public sealed class AngularGeneralLedgerAcceptanceJourneyTests
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-GL-ACCEPTANCE-GATES");
     var id = await Seed(host); var self = await Seed(host, self: true);
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Admin, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var pw = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(pw); var page = await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(); var page = await browser.NewPageAsync();
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(Route(self)));
     await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("other than the source importer");
     await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Accept reviewed source", Exact = true })).ToBeDisabledAsync();

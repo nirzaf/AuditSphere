@@ -18,8 +18,7 @@ public sealed class AngularPlanningAssentJourneyTests
             ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = canonical.ToString()
         });
         var path = (canonical ? "" : "/ui") + "/app/engagements/" + fixture.EngagementId;
-        using var playwright = await Playwright.CreateAsync();
-        await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+        await using var browser = await PlaywrightBrowser.LaunchAsync();
         await using var context = await browser.NewContextAsync();
         var page = await context.NewPageAsync();
         var errors = new List<string>();

@@ -65,8 +65,7 @@ public sealed class AngularClientOperationalOpeningBalanceJourneyTests(Xunit.Abs
       angular["AngularUi__BuildPath"] = buildPath;
     var makerOrigin = await host.StartApiForIdentityAsync(f.Admin, angular);
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var makerContext = await browser.NewContextAsync();
     await using var reviewerContext = await browser.NewContextAsync();
     var makerPage = await makerContext.NewPageAsync();
@@ -339,8 +338,7 @@ public sealed class AngularClientOperationalOpeningBalanceJourneyTests(Xunit.Abs
       angular["AngularUi__BuildPath"] = buildPath;
     var makerOrigin = await host.StartApiForIdentityAsync(f.Admin, angular);
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var makerContext = await browser.NewContextAsync();
     await using var reviewerContext = await browser.NewContextAsync();
     var page = await makerContext.NewPageAsync(); var reviewPage = await reviewerContext.NewPageAsync();

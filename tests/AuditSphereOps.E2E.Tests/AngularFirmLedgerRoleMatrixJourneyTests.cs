@@ -49,8 +49,7 @@ public sealed class AngularFirmLedgerRoleMatrixJourneyTests
     var managerOrigin = await host.StartApiForIdentityAsync(f.Admin, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(reviewer, settings);
     var partnerOrigin = await host.StartApiForIdentityAsync(partner, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var pageErrors = new List<string>();
 
     var managerPage = await browser.NewPageAsync();

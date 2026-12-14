@@ -88,8 +88,7 @@ public sealed class AngularAttributeSamplingExecutionJourneyTests
 
     var staffOrigin = await host.StartApiForIdentityAsync(f.Staff, Angular);
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var errors = new List<string>();
     var staffPage = await browser.NewPageAsync();
     staffPage.PageError += (_, error) => errors.Add($"staff: {error}");

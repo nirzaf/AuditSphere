@@ -125,8 +125,7 @@ public sealed class AngularNativeGeneralLedgerSourceJourneyTests
     if (Environment.GetEnvironmentVariable("AUDITSPHERE_TEST_UI_BUILD_PATH") is { Length: > 0 } buildPath)
       angular["AngularUi__BuildPath"] = buildPath;
     var origin = await host.StartApiForIdentityAsync(f.Admin, angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();

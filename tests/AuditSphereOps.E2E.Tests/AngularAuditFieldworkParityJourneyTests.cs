@@ -33,8 +33,7 @@ public sealed class AngularAuditFieldworkParityJourneyTests
       await db.SaveChangesAsync();
     }
     var origin = await host.StartApiForIdentityAsync(f.Staff, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 320, Height = 800 } });
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -128,8 +127,7 @@ public sealed class AngularAuditFieldworkParityJourneyTests
       bankId = bank.Value!.BankReconciliationId;
     }
     var origin = await host.StartApiForIdentityAsync(f.Reviewer, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -237,8 +235,7 @@ public sealed class AngularAuditFieldworkParityJourneyTests
     }
 
     var origin = await host.StartApiForIdentityAsync(f.Staff, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -296,8 +293,7 @@ public sealed class AngularAuditFieldworkParityJourneyTests
     }
 
     var origin = await host.StartApiForIdentityAsync(f.Staff, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();

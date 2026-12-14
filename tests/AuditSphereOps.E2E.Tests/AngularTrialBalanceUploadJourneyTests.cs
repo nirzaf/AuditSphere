@@ -14,7 +14,7 @@ public sealed class AngularTrialBalanceUploadJourneyTests
     var reviewedCsv = Csv.Replace("FY25,1000,Synthetic cash,", $"FY25,1000,{quotedName},", StringComparison.Ordinal);
     await using var host = await OwnedHost.StartAsync(caseId: "ANGULAR-TB-UPLOAD"); await Seed(host);
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var pw = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(pw); var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
+    await using var browser = await PlaywrightBrowser.LaunchAsync(); var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     var route = $"/ui/app/engagements/{host.Fixture.EngagementId}/tb-intake"; await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(route));
     var file = page.GetByLabel("Trial balance file", new() { Exact = true }); var table = page.GetByRole(AriaRole.Table, new() { Name = "Periods in the file" }); var import = page.GetByRole(AriaRole.Button, new() { Name = "Import reviewed periods" });
     await file.SetInputFilesAsync(File(reviewedCsv.Replace("-200.123456", "-200.123455"))); await Assertions.Expect(table).ToContainTextAsync("does not balance"); await Assertions.Expect(import).ToBeDisabledAsync();
@@ -62,7 +62,7 @@ public sealed class AngularTrialBalanceUploadJourneyTests
   public async Task AcceptedImportWithLostResponse_ReconcilesWithoutDuplicateOrAutomaticRetry()
   {
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-TB-UNKNOWN"); await Seed(host);
-    var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" }); using var pw = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(pw); var page = await browser.NewPageAsync(); var writes = 0;
+    var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" }); await using var browser = await PlaywrightBrowser.LaunchAsync(); var page = await browser.NewPageAsync(); var writes = 0;
     await page.RouteAsync("**/tb-intake/import", async r => { writes++; var accepted = await r.FetchAsync(); Assert.Equal(200, accepted.Status); await r.AbortAsync("failed"); });
     var route = $"/ui/app/engagements/{host.Fixture.EngagementId}/tb-intake"; await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(route));
     await page.GetByLabel("Trial balance file", new() { Exact = true }).SetInputFilesAsync(File(Csv)); await Assertions.Expect(page.GetByRole(AriaRole.Table, new() { Name = "Periods in the file" })).ToContainTextAsync("Ready");

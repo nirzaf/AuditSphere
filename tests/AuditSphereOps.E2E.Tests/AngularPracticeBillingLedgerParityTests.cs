@@ -70,8 +70,7 @@ public sealed class AngularPracticeBillingLedgerParityTests
     };
     var staffOrigin = await host.StartApiForIdentityAsync(f.Staff, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var errors = new List<string>();
 
     // Time is entered and submitted in the native Angular work queue by staff.
@@ -247,8 +246,7 @@ public sealed class AngularPracticeBillingLedgerParityTests
     if (Environment.GetEnvironmentVariable("AUDITSPHERE_TEST_UI_BUILD_PATH") is { Length: > 0 } buildPath)
       settings["AngularUi__BuildPath"] = buildPath;
     var origin = await host.StartApiForIdentityAsync(f.Staff, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);
@@ -329,8 +327,7 @@ public sealed class AngularPracticeBillingLedgerParityTests
     };
     var origin = await host.StartApiForIdentityAsync(f.Staff, settings);
     var restrictedOrigin = await host.StartApiForIdentityAsync(restricted, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add($"firm-wide: {error}");

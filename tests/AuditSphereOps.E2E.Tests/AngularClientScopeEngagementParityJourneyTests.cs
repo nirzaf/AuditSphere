@@ -56,8 +56,7 @@ public sealed class AngularClientScopeEngagementParityJourneyTests
     var prefix = canonical ? string.Empty : "/ui";
     var partnerOrigin = await host.StartApiForIdentityAsync(partner, settings);
     var managerOrigin = await host.StartApiForIdentityAsync(unrelatedManager, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
 
     await using (var context = await browser.NewContextAsync())
     {
@@ -146,8 +145,7 @@ public sealed class AngularClientScopeEngagementParityJourneyTests
 
     var staffOrigin = await host.StartApiForIdentityAsync(f.Staff, Angular);
     var managerOrigin = await host.StartApiForIdentityAsync(unrelatedManager, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -313,8 +311,7 @@ public sealed class AngularClientScopeEngagementParityJourneyTests
     }
     var staffOrigin = await host.StartApiForIdentityAsync(f.Staff, Angular);
     var viewerOrigin = await host.StartApiForIdentityAsync(viewer, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
 
     await using (var staffContext = await browser.NewContextAsync())
     {
@@ -374,8 +371,7 @@ public sealed class AngularClientScopeEngagementParityJourneyTests
     }
 
     var origin = await host.StartApiForIdentityAsync(f.Staff, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();

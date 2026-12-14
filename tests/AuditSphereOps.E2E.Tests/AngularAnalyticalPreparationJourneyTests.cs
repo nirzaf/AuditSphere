@@ -13,7 +13,7 @@ public sealed class AngularAnalyticalPreparationJourneyTests
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-ANALYTICAL-PREPARATION");
     var seed=await AccountingAnalysisReviewSeed.SeedAsync(host.Database,false,true);var f=seed.Fixture;
     var origin=await host.StartApiForIdentityAsync(f.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true",["Application__FirmId"]=f.FirmId.ToString("D")});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);await using var context=await browser.NewContextAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();await using var context=await browser.NewContextAsync();
     var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);page.Console+=(_,e)=>{if(e.Type=="error"&&!e.Text.Contains("net::ERR_FAILED",StringComparison.Ordinal))errors.Add(e.Text);};
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString($"/ui/app/engagements/{f.EngagementId}/analysis/new"));
     await page.GetByRole(AriaRole.Heading,new(){Name="Prepare analytical review",Exact=true}).WaitForAsync();

@@ -11,7 +11,7 @@ public sealed class AngularCurrencyReviewJourneyTests
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-INTAKE-CURRENCY"); CurrencyReviewFixture.Inputs i;
     await using (var db = host.CreateDbContext()) i = await CurrencyReviewFixture.SeedAsync(db, host.Fixture, hiddenPrior: true);
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright); var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
+    await using var browser = await PlaywrightBrowser.LaunchAsync(); var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     var route = $"/ui/app/engagements/{host.Fixture.EngagementId}/tb-intake"; await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(route));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Trial balance intake", Exact = true })).ToBeVisibleAsync();
     await page.GetByRole(AriaRole.Combobox, new() { Name = "Dataset", Exact = true }).SelectOptionAsync(i.Dataset.ToString());

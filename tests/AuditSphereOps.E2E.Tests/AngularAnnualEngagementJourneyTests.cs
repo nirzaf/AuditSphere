@@ -47,7 +47,7 @@ public sealed class AngularAnnualEngagementJourneyTests
     }
     var origin = await host.StartApiForIdentityAsync(f.Staff, new Dictionary<string, string>
       { ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true", ["WorkflowExperience__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     var path = "/app/clients/" + f.ClientId + "/engagements/new?annualSourceEngagementId=" + sourceId;
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString("/app/clients/" + f.ClientId));

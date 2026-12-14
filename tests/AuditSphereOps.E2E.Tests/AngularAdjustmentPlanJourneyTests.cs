@@ -16,7 +16,7 @@ public sealed class AngularAdjustmentPlanJourneyTests
     AdjustmentPlanReviewSeed.Result seed;
     await using(var db=host.CreateDbContext()) seed=await AdjustmentPlanReviewSeed.SeedAsync(db,host.Fixture);
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     var errors=new List<string>();page.PageError+=(_,error)=>errors.Add(error);
     await page.GotoAsync(origin+$"/auth/sign-in?returnUrl=/ui/app/accounting/sources/{seed.SourceId}/adjustment-plan");
     await page.GetByRole(AriaRole.Checkbox,new(){Name="Include AJ-SYN revision 1",Exact=true}).CheckAsync();
@@ -64,7 +64,7 @@ public sealed class AngularAdjustmentPlanJourneyTests
     AdjustmentPlanReviewSeed.Result seed;
     await using(var db=host.CreateDbContext()) seed=await AdjustmentPlanReviewSeed.SeedAsync(db,host.Fixture);
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     var errors=new List<string>();page.PageError+=(_,error)=>errors.Add(error);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl=/ui/app/accounting/adjustment-plans");
     await page.GetByRole(AriaRole.Link,new(){Name="Review plan",Exact=true}).ClickAsync();

@@ -67,8 +67,7 @@ public sealed class AngularFirmLedgerBoundaryJourneyTests
       ["AngularUi__CanonicalRoutes"] = "true"
     };
     var origin = await host.StartApiForIdentityAsync(f.Reviewer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var pageErrors = new List<string>();
     page.PageError += (_, error) => pageErrors.Add(error);
@@ -168,8 +167,7 @@ public sealed class AngularFirmLedgerBoundaryJourneyTests
     };
     var scopedOrigin = await host.StartApiForIdentityAsync(scopedUser, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
 
     var scopedPage = await browser.NewPageAsync();
     var pageErrors = new List<string>();

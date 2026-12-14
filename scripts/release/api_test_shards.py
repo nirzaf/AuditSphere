@@ -58,6 +58,11 @@ ISOLATED_API_CLASSES = frozenset({
 # dispose any API hosts they create. They use no shared static state or class/collection
 # fixtures. Changes require inventory review.
 ISOLATED_API_CASES = frozenset({
+    # The migration-template regression test remains an ordinary exact-suite
+    # assignment. Runner setup prepares each isolated PostgreSQL service through
+    # its shared helper without invoking this test case a second time.
+    ("AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests", "CompleteMigrationTemplateClonesAllAppliedMigrations",
+     "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests.CompleteMigrationTemplateClonesAllAppliedMigrations"),
     ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "ClientScopedAdministratorAndForeignOrGuessedOperationRemainDenied",
      "AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests.ClientScopedAdministratorAndForeignOrGuessedOperationRemainDenied"),
     ("AuditSphereOps.Api.Tests.OperationRecoverySafetyApiTests", "HttpLiftCannotBypassApprovalAndApprovedRestartAtomicallyLeavesQuarantine",
@@ -76,6 +81,31 @@ ISOLATED_API_CASES = frozenset({
      "AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests.SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport(engagementScoped: False)"),
     ("AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests", "SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport",
      "AuditSphereOps.Api.Tests.PortfolioSiblingIsolationApiTests.SameFirmSiblingCannotChangeScopedPortfolioCountsOrExport(engagementScoped: True)"),
+    # Exact-source run 49091213209 measured 3,226,091,520 bytes for the four-case
+    # RemeasurementApiTests collection and 3,230,740,480 bytes for the six-case
+    # MappingApprovalApiTests collection. Every case owns its database and API
+    # factory and has no class fixture; isolate each exact case to release the
+    # retained EF/API host graph between processes without splitting fixtures.
+    ("AuditSphereOps.Api.Tests.RemeasurementApiTests", "ExactScope_ExpiredWiderGrant_GuessedIds_AndEpochRevocation_DoNotDiscloseInputs",
+     "AuditSphereOps.Api.Tests.RemeasurementApiTests.ExactScope_ExpiredWiderGrant_GuessedIds_AndEpochRevocation_DoNotDiscloseInputs"),
+    ("AuditSphereOps.Api.Tests.RemeasurementApiTests", "ReviewedPreparation_IsExact_Idempotent_AndRequiresIndependentCurrentApproval",
+     "AuditSphereOps.Api.Tests.RemeasurementApiTests.ReviewedPreparation_IsExact_Idempotent_AndRequiresIndependentCurrentApproval"),
+    ("AuditSphereOps.Api.Tests.RemeasurementApiTests", "HistoricalMissingGlLineage_IsReadable_WithoutInventingApprovalEligibility",
+     "AuditSphereOps.Api.Tests.RemeasurementApiTests.HistoricalMissingGlLineage_IsReadable_WithoutInventingApprovalEligibility"),
+    ("AuditSphereOps.Api.Tests.RemeasurementApiTests", "SourceChanges_InvalidateReviewedPreparation_AndPersistStaleApprovalOutcome",
+     "AuditSphereOps.Api.Tests.RemeasurementApiTests.SourceChanges_InvalidateReviewedPreparation_AndPersistStaleApprovalOutcome"),
+    ("AuditSphereOps.Api.Tests.MappingApprovalApiTests", "ChangedSourceGenerationTaxonomyChartAndClosedBookRefuseTheReviewedSnapshot",
+     "AuditSphereOps.Api.Tests.MappingApprovalApiTests.ChangedSourceGenerationTaxonomyChartAndClosedBookRefuseTheReviewedSnapshot"),
+    ("AuditSphereOps.Api.Tests.MappingApprovalApiTests", "SelfReviewHiddenScopeNullAssentAndRevocationFailClosed",
+     "AuditSphereOps.Api.Tests.MappingApprovalApiTests.SelfReviewHiddenScopeNullAssentAndRevocationFailClosed"),
+    ("AuditSphereOps.Api.Tests.MappingApprovalApiTests", "LateEpochChangeRollsBackApprovalAndInputGeneration",
+     "AuditSphereOps.Api.Tests.MappingApprovalApiTests.LateEpochChangeRollsBackApprovalAndInputGeneration"),
+    ("AuditSphereOps.Api.Tests.MappingApprovalApiTests", "UnsealedSourceCannotBecomeAnApprovedMapping",
+     "AuditSphereOps.Api.Tests.MappingApprovalApiTests.UnsealedSourceCannotBecomeAnApprovedMapping"),
+    ("AuditSphereOps.Api.Tests.MappingApprovalApiTests", "ImmutableAllocationUpdatesAreRefusedAndNewInvalidSplitsStaleTheReview",
+     "AuditSphereOps.Api.Tests.MappingApprovalApiTests.ImmutableAllocationUpdatesAreRefusedAndNewInvalidSplitsStaleTheReview"),
+    ("AuditSphereOps.Api.Tests.MappingApprovalApiTests", "FreshIndependentReviewSerializesConcurrentApprovalAndPreservesAllocations",
+     "AuditSphereOps.Api.Tests.MappingApprovalApiTests.FreshIndependentReviewSerializesConcurrentApprovalAndPreservesAllocations"),
     # Exact-source run 48987394637 hit the 3 GiB RSS limit in one 19-case portal
     # collection and one four-case workspace-provisioning collection. Each test case
     # has no xUnit class/collection fixture and creates its own PostgreSQL database;
@@ -129,6 +159,12 @@ ISOLATED_API_CASES = frozenset({
 })
 ISOLATED_API_CASE_CLASSES = frozenset(case[0] for case in ISOLATED_API_CASES)
 RSS_LIMIT = 3 * 1024**3
+# The full-history template setup obeys the same 3 GiB owned-process ceiling
+# as every API test shard. It runs in a dedicated process so its migration-model
+# allocations cannot overlap test-case execution; the regression test remains
+# assigned exactly once among the regular shards.
+API_TEMPLATE_WARMUP_RSS_LIMIT = RSS_LIMIT
+API_TEMPLATE_WARMUP_MIN_AVAILABLE = 9 * 1024**3
 # Exact-source run 48980059493 reproduced OOM inside a single API test while
 # EF Core generated the migration target model with a 2 GiB heap cap. A local
 # exact-source reproduction reached migration execution at 2.5 GiB and stayed
@@ -276,6 +312,59 @@ def reconcile(path, expected, rows):
 
 
 
+def validate_template_warmups(output, warmups, rows, *, group=None):
+    """Validate per-runner database setup without counting it as a test result."""
+    require(isinstance(warmups, list), "Missing PostgreSQL template warmup evidence")
+    if group is not None:
+        expected_warmup_groups = [group]
+    elif len(warmups) == 1 and isinstance(warmups[0], dict) and warmups[0].get("runnerGroup") is None:
+        expected_warmup_groups = [None]
+    else:
+        expected_warmup_groups = [0, 1]
+    require(len(warmups) == len(expected_warmup_groups), "Incomplete PostgreSQL template warmup evidence")
+    warmup_identity = (
+        "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests",
+        "CompleteMigrationTemplateClonesAllAppliedMigrations",
+        "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests.CompleteMigrationTemplateClonesAllAppliedMigrations",
+    )
+    warmup_rows = [row for row in rows if (row["className"], row["method"], row["display"]) == warmup_identity]
+    require(len(warmup_rows) == 1, "Database-template warmup inventory differs")
+    expected_paths = set()
+    for item, expected_group in zip(warmups, expected_warmup_groups, strict=True):
+        artifact = "template-warmup-all" if expected_group is None else f"template-warmup-group-{expected_group}"
+        require(isinstance(item, dict) and item.get("artifact") == artifact and
+                item.get("runnerGroup") == expected_group and
+                item.get("regressionTestId") == warmup_rows[0]["id"] and
+                item.get("rssLimitBytes") == API_TEMPLATE_WARMUP_RSS_LIMIT and
+                item.get("groupDrained") is True and type(item.get("peakRssBytes")) is int and
+                0 < item["peakRssBytes"] <= API_TEMPLATE_WARMUP_RSS_LIMIT and
+                type(item.get("seconds")) in (int, float) and math.isfinite(item["seconds"]) and
+                0 < item["seconds"] <= 20 * 60, "Invalid PostgreSQL template warmup counters")
+        warmup_directory = output / artifact
+        require(warmup_directory.is_dir() and not warmup_directory.is_symlink(),
+                "Missing PostgreSQL template warmup artifact")
+        setup_path = warmup_directory / "setup.json"
+        warmup_exit = output / (artifact + ".exit.json")
+        require(all(path.is_file() and not path.is_symlink() for path in (setup_path, warmup_exit)),
+                "Incomplete PostgreSQL template setup files")
+        setup = json.loads(setup_path.read_text())
+        migration_digest = setup.get("migrationSetSha256")
+        require(setup.get("status") == "PASSED" and type(setup.get("migrationCount")) is int and
+                setup["migrationCount"] > 0 and isinstance(migration_digest, str) and
+                len(migration_digest) == 64 and all(c in "0123456789abcdef" for c in migration_digest) and
+                digest(setup_path) == item.get("setupSha256"),
+                "PostgreSQL template setup result/digest differs")
+        require(item.get("migrationCount") == setup["migrationCount"] and
+                item.get("migrationSetSha256") == migration_digest,
+                "PostgreSQL template migration inventory differs")
+        outcome = json.loads(warmup_exit.read_text())
+        require(outcome["exit"] == 0 and outcome["reason"] is None and outcome["groupDrained"] is True and
+                outcome["rssLimitBytes"] == API_TEMPLATE_WARMUP_RSS_LIMIT and
+                outcome["peakRssBytes"] == item["peakRssBytes"],
+                "PostgreSQL template warmup process outcome differs")
+    return expected_paths
+
+
 def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
                    expected_sdk, expected_target_framework, group=None):
     """Reconcile one downloaded API artifact using the same discovery/result owners.
@@ -324,10 +413,12 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
             "Invalid API coverage counters/limits")
     require(isinstance(coverage["shards"], list) and len(coverage["shards"]) == len(indices), "Incomplete shard list")
     expected_paths = {output / f"shard-{i:03}" / "results.trx" for i in indices}
+    warmups = coverage.get("templateWarmups")
+    expected_paths |= validate_template_warmups(output, warmups, rows, group=group)
     require(set(directory.rglob("*.trx")) == expected_paths, "Unexpected/missing API TRX paths")
     require({p.name for p in output.glob("shard-*") if p.is_dir()} ==
             {f"shard-{i:03}" for i in indices}, "Unexpected shard directories")
-    elapsed = 0.0
+    elapsed = sum(item["seconds"] for item in warmups)
     for index, item in zip(indices, coverage["shards"], strict=True):
         ids = assignments[index]
         shard = output / f"shard-{index:03}"
@@ -399,6 +490,12 @@ def aggregate_groups(root, output, repository, source, run_id, attempt, *, expec
     for name in ("helper-source", "supervisor-checks"):
         shutil.copytree(first / name, target / name)
     for name, manifest in zip(names, manifests, strict=True):
+        warmup = manifest["templateWarmups"][0]
+        warmup_artifact = warmup["artifact"]
+        shutil.copytree(root / name / "api-shards" / warmup_artifact, output / warmup_artifact)
+        for suffix in (".log", ".exit.json"):
+            shutil.copyfile(root / name / "api-shards" / (warmup_artifact + suffix),
+                            output / (warmup_artifact + suffix))
         for item in manifest["shards"]:
             label = f"shard-{item['index']:03}"
             evidence = root / name / "api-shards"
@@ -406,6 +503,7 @@ def aggregate_groups(root, output, repository, source, run_id, attempt, *, expec
             shutil.copyfile(evidence / (label + ".exit.json"), target / (label + ".exit.json"))
     complete = {k: v for k, v in manifests[0].items() if k not in {"group", "workerAttempt", "shards"}}
     complete["shards"] = sorted((item for m in manifests for item in m["shards"]), key=lambda s: s["index"])
+    complete["templateWarmups"] = [item for manifest in manifests for item in manifest["templateWarmups"]]
     write(target / "coverage.json", complete)
     return retained_count(output, repository, source, run_id, attempt, **toolchain)
 
@@ -442,7 +540,7 @@ def group_state(pgid, sample=None):
     return total, alive
 
 
-def bounded(command, log, timeout, env):
+def bounded(command, log, timeout, env, *, rss_limit=RSS_LIMIT):
     require(Path("/proc/self/stat").exists(), "Bounded runner requires Linux /proc")
     start = time.monotonic()
     with log.open("w") as stream:
@@ -456,8 +554,8 @@ def bounded(command, log, timeout, env):
                 sample = []
                 rss, _ = group_state(process.pid, sample)
                 peak = max(peak, rss)
-                if peak > RSS_LIMIT or time.monotonic() - start > timeout:
-                    reason = "RSS limit" if peak > RSS_LIMIT else "Deadline"
+                if peak > rss_limit or time.monotonic() - start > timeout:
+                    reason = "RSS limit" if peak > rss_limit else "Deadline"
                     if reason == "RSS limit":
                         memory_breakdown = {
                             "processCount": len(sample),
@@ -490,6 +588,7 @@ def bounded(command, log, timeout, env):
                 raise
             finally:
                 write(log.with_suffix(".exit.json"), {"exit": process.returncode, "reason": reason, "peakRssBytes": peak,
+                                                      "rssLimitBytes": rss_limit,
                                                       "seconds": time.monotonic() - start, "processGroup": process.pid,
                                                       "groupDrained": drained,
                                                       **({"memoryBreakdown": memory_breakdown} if memory_breakdown is not None else {})})
@@ -558,8 +657,8 @@ def run(args):
         manifest["runnerHashes"] = {p.name: digest(p) for p in sdk.glob("*TestPlatform*.dll")}
         manifest["dotnetHostSha256"] = digest(dotnet)
         env = dotnet_process_environment(os.environ, dotnet.parent)
-        def command(cmd, name, timeout=240):
-            bounded(cmd, output / (name + ".log"), timeout, env)
+        def command(cmd, name, timeout=240, *, rss_limit=RSS_LIMIT):
+            bounded(cmd, output / (name + ".log"), timeout, env, rss_limit=rss_limit)
         # SDK targeting pack chosen by its bundled framework version, not newest installed.
         runtime = json.loads((sdk / "dotnet.runtimeconfig.json").read_text())["runtimeOptions"]
         require(source["targetFramework"] == runtime["tfm"], "Artifact target differs from the pinned SDK runtime")
@@ -583,6 +682,55 @@ def run(args):
         shards = partition(rows, require_case_inventory=True)
         write(output / "inventory.json", rows)
         write(output / "assignments.json", shards)
+        warmup_identity = (
+            "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests",
+            "CompleteMigrationTemplateClonesAllAppliedMigrations",
+            "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests.CompleteMigrationTemplateClonesAllAppliedMigrations",
+        )
+        warmup_rows = [row for row in rows
+                       if (row["className"], row["method"], row["display"]) == warmup_identity]
+        require(len(warmup_rows) == 1, "Database-template warmup test is missing or ambiguous")
+        warmup_row = warmup_rows[0]
+        warmup_artifact = "template-warmup-all" if args.group is None else f"template-warmup-group-{args.group}"
+        warmup_directory = output / warmup_artifact
+        warmup_directory.mkdir()
+        setup_path = warmup_directory / "setup.json"
+        available_kib = None
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            fields = line.split()
+            if fields[:1] == ["MemAvailable:"] and len(fields) >= 2 and fields[1].isdigit():
+                available_kib = int(fields[1])
+                break
+        require(available_kib is not None and available_kib * 1024 >= API_TEMPLATE_WARMUP_MIN_AVAILABLE,
+                "Insufficient host available memory to prepare the PostgreSQL migration template")
+        warmup_started = time.monotonic()
+        command(vs + ["--warmup-template", str(setup_path)], warmup_artifact,
+                20 * 60, rss_limit=API_TEMPLATE_WARMUP_RSS_LIMIT)
+        warmup_seconds = time.monotonic() - warmup_started
+        setup = json.loads(setup_path.read_text())
+        warmup_exit = json.loads(output.joinpath(warmup_artifact + ".exit.json").read_text())
+        require(warmup_exit["exit"] == 0 and warmup_exit["reason"] is None and
+                warmup_exit["groupDrained"] is True and
+                warmup_exit["rssLimitBytes"] == API_TEMPLATE_WARMUP_RSS_LIMIT and
+                0 < warmup_exit["peakRssBytes"] <= API_TEMPLATE_WARMUP_RSS_LIMIT,
+                "PostgreSQL template warmup process evidence is incomplete")
+        require(setup.get("status") == "PASSED" and type(setup.get("migrationCount")) is int and
+                setup["migrationCount"] > 0 and isinstance(setup.get("migrationSetSha256"), str) and
+                len(setup["migrationSetSha256"]) == 64 and
+                all(c in "0123456789abcdef" for c in setup["migrationSetSha256"]),
+                "PostgreSQL template warmup result is incomplete")
+        manifest["templateWarmups"] = [{
+            "artifact": warmup_artifact,
+            "regressionTestId": warmup_row["id"],
+            "runnerGroup": args.group,
+            "seconds": warmup_seconds,
+            "peakRssBytes": warmup_exit["peakRssBytes"],
+            "rssLimitBytes": API_TEMPLATE_WARMUP_RSS_LIMIT,
+            "groupDrained": warmup_exit["groupDrained"],
+            "migrationCount": setup["migrationCount"],
+            "migrationSetSha256": setup["migrationSetSha256"],
+            "setupSha256": digest(setup_path),
+        }]
         manifest.update({"discovered": len(rows), "collections": len({r["collection"] for r in rows}), "concurrency": 1,
                          "maxRowsPerShard": MAX_ROWS, "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT,
                          "caseIsolatedCases": len(ISOLATED_API_CASES),

@@ -85,8 +85,7 @@ public sealed class AngularOperationsRecoveryJourneyTests
     var settings = new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" };
     var adminOrigin = await host.StartApiForIdentityAsync(administrator, settings);
     var staffOrigin = await host.StartApiForIdentityAsync(firm.Staff, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var adminContext = await browser.NewContextAsync();
     var page = await adminContext.NewPageAsync();
     var pageErrors = new List<string>();

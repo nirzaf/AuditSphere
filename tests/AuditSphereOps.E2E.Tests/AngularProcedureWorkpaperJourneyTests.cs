@@ -32,8 +32,7 @@ public sealed class AngularProcedureWorkpaperJourneyTests
     {
       ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true", ["WorkflowExperience__Enabled"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);

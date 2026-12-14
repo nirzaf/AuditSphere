@@ -20,8 +20,7 @@ public sealed class AngularSearchShortcutAcceptanceTests
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-SEARCH-SHORTCUT-E2E");
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();

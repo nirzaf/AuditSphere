@@ -11,7 +11,7 @@ public sealed class AngularCurrencyConfigurationJourneyTests
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-CURRENCY-CONFIGURATION");
     await using (var db = host.CreateDbContext()) { db.RoleGrants.Add(PbcSeed.AdminGrant(host.Fixture.FirmId, host.Fixture.Reviewer)); await db.SaveChangesAsync(); }
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Admin, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright); var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
+    await using var browser = await PlaywrightBrowser.LaunchAsync(); var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     const string route = "/ui/app/accounting/currency-configuration";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(route));
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "FX rates & policies", Exact = true })).ToBeVisibleAsync();

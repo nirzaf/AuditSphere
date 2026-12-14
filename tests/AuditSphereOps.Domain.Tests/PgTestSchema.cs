@@ -205,10 +205,27 @@ public sealed class PgTestSchema : IAsyncDisposable, ITestPostgresDatabase
           try
           {
             var buildBuilder = new NpgsqlConnectionStringBuilder(rawConnection) { Database = building, Pooling = false, Timeout = 60 };
-            var buildOptions = new DbContextOptionsBuilder<AuditSphereDbContext>().UseNpgsql(buildBuilder.ConnectionString).Options;
             var migrationTimer = Stopwatch.StartNew();
-            await using (var db = new AuditSphereDbContext(buildOptions))
-              await db.GetService<IMigrator>().MigrateAsync();
+            const int migrationBatchSize = 16;
+            for (var batchStart = 0; batchStart < migrations.Length; batchStart += migrationBatchSize)
+            {
+              // EF retains instantiated migrations and cached TargetModels for the
+              // IMigrationsAssembly service-provider lifetime. A small batch bounds that
+              // retention while avoiding a new provider for every migration.
+              var migrationOptions = new DbContextOptionsBuilder<AuditSphereDbContext>()
+                .UseNpgsql(buildBuilder.ConnectionString)
+                .EnableServiceProviderCaching(false)
+                .Options;
+              await using (var migrationDb = new AuditSphereDbContext(migrationOptions))
+              {
+                var migrator = migrationDb.GetService<IMigrator>();
+                var batchEnd = Math.Min(batchStart + migrationBatchSize, migrations.Length);
+                for (var index = batchStart; index < batchEnd; index++)
+                  await migrator.MigrateAsync(migrations[index]);
+              }
+              NpgsqlConnection.ClearAllPools();
+              GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true);
+            }
             migrationTimer.Stop();
             NpgsqlConnection.ClearAllPools();
             await ExecuteOnAsync(admin, $"ALTER DATABASE {building} RENAME TO {template}");

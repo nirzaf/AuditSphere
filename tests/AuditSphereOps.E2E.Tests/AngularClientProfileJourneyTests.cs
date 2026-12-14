@@ -33,8 +33,7 @@ public sealed class AngularClientProfileJourneyTests
       ["AngularUi__CanonicalRoutes"] = "true"
     });
     var path = $"/app/clients/{f.ClientId:D}";
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -159,7 +158,7 @@ public sealed class AngularClientProfileJourneyTests
     var prefix = canonical ? "" : "/ui";
     var origin = await host.StartApiForIdentityAsync(f.Staff, new Dictionary<string,string> {
       ["AngularUi__Enabled"]="true", ["AngularUi__CanonicalRoutes"]=canonical.ToString() });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync();
     var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     var path = prefix + "/app/clients/" + f.ClientId;

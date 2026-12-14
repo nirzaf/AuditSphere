@@ -98,8 +98,7 @@ public sealed class AngularConsolidationIntercompanyJourneyTests
     var origin = await host.StartApiForIdentityAsync(f.Staff,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
     var path = $"/app/consolidation/scopes/{scopeId:D}";
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var pageErrors = new List<string>();
@@ -451,8 +450,7 @@ public sealed class AngularConsolidationIntercompanyJourneyTests
     var makerOrigin = await host.StartApiForIdentityAsync(f.Staff, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, settings);
     var path = $"/app/consolidation/scopes/{scopeId:D}";
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var makerContext = await browser.NewContextAsync();
     await using var reviewerContext = await browser.NewContextAsync();
     var makerPage = await makerContext.NewPageAsync();

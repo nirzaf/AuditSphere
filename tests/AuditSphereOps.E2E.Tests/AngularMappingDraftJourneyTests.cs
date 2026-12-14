@@ -15,7 +15,7 @@ public sealed class AngularMappingDraftJourneyTests
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-MAPPING-BATCH");
     var parent = await Seed(host);
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var pw = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(pw); var page = await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(); var page = await browser.NewPageAsync();
     var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString($"/ui/app/accounting/mappings/{parent}"));
     await page.GetByRole(AriaRole.Link, new() { Name = "Prepare new mapping version", Exact = true }).ClickAsync();
@@ -83,7 +83,7 @@ public sealed class AngularMappingDraftJourneyTests
   {
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-MAPPING-BATCH-GATES");
     var parent = await Seed(host); var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var pw = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(pw); var page = await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(); var page = await browser.NewPageAsync();
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString($"/ui/app/accounting/mappings/{parent}/edit"));
     var first = page.GetByRole(AriaRole.Button, new() { Name = "Edit 1000", Exact = true });
     await Assertions.Expect(first).ToBeVisibleAsync(); await first.FocusAsync(); await first.PressAsync("ArrowDown");

@@ -53,8 +53,7 @@ public sealed class AngularRouteAndShellMigrationSweepTests
       ["AngularUi__Enabled"] = "true",
       ["AngularUi__CanonicalRoutes"] = canonical.ToString()
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -90,8 +89,7 @@ public sealed class AngularRouteAndShellMigrationSweepTests
       ["AngularUi__CanonicalRoutes"] = "true"
     };
     var origin = await host.StartApiForIdentityAsync(user, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var staffContext = await browser.NewContextAsync();
     var staffPage = await staffContext.NewPageAsync();
     var errors = new List<string>();
@@ -253,8 +251,7 @@ public sealed class AngularRouteAndShellMigrationSweepTests
         })
         .ToArray();
 
-      using var playwright = await Playwright.CreateAsync();
-      await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+      await using var browser = await PlaywrightBrowser.LaunchAsync();
       await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 1440, Height = 900 } });
       var page = await context.NewPageAsync();
       var errors = new List<string>();

@@ -58,8 +58,7 @@ public sealed class AngularFirmWideScopeJourneyTests
     }
 
     var settings = new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" };
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var pageErrors = new List<string>();
 
     async Task<string> ReadAsync(Domain.Security.AppUser user, string route,
@@ -148,8 +147,7 @@ public sealed class AngularFirmWideScopeJourneyTests
       ["AngularUi__Enabled"] = "true",
       ["AngularUi__CanonicalRoutes"] = "true"
     };
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var pageErrors = new List<string>();
 
     async Task<(string Origin, Microsoft.Playwright.IBrowserContext Context, IPage Page)> SignInAsync(

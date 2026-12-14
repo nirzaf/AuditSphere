@@ -39,8 +39,7 @@ public sealed class AngularFirmLedgerScopedReviewerJourneyTests
       ["AngularUi__Enabled"] = "true",
       ["AngularUi__CanonicalRoutes"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var pageErrors = new List<string>();
     page.PageError += (_, error) => pageErrors.Add(error);

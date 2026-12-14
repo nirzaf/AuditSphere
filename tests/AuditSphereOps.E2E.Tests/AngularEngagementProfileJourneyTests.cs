@@ -21,9 +21,9 @@ public sealed class AngularEngagementProfileJourneyTests
     }
     var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string, string>
       { ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
-    var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 320, Height = 844 } });
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
+    await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 320, Height = 844 } });
+    var page = await context.NewPageAsync();
     var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     var workspace = $"/app/engagements/{f.EngagementId:D}";
     var registerPath = $"/api/ui/engagements/{f.EngagementId:D}/communication-register";
@@ -83,7 +83,7 @@ public sealed class AngularEngagementProfileJourneyTests
     var f=host.Fixture;
     var origin=await host.StartApiForIdentityAsync(f.Staff,new Dictionary<string,string> {
       ["AngularUi__Enabled"]="true",["AngularUi__CanonicalRoutes"]="true" });
-    using var playwright=await Playwright.CreateAsync(); await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context=await browser.NewContextAsync(); var page=await context.NewPageAsync();
     var errors=new List<string>(); page.PageError+=(_,e)=>errors.Add(e);
     var path="/app/engagements/"+f.EngagementId;
@@ -133,7 +133,7 @@ public sealed class AngularEngagementProfileJourneyTests
     var origin=await host.StartApiForIdentityAsync(f.Admin,new Dictionary<string,string> {
       ["AngularUi__Enabled"]="true",["AngularUi__CanonicalRoutes"]=canonical.ToString() });
     var prefix=canonical?"":"/ui";
-    using var playwright=await Playwright.CreateAsync(); await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context=await browser.NewContextAsync(); var page=await context.NewPageAsync();
     var errors=new List<string>(); page.PageError+=(_,e)=>errors.Add(e);
     var path=prefix+"/app/engagements/"+f.EngagementId;
@@ -194,7 +194,7 @@ public sealed class AngularEngagementProfileJourneyTests
     }
     var origin=await host.StartApiForIdentityAsync(f.Admin,new Dictionary<string,string> {
       ["AngularUi__Enabled"]="true",["AngularUi__CanonicalRoutes"]=canonical.ToString() });
-    using var playwright=await Playwright.CreateAsync(); await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page=await browser.NewPageAsync(); var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     var path=(canonical?"":"/ui")+"/app/engagements/"+f.EngagementId;
     var planningPath=$"/api/ui/engagements/{f.EngagementId:D}/planning";
@@ -254,8 +254,7 @@ public sealed class AngularEngagementProfileJourneyTests
     {
       ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);

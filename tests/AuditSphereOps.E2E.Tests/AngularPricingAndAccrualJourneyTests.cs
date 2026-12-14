@@ -31,8 +31,7 @@ public sealed class AngularPricingAndAccrualJourneyTests
 
     var authorOrigin = await host.StartApiForIdentityAsync(f.Admin, Angular);
     var approverOrigin = await host.StartApiForIdentityAsync(partner, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var errors = new List<string>();
 
     var authorContext = await browser.NewContextAsync();
@@ -105,8 +104,7 @@ public sealed class AngularPricingAndAccrualJourneyTests
     }
 
     var origin = await host.StartApiForIdentityAsync(f.Admin, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);

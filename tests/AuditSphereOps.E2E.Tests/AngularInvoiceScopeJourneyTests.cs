@@ -68,8 +68,7 @@ public sealed class AngularInvoiceScopeJourneyTests
     var ownerOrigin = await host.StartApiForIdentityAsync(owner);
     var viewerOrigin = await host.StartApiForIdentityAsync(viewer);
     var reviewerOrigin = await host.StartApiForIdentityAsync(reviewer);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
 
     await using var ownerContext = await browser.NewContextAsync();
     var ownerPage = await ownerContext.NewPageAsync();

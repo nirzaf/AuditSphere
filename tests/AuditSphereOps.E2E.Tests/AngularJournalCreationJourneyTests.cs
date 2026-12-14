@@ -12,7 +12,7 @@ public sealed class AngularJournalCreationJourneyTests
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-JOURNAL-CREATION");Guid source,journal;
     await using(var db=host.CreateDbContext()){journal=await JournalReviewSeed.SeedAsync(db,host.Fixture);source=await db.AdjustmentJournals.Where(x=>x.Id==journal).Select(x=>x.BaseDatasetId).SingleAsync();}
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString("/ui/app/accounting/journals/"+journal));
     await page.GetByRole(AriaRole.Button,new(){Name="Inspect exact journal source",Exact=true}).ClickAsync();
     await page.GetByRole(AriaRole.Link,new(){Name="Prepare new adjustment journal",Exact=true}).ClickAsync();

@@ -77,8 +77,7 @@ public sealed class AngularFirmScopeRevocationParityJourneyTests
     var adminOrigin = await host.StartApiForIdentityAsync(administrator, settings);
     var leadsOrigin = await host.StartApiForIdentityAsync(relationshipManager, settings);
     var financeOrigin = await host.StartApiForIdentityAsync(financeReviewer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var errors = new List<string>();
 
     await using var adminContext = await browser.NewContextAsync();

@@ -12,7 +12,7 @@ public sealed class AngularAnalysisReviewJourneyTests
   {
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-ANALYSIS-REVIEW");var s=await AccountingAnalysisReviewSeed.SeedAsync(host.Database);var f=s.Fixture;
     var origin=await host.StartApiForIdentityAsync(f.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true",["Application__FirmId"]=f.FirmId.ToString("D")});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl=/ui/app/accounting/evidence");
     foreach(var(kind,id) in s.Evidence)

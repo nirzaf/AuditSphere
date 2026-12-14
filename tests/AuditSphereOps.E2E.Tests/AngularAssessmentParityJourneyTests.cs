@@ -20,8 +20,7 @@ public sealed class AngularAssessmentParityJourneyTests
     var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string, string> {
       ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = canonical.ToString() });
     var prefix = canonical ? "" : "/ui";
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
@@ -41,37 +40,28 @@ public sealed class AngularAssessmentParityJourneyTests
     Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth + 1"));
     await page.GetByRole(AriaRole.Link, new() { Name = "Open current evaluation", Exact = true }).ClickAsync();
     var answer = page.GetByRole(AriaRole.Region, new() { Name = "CE-001 assessment question", Exact = true });
-    await answer.GetByLabel("Answer for CE-001", new() { Exact = true }).SelectOptionAsync("Yes");
-    await answer.GetByLabel("Evidence reference (required)", new() { Exact = true }).FillAsync("SYNTHETIC-ASSESSMENT-EVIDENCE");
-    await answer.GetByRole(AriaRole.Button, new() { Name = "Review answer for CE-001", Exact = true }).ClickAsync();
-    var confirm = page.GetByRole(AriaRole.Button, new() { Name = "Confirm reviewed assessment action", Exact = true });
+    await answer.GetByLabel("Response", new() { Exact = true }).SelectOptionAsync("ANSWERED");
+    await answer.GetByLabel("Answer", new() { Exact = true }).SelectOptionAsync("Yes");
+    await answer.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true }).FillAsync("SYNTHETIC-ASSESSMENT-EVIDENCE");
     var assent = page.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed this exact assessment action and its effects.", Exact = true });
-    await Assertions.Expect(confirm).ToBeDisabledAsync();
-    var dispatched = 0;
-    var commandRoute = "**/api/ui/clients/" + f.ClientId + "/assessment/commands";
-    await page.RouteAsync(commandRoute, async route => {
+    var answerSavePosts = 0;
+    var answerRoute = "**/api/ui/clients/" + f.ClientId + "/acceptance/answers/CE-001";
+    await page.RouteAsync(answerRoute, async route => {
+      if (route.Request.Method != "POST") { await route.ContinueAsync(); return; }
       var response = await route.FetchAsync();
-      Assert.Equal(200, response.Status);
-      dispatched++;
+      Assert.Equal(204, response.Status);
+      answerSavePosts++;
+      await response.DisposeAsync();
       await route.AbortAsync("failed");
     });
-    await assent.CheckAsync();
-    await confirm.ClickAsync();
-    var recovery = page.GetByRole(AriaRole.Region, new() { Name = "Assessment request recovery", Exact = true });
-    await Assertions.Expect(recovery).ToBeVisibleAsync();
-    await Assertions.Expect(answer).ToHaveCountAsync(0);
+    await answer.GetByRole(AriaRole.Button, new() { Name = "Save response", Exact = true }).ClickAsync();
     await page.ReloadAsync();
-    await Assertions.Expect(recovery).ToBeVisibleAsync();
-    await page.GetByRole(AriaRole.Button, new() { Name = "Verify assessment receipt", Exact = true }).ClickAsync();
-    var receipt = page.GetByRole(AriaRole.Region, new() { Name = "Retained assessment receipt", Exact = true });
-    await Assertions.Expect(receipt).ToContainTextAsync("SYNTHETIC-ASSESSMENT-EVIDENCE");
-    await page.GetByRole(AriaRole.Button, new() { Name = "Acknowledge assessment receipt", Exact = true }).ClickAsync();
     await Assertions.Expect(answer).ToContainTextAsync("Recorded: Yes");
-    Assert.Equal(1, dispatched);
-    await page.UnrouteAsync(commandRoute);
+    Assert.Equal(1, answerSavePosts);
+    await page.UnrouteAsync(answerRoute);
     await using (var db = host.CreateDbContext()) {
       var receipts = await db.AssessmentCommandReceipts.Where(x => x.ClientId == f.ClientId).ToListAsync();
-      Assert.Equal(3, receipts.Count);
+      Assert.Equal(2, receipts.Count);
       Assert.Equal(2, receipts.Count(x => x.Kind is "REQUEST_REVIEW" or "RECORD_REVIEW"));
       Assert.Single(await db.EvaluationResponses.Where(x => x.PracticeClientId == f.ClientId && x.Generation == 2).ToListAsync());
     }
@@ -80,12 +70,14 @@ public sealed class AngularAssessmentParityJourneyTests
     await page.GetByLabel("Decision", new() { Exact = true }).SelectOptionAsync("Declined");
     await page.GetByLabel("Rationale", new() { Exact = true }).FillAsync("Synthetic current review");
     await page.GetByRole(AriaRole.Button, new() { Name = "Review Partner decision", Exact = true }).ClickAsync();
+    var confirm = page.GetByRole(AriaRole.Button, new() { Name = "Confirm reviewed assessment action", Exact = true });
     await assent.CheckAsync(); await Assertions.Expect(confirm).ToBeEnabledAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Cancel review and edit", Exact = true }).ClickAsync();
     await page.GetByLabel("Rationale", new() { Exact = true }).FillAsync("Changed synthetic review");
     await page.GetByRole(AriaRole.Button, new() { Name = "Review Partner decision", Exact = true }).ClickAsync();
     await Assertions.Expect(confirm).ToBeDisabledAsync(); await Assertions.Expect(assent).Not.ToBeCheckedAsync();
     await assent.CheckAsync(); await confirm.ClickAsync();
+    var receipt = page.GetByRole(AriaRole.Region, new() { Name = "Retained assessment receipt", Exact = true });
     await Assertions.Expect(receipt).ToContainTextAsync("Changed synthetic review");
     await page.GetByRole(AriaRole.Button, new() { Name = "Acknowledge assessment receipt", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "Recorded professional decision", Exact = true })).ToContainTextAsync("Changed synthetic review");

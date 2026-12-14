@@ -86,8 +86,7 @@ public sealed class AngularReleaseParityJourneyTests
     await using (var db = host.CreateDbContext())
       Assert.Empty(await db.Releases.AsNoTracking().Where(x => x.ReleaseCandidateId == candidateId).ToListAsync());
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var siblingOrigin = await host.StartApiForIdentityAsync(siblingStaff);
     await using (var siblingContext = await browser.NewContextAsync())
     {
@@ -274,8 +273,7 @@ public sealed class AngularReleaseParityJourneyTests
     }
 
     var origin = host.StaffUrl;
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var pageErrors = new List<string>();
