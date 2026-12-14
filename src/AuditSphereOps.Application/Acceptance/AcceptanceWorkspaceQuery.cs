@@ -10,7 +10,11 @@ namespace AuditSphereOps.Application.Acceptance;
 
 public sealed record AcceptanceQuestionView(string Code, string Section, string Prompt, string Category, string AnswerType, string TemplateVersion,
   bool RequiresEvidence, bool EscalatesOnChange, bool Adverse, string? Answer, string? Evidence, string Revision, string? PriorAnswer,
-  string? PriorEvidence, string? AnsweredBy, string AnswerState, string? ApplicabilityReason);
+  string? PriorEvidence, string? AnsweredBy, string AnswerState, string? ApplicabilityReason,
+  string QuestionRequirement, string AttachmentRequirement, string AnswerRiskTreatment, string EvidenceRevision,
+  AcceptanceQuestionEvidenceView? Attachment);
+public sealed record AcceptanceQuestionEvidenceView(Guid Id, string Revision, string Action, string? FileName,
+  string? ContentSha256, long? ByteCount, string? SkipReason, DateTimeOffset CreatedAt);
 public sealed record AcceptanceClearanceView(Guid Id, string Area, string Specialist, string Status, string? Evidence,
   string? Conditions, DateTimeOffset CreatedAt, DateTimeOffset? ClearedAt);
 public sealed record AcceptanceWorkspace(Guid ClientId, string Generation, string Path, string? CurrentDecision, string? PriorDecision,
@@ -64,7 +68,12 @@ public static class AcceptanceWorkspaceQuery
         i.Question.Category, i.Question.AnswerType, i.Question.TemplateVersion, i.Question.RequiresEvidence, i.Question.EscalatesOnChange, i.Adverse, i.Answer?.Answer,
         i.Answer?.EvidenceReference, (i.Answer?.Revision ?? 0).ToString(CultureInfo.InvariantCulture),
         i.PriorAnswer?.Answer, i.PriorAnswer?.EvidenceReference, i.AnsweredBy,
-        i.Answer?.State ?? EvaluationAnswerStates.Unanswered, i.Answer?.ApplicabilityReason)).ToArray(),
+        i.Answer?.State ?? EvaluationAnswerStates.Unanswered, i.Answer?.ApplicabilityReason,
+        i.Question.QuestionRequirement, i.Question.AttachmentRequirement, i.Question.AnswerRiskTreatment,
+        (i.Evidence?.Revision ?? 0).ToString(CultureInfo.InvariantCulture), i.Evidence is null ? null :
+          new AcceptanceQuestionEvidenceView(i.Evidence.Id, i.Evidence.Revision.ToString(CultureInfo.InvariantCulture),
+            i.Evidence.Action, i.Evidence.FileName, i.Evidence.ContentSha256, i.Evidence.ByteCount,
+            i.Evidence.SkipReason, i.Evidence.CreatedAt))).ToArray(),
       c.Clearances.Select(x => new AcceptanceClearanceView(x.Id, x.Area, x.SpecialistName, x.Status,
         x.EvidenceReference, x.Conditions, x.CreatedAt, x.ClearedAt)).ToArray(), c.Blockers, c.Evaluation,
       canManageScoring, canApproveScoring));

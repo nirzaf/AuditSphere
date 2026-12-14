@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "archivedAtUtc": "2026-12-14T14:43:05Z",
+  "archivedAtUtc": "2026-12-14T20:16:02Z",
   "sourceStatusSha256": "0e059f99749813bc4624dba53ef1defd546f9344cf644081647ea41760878cfc",
   "records": {
     "r23M1TraceAndToolchainRefresh20261212": {
@@ -89,6 +89,89 @@
         "nextAction": "Continue WU-001 unbounded-query candidate scan, then classify marker contexts and requirement ownership."
       },
       "nextAction": "Continue WU-001 unbounded-query candidate scan and marker-context classification; then resume requirement ownership auditing. Preserve M1-06 edits and resolve runtime/browser gates separately."
+    },
+    "activeWorkBeforeAcceptanceEvidence20261214": {
+      "practiceManagement": "RSS policy commit 8cec2109 is pushed; exact fast CI 49365718978 active. Change-scope, tooling and Angular passed; Docs Health failed ledger size; .NET Release active. No full candidate verification or beta deployment.",
+      "autonomousLedger": {
+        "validator": "scripts/agent/verify-completion-state.py",
+        "result": "PASS_PARTIAL",
+        "taskRows": 48,
+        "activeTaskId": "WU-001",
+        "nextAction": "Let current CI build finish without cancellation. Push the local docs-ledger size correction; rerun exact-source fast CI, then one full verification. Keep beta hold; preserve separate EF helper diff."
+      },
+      "productionIdentity20261120": {
+        "status": "APP_AND_SP_CREATED; FIC_AND_RBAC_BLOCKED",
+        "evidence": ".local/autonomous/evidence/production-rollout-preparation-20261120/entra-production-deploy-identity/post-create-readback.json",
+        "findings": "Deployment app/SP created; single-tenant, zero Graph/redirect/secrets/certs/FIC. No Azure subscription/RG/ACR or protected GitHub production environment.",
+        "permissionPlan": "FIC after protected GitHub production environment; RBAC after subscription/RG and approved bootstrap. Staff login/M365 apps separate; no deployment."
+      },
+      "dotnet11Upgrade": "Historical test-site deployment at 2b8faeb3; not evidence for current-source production release.",
+      "releaseCycleOptimization20261123": {
+        "status": "d59 fast/images/full and synthetic rehearsal passed; Hostinger PG18.6 unchanged; not released.",
+        "sourceSha": "d59d6be05e30a6dc84f146ee3861cf0ec994d8e6",
+        "imageRehearsalEvidence": ".local/autonomous/evidence/pg19-image-rehearsal-d59d6be0-internal/attempt-01/result-review.json",
+        "imageRehearsalSha256": "e6859c325d0a3a0779e881483aaf60bc5bd58e2f74109cf3176e0719d45d67a5",
+        "rehearsal": "Synthetic PG19.0: 392 tables/329 migrations; worker I/O, JIT off, LZ4; least-privilege runtime; API healthy; cleaned; no retained-data restore.",
+        "host": "Readonly 14:57Z: PG18.6; 392 tables/327 migrations, 3 idle, elevated login; REVIEW_REQUIRED; no disposable target or quiesced restore. Evidence .local/autonomous/evidence/pg19-hostinger-live-readonly-20261123T145823Z/live-readonly-preflight.json",
+        "timing": "Observed, not paired: d59 docs 101s/images 71s/full 6425s; earlier fast 1554s/images 36s/full 5221s. Deployment unmeasured; no more tuning justified.",
+        "production": "NOT_RELEASED; no Hostinger DB, role, config, volume or service changed."
+      },
+      "acceptanceFirstOnboarding20261125": {
+        "status": "B47_FEATURE_PUSHED; 60D_FAST_CI_MEMORY_FAILURE; SWAP_FOLLOWUP_UNCOMMITTED; FULL_ACTIVE; NOT_DEPLOYED",
+        "baseSha": "60d89bf3620aa97ed56d91a83369cb3dd12ef78b",
+        "scope": "Canonical unpriced discovery and exact-scope CE/RV Partner gate; lifecycle remains at discovery until one matching opportunity has current unconditional approval.",
+        "domain": "Focused lifecycle, acceptance, commercial-gate, completion and fixture cohort: 43 passed, 0 failed, 0 skipped.",
+        "gateRegression": "3 passed; pending, conditional, declined, deferred and stale decisions block exact-scope proposal preparation.",
+        "angular": "22 passed: opportunity and engagement-lifecycle specs.",
+        "chromeE2e": "Chrome only: discovery recovery, proposal/detail recovery and exact-context materiality journeys passed 1/1 each. Full CE questionnaire and Partner decision not submitted in-browser.",
+        "angularBuild": "NOT_RUN_FOR_FOLLOWUP; affected specs pass; exact-source CI production build pending.",
+        "openApi": "PASS; generated contract current.",
+        "efModel": "PASS; no pending model changes.",
+        "docsAndDiff": "PASS: current-slice documentation, filename and narrative validators; git diff --check.",
+        "exactSourceCi": "60d fast 45570773692 failed in Release compile (15.9 GiB RSS, 53 MiB RAM, no swap); full 45570807580 is active and resolved to 60d; images not started.",
+        "deployment": "NOT_PERFORMED; current source gates incomplete and fresh production recovery/restore and authenticated acceptance evidence remain outstanding.",
+        "followupLocalVerification": {
+          "dotnet": "BLOCKED_TEST_ENV: SDK 11.0.100 unavailable; installed 10.0.300.",
+          "ciMemoryFix": "Temporary 8 GiB swap with 18 GiB disk guard for fast and fallback Release builds; actionlint/docs PASS."
+        },
+        "latestCandidateCi": {
+          "sha": "60d89bf3620aa97ed56d91a83369cb3dd12ef78b",
+          "fast": "45570773692 FAILURE: Release compiler memory exhaustion; evidence retained in ci-60d89bf-current-20261125.",
+          "full": "45570807580 IN_PROGRESS; exact SHA resolved; Angular passed; clean Release fallback active.",
+          "images": "NOT_STARTED; fast CI failed."
+        }
+      },
+      "acceptanceFirstOnboardingFollowup20261125": {
+        "commitSha": "60d89bf3620aa97ed56d91a83369cb3dd12ef78b",
+        "pushed": true,
+        "fast": "45570773692 FAILURE: Release compiler OOM with zero swap; log retained under ci-60d89bf-current-20261125.",
+        "full": "45570807580 IN_PROGRESS; exact SHA; Angular passed; Release fallback active.",
+        "images": "NOT_STARTED; fast CI failed.",
+        "localFix": "Guarded temporary 8 GiB swap for fast/fallback Release builds; actionlint/docs PASS; commit pending.",
+        "deployment": "NOT_PERFORMED; recovery and authenticated-acceptance gates remain open.",
+        "nextAction": "Validate status/checkpoint, commit and push; then run exact-source fast, image and full gates."
+      },
+      "auditFixContinuation20261126": {
+        "archivedIn": "archive/auditsphere-audit-fixes-baseline-status-20261126.json",
+        "note": "Historical source-bound dispositions remain in the dated archive, fix-history and individual evidence files."
+      },
+      "auditFixContinuation20261127": {
+        "activeSlice": "Code/test fixes are pushed through a4fcd84f; fast CI attempt 2 passed and exact full run 46003539218 is running.",
+        "sourceSha": "a4fcd84f706ad15d2a0ceb5598564ecb8cef8594",
+        "originMasterSha": "a4fcd84f706ad15d2a0ceb5598564ecb8cef8594",
+        "dispositions": "See auditsphere-audit-remediation-continuation-20261127.md for F01-F31 and every scoped requirement disposition.",
+        "currentFastCi": "Run 45993303218 attempt 2 passed all fast jobs on exact a4fcd84f; attempt 1 Angular timeout failure is retained.",
+        "currentFullCi": "Run 46003539218 is in progress on exact a4fcd84f; older run 45994068995 was cancelled before full tests.",
+        "localVerification": "F12 API 3/3, Domain 1/1, E2E 1/1; ARC-05 API 1/1, Angular 22/22 and archive-detail spec 40/40, Playwright E2E 2/2, OpenAPI pass; PRA-127 E2E 6/6; Angular build and docs validators pass.",
+        "blocked": "PBCX-005 decision; AUTO-025 context and PowerShell runtime; AUTH-006 history/read authority; professional/accounting/records decisions and production external gates.",
+        "nextAction": "Monitor exact-source full run 46003539218; resolve any in-scope failure, then publish the evidence checkpoint. No release.",
+        "concurrentWork": "No source edits remain; five local changes are execution/evidence documentation. No unrelated edits overwritten.",
+        "release": "NOT_RELEASED; assignment incomplete; no deployment or external acceptance.",
+        "currentImagesCi": "Run 45993313126 SKIPPED on exact a4fcd84f; no image acceptance."
+      }
     }
+  },
+  "sources": {
+    "activeWorkBeforeAcceptanceEvidence20261214": "18cf0c58d3c94de1d44749fa8772a3d980c0437b7b89cc72446ea30a2eded907"
   }
 }

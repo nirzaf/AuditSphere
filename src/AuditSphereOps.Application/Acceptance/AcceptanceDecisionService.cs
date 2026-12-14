@@ -130,7 +130,11 @@ public static class AcceptanceDecisionService
       Answers = checklist.Items.Where(x => x.Answer is not null)
         .OrderBy(x => x.Question.Bank, StringComparer.Ordinal).ThenBy(x => x.Question.Code, StringComparer.Ordinal)
         .Select(x => new { x.Question.Bank, x.Question.Code, x.Answer!.Revision, x.Answer.State, x.Answer.Answer,
-          x.Answer.EvidenceReference, x.Answer.ApplicabilityReason })
+          x.Answer.EvidenceReference, x.Answer.ApplicabilityReason }),
+      Attachments = checklist.Items.Where(x => x.Evidence is not null)
+        .OrderBy(x => x.Question.Bank, StringComparer.Ordinal).ThenBy(x => x.Question.Code, StringComparer.Ordinal)
+        .Select(x => new { x.Question.Bank, x.Question.Code, x.Evidence!.Id, x.Evidence.Revision,
+          x.Evidence.Action, x.Evidence.FileName, x.Evidence.ContentSha256, x.Evidence.ByteCount, x.Evidence.SkipReason })
     });
     var acceptance = new AcceptanceDecision
     {

@@ -18,6 +18,32 @@ public static class EvaluationAnswerStates
   public const string NotApplicableValue = "__NOT_APPLICABLE__";
 }
 
+public static class AcceptanceQuestionRequirements
+{
+  public const string Required = "REQUIRED";
+  public const string PendingDecision = "PENDING_DECISION";
+}
+
+public static class AcceptanceAttachmentRequirements
+{
+  public const string Required = "REQUIRED";
+  public const string Optional = "OPTIONAL";
+  public const string None = "NONE";
+}
+
+public static class AcceptanceAnswerRiskTreatments
+{
+  public const string MandatoryFavorableRed = "MANDATORY_FAVORABLE_RED";
+  public const string PartnerReviewIfUnfavorableAmber = "PARTNER_REVIEW_IF_UNFAVORABLE_AMBER";
+  public const string OptionalNoImpact = "OPTIONAL_NO_IMPACT";
+}
+
+public static class AcceptanceQuestionEvidenceActions
+{
+  public const string Attached = "ATTACHED";
+  public const string Skipped = "SKIPPED";
+}
+
 public sealed class EvaluationResponse
 {
   public Guid Id { get; set; }
@@ -37,6 +63,29 @@ public sealed class EvaluationResponse
   public long Revision { get; set; } = 1;
   public Guid AnsweredByUserId { get; set; }
   public DateTimeOffset AnsweredAt { get; set; }
+}
+
+/// <summary>Append-only upload or deferral decision for one acceptance question in one client generation.</summary>
+public sealed class AcceptanceQuestionEvidenceAction
+{
+  public Guid Id { get; set; }
+  public Guid FirmId { get; set; }
+  public Guid PracticeClientId { get; set; }
+  public string Bank { get; set; } = "CE";
+  public string QuestionId { get; set; } = string.Empty;
+  public long Generation { get; set; }
+  public long Revision { get; set; }
+  public string Action { get; set; } = AcceptanceQuestionEvidenceActions.Attached;
+  public string? SkipReason { get; set; }
+  public string? FileName { get; set; }
+  public string? ContentType { get; set; }
+  public byte[]? Content { get; set; }
+  public long? ByteCount { get; set; }
+  public string? ContentSha256 { get; set; }
+  public Guid ActorUserId { get; set; }
+  public DateTimeOffset CreatedAt { get; set; }
+  public Guid RequestId { get; set; }
+  public string RequestSha256 { get; set; } = string.Empty;
 }
 
 /// <summary>A versioned firm-configured scoring rule set. It has no effect until separate Partner approval exists.</summary>
@@ -134,5 +183,11 @@ public sealed class QuestionDefinition
   /// <summary>A key continuance delta item (management, borrowings, fraud, litigation): an adverse answer escalates.</summary>
   public bool EscalatesOnChange { get; set; }
   public bool RequiresEvidence { get; set; }
+  /// <summary>Whether the source workbook keeps this question in the checklist or leaves its disposition pending.</summary>
+  public string QuestionRequirement { get; set; } = AcceptanceQuestionRequirements.Required;
+  /// <summary>REQUIRED, OPTIONAL or NONE, exactly as identified by the reviewed questionnaire source.</summary>
+  public string AttachmentRequirement { get; set; } = AcceptanceAttachmentRequirements.Optional;
+  /// <summary>Firm-reviewed answer and escalation treatment; this is not a numeric score.</summary>
+  public string AnswerRiskTreatment { get; set; } = AcceptanceAnswerRiskTreatments.PartnerReviewIfUnfavorableAmber;
   public int SortOrder { get; set; }
 }

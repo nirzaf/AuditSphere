@@ -3,6 +3,7 @@ using AuditSphereOps.Domain.Acceptance;
 using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Api.Authentication;
+using AuditSphereOps.Api.HttpBoundary;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,10 @@ public static partial class UiEndpoints
   public sealed record ContinuanceInput(string Generation);
   public sealed record CreateAcceptanceScoringRevisionInput(Guid RequestId, string TemplateVersion, AcceptanceScoringRuleDocument Rules);
   public sealed record DecideAcceptanceScoringRevisionInput(Guid RequestId, string Decision, string Rationale);
+  public sealed record AcceptanceQuestionEvidenceUploadForm(Guid RequestId, string Generation, string EvidenceRevision,
+    Microsoft.AspNetCore.Http.IFormFile File, string? ServiceRoute = null, Guid? OpportunityId = null, Guid? EngagementId = null);
+  public sealed record AcceptanceQuestionEvidenceSkipInput(Guid RequestId, string Generation, string EvidenceRevision, string Reason,
+    string? ServiceRoute = null, Guid? OpportunityId = null, Guid? EngagementId = null);
   private static void MapAcceptanceCommands(RouteGroupBuilder group)
   {
     var scoringWorkspace = group.MapGet("/acceptance/scoring/{bank}", (string bank, HttpContext http) =>
@@ -125,5 +130,92 @@ public static partial class UiEndpoints
     }).WithSummary("Start a client continuance assessment")
       .WithDescription("Starts the next client acceptance evaluation generation; success returns no body.");
     WithUiNoContentResponse(continuance);
+
+    var uploadQuestionEvidence = group.MapPost("/clients/{id:guid}/acceptance/answers/{code}/evidence",
+      async (Guid id, string code, HttpContext http, TrustedActorResolver resolver, IAntiforgery csrf,
+        IDbContextFactory<AuditSphereDbContext> factory) =>
+      {
+        var actor = await resolver.ResolveAsync(http.User, http.RequestAborted);
+        if (actor is null) return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
+        try { await csrf.ValidateRequestAsync(http); }
+        catch (AntiforgeryValidationException) { return Results.Json(new { code = "csrf.invalid" }, statusCode: 403); }
+        var upload = await ReadUploadAsync(http, "file", AcceptanceQuestionEvidenceService.MaxPdfBytes);
+        if (upload is null) return Results.Json(new { code = "acceptance.evidence.invalid" }, statusCode: 400);
+        var form = await http.Request.ReadFormAsync(http.RequestAborted);
+        var serviceRoute = form["serviceRoute"].ToString();
+        var opportunityText = form["opportunityId"].ToString();
+        var engagementText = form["engagementId"].ToString();
+        if (opportunityText.Length > 0 && !Guid.TryParse(opportunityText, out _) ||
+            engagementText.Length > 0 && !Guid.TryParse(engagementText, out _))
+          return Results.Json(new { code = "request.invalid" }, statusCode: 400);
+        Guid? opportunityId = Guid.TryParse(opportunityText, out var parsedOpportunity) ? parsedOpportunity : null;
+        Guid? engagementId = Guid.TryParse(engagementText, out var parsedEngagement) ? parsedEngagement : null;
+        if (!Guid.TryParse(form["requestId"].ToString(), out var requestId) || requestId == Guid.Empty ||
+            !long.TryParse(form["generation"], System.Globalization.NumberStyles.None,
+              System.Globalization.CultureInfo.InvariantCulture, out var generation) || generation < 1 ||
+            !long.TryParse(form["evidenceRevision"], System.Globalization.NumberStyles.None,
+              System.Globalization.CultureInfo.InvariantCulture, out var evidenceRevision) || evidenceRevision < 0)
+          return Results.Json(new { code = "request.invalid" }, statusCode: 400);
+        await using var db = await factory.CreateDbContextAsync(http.RequestAborted);
+        var result = await AcceptanceQuestionEvidenceService.UploadAsync(db, actor, id, code, generation,
+          evidenceRevision, requestId, upload.Value.Name, upload.Value.Content, http.RequestAborted,
+          serviceRoute, opportunityId, engagementId);
+        if (await resolver.ResolveAsync(http.User, http.RequestAborted) is null)
+          return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
+        return result.Succeeded ? Results.Ok(new { id = result.Value }) : Results.Json(new { code = result.ErrorCode },
+          statusCode: StatusFor(result.ErrorCode));
+      })
+      .WithMetadata(new ApiRateClassAttribute(ApiRateClass.FileUpload))
+      .Accepts<AcceptanceQuestionEvidenceUploadForm>("multipart/form-data")
+      .WithUiResponse<UiIdentifierResponse>(includeConflict: true, includePayloadTooLarge: true)
+      .WithSummary("Attach a PDF to an acceptance question")
+      .WithDescription("Stores an immutable, client-scoped PDF evidence revision for the current question and evaluation generation.");
+
+    var skipQuestionEvidence = group.MapPost("/clients/{id:guid}/acceptance/answers/{code}/evidence/skip",
+      async (Guid id, string code, AcceptanceQuestionEvidenceSkipInput input, HttpContext http,
+        TrustedActorResolver resolver, IAntiforgery csrf, IDbContextFactory<AuditSphereDbContext> factory) =>
+      {
+        var actor = await resolver.ResolveAsync(http.User, http.RequestAborted);
+        if (actor is null) return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
+        try { await csrf.ValidateRequestAsync(http); }
+        catch (AntiforgeryValidationException) { return Results.Json(new { code = "csrf.invalid" }, statusCode: 403); }
+        if (input.RequestId == Guid.Empty ||
+            !long.TryParse(input.Generation, System.Globalization.NumberStyles.None,
+              System.Globalization.CultureInfo.InvariantCulture, out var generation) || generation < 1 ||
+            !long.TryParse(input.EvidenceRevision, System.Globalization.NumberStyles.None,
+              System.Globalization.CultureInfo.InvariantCulture, out var evidenceRevision) || evidenceRevision < 0)
+          return Results.Json(new { code = "request.invalid" }, statusCode: 400);
+        await using var db = await factory.CreateDbContextAsync(http.RequestAborted);
+        var result = await AcceptanceQuestionEvidenceService.SkipAsync(db, actor, id, code, generation,
+          evidenceRevision, input.RequestId, input.Reason, http.RequestAborted,
+          input.ServiceRoute, input.OpportunityId, input.EngagementId);
+        if (await resolver.ResolveAsync(http.User, http.RequestAborted) is null)
+          return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
+        return result.Succeeded ? Results.NoContent() : Results.Json(new { code = result.ErrorCode },
+          statusCode: StatusFor(result.ErrorCode));
+      });
+    WithUiNoContentResponse(skipQuestionEvidence);
+    skipQuestionEvidence.WithSummary("Defer required acceptance evidence")
+      .WithDescription("Records an immutable reason for deferring a required question attachment. The missing evidence continues to block acceptance until attached.");
+
+    var downloadQuestionEvidence = group.MapGet("/clients/{id:guid}/acceptance/evidence/{evidenceId:guid}",
+      async (Guid id, Guid evidenceId, HttpContext http, TrustedActorResolver resolver,
+        IDbContextFactory<AuditSphereDbContext> factory) =>
+      {
+        var actor = await resolver.ResolveAsync(http.User, http.RequestAborted);
+        if (actor is null) return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
+        await using var db = await factory.CreateDbContextAsync(http.RequestAborted);
+        var result = await AcceptanceQuestionEvidenceService.DownloadAsync(db, actor, id, evidenceId, http.RequestAborted);
+        if (!result.Succeeded) return Results.Json(new { code = result.ErrorCode },
+          statusCode: StatusFor(result.ErrorCode));
+        if (await resolver.ResolveAsync(http.User, http.RequestAborted) is null)
+          return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
+        return Results.File(result.Value!.Content, "application/pdf", result.Value.FileName, enableRangeProcessing: false);
+      })
+      .Produces<Stream>(StatusCodes.Status200OK, "application/pdf")
+      .Produces<UiCodeErrorResponse>(StatusCodes.Status401Unauthorized, "application/json")
+      .Produces<UiCodeErrorResponse>(StatusCodes.Status403Forbidden, "application/json")
+      .WithSummary("Download acceptance-question evidence")
+      .WithDescription("Returns one retained PDF only after rechecking internal client authorization and its content hash.");
   }
 }

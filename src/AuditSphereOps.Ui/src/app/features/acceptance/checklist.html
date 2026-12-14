@@ -307,10 +307,61 @@
       <section [attr.aria-label]="question.code + ' assessment question'">
         <h2>{{ question.code }} · {{ question.section }}</h2>
         <p>{{ question.prompt }}</p>
-        <p class="question-context">Category: {{ question.category }}
-          @if (question.requiresEvidence) { <span> · Evidence required</span> }
-          @if (question.escalatesOnChange) { <span> · Key change item</span> }
+        <p class="question-context">Category: {{ question.category }}</p>
+        <p>Question requirement:
+          @if (question.questionRequirement === 'PENDING_DECISION') {
+            <strong>Pending firm decision</strong> — the source workbook does not resolve whether this question is required.
+          } @else {
+            <strong>Required by the source questionnaire</strong> — you may save it unanswered and resume later; unanswered is never favourable.
+          }
         </p>
+        <p>Attachment requirement:
+          @switch (question.attachmentRequirement) {
+            @case ('REQUIRED') { <strong>Required</strong> }
+            @case ('OPTIONAL') { <strong>Optional</strong> }
+            @default { <strong>No attachment requested</strong> }
+          }
+        </p>
+        <p>Answer treatment:
+          @switch (question.answerRiskTreatment) {
+            @case ('MANDATORY_FAVORABLE_RED') { An unfavorable answer is Red and stops progression. }
+            @case ('OPTIONAL_NO_IMPACT') { The source marks this response optional with no evaluation impact. }
+            @default { An unfavorable answer requires authorized Partner review and holds progression Amber. }
+          }
+        </p>
+        <p class="question-context">
+          @if (question.escalatesOnChange) { <span>Key continuance change item</span> }
+        </p>
+        @if (question.attachment; as attachment) {
+          @if (attachment.action === 'ATTACHED') {
+            <p role="status">Evidence attached: {{ attachment.fileName }} · {{ attachment.byteCount }} bytes · SHA-256 {{ attachment.contentSha256 }}</p>
+            <a [href]="evidenceDownloadUrl(checklist.clientId, attachment.id)">Download attached evidence for {{ question.code }}</a>
+          } @else {
+            <p role="status">Evidence deferred by decision on {{ attachment.createdAt }}. Reason: {{ attachment.skipReason }}. Required evidence still blocks acceptance until uploaded.</p>
+          }
+        }
+        @if (question.attachmentRequirement !== 'NONE' && checklist.canEdit) {
+          <fieldset [disabled]="locked() || evidenceUploadBusy()">
+            <legend>{{ question.code }} supporting document</legend>
+            <label [for]="question.code + '-attachment'">Attach PDF evidence (up to 10 MB)</label>
+            <input [id]="question.code + '-attachment'" type="file" accept=".pdf,application/pdf"
+              (change)="selectEvidenceFile(question, $event)" />
+            @if (evidenceFile(question); as file) {
+              <p>{{ file.name }} · {{ file.size }} bytes</p>
+            }
+            <button matButton type="button" [disabled]="!canUploadQuestionEvidence(question)"
+              (click)="uploadQuestionEvidence(question)">Attach evidence</button>
+            @if (question.attachmentRequirement === 'REQUIRED' && question.attachment?.action !== 'ATTACHED') {
+              <label [for]="question.code + '-defer-reason'">Reason for attaching this required evidence later</label>
+              <textarea [id]="question.code + '-defer-reason'" rows="2" maxlength="2000"
+                [value]="evidenceSkipReason(question)" [disabled]="locked() || evidenceUploadBusy()"
+                (input)="setEvidenceSkipReason(question, $any($event.target).value)"></textarea>
+              <button matButton type="button" [disabled]="!canSkipQuestionEvidence(question)"
+                (click)="skipQuestionEvidence(question)">Skip attachment for now</button>
+              <p>Skipping records the reason and lets you resume later. It does not waive the requirement or permit acceptance.</p>
+            }
+          </fieldset>
+        }
         @if (question.priorAnswer) {
           <p>
             Prior-cycle answer: {{ question.priorAnswer }}
@@ -352,7 +403,7 @@
               <textarea [id]="question.code + '-answer'" rows="3" maxlength="2000" [value]="answerValue(question)"
                 [disabled]="locked()" (input)="setAnswerField(question, 'answer', $any($event.target).value)"></textarea>
             }
-            <label [for]="question.code + '-evidence'">Evidence reference {{ question.requiresEvidence ? '(required before acceptance)' : '(optional)' }}</label>
+            <label [for]="question.code + '-evidence'">Evidence note (optional context)</label>
             <input [id]="question.code + '-evidence'" maxlength="500" [value]="evidenceValue(question)"
               [disabled]="locked()" (input)="setAnswerField(question, 'evidence', $any($event.target).value)" />
           } @else if (answerState(question) === 'NOT_APPLICABLE') {

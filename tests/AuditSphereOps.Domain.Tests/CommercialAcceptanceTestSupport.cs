@@ -292,9 +292,34 @@ internal static class CommercialAcceptanceTestSupport
         return CommandResult<Guid>.Fail(saved.ErrorCode!, $"{item.Question.Code}: {saved.Message}");
     }
 
+    await AttachRequiredQuestionEvidenceAsync(db, evaluator, clientId, checklist.Generation,
+      opportunity.ServiceRoute, opportunity.Id);
+
     return await AcceptanceDecisionService.RecordAsync(db, partner,
       new(clientId, null, opportunity.ServiceRoute, decision, rationale,
         decision == "AcceptedWithConditions" ? "Reassessment condition for test" : null,
         checklist.Generation, opportunity.Id));
+  }
+
+  public static async Task AttachRequiredQuestionEvidenceAsync(IAuditSphereDbContext db, ActorContext actor,
+    Guid clientId, long generation, string? serviceRoute = null, Guid? opportunityId = null,
+    Guid? engagementId = null, CancellationToken ct = default)
+  {
+    var workspace = await AcceptanceChecklistService.GetAsync(db, actor, clientId, ct,
+      serviceRoute, opportunityId, engagementId);
+    if (!workspace.Succeeded)
+      throw new InvalidOperationException($"Synthetic acceptance evidence workspace failed: {workspace.ErrorCode} {workspace.Message}");
+    if (workspace.Value!.Generation != generation)
+      throw new InvalidOperationException("Synthetic acceptance evidence fixture observed a changed evaluation generation.");
+    var pdf = CompletionTestFixtures.SignedPdf();
+    foreach (var item in workspace.Value.Items.Where(x => x.Question.AttachmentRequirement == AcceptanceAttachmentRequirements.Required &&
+        x.Evidence?.Action != AcceptanceQuestionEvidenceActions.Attached))
+    {
+      var attached = await AcceptanceQuestionEvidenceService.UploadAsync(db, actor, clientId,
+        item.Question.Code, generation, item.Evidence?.Revision ?? 0, Guid.NewGuid(),
+        $"{item.Question.Code}.pdf", pdf, ct, serviceRoute, opportunityId, engagementId);
+      if (!attached.Succeeded)
+        throw new InvalidOperationException($"Synthetic acceptance attachment failed: {item.Question.Code}: {attached.ErrorCode} {attached.Message}");
+    }
   }
 }

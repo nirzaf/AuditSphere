@@ -4,13 +4,18 @@ namespace AuditSphereOps.Application.Acceptance;
 
 public sealed record ChecklistQuestion(
   string Bank, string Code, string Section, string Prompt, string Category, string AnswerType,
-  bool RequiresEvidence, string? AdverseAnswer, bool EscalatesOnChange, int SortOrder, string TemplateVersion = "");
+  bool RequiresEvidence, string? AdverseAnswer, bool EscalatesOnChange, int SortOrder, string TemplateVersion = "",
+  string QuestionRequirement = AcceptanceQuestionRequirements.Required, string AttachmentRequirement = "",
+  string AnswerRiskTreatment = "");
 
 public sealed record ChecklistAnswer(string Bank, string Code, string? Answer, string? EvidenceReference,
   DateTimeOffset AnsweredAt, long Revision, string State = EvaluationAnswerStates.Answered,
   string? ApplicabilityReason = null);
 
 public sealed record ChecklistClearance(string Area, string Status, string? EvidenceReference, DateTimeOffset? ClearedAt);
+
+public sealed record ChecklistQuestionEvidence(Guid Id, long Revision, string Action, string? FileName,
+  string? ContentSha256, long? ByteCount, string? SkipReason, DateTimeOffset CreatedAt);
 
 public sealed record AcceptanceBlocker(string Kind, string Message, string? QuestionCode = null);
 
@@ -33,9 +38,17 @@ public static class AcceptanceRules
 
   public static bool IsAdverse(ChecklistQuestion question, ChecklistAnswer? answer)
   {
+    if (question.AnswerRiskTreatment == AcceptanceAnswerRiskTreatments.OptionalNoImpact) return false;
     if (answer is null || answer.State != EvaluationAnswerStates.Answered || answer.Answer is null || question.AdverseAnswer is null) return false;
     return string.Equals(answer.Answer.Trim(), question.AdverseAnswer, StringComparison.OrdinalIgnoreCase);
   }
+
+  public static bool RequiresAttachment(ChecklistQuestion question) => question.AttachmentRequirement switch
+  {
+    AcceptanceAttachmentRequirements.Required => true,
+    AcceptanceAttachmentRequirements.Optional or AcceptanceAttachmentRequirements.None => false,
+    _ => question.RequiresEvidence
+  };
 
   /// <summary>True for a valid boolean answer spelling (yes/no in any case).</summary>
   public static string? NormalizeBoolean(string? value) => (value ?? string.Empty).Trim().ToUpperInvariant() switch
@@ -48,7 +61,8 @@ public static class AcceptanceRules
   public static IReadOnlyList<AcceptanceBlocker> Evaluate(
     IReadOnlyList<ChecklistQuestion> questions,
     IReadOnlyDictionary<(string Bank, string Code), ChecklistAnswer> answers,
-    IReadOnlyList<ChecklistClearance> clearances)
+    IReadOnlyList<ChecklistClearance> clearances,
+    IReadOnlyDictionary<(string Bank, string Code), ChecklistQuestionEvidence>? evidenceActions = null)
   {
     var blockers = new List<AcceptanceBlocker>();
     if (questions.Count == 0)
@@ -56,29 +70,26 @@ public static class AcceptanceRules
 
     foreach (var question in questions.OrderBy(x => x.SortOrder))
     {
+      if (question.QuestionRequirement == AcceptanceQuestionRequirements.PendingDecision)
+        blockers.Add(new("question-policy-pending", $"{question.Code} remains in the source workbook with a pending firm decision.", question.Code));
+      var hasAttachment = evidenceActions is not null &&
+        evidenceActions.TryGetValue((question.Bank, question.Code), out var evidence) &&
+        evidence.Action == AcceptanceQuestionEvidenceActions.Attached;
+      if (RequiresAttachment(question) && !hasAttachment)
+      {
+        var deferred = evidenceActions is not null && evidenceActions.TryGetValue((question.Bank, question.Code), out evidence) &&
+          evidence.Action == AcceptanceQuestionEvidenceActions.Skipped;
+        blockers.Add(new("evidence-missing", deferred
+          ? $"{question.Code} evidence was deferred; attach the required document before progression."
+          : $"{question.Code} needs its required supporting document before progression.", question.Code));
+      }
       if (!answers.TryGetValue((question.Bank, question.Code), out var answer))
-      {
-        // A missing answer remains resumable, but it cannot satisfy a question's mandatory evidence gate.
-        if (question.RequiresEvidence)
-          blockers.Add(new("evidence-missing", $"{question.Code} needs a supporting evidence reference before progression.", question.Code));
         continue;
-      }
       if (answer.State == EvaluationAnswerStates.Unanswered)
-      {
-        if (question.RequiresEvidence)
-          blockers.Add(new("evidence-missing", $"{question.Code} needs a supporting evidence reference before progression.", question.Code));
         continue;
-      }
       if (answer.State == EvaluationAnswerStates.NotApplicable)
-      {
-        // An applicability note cannot replace a mandatory evidence-bearing check such as KYC/CDD.
-        if (question.RequiresEvidence)
-          blockers.Add(new("evidence-missing", $"{question.Code} still needs its required answer and supporting evidence before progression.", question.Code));
         continue;
-      }
       if (answer.State != EvaluationAnswerStates.Answered || string.IsNullOrWhiteSpace(answer.Answer)) continue;
-      if (question.RequiresEvidence && string.IsNullOrWhiteSpace(answer.EvidenceReference))
-        blockers.Add(new("evidence-missing", $"{question.Code} needs a supporting evidence reference.", question.Code));
       if (!IsAdverse(question, answer)) continue;
       var cleared = clearances.Any(c => string.Equals(c.Area, question.Category, StringComparison.OrdinalIgnoreCase) &&
         c.Status == "CLEARED" && !string.IsNullOrWhiteSpace(c.EvidenceReference) && c.ClearedAt >= answer.AnsweredAt);
@@ -107,9 +118,8 @@ public static class AcceptanceRules
   {
     var unanswered = items.Where(x => x.Answer is null || x.Answer.State == EvaluationAnswerStates.Unanswered)
       .Select(x => x.Question.Code).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-    var missingEvidence = items.Where(x => x.Question.RequiresEvidence &&
-        (x.Answer is null || x.Answer.State != EvaluationAnswerStates.Answered ||
-         string.IsNullOrWhiteSpace(x.Answer.EvidenceReference)))
+    var missingEvidence = items.Where(x => RequiresAttachment(x.Question) &&
+        (x.Evidence is null || x.Evidence.Action != AcceptanceQuestionEvidenceActions.Attached))
       .Select(x => x.Question.Code).OrderBy(x => x, StringComparer.Ordinal).ToArray();
     var risks = items.Where(x => x.Adverse).Select(x => $"{x.Question.Code}: {x.Question.Prompt}")
       .OrderBy(x => x, StringComparer.Ordinal).ToArray();
@@ -130,6 +140,11 @@ public static class AcceptanceRules
         var answer = item.Answer;
         if (answer is null || answer.State == EvaluationAnswerStates.Unanswered ||
             answer.State == EvaluationAnswerStates.Answered && answer.Answer is null) continue;
+        if (item.Question.AnswerRiskTreatment == AcceptanceAnswerRiskTreatments.OptionalNoImpact)
+        {
+          reasons.Add($"{item.Question.Code} is marked optional with no evaluation impact in the reviewed questionnaire.");
+          continue;
+        }
         var rule = ruleByCode[item.Question.Code];
         var contribution = answer.State == EvaluationAnswerStates.NotApplicable
           ? rule.NotApplicable
@@ -162,6 +177,14 @@ public static class AcceptanceRules
       }
     }
 
+    var mandatoryUnfavorable = items.Count(x =>
+      x.Question.AnswerRiskTreatment == AcceptanceAnswerRiskTreatments.MandatoryFavorableRed && x.Adverse);
+    if (mandatoryUnfavorable > 0)
+    {
+      status = "RED";
+      reasons.Add($"{mandatoryUnfavorable} mandatory-favorable answer(s) are unfavorable; Red stops progression under the reviewed questionnaire.");
+    }
+
     if (unanswered.Length > 0)
       reasons.Add($"{unanswered.Length} question(s) are unanswered; unanswered items did not contribute favorable points.");
     if (missingEvidence.Length > 0)
@@ -169,6 +192,9 @@ public static class AcceptanceRules
     var unresolved = blockers.Where(x => x.Kind is "adverse-uncleared" or "clearance-open").ToArray();
     if (unresolved.Length > 0)
       reasons.Add($"{unresolved.Length} adverse-answer or specialist-clearance item(s) remain unresolved.");
+    var pendingPolicies = blockers.Count(x => x.Kind == "question-policy-pending");
+    if (pendingPolicies > 0)
+      reasons.Add($"{pendingPolicies} question(s) still need a firm decision on their questionnaire requirement.");
     if (status == "AMBER" && !reasons.Any(x => x.Contains("Partner review", StringComparison.Ordinal)))
       reasons.Add("Partner decision is required before progression.");
     return new(status, score, ruleSetVersion, ruleSetRevisionId, reasons, risks, unanswered, missingEvidence);

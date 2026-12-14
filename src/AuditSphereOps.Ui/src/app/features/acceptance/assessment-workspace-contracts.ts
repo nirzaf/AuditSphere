@@ -29,6 +29,20 @@ export interface Question {
   priorAnswer: string | null;
   priorEvidence: string | null;
   answeredBy: string | null;
+  questionRequirement: 'REQUIRED' | 'PENDING_DECISION';
+  attachmentRequirement: 'REQUIRED' | 'OPTIONAL' | 'NONE';
+  answerRiskTreatment: 'MANDATORY_FAVORABLE_RED' | 'PARTNER_REVIEW_IF_UNFAVORABLE_AMBER' | 'OPTIONAL_NO_IMPACT';
+  evidenceRevision: string;
+  attachment: {
+    id: string;
+    revision: string;
+    action: 'ATTACHED' | 'SKIPPED';
+    fileName: string | null;
+    contentSha256: string | null;
+    byteCount: number | null;
+    skipReason: string | null;
+    createdAt: string;
+  } | null;
 }
 export interface Clearance {
   id: string;
@@ -107,6 +121,11 @@ export function decodeChecklist(value: unknown): Checklist {
   for (const key of ['questions', 'clearances', 'blockers'])
     if (!Array.isArray(v[key]) || v[key].length > 1000) throw new Error('Invalid checklist bounds');
   for (const q of v['questions'] as Record<string, unknown>[]) {
+    const questionRequirement = q['questionRequirement'] ?? 'REQUIRED';
+    const attachmentRequirement = q['attachmentRequirement'] ?? (q['requiresEvidence'] === true ? 'REQUIRED' : 'OPTIONAL');
+    const answerRiskTreatment = q['answerRiskTreatment'] ?? 'PARTNER_REVIEW_IF_UNFAVORABLE_AMBER';
+    const evidenceRevision = q['evidenceRevision'] ?? '0';
+    const attachment = q['attachment'] ?? null;
     if (
       !q ||
       !['code', 'section', 'prompt', 'category', 'answerType', 'revision'].every(
@@ -123,6 +142,10 @@ export function decodeChecklist(value: unknown): Checklist {
       typeof q['requiresEvidence'] !== 'boolean' ||
       typeof q['escalatesOnChange'] !== 'boolean' ||
       typeof q['adverse'] !== 'boolean' ||
+      !['REQUIRED', 'PENDING_DECISION'].includes(questionRequirement as string) ||
+      !['REQUIRED', 'OPTIONAL', 'NONE'].includes(attachmentRequirement as string) ||
+      !['MANDATORY_FAVORABLE_RED', 'PARTNER_REVIEW_IF_UNFAVORABLE_AMBER', 'OPTIONAL_NO_IMPACT'].includes(answerRiskTreatment as string) ||
+      !exactCounter(evidenceRevision, 0n) ||
       (q['answerState'] !== undefined && !['ANSWERED', 'UNANSWERED', 'NOT_APPLICABLE'].includes(q['answerState'] as string)) ||
       !['answer', 'evidence', 'priorAnswer', 'priorEvidence', 'answeredBy', 'applicabilityReason'].every(
         (k) =>
@@ -131,6 +154,16 @@ export function decodeChecklist(value: unknown): Checklist {
       )
     )
       throw new Error('Invalid question');
+    if (attachment !== null) {
+      const evidence = attachment as Record<string, unknown>;
+      if (!evidence || typeof evidence !== 'object' || typeof evidence['id'] !== 'string' || !guid.test(evidence['id']) ||
+          !exactCounter(evidence['revision'], 1n) || !['ATTACHED', 'SKIPPED'].includes(evidence['action'] as string) ||
+          !['fileName', 'contentSha256', 'skipReason'].every((k) => evidence[k] === null || bounded(evidence[k], 2000)) ||
+          (evidence['contentSha256'] !== null && !/^[0-9a-f]{64}$/.test(evidence['contentSha256'] as string)) ||
+          (evidence['byteCount'] !== null && (typeof evidence['byteCount'] !== 'number' || !Number.isSafeInteger(evidence['byteCount']) || evidence['byteCount'] < 1 || evidence['byteCount'] > 10485760)) ||
+          typeof evidence['createdAt'] !== 'string' || !Number.isFinite(Date.parse(evidence['createdAt'])))
+        throw new Error('Invalid question evidence');
+    }
   }
   for (const b of v['blockers'] as Record<string, unknown>[])
     if (
@@ -187,6 +220,11 @@ export function decodeChecklist(value: unknown): Checklist {
       templateVersion: question['templateVersion'] ?? '',
       answerState: question['answerState'] ?? (question['answer'] == null ? 'UNANSWERED' : 'ANSWERED'),
       applicabilityReason: question['applicabilityReason'] ?? null,
+      questionRequirement: question['questionRequirement'] ?? 'REQUIRED',
+      attachmentRequirement: question['attachmentRequirement'] ?? (question['requiresEvidence'] === true ? 'REQUIRED' : 'OPTIONAL'),
+      answerRiskTreatment: question['answerRiskTreatment'] ?? 'PARTNER_REVIEW_IF_UNFAVORABLE_AMBER',
+      evidenceRevision: question['evidenceRevision'] ?? '0',
+      attachment: question['attachment'] ?? null,
     })),
     evaluation,
   } as unknown as Checklist;

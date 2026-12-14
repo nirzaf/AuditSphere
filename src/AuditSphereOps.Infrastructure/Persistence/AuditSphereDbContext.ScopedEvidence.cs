@@ -599,6 +599,46 @@ public sealed partial class AuditSphereDbContext
       "OR (answer_state = 'UNANSWERED' AND answer = '__UNANSWERED__' AND evidence_reference IS NULL AND applicability_reason IS NULL) " +
       "OR (answer_state = 'NOT_APPLICABLE' AND answer = '__NOT_APPLICABLE__' AND applicability_reason IS NOT NULL AND length(trim(applicability_reason)) > 0))"));
 
+    var acceptanceQuestionEvidence = b.Entity<AcceptanceQuestionEvidenceAction>();
+    acceptanceQuestionEvidence.HasAlternateKey(x => new { x.FirmId, x.Id })
+      .HasName("AK_acceptance_question_evidence_actions_firm_id_id");
+    acceptanceQuestionEvidence.Property(x => x.Bank).HasMaxLength(4);
+    acceptanceQuestionEvidence.Property(x => x.QuestionId).HasMaxLength(50);
+    acceptanceQuestionEvidence.Property(x => x.Action).HasMaxLength(16);
+    acceptanceQuestionEvidence.Property(x => x.SkipReason).HasMaxLength(2000);
+    acceptanceQuestionEvidence.Property(x => x.FileName).HasMaxLength(255);
+    acceptanceQuestionEvidence.Property(x => x.ContentType).HasMaxLength(100);
+    acceptanceQuestionEvidence.Property(x => x.ContentSha256).HasMaxLength(64);
+    acceptanceQuestionEvidence.Property(x => x.RequestSha256).HasMaxLength(64);
+    acceptanceQuestionEvidence.HasIndex(x => new { x.FirmId, x.PracticeClientId, x.Bank, x.QuestionId, x.Generation, x.Revision })
+      .IsUnique().HasDatabaseName("ux_acceptance_question_evidence_revision");
+    acceptanceQuestionEvidence.HasIndex(x => new { x.FirmId, x.ActorUserId, x.RequestId })
+      .IsUnique().HasDatabaseName("ux_acceptance_question_evidence_request");
+    acceptanceQuestionEvidence.HasOne<PracticeClient>().WithMany()
+      .HasForeignKey(x => new { x.FirmId, x.PracticeClientId })
+      .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict)
+      .HasConstraintName("fk_acceptance_question_evidence_client");
+    acceptanceQuestionEvidence.HasOne<AppUser>().WithMany()
+      .HasForeignKey(x => new { x.FirmId, x.ActorUserId })
+      .HasPrincipalKey(x => new { x.FirmId, x.Id }).OnDelete(DeleteBehavior.Restrict)
+      .HasConstraintName("fk_acceptance_question_evidence_actor");
+    acceptanceQuestionEvidence.ToTable("acceptance_question_evidence_actions", t =>
+    {
+      t.HasCheckConstraint("ck_acceptance_question_evidence_scope",
+        "bank IN ('CE','RV') AND question_id ~ '^(CE|RV)-[0-9]{3}$' AND " +
+        "((bank = 'CE' AND question_id LIKE 'CE-%') OR (bank = 'RV' AND question_id LIKE 'RV-%')) AND " +
+        "generation >= 1 AND revision >= 1 AND request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND " +
+        "request_sha256 ~ '^[a-f0-9]{64}$'");
+      t.HasCheckConstraint("ck_acceptance_question_evidence_action",
+        "(action = 'ATTACHED' AND skip_reason IS NULL AND file_name IS NOT NULL AND length(trim(file_name)) BETWEEN 5 AND 255 " +
+        "AND right(lower(file_name), 4) = '.pdf' AND content_type = 'application/pdf' AND content IS NOT NULL " +
+        "AND byte_count BETWEEN 1 AND 10485760 AND byte_count = octet_length(content) " +
+        "AND content_sha256 ~ '^[a-f0-9]{64}$') OR " +
+        "(action = 'SKIPPED' AND skip_reason IS NOT NULL AND length(trim(skip_reason)) BETWEEN 3 AND 2000 " +
+        "AND file_name IS NULL AND content_type IS NULL " +
+        "AND content IS NULL AND byte_count IS NULL AND content_sha256 IS NULL)");
+    });
+
     var scoringRevision = b.Entity<AcceptanceScoringRuleSetRevision>();
     scoringRevision.HasAlternateKey(x => new { x.FirmId, x.Id }).HasName("AK_acceptance_scoring_revisions_firm_id_id");
     scoringRevision.Property(x => x.Bank).HasMaxLength(4);

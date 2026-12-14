@@ -82,6 +82,9 @@ export class AcceptanceChecklist implements NavigationProtected {
   readonly absent = signal(false);
   readonly commandStatus = signal('');
   readonly answerDrafts = signal<Record<string, AnswerDraft>>({});
+  readonly evidenceFiles = signal<Record<string, File | null>>({});
+  readonly evidenceSkipReasons = signal<Record<string, string>>({});
+  readonly evidenceUploadBusy = signal(false);
   readonly scoringWorkspace = signal<AcceptanceScoringWorkspace | null>(null);
   readonly scoringRulesJson = signal('');
   readonly scoringRationale = signal('');
@@ -100,9 +103,11 @@ export class AcceptanceChecklist implements NavigationProtected {
   private readonly editorSeeds = signal<Record<string, AssessmentCommandFields>>({});
   readonly dirty = computed(
     () => !!this.preview() || Object.values(this.dirtyEditors()).some(Boolean) || Object.keys(this.answerDrafts()).length > 0 ||
+      Object.values(this.evidenceFiles()).some((file) => file !== null) ||
+      Object.values(this.evidenceSkipReasons()).some((reason) => reason.trim().length > 0) ||
       this.scoringRulesJson().trim().length > 0 || !!this.scoringCreateIntent() || !!this.scoringDecisionIntent(),
   );
-  readonly locked = computed(() => this.busy() || this.uncertain() || !!this.preview());
+  readonly locked = computed(() => this.busy() || this.uncertain() || this.evidenceUploadBusy() || !!this.preview());
   readonly confirmationFields = form(this.confirmation, (p) => {
     validate(p.reviewed, ({ value }) => (value() ? undefined : { kind: 'reviewRequired' }));
     disabled(p.reviewed, () => this.busy() || this.uncertain() || !this.preview());
@@ -236,7 +241,7 @@ export class AcceptanceChecklist implements NavigationProtected {
   }
   canSaveAnswer(question: Checklist['questions'][number]): boolean {
     const draft = this.answerDrafts()[question.code];
-    if (!draft || !this.data()?.canEdit || this.busy() || this.uncertain() || !!this.preview()) return false;
+    if (!draft || !this.data()?.canEdit || this.busy() || this.uncertain() || this.evidenceUploadBusy() || !!this.preview()) return false;
     const bounded = (value: string, maximum: number) =>
       value.length <= maximum && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value);
     if (!bounded(draft.answer, 2000) || !bounded(draft.evidence, 500) ||
@@ -283,6 +288,99 @@ export class AcceptanceChecklist implements NavigationProtected {
         this.load();
       }
     }
+  }
+  evidenceFile(question: Checklist['questions'][number]): File | null {
+    return this.evidenceFiles()[question.code] ?? null;
+  }
+  evidenceSkipReason(question: Checklist['questions'][number]): string {
+    return this.evidenceSkipReasons()[question.code] ?? '';
+  }
+  selectEvidenceFile(question: Checklist['questions'][number], event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    this.evidenceFiles.update((current) => ({ ...current, [question.code]: file }));
+    this.editRevision++;
+  }
+  setEvidenceSkipReason(question: Checklist['questions'][number], reason: string) {
+    this.evidenceSkipReasons.update((current) => ({ ...current, [question.code]: reason }));
+    this.editRevision++;
+  }
+  canUploadQuestionEvidence(question: Checklist['questions'][number]): boolean {
+    const file = this.evidenceFile(question);
+    return this.data()?.canEdit === true && !this.busy() && !this.uncertain() && !this.evidenceUploadBusy() &&
+      !!file && file.size > 0 && file.size <= 10 * 1024 * 1024 && file.name.toLowerCase().endsWith('.pdf') &&
+      (!file.type || file.type === 'application/pdf') && question.attachmentRequirement !== 'NONE';
+  }
+  async uploadQuestionEvidence(question: Checklist['questions'][number]) {
+    if (!this.canUploadQuestionEvidence(question) || !this.data()) return;
+    const file = this.evidenceFile(question)!;
+    const generation = this.data()!.generation;
+    const owner = this.owner();
+    const form = new FormData();
+    form.set('requestId', crypto.randomUUID());
+    form.set('generation', generation);
+    form.set('evidenceRevision', question.evidenceRevision);
+    form.set('file', file, file.name);
+    const targetOpportunity = this.assessment()?.targetOpportunity;
+    const targetEngagement = this.assessment()?.targetEngagement;
+    const serviceRoute = targetOpportunity?.serviceRoute ?? targetEngagement?.serviceRoute;
+    if (serviceRoute) form.set('serviceRoute', serviceRoute);
+    if (targetOpportunity) form.set('opportunityId', targetOpportunity.id);
+    if (targetEngagement) form.set('engagementId', targetEngagement.id);
+    this.evidenceUploadBusy.set(true);
+    this.commandStatus.set('Attaching question evidence…');
+    const result = await this.api.upload<{ id: string }>(
+      '/api/ui/clients/' + this.id + '/acceptance/answers/' + encodeURIComponent(question.code) + '/evidence', form,
+    );
+    if (!this.current(owner)) return;
+    this.evidenceUploadBusy.set(false);
+    if (!result.ok) {
+      this.commandStatus.set(result.unknown
+        ? 'Upload result is unconfirmed. Refresh the evaluation to check whether the document was retained before trying again.'
+        : result.message);
+      this.load();
+      return;
+    }
+    this.evidenceFiles.update((current) => ({ ...current, [question.code]: null }));
+    this.evidenceSkipReasons.update((current) => ({ ...current, [question.code]: '' }));
+    this.commandStatus.set('Evidence attached. Refreshing the consolidated evaluation.');
+    this.load();
+  }
+  canSkipQuestionEvidence(question: Checklist['questions'][number]): boolean {
+    return question.attachmentRequirement === 'REQUIRED' && question.attachment?.action !== 'ATTACHED' &&
+      this.data()?.canEdit === true && !this.busy() && !this.uncertain() && !this.evidenceUploadBusy() &&
+      this.evidenceSkipReason(question).trim().length >= 3 && this.evidenceSkipReason(question).length <= 2000;
+  }
+  async skipQuestionEvidence(question: Checklist['questions'][number]) {
+    if (!this.canSkipQuestionEvidence(question) || !this.data()) return;
+    const owner = this.owner();
+    this.evidenceUploadBusy.set(true);
+    const result = await this.api.command<void>(
+      '/api/ui/clients/' + this.id + '/acceptance/answers/' + encodeURIComponent(question.code) + '/evidence/skip',
+      {
+        requestId: crypto.randomUUID(), generation: this.data()!.generation,
+        evidenceRevision: question.evidenceRevision, reason: this.evidenceSkipReason(question).trim(),
+        serviceRoute: this.assessment()?.targetOpportunity?.serviceRoute ?? this.assessment()?.targetEngagement?.serviceRoute ?? null,
+        opportunityId: this.assessment()?.targetOpportunity?.id ?? null,
+        engagementId: this.assessment()?.targetEngagement?.id ?? null,
+      },
+    );
+    if (!this.current(owner)) return;
+    this.evidenceUploadBusy.set(false);
+    if (!result.ok) {
+      this.commandStatus.set(result.unknown
+        ? 'Deferral result is unconfirmed. Refresh the evaluation before submitting another deferral.'
+        : result.message);
+      this.load();
+      return;
+    }
+    this.evidenceSkipReasons.update((current) => ({ ...current, [question.code]: '' }));
+    this.commandStatus.set('Evidence deferral recorded. Required evidence still blocks acceptance until attached.');
+    this.load();
+  }
+  evidenceDownloadUrl(clientId: string, evidenceId: string): string {
+    return '/api/ui/clients/' + encodeURIComponent(clientId) + '/acceptance/evidence/' + encodeURIComponent(evidenceId);
   }
   private scoringScope(checklist: Checklist): { bank: 'CE' | 'RV'; templateVersion: string } | null {
     if (!checklist.questions.length) return null;
@@ -440,6 +538,9 @@ export class AcceptanceChecklist implements NavigationProtected {
     this.editorSeeds.set({});
     this.dirtyEditors.set({});
     this.answerDrafts.set({});
+    this.evidenceFiles.set({});
+    this.evidenceSkipReasons.set({});
+    this.evidenceUploadBusy.set(false);
     this.preview.set(null);
     this.receipt.set(null);
     this.clearAssent();

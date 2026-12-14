@@ -229,6 +229,7 @@ public sealed partial class AuditSphereDbContext(DbContextOptions<AuditSphereDbC
   public DbSet<PeriodCloseDecision> PeriodCloseDecisions => Set<PeriodCloseDecision>();
 
   public DbSet<EvaluationResponse> EvaluationResponses => Set<EvaluationResponse>();
+  public DbSet<AcceptanceQuestionEvidenceAction> AcceptanceQuestionEvidenceActions => Set<AcceptanceQuestionEvidenceAction>();
   public DbSet<AcceptanceScoringRuleSetRevision> AcceptanceScoringRuleSetRevisions => Set<AcceptanceScoringRuleSetRevision>();
   public DbSet<AcceptanceScoringRuleSetDecision> AcceptanceScoringRuleSetDecisions => Set<AcceptanceScoringRuleSetDecision>();
   public DbSet<UnlistedServiceRouteRequest> UnlistedServiceRouteRequests => Set<UnlistedServiceRouteRequest>();

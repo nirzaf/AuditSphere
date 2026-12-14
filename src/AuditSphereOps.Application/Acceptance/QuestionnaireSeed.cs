@@ -13,7 +13,7 @@ public static class QuestionnaireSeed
   {
     Id = CeTemplateId,
     Bank = "CE",
-    Version = "1.0",
+    Version = "1.1",
     Name = "Client Acquisition & Evaluation Bank (CE-62)",
     IsActive = true,
     CreatedAt = DateTimeOffset.UnixEpoch
@@ -23,8 +23,8 @@ public static class QuestionnaireSeed
   {
     Id = RvTemplateId,
     Bank = "RV",
-    Version = "1.1",
-    Name = "Continuance & Review Question Bank (RV-30)",
+    Version = "1.2",
+    Name = "Continuance & Review Question Bank (RV-32)",
     IsActive = true,
     CreatedAt = DateTimeOffset.UnixEpoch
   };
@@ -179,12 +179,49 @@ public static class QuestionnaireSeed
   public static IReadOnlyDictionary<string, string> AdverseAnswers { get; } = CeAdverseWhenNo.ToDictionary(x => x, _ => "NO", StringComparer.Ordinal)
     .Concat(CeAdverseWhenYes.ToDictionary(x => x, _ => "YES", StringComparer.Ordinal)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
 
+  private static readonly IReadOnlySet<string> RequiredAttachments = new HashSet<string>(StringComparer.Ordinal)
+  {
+    "CE-001", "CE-002", "CE-003", "CE-004", "CE-010", "CE-011", "CE-012", "CE-023", "CE-030", "CE-037",
+    "CE-040", "CE-050", "CE-060", "CE-062", "CE-070", "CE-071", "CE-073", "CE-075", "CE-076", "CE-084",
+    "CE-091", "RV-023", "RV-024", "RV-026"
+  };
+
+  private static readonly IReadOnlySet<string> NoAttachments = new HashSet<string>(StringComparer.Ordinal)
+  {
+    "CE-044", "CE-093", "CE-096", "RV-030"
+  };
+
+  private static readonly IReadOnlySet<string> MandatoryFavorableAnswers = new HashSet<string>(StringComparer.Ordinal)
+  {
+    "CE-001", "CE-004", "CE-011", "CE-023", "CE-030", "CE-060", "CE-062", "CE-070", "CE-071", "CE-073",
+    "CE-075", "CE-076", "CE-084", "CE-091", "RV-023", "RV-024"
+  };
+
+  private static readonly IReadOnlySet<string> OptionalNoImpactAnswers = new HashSet<string>(StringComparer.Ordinal)
+  {
+    "CE-093", "CE-096", "RV-011", "RV-028", "RV-030"
+  };
+
   static QuestionnaireSeed()
   {
     foreach (var question in CeQuestions.Concat(RvQuestions))
     {
       question.AdverseAnswer = AdverseAnswers.GetValueOrDefault(question.QuestionCode);
       question.EscalatesOnChange = EscalatingDeltaItems.Contains(question.QuestionCode);
+      question.QuestionRequirement = question.QuestionCode == "RV-016"
+        ? AcceptanceQuestionRequirements.PendingDecision
+        : AcceptanceQuestionRequirements.Required;
+      question.AttachmentRequirement = RequiredAttachments.Contains(question.QuestionCode)
+        ? AcceptanceAttachmentRequirements.Required
+        : NoAttachments.Contains(question.QuestionCode)
+          ? AcceptanceAttachmentRequirements.None
+          : AcceptanceAttachmentRequirements.Optional;
+      question.RequiresEvidence = question.AttachmentRequirement == AcceptanceAttachmentRequirements.Required;
+      question.AnswerRiskTreatment = MandatoryFavorableAnswers.Contains(question.QuestionCode)
+        ? AcceptanceAnswerRiskTreatments.MandatoryFavorableRed
+        : OptionalNoImpactAnswers.Contains(question.QuestionCode)
+          ? AcceptanceAnswerRiskTreatments.OptionalNoImpact
+          : AcceptanceAnswerRiskTreatments.PartnerReviewIfUnfavorableAmber;
     }
   }
 

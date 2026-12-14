@@ -97,6 +97,29 @@ describe('Acceptance workspace contract', () => {
       }),
     ).toThrow();
   });
+  it('decodes source policy and a resumable attachment deferral distinctly from answer state', () => {
+    const question = {
+      code: 'CE-001', section: 'A.1', prompt: 'Verify legal existence', category: 'Identity', answerType: 'BOOLEAN',
+      templateVersion: '1.1', requiresEvidence: true, escalatesOnChange: false, adverse: false,
+      answer: null, answerState: 'UNANSWERED', evidence: null, applicabilityReason: null,
+      revision: '0', priorAnswer: null, priorEvidence: null, answeredBy: null,
+      questionRequirement: 'REQUIRED', attachmentRequirement: 'REQUIRED',
+      answerRiskTreatment: 'MANDATORY_FAVORABLE_RED', evidenceRevision: '1',
+      attachment: {
+        id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', revision: '1', action: 'SKIPPED', fileName: null,
+        contentSha256: null, byteCount: null, skipReason: 'Registry extract will be attached after client follow-up.',
+        createdAt: '2026-12-14T12:00:00Z',
+      },
+    };
+    const decoded = decodeChecklist({ ...context, questions: [question] });
+    expect(decoded.questions[0].questionRequirement).toBe('REQUIRED');
+    expect(decoded.questions[0].attachmentRequirement).toBe('REQUIRED');
+    expect(decoded.questions[0].answerRiskTreatment).toBe('MANDATORY_FAVORABLE_RED');
+    expect(decoded.questions[0].answerState).toBe('UNANSWERED');
+    expect(decoded.questions[0].attachment?.action).toBe('SKIPPED');
+    expect(decoded.questions[0].attachment?.skipReason).toContain('after client follow-up');
+    expect(() => decodeChecklist({ ...context, questions: [{ ...question, attachmentRequirement: 'RECOMMENDED' }] })).toThrow();
+  });
 });
 
 describe('Assessment context bounds', () => {

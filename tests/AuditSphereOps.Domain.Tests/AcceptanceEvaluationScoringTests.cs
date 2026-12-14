@@ -108,4 +108,58 @@ public sealed class AcceptanceEvaluationScoringTests
     Assert.Equal(1m, result.Score);
     Assert.Empty(result.UnansweredQuestions);
   }
+
+  [Fact]
+  public void SourceQuestionPoliciesArePreservedAndPendingPolicyNeverBecomesGreen()
+  {
+    Assert.Equal(62, QuestionnaireSeed.CeQuestions.Length);
+    Assert.Equal(32, QuestionnaireSeed.RvQuestions.Length);
+    Assert.All(QuestionnaireSeed.CeQuestions, q => Assert.Equal(AcceptanceQuestionRequirements.Required, q.QuestionRequirement));
+    Assert.Equal(AcceptanceQuestionRequirements.PendingDecision,
+      QuestionnaireSeed.RvQuestions.Single(q => q.QuestionCode == "RV-016").QuestionRequirement);
+    Assert.Equal(21, QuestionnaireSeed.CeQuestions.Count(q => q.AttachmentRequirement == AcceptanceAttachmentRequirements.Required));
+    Assert.Equal(3, QuestionnaireSeed.RvQuestions.Count(q => q.AttachmentRequirement == AcceptanceAttachmentRequirements.Required));
+    Assert.Equal(4, QuestionnaireSeed.CeQuestions.Concat(QuestionnaireSeed.RvQuestions)
+      .Count(q => q.AttachmentRequirement == AcceptanceAttachmentRequirements.None));
+    Assert.Equal(16, QuestionnaireSeed.CeQuestions.Concat(QuestionnaireSeed.RvQuestions)
+      .Count(q => q.AnswerRiskTreatment == AcceptanceAnswerRiskTreatments.MandatoryFavorableRed));
+    Assert.Equal(5, QuestionnaireSeed.CeQuestions.Concat(QuestionnaireSeed.RvQuestions)
+      .Count(q => q.AnswerRiskTreatment == AcceptanceAnswerRiskTreatments.OptionalNoImpact));
+
+    var pending = new ChecklistQuestion("RV", "RV-016", "B.1", "Pending source decision", "Continuance", "BOOLEAN",
+      false, "YES", false, 16, "test-v1", AcceptanceQuestionRequirements.PendingDecision,
+      AcceptanceAttachmentRequirements.Optional, AcceptanceAnswerRiskTreatments.PartnerReviewIfUnfavorableAmber);
+    var item = Item(pending, "No");
+    var blockers = AcceptanceRules.Evaluate([pending],
+      new Dictionary<(string Bank, string Code), ChecklistAnswer> { [("RV", pending.Code)] = item.Answer! }, []);
+    var summary = AcceptanceRules.Summarize([pending], [item], blockers, Rules(pending), "test-v1");
+    Assert.Equal("AMBER", summary.Status);
+    Assert.Contains(blockers, x => x.Kind == "question-policy-pending" && x.QuestionCode == "RV-016");
+  }
+
+  [Fact]
+  public void UnfavorableMandatoryFavorableAnswerIsRedAndNoImpactQuestionDoesNotAddRisk()
+  {
+    var mandatory = BooleanQuestion() with
+    {
+      AnswerRiskTreatment = AcceptanceAnswerRiskTreatments.MandatoryFavorableRed,
+      AdverseAnswer = "NO"
+    };
+    var adverse = Item(mandatory, "No");
+    var red = AcceptanceRules.Summarize([mandatory], [adverse], [], Rules(mandatory), "test-v1");
+    Assert.Equal("RED", red.Status);
+    Assert.Single(red.Risks);
+
+    var optional = BooleanQuestion() with
+    {
+      Code = "CE-093",
+      AnswerRiskTreatment = AcceptanceAnswerRiskTreatments.OptionalNoImpact,
+      AdverseAnswer = "NO"
+    };
+    var informational = Item(optional, "No");
+    var unaffected = AcceptanceRules.Summarize([optional], [informational], [], Rules(optional), "test-v1");
+    Assert.Equal("GREEN", unaffected.Status);
+    Assert.Empty(unaffected.Risks);
+    Assert.Equal(0m, unaffected.Score);
+  }
 }

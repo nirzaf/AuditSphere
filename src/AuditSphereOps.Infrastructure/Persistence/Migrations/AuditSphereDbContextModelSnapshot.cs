@@ -269,6 +269,114 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AcceptanceQuestionEvidenceAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<string>("Bank")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("bank");
+
+                    b.Property<long?>("ByteCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("byte_count");
+
+                    b.Property<byte[]>("Content")
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_sha256");
+
+                    b.Property<string>("ContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<Guid>("FirmId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("firm_id");
+
+                    b.Property<long>("Generation")
+                        .HasColumnType("bigint")
+                        .HasColumnName("generation");
+
+                    b.Property<string>("QuestionId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("question_id");
+
+                    b.Property<Guid>("PracticeClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("practice_client_id");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("RequestSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_sha256");
+
+                    b.Property<string>("SkipReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("skip_reason");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("FirmId", "Id")
+                        .HasName("AK_acceptance_question_evidence_actions_firm_id_id");
+
+                    b.HasIndex("FirmId", "ActorUserId", "RequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_acceptance_question_evidence_request");
+
+                    b.HasIndex("FirmId", "PracticeClientId", "Bank", "QuestionId", "Generation", "Revision")
+                        .IsUnique()
+                        .HasDatabaseName("ux_acceptance_question_evidence_revision");
+
+                    b.ToTable("acceptance_question_evidence_actions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_acceptance_question_evidence_action", "(action = 'ATTACHED' AND skip_reason IS NULL AND file_name IS NOT NULL AND length(trim(file_name)) BETWEEN 5 AND 255 AND right(lower(file_name), 4) = '.pdf' AND content_type = 'application/pdf' AND content IS NOT NULL AND byte_count BETWEEN 1 AND 10485760 AND byte_count = octet_length(content) AND content_sha256 ~ '^[a-f0-9]{64}$') OR (action = 'SKIPPED' AND skip_reason IS NOT NULL AND length(trim(skip_reason)) BETWEEN 3 AND 2000 AND file_name IS NULL AND content_type IS NULL AND content IS NULL AND byte_count IS NULL AND content_sha256 IS NULL)");
+
+                            t.HasCheckConstraint("ck_acceptance_question_evidence_scope", "bank IN ('CE','RV') AND question_id ~ '^(CE|RV)-[0-9]{3}$' AND ((bank = 'CE' AND question_id LIKE 'CE-%') OR (bank = 'RV' AND question_id LIKE 'RV-%')) AND generation >= 1 AND revision >= 1 AND request_id <> '00000000-0000-0000-0000-000000000000'::uuid AND request_sha256 ~ '^[a-f0-9]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AssessmentCommandReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -443,6 +551,20 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("answer_type");
 
+                    b.Property<string>("AnswerRiskTreatment")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasDefaultValue("PARTNER_REVIEW_IF_UNFAVORABLE_AMBER")
+                        .HasColumnName("answer_risk_treatment");
+
+                    b.Property<string>("AttachmentRequirement")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("OPTIONAL")
+                        .HasColumnName("attachment_requirement");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasColumnType("text")
@@ -461,6 +583,13 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("question_code");
+
+                    b.Property<string>("QuestionRequirement")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("REQUIRED")
+                        .HasColumnName("question_requirement");
 
                     b.Property<bool>("RequiresEvidence")
                         .HasColumnType("boolean")
@@ -487,6 +616,8 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                     b.ToTable("question_definitions", null, t =>
                         {
                             t.HasCheckConstraint("ck_question_adverse_answer", "adverse_answer IS NULL OR adverse_answer IN ('YES','NO')");
+
+                            t.HasCheckConstraint("ck_question_acceptance_policy", "question_requirement IN ('REQUIRED','PENDING_DECISION') AND attachment_requirement IN ('REQUIRED','OPTIONAL','NONE') AND answer_risk_treatment IN ('MANDATORY_FAVORABLE_RED','PARTNER_REVIEW_IF_UNFAVORABLE_AMBER','OPTIONAL_NO_IMPACT') AND requires_evidence = (attachment_requirement = 'REQUIRED')");
                         });
                 });
 
@@ -35077,6 +35208,25 @@ namespace AuditSphereOps.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_acceptance_scoring_revision_creator");
+                });
+
+            modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AcceptanceQuestionEvidenceAction", b =>
+                {
+                    b.HasOne("AuditSphereOps.Domain.Security.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "ActorUserId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_acceptance_question_evidence_actor");
+
+                    b.HasOne("AuditSphereOps.Domain.Practice.PracticeClient", null)
+                        .WithMany()
+                        .HasForeignKey("FirmId", "PracticeClientId")
+                        .HasPrincipalKey("FirmId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_acceptance_question_evidence_client");
                 });
 
             modelBuilder.Entity("AuditSphereOps.Domain.Acceptance.AssessmentCommandReceipt", b =>

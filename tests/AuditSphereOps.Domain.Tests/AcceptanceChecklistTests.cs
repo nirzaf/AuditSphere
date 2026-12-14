@@ -60,6 +60,7 @@ public sealed partial class AcceptanceChecklistTests
         forced.GetValueOrDefault(item.Question.Code) ?? SafeAnswer(item.Question), Evidence(item.Question));
       Assert.True(result.Succeeded, $"{item.Question.Code}: {result.Message}");
     }
+    await CommercialAcceptanceTestSupport.AttachRequiredQuestionEvidenceAsync(db, w.Staff, w.ClientId, checklist.Generation);
   }
 
   private static Task<CommandResult<Guid>> Decide(PgTestSchema pg, World w, string decision, out AuditSphereDbContext db, long generation = 1)

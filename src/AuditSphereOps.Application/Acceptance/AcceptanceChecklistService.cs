@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AuditSphereOps.Application.Acceptance;
 
-public sealed record ChecklistItem(ChecklistQuestion Question, ChecklistAnswer? Answer, ChecklistAnswer? PriorAnswer, bool Adverse, string? AnsweredBy);
+public sealed record ChecklistItem(ChecklistQuestion Question, ChecklistAnswer? Answer, ChecklistAnswer? PriorAnswer,
+  bool Adverse, string? AnsweredBy, ChecklistQuestionEvidence? Evidence = null);
 
 public sealed record AcceptanceChecklist(
   Guid ClientId, long Generation, string Path, AcceptanceDecision? PriorDecision, AcceptanceDecision? CurrentDecision,
@@ -57,7 +58,8 @@ public static class AcceptanceChecklistService
                            where t.IsActive && t.Bank == bank
                            orderby q.SortOrder
                            select new ChecklistQuestion(t.Bank, q.QuestionCode, q.Section, q.PromptText, q.Category, q.AnswerType,
-                             q.RequiresEvidence, q.AdverseAnswer, q.EscalatesOnChange, q.SortOrder, t.Version)).ToListAsync(ct);
+                             q.RequiresEvidence, q.AdverseAnswer, q.EscalatesOnChange, q.SortOrder, t.Version,
+                             q.QuestionRequirement, q.AttachmentRequirement, q.AnswerRiskTreatment)).ToListAsync(ct);
     // Revisions increase per client/bank/question across generations; keep the same latest-row selection in SQL.
     var scopedResponses = db.EvaluationResponses.AsNoTracking()
       .Where(x => x.FirmId == firmId && x.PracticeClientId == clientId && x.Bank == bank);
@@ -85,6 +87,20 @@ public static class AcceptanceChecklistService
       r.AnswerState == EvaluationAnswerStates.Answered ? r.Answer : null, r.EvidenceReference, r.AnsweredAt, r.Revision,
       r.AnswerState, r.ApplicabilityReason);
     var answers = current.ToDictionary(x => (bank, x.Key), x => Map(x.Value)!);
+    // Checklist reads need evidence status only; never materialize retained document bytes for every question.
+    var evidenceRows = await db.AcceptanceQuestionEvidenceActions.AsNoTracking()
+      .Where(x => x.FirmId == firmId && x.PracticeClientId == clientId && x.Bank == bank && x.Generation == generation)
+      .OrderBy(x => x.Revision)
+      .Select(x => new
+      {
+        x.Id, x.QuestionId, x.Revision, x.Action, x.FileName, x.ContentSha256, x.ByteCount, x.SkipReason, x.CreatedAt
+      }).ToListAsync(ct);
+    var latestEvidence = evidenceRows.GroupBy(x => x.QuestionId, StringComparer.Ordinal)
+      .ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
+    var evidenceByCode = latestEvidence.ToDictionary(x => x.Key, x => new ChecklistQuestionEvidence(
+      x.Value.Id, x.Value.Revision, x.Value.Action, x.Value.FileName, x.Value.ContentSha256,
+      x.Value.ByteCount, x.Value.SkipReason, x.Value.CreatedAt), StringComparer.Ordinal);
+    var evidenceByKey = evidenceByCode.ToDictionary(x => (bank, x.Key), x => x.Value);
     var scopedClearances = db.SpecialistClearances.AsNoTracking()
       .Where(x => x.FirmId == firmId && x.PracticeClientId == clientId && x.EngagementId == engagementId);
     // Reduce exact stored-area history in SQL; the existing OrdinalIgnoreCase merge remains in memory.
@@ -98,14 +114,15 @@ public static class AcceptanceChecklistService
     // A superseded clearance for an area is history: only the newest clearance per area gates the decision.
     var effective = clearances.GroupBy(x => x.Area, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
     var blockers = AcceptanceRules.Evaluate(questions, answers,
-      effective.Select(c => new ChecklistClearance(c.Area, c.Status, c.EvidenceReference, c.ClearedAt)).ToList());
+      effective.Select(c => new ChecklistClearance(c.Area, c.Status, c.EvidenceReference, c.ClearedAt)).ToList(), evidenceByKey);
 
     var items = questions.Select(q =>
     {
       answers.TryGetValue((q.Bank, q.Code), out var answer);
       previous.TryGetValue(q.Code, out var old);
       return new ChecklistItem(q, answer, Map(old), AcceptanceRules.IsAdverse(q, answer),
-        current.TryGetValue(q.Code, out var row) ? names.GetValueOrDefault(row.AnsweredByUserId) : null);
+        current.TryGetValue(q.Code, out var row) ? names.GetValueOrDefault(row.AnsweredByUserId) : null,
+        evidenceByCode.GetValueOrDefault(q.Code));
     }).ToList();
     var currentQuery = db.AcceptanceDecisions.AsNoTracking()
       .Where(x => x.FirmId == firmId && x.PracticeClientId == clientId && x.EngagementId == engagementId &&

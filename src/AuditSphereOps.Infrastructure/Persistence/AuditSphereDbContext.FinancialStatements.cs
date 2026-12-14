@@ -694,8 +694,20 @@ public sealed partial class AuditSphereDbContext
 
     b.Entity<QuestionDefinition>(entity =>
     {
-      entity.ToTable("question_definitions", t => t.HasCheckConstraint("ck_question_adverse_answer",
-        "adverse_answer IS NULL OR adverse_answer IN ('YES','NO')"));
+      entity.Property(x => x.QuestionRequirement).HasMaxLength(24).HasDefaultValue(AcceptanceQuestionRequirements.Required);
+      entity.Property(x => x.AttachmentRequirement).HasMaxLength(16).HasDefaultValue(AcceptanceAttachmentRequirements.Optional);
+      entity.Property(x => x.AnswerRiskTreatment).HasMaxLength(48)
+        .HasDefaultValue(AcceptanceAnswerRiskTreatments.PartnerReviewIfUnfavorableAmber);
+      entity.ToTable("question_definitions", t =>
+      {
+        t.HasCheckConstraint("ck_question_adverse_answer",
+          "adverse_answer IS NULL OR adverse_answer IN ('YES','NO')");
+        t.HasCheckConstraint("ck_question_acceptance_policy",
+          "question_requirement IN ('REQUIRED','PENDING_DECISION') " +
+          "AND attachment_requirement IN ('REQUIRED','OPTIONAL','NONE') " +
+          "AND answer_risk_treatment IN ('MANDATORY_FAVORABLE_RED','PARTNER_REVIEW_IF_UNFAVORABLE_AMBER','OPTIONAL_NO_IMPACT') " +
+          "AND requires_evidence = (attachment_requirement = 'REQUIRED')");
+      });
       entity.HasKey(x => x.Id);
       entity.HasIndex(x => new { x.TemplateId, x.QuestionCode }).IsUnique();
       entity.HasOne<QuestionnaireTemplate>().WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Restrict);

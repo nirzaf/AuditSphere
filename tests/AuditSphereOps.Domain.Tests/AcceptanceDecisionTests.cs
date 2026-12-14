@@ -209,6 +209,8 @@ public sealed class AcceptanceDecisionTests
           expectedGeneration: checklist.Value.Generation, expectedRevision: item.Answer?.Revision ?? 0);
         Assert.True(recorded.Succeeded, $"{item.Question.Code}: {recorded.ErrorCode} {recorded.Message}");
       }
+      await CommercialAcceptanceTestSupport.AttachRequiredQuestionEvidenceAsync(db, actor, clientId,
+        checklist.Value.Generation);
     }
     var current = await AcceptanceChecklistService.GetAsync(db, actor, clientId);
     Assert.True(current.Succeeded, current.Message);
