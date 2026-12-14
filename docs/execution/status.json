@@ -1070,16 +1070,16 @@
     "pushStatus": "NOT_PUSHED: the verified code commit and aligned documentation checkpoint remain local on master; push is pending."
   },
   "wu001ApiShardRssContainment20261212": {
-    "status": "RSS_CASE_ISOLATION_PATCH_LOCAL; PROTOCOL_AND_DOCS_PASS; CANDIDATE_CI_PENDING",
+    "status": "SECOND_RSS_FIX_COMMITTED; FAST_CI_PENDING; FULL_CANDIDATE_ACTIVE",
     "planeWorkItem": null,
     "historicalSourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
-    "candidateBaseSha": "11563253012cefe75054df6fe47a39b23c9f149d",
-    "candidateCommitSha": "99cd5fa473fe89a0521db1a7ee12e052fab9b607",
-    "finding": "Full run 49232692311 reached both API groups; migration warmups passed and the RSS supervisor then stopped shard 004 (3,229,675,520 bytes) and shard 013 (3,247,628,288 bytes) above the unchanged 3 GiB cap. Largest child RSS: 2,960,621,568 and 2,984,251,392 bytes. The runner had no completed per-case events; this identifies two collections, not a sole individual culprit or kernel OOM.",
-    "change": "Commit 99cd5fa4 isolates all five fixture-free cases in fresh processes and promptly disposes cross-role API hosts; all test IDs and the 3 GiB process-group guard remain.",
+    "candidateBaseSha": "1dd63068d2dfa75eb4f5a0669dd4f3220af1e1ff",
+    "candidateCommitSha": "6d6d8122c3f3af58772aabc041dfe9f97e394892",
+    "finding": "Run 49245209738 on 1dd63068: Release, Angular and contracts pass. API group 0 shard 020 peaked at 3,228,151,808 B across three ValuationPreparation cases; group 1 shard 007 peaked at 3,286,913,024 B in one TenantSetup case. Both exceeded 3,221,225,472 B; RSS guard stopped them, no kernel OOM established.",
+    "change": "Commit 6d6d8122 bounds host/request lifetimes in TenantSetup and Valuation tests, and isolates three fixture-free Valuation cases. All 490 test IDs remain; 51 cases explicitly isolated; 3 GiB guard unchanged.",
     "localVerification": {
       "runnerProtocolTests": "PASS: scripts/release/test_ci_api_test_shards.py, 13/13.",
-      "apiDiscoveryAndPartition": "PASS: 489 tests across 104 collections; exact CI inventory matches all 32 isolated cases; partition creates 132 shards.",
+      "apiDiscoveryAndPartition": "PASS: exact 490-ID CI inventory partitions once into 146 shards; 51 explicit isolated cases.",
       "releaseEvidenceTests": "PASS: scripts/release/test_verify_release_source.py, 10/10.",
       "lockedRestore": "PASS: dotnet tool restore and dotnet restore AuditSphereOps.slnx --locked-mode; all projects up to date.",
       "uiDependencies": "PASS: pinned Node 26.13.0/npm 11.20.0; npm ci installed 369 packages with 0 reported vulnerabilities.",
@@ -1088,26 +1088,26 @@
       "diffCheck": "PASS: git diff --check.",
       "apiExecution": "BLOCKED_LOCAL_RESOURCE: focused Release API test build ran 7:22 and was cancelled before database tests; sampled Roslyn peak 12,799,212 KiB (~12.2 GiB), minimum MemAvailable 405,256 KiB, SwapFree 2,936,808 KiB. No PostgreSQL assertions ran locally."
     },
-    "observedFastCi": "Fast CI 49229055223 passed on base 11563253012cefe75054df6fe47a39b23c9f149d; it predates candidate 99cd5fa4 and is not candidate evidence.",
-    "observedFullCi": "https://github.com/nirzaf/AuditSphere/actions/runs/49232692311 verifies exact base SHA 11563253012cefe75054df6fe47a39b23c9f149d. Release build, Angular and contracts passed; API groups failed at the unchanged RSS guard; Domain and four E2E shards remained active at this checkpoint.",
+    "observedFastCi": "Fast CI 49240225404 passed on 1dd63068; it predates commit 6d6d8122 and is not candidate evidence.",
+    "observedFullCi": "https://github.com/nirzaf/AuditSphere/actions/runs/49245209738 verifies exact 1dd63068. Release build (21:48), Angular and contracts passed; both API groups hit the unchanged RSS cap as above. Domain and four E2E shards were active at checkpoint.",
     "hostinger": "Run 48985585901 built and published private API, migration and worker images on 11908ec. BETA_HOLD=true; request wrapper exited before SSH. No beta rollout or deployment occurred.",
-    "evidencePath": ".local/autonomous/evidence/wu001-api-rss-followup-49232692311.json",
-    "evidenceSha256": "cff577e3af07dd06ef7d542fdc766d2a8a1fede0da950cd5e6eed177a628e928",
+    "evidencePath": ".local/autonomous/evidence/wu001-api-rss-followup-49245209738.json",
+    "evidenceSha256": "06483da0490c647fccdaf775f65474ed479dbc52264a193592d7fa5a0cc56c1a",
     "preservedConcurrentEdits": [
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
-    "nextAction": "Push 99cd5fa4, verify Fast CI, let predecessor run 49232692311 finish, then dispatch one exact-source full run for the candidate. Keep beta hold and release gates; no deployment.",
+    "nextAction": "Commit the status/handoff checkpoint and push the candidate; verify Fast CI, let run 49245209738 finish, then dispatch one full verification for the latest exact SHA. Preserve BETA_HOLD; no deployment.",
     "domainEvidence": {
       "path": ".local/autonomous/evidence/ci-48968478669-domain/domain.trx",
       "sha256": "cfa4507b3917d4d4e2ff558c00c9bad4db7279df0640c49419f17044cbb46072"
     },
     "localCandidate": {
-      "baseSha": "11563253012cefe75054df6fe47a39b23c9f149d",
-      "candidateSha": "99cd5fa473fe89a0521db1a7ee12e052fab9b607",
-      "status": "LOCAL_COMMITTED; PUSH_PENDING; CANDIDATE_CI_PENDING"
+      "baseSha": "1dd63068d2dfa75eb4f5a0669dd4f3220af1e1ff",
+      "candidateSha": "6d6d8122c3f3af58772aabc041dfe9f97e394892",
+      "status": "CODE_COMMITTED; PUSH_PENDING; FAST_CI_PENDING"
     },
-    "evidenceSizeBytes": 1448,
+    "evidenceSizeBytes": 3397,
     "rssIsolationCandidate": {
       "baseSha": "11908ec46335e35972c16c5d9ddda715316a032e",
       "status": "PUSHED; FAST_CI_DOCS_FAILURE; LOCAL_DOCS_PASS; RECHECK_PENDING",
