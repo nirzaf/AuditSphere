@@ -1,6 +1,22 @@
-# Current-slice checkpoint — 2026-12-13
+# Current-slice checkpoint — 2026-12-14
 
-Closed execution and release observations are preserved in the [history archive](archive/auditsphere-execution-current-slice-history-20261212.md); their source-bound CI and deployment facts are historical, not current-source acceptance.
+Closed execution and release observations are preserved in the [12 December history archive](archive/auditsphere-execution-current-slice-history-20261212.md) and [14 December archive](archive/auditsphere-execution-current-slice-history-20261214.md); their source-bound CI and deployment facts are historical, not current-source acceptance.
+
+## CI/CD test-case execution removal — 2026-12-14
+
+- **Owner direction:** CI/CD workflows must not execute automated test cases. Complete automated suites are run locally; the owner plans real-user acceptance on beta. Keep build, lint, model/contract, artifact-integrity, deployment-readiness and hold controls.
+- **Workflow changes:** `ci.yml` removes .NET, Angular, Python and PowerShell test execution. `release-verification.yml` removes .NET/API/browser test jobs and Angular/script test execution; its source-bound artifact now contains only host outputs needed by contract and publication checks. `release.yml` records an exact-SHA local test-report reference and digest for protected human review.
+- **Policy documentation:** `AGENTS.md`, the testing strategy, architecture code map and Hostinger beta runbook state that no CI/CD workflow runs test cases. Historical run evidence remains historical.
+- **Previous run:** exact run [49289403601](https://github.com/nirzaf/AuditSphere/actions/runs/49289403601) completed with failure on source `e149ccac236f6cb99200f1569e18ed911251044d` before these workflow edits; it is not post-change verification.
+- **Current verification:** actionlint passed for all four edited/affected workflows; `bash -n` accepted all 85 embedded Bash run blocks across those workflows. Markdown health passed (219 files, 3,182 relative links, 625 repository paths); filename, narrative, agent-catalog, UI inventory, JSON and diff checks passed. No application test cases were run for this workflow/policy-only change. These changes are based on master merge `4aacf6365a6427cfe951c857dd763434b0caa3a1`; post-change Actions and beta deployment remain pending.
+- **Release boundary:** preserve the existing beta hold. Real-user beta acceptance has not yet occurred for a new source revision.
+
+## Beta hold deployment-status correction — 2026-12-14
+
+- **Confirmed cause:** run [49308322765](https://github.com/nirzaf/AuditSphere/actions/runs/49308322765), source `7ed9ed401bbe08efb738f85373bb9bba2abd143a`, built/published images. Its environment job `151720450850` read `BETA_HOLD=true`; `request_hostinger_beta.sh` wrote “held” and exited 0 before SSH. GitHub nevertheless recorded environment deployment `8538030138` as `success`, producing the misleading “Deployed” status. No beta rollout occurred.
+- **Fix prepared:** an environment-scoped `deployment: false` hold gate reads the protected value before image work. Explicit `true` reports `NO_DEPLOYMENT` and skips image publication and the environment deploy job; explicit `false` enables the normal flow; missing/invalid values fail closed. Transport verification also uses `deployment: false`. The rollout helper now exits non-zero if called while held.
+- **Local evidence:** actionlint passed for the four affected workflows; `bash -n` accepted all 85 embedded Bash run blocks across those workflows; the helper hold regression passed 1/1; documentation health passed (219 Markdown files, 3,182 relative links, 625 repository paths), and filename, narrative, agent-catalog, UI-inventory, JSON and diff checks passed. No full suites ran. Exact post-change GitHub verification remains pending; the existing hold is unchanged and beta is not deployed.
+- **Historical status:** the existing success record is retained as run history; the candidate prevents future held jobs from creating a deployment record. No GitHub deployment history was edited.
 
 ## Stakeholder walkthrough discovery and acceptance — 2026-12-13
 
@@ -46,32 +62,6 @@ Detailed M1-04/M1-05 source and verification notes are preserved in the [dated h
 - Verified Docker CLI 29.7.2 and Compose 2.40.3; installed Buildx 0.39.1 after verifying its published SHA-256. The local CLI discovers all three commands, but the Docker daemon socket at `/var/run/docker.sock` denies this user's access, so no image/container build or run was performed.
 - Moved two closed November CI records out of the current status ledger to bring it below the 100 KiB documentation budget. Their original records and SHA-256 identities are preserved in the [T18 run archive](archive/auditsphere-ci-t18-full-run-77985-20261107.json) and [E667 release archive](archive/auditsphere-ci-release-e667-20261111.json); `status.json` retains pointers.
 - Next: trace the 299 requirements to current code/tests and accountable work units, classify marker contexts, and retain `UNVERIFIED` until focused behavior checks establish each claim.
-
-## WU-001 M1 source-trace refresh — 2026-12-12
-
-- The Rev 2.3 requirement census remains pinned to the approved requirement source `37be471d685cca94bacddff3a5b3ff70d79118df`; the M1 path overlay now separately pins implementation file hashes to the exact M1-04 code source `a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23`.
-- Refreshed all six existing M1 control path sets at that source and added M1-04’s signed-PDF service, OpenAPI contract, persistence contracts/context, evidence migration/model snapshot, and focused seed/test paths. The generated manifest now records 140 path references across 98 unique files. All six rows remain `SOURCE_TRACED` for static ownership only; no new behavioral, PostgreSQL, browser, professional, CI, or release acceptance is claimed.
-- Verification: `build-r23-requirement-manifest.py --check` confirms the pinned 299-row source census and all 140 file identities at the independent trace source. The Angular production build passed with pinned Node 26.13.0/npm 11.20.0 in 24.697 seconds. The focused M1-04 PostgreSQL test, authenticated browser journey, and exact-source CI remain blocked or unrun as documented above. No push, merge, Plane update, or deployment occurred.
-
-## WU-001 credential-pattern scan — 2026-12-12
-
-- A redacted scan of `git archive HEAD` at source `fadb895eb8e564002edd63a6068a08f583d3c7c8` inspected 3,159 text files and skipped three binary files. It found one PEM header in the test harness's synthetic sanitizer input, four URL-userinfo strings in test/spec fixtures, and no matches for the scanned GitHub, AWS, Slack, Google API key, JWT, or Azure SAS token formats. No matched values were emitted.
-- This is a partial credential-pattern pass: generic sensitive assignments and production configuration literals are not fully classified, so the inventory still lists credential patterns as pending. A source review also observed the Azure PostgreSQL module passing a `administratorPasswordSecretUri` value to `administratorLoginPassword`; this is recorded as an out-of-scope template concern and was not changed under the Azure PostgreSQL prohibition.
-- Evidence: ignored `.local/autonomous/evidence/wu-001-credential-pattern-scan-20261212.json`. GitHub open PR/issue searches were empty; Plane's AuditSphere board showed unrelated active items. No application code, Azure template, or Plane item was changed. The preserved M1-06 test edits remain unstaged.
-
-## WU-001 credential-assignment classification — 2026-12-12
-
-- Follow-up at source `b49a840c166ef441ad6e0425feb1bea87bbe4f3d` scanned raw credential patterns across all 3,162 tracked regular files, including three binary files, and checked the two pre-existing unstaged M1-06 files separately. The unstaged files had no matches for the scanned PEM, URL-userinfo, GitHub, AWS, Slack, Google API key, JWT, or Azure SAS patterns.
-- Classified all 357 broad sensitive-key assignment candidates by path and context; the report retains each location and class but no matched value. The 73 high-entropy literals resolve to test fixture data, configuration/path labels, runtime/provider or idempotency values, and diagnostic/schema text. No credential literal was identified. This is a bounded static scan, not proof that every possible secret encoding is absent.
-- The design-time database fallback is loopback-only on port 5433 and has no password field; its fixed database name lacks a `test` marker. No EF command or database connection was run from that fallback. The Azure PostgreSQL Key Vault URI concern remains recorded and out of scope under the explicit template prohibition.
-- Evidence: ignored `.local/autonomous/evidence/wu-001-credential-assignment-review-20261212.json`. WU-001 can proceed to production sample-adapter and unbounded-query inventories; marker-context classification and requirement ownership audits remain open.
-
-## WU-001 production adapter audit — 2026-12-12
-
-- At source `177cc0a956309248680d632b934658d6195ab4d5`, the targeted provider-registration audit found two simulation implementations: `SimulatedMicrosoftTenant` is composed only for Development/Test with explicit simulation enablement, external effects off, and live DirectoryReader/TenantConsent capabilities disabled; `SimulationPbcProviderSink` executes only in the Test worker with simulation explicitly enabled and live profiles absent. The API host uses that sink while constructing its PBC enqueue handler, but the request path only verifies and enqueues; effect execution is owned by the separate worker.
-- Live selected-site transfers use `GraphPbcProviderSink` only in the isolated `pbc` worker after `WorkerCapabilityProfile` admits the group and credentials validate. Production additionally requires the exact live group to be approved, external effects enabled and simulation adapters disabled. `GraphReleaseCheckpointStore` fails closed on every operation and is not registered; API and Worker use `LocalAppendOnlyCheckpointStore`, with live release disabled by default.
-- The audit found a stale XML summary on `PbcDocumentTransferHandler` that described the flow as simulated-only and said no live adapter was approved. I corrected the summary to match the existing gated worker composition; runtime behavior did not change. No tests were run for this comment-only correction.
-- The broad lexical search yielded 416 keyword candidate lines, mostly audit sampling terminology, UI hints and tests; exhaustive marker-context classification remains pending. Evidence: ignored `.local/autonomous/evidence/wu-001-production-adapter-scan-20261212.json`. Next: scan unbounded-query candidates, then classify marker contexts and continue requirement ownership audits.
 
 ## WU-001 commercial pipeline query bound — 2026-12-12
 

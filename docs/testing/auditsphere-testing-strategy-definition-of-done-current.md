@@ -4,28 +4,28 @@ Functional acceptance expectations come from the [Revision 2.3 approved requirem
 
 **Status: CURRENT · Consolidated testing policy**
 
-`AGENTS.md` controls test selection, safety, and the local/CI boundary. This document combines the strategy, E2E guidance, and test-catalog navigation; it does not authorize full local suites or convert partial evidence into release acceptance.
+`AGENTS.md` controls test selection, safety, and the local/CI boundary. This document combines the strategy, E2E guidance, and test-catalog navigation. All automated test cases run locally; no CI/CD workflow executes cases. Real-user beta acceptance and professional approvals remain separate evidence.
 
 The [historical CI optimization review at revision `0400e2fe`](https://github.com/nirzaf/AuditSphere/blob/0400e2fe11f500dd4ffe0579986c4064c05398ff/docs/auditsphere-ci-optimization-report.md) records its exact source, workflow decisions and run evidence. It proposed no workflow change or measured speedup; its observations do not qualify a later source revision.
 
 ## Verification tiers
 
-1. **Focused local checks:** select the smallest existing named test, build, contract, or validator that covers the changed behavior. Add a minimal regression test when the invariant is not already covered. Do not run full .NET, Angular, or Playwright suites locally.
+1. **Local checks:** select the smallest existing named test for routine development and add a minimal regression case when needed. Run complete .NET, Angular, Playwright, Python and PowerShell suites locally when performing full regression verification.
 2. **Browser checks:** for a user-visible change, prefer the repository-pinned Microsoft Playwright CLI to exercise the affected local/synthetic workflow, inspect visible results, responsive layout, console and network errors, and persistence/authorization where observable. Reuse a named ephemeral session and active app servers, use bounded semantic waits, and check 320 CSS px and 640 CSS px reflow. State exactly what was and was not exercised.
-3. **CI/CD:** `.github/workflows/ci.yml` is the fast gate. `.github/workflows/release-verification.yml` runs complete unfiltered Domain, Angular, and Playwright/PostgreSQL cohorts and the complete API suite via verified process-isolated shards against a resolved immutable SHA. The API planner keeps fixture collections intact and isolates only reviewed, fixture-free heavy cases one per fresh process; bounded PostgreSQL migration-template preparation is runner setup outside the regression-test assignments. Each runner's warmup receipt, migration inventory and shard evidence remain together under the canonical `api-shards` artifact path and are checked against source and process limits. Each discovered test case is assigned and executed exactly once, then reconciled to its result under the process-group RSS guard. Browser shards use source-bound duration measurements without splitting their Playwright collection assignments. Every required job and the aggregate must pass on the same SHA for `FULL_CI_PASS`.
+3. **CI/CD:** `.github/workflows/ci.yml` runs builds, linting, static checks, contract/model drift validation, publication and documentation checks. `.github/workflows/release-verification.yml` repeats exact-source build, lint, contract, model-drift, documentation and publication checks. Neither workflow executes test cases. The complete regression suite is executed locally and recorded against its exact source SHA; GitHub Actions status is reported separately as `FAST_CI_PASS`.
 4. **External/professional acceptance:** tenant consent, provider behavior, human audit/accounting decisions, accessibility acceptance, and deployment are separate evidence leaves. Tests and green CI do not supply them.
 
 Pin third-party actions and checkout to full commit SHAs. Prefer native Node 24 actions on GitHub-hosted runners and preserve existing checkout options when updating pins. Pass workflow inputs and upstream step outputs through environment variables before using them as quoted shell arguments.
 
-For ordinary implementation, push the finished slice directly to `master` and follow the [automatic beta rollout](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy) through exact image and health verification. A hold prevents deployment. The fast build, relevant changed-behavior checks and runtime gates are essential. Full regression runs independently, with exact-SHA results recorded separately. Compare release-stage timings and optimize verified bottlenecks on each release. Retained-data releases keep full verification and recovery requirements.
+For ordinary implementation, push the finished slice directly to `master` and follow the [automatic beta rollout](../../infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md#approved-unattended-gbs-beta-policy) through exact image and health verification. A hold prevents deployment. Build, contract, readiness and runtime gates remain required. Full tests run locally and real-user acceptance runs on beta. Production/retained-data releases keep protected approvals, local-suite evidence review and recovery requirements.
 
-Fast CI selects focused denial tests for trusted `master` changes. The access grant and accounting cohort checks cross-firm denial, expired grant revocation, committed finance authority, client-wide task assignment and firm-wide time review. The API host and HTTP middleware cohort checks cookie sessions, revocation, cross-origin policy, request limits, security headers and portfolio export antiforgery. Both cohorts share an isolated PostgreSQL container when selected together. A missing change classification keeps both checks enabled.
+CI/CD no longer executes focused or complete application, script, browser or offline-unit test cases. It retains source classification, builds, lint, OpenAPI/EF checks, publication, security/static validation and deployment readiness. Run the affected access, accounting, API, browser and database cohorts locally.
 
 Root `AGENTS.md` guidance and eligible documentation changes use the documentation checks. The beta lane verifies a runtime-equivalent no-op when the deployed inputs match.
 
-For release checks, use the completed fast build for the same commit when its outputs are still available. Full verification checks artifact provenance and falls back to a clean Release build when reuse is unavailable. Starting the workflows in parallel can repeat the compile, since the full job selects its inputs before building. Keep the full verification gate in either case.
+For release checks, use the completed fast build for the same commit when its outputs are still available. Exact-source build verification checks artifact provenance and falls back to a clean Release build when reuse is unavailable. Starting workflows in parallel can repeat compilation. The production dispatch records the local full-suite report reference and digest for protected human review.
 
-When rerunning a failed .NET job, retain its GitHub job log and any needed TRX before rerunning. The workflow retains command logs for each attempt and replaces only that cohort’s canonical TRX artifact. The release contract checks each cohort’s most recent retained command log at or before the aggregate attempt, including logs from successful jobs carried forward. It binds actual artifact names, IDs and digests to the same source commit and still requires all cohorts.
+For a failed local test, retain its command output and TRX, fix the cause, and rerun the affected cohort locally. Workflow artifacts retain build and contract diagnostics, not test results.
 
 ## Risk-based coverage
 
@@ -47,7 +47,7 @@ E2E journeys should exercise observable user outcomes at a supported boundary wi
 
 All Playwright journeys use the installed Google Chrome channel (`E2E_BROWSER=chrome`; unset also defaults to Chrome). Other browser engines are rejected by the shared launcher and browser preflight; Edge is neither installed nor used.
 
-For focused Codex browser checks, install the pinned `@playwright/cli` package from `tools/auditsphere-browser/` with Bun and install its agent skill into `.agents/skills/`. The CLI is preferred for interactive browser testing and debugging; it does not replace Angular specs or the .NET Playwright regression suite. Fast CI verifies the locked package and skill installer; complete browser regressions remain in nightly and release-candidate verification.
+For focused Codex browser checks, install the pinned `@playwright/cli` package from `tools/auditsphere-browser/` with Bun and install its agent skill into `.agents/skills/`. The CLI is preferred for interactive browser testing and debugging; it complements locally executed Angular specs and .NET Playwright regression suites. CI verifies only the locked CLI package and skill installation.
 
 The archive handoff journey waits for the deferred planning read to finish before following either engagement link, then verifies the exact handoff URL and archive ID. The variance recovery journey captures the exact receipt response before delivering it to the browser and still verifies the refreshed period, persisted receipt, and absence of a duplicate write.
 
@@ -57,8 +57,8 @@ For offboarding and reconciliation, verify the UI decoder matches the server con
 
 - `NOT_RUN`: no relevant execution was observed.
 - `BLOCKED_TEST_ENV`: an applicable test could not start because its approved test environment was unavailable; assertions did not run.
-- `FAST_CI_PASS`: the complete fast workflow succeeded on the exact recorded commit. This is not a full regression pass.
-- `FULL_CI_PASS`: the complete release workflow and aggregate succeeded on one resolved immutable SHA.
+- `LOCAL_FULL_SUITE_PASS`: all required local .NET, Angular and Playwright suites passed on the recorded source SHA.
+- `FAST_CI_PASS`: the required non-test build and contract workflow succeeded on the exact recorded commit.
 - `BLOCKED_EXTERNAL`: a dependent acceptance requires unavailable tenant, provider, professional, human, or operator evidence.
 - `FAIL`: an observed check failed and remains unresolved; identify the exact step and evidence.
 

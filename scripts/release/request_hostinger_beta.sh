@@ -7,8 +7,9 @@ transport_check=${BETA_TRANSPORT_CHECK:-false}
 if [[ "$transport_check" != true ]]; then
   [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
   if [[ "${BETA_HOLD,,}" == true ]]; then
-    echo 'Beta deployment is held.' >> "$GITHUB_STEP_SUMMARY"
-    exit 0
+    echo '::error::Beta deployment is held; no rollout was attempted.'
+    echo 'Beta deployment is held; no rollout was attempted.' >> "$GITHUB_STEP_SUMMARY"
+    exit 1
   fi
   if [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/master" --jq .commit.sha)" != "$SOURCE_SHA" ]]; then
     echo 'A newer master superseded this beta rollout.' >> "$GITHUB_STEP_SUMMARY"

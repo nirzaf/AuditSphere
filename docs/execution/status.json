@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-14T08:00:46Z",
+  "observedAtUtc": "2026-12-14T14:50:56Z",
   "source": {
-    "branch": "codex/release-verification-stability",
-    "baseSha": "99cd5fa473fe89a0521db1a7ee12e052fab9b607",
-    "baseTreeSha": "dba64c6fc8e7b873e8eca7b6f1e8d66a0445ffe1",
-    "originMasterSha": "175b7bec5230568df2a3b0f70ea222a7d282e0ac",
-    "workingTree": "PR #66 candidate 99cd5fa4; only the execution checkpoint is pending commit. No unrelated edits are included.",
-    "wholeAssignment": "INCOMPLETE: candidate Fast CI and exact-source full verification are pending; no beta deployment."
+    "branch": "master",
+    "baseSha": "4aacf6365a6427cfe951c857dd763434b0caa3a1",
+    "baseTreeSha": "c729e4620d23fee3e7dc70acb577e5be4cab3cea",
+    "originMasterSha": "7ed9ed401bbe08efb738f85373bb9bba2abd143a",
+    "workingTree": "CI/CD test-case removal plus beta hold-status correction; workflow, policy and execution documentation changes, one focused helper regression. API verification follow-up remains safely stashed.",
+    "wholeAssignment": "LOCAL_WORKFLOW_AND_DOCUMENTATION_VERIFIED; exact-source Actions candidate run and beta real-user acceptance pending. No deployment."
   },
   "activeWork": {
     "practiceManagement": "INCOMPLETE; CRM hierarchy page query code commit 687abcd3 is local. Focused Release build/test passed. Exact-source CI is pending; full run 49010802225 remains active on base a7f92447. Hostinger BETA_HOLD=true was verified on run 49013601684; no deployment.",
@@ -176,7 +176,7 @@
     "runId": 49060790063,
     "status": "SKIPPED after fast CI failure 49055649667; AUDITSPHERE_BETA_HOLD=true; no rollout or deployment."
   },
-  "updatedAtUtc": "2026-12-14T08:00:46Z",
+  "updatedAtUtc": "2026-12-14T14:50:56Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -610,93 +610,6 @@
       "observedCi"
     ],
     "reason": "Moved closed dated status/CI history out of the bounded live ledger without changing its content."
-  },
-  "r23M1TraceAndToolchainRefresh20261212": {
-    "status": "STATIC_TRACE_REFRESHED; TOOLCHAIN_READY; DOCKER_DAEMON_BLOCKED",
-    "requirementSourceSha": "37be471d685cca94bacddff3a5b3ff70d79118df",
-    "implementationTraceSourceSha": "a1b7605bbe1037b1ab5941c7b9230d4fbf2a7e23",
-    "trace": {
-      "requirementIds": 6,
-      "pathReferences": 140,
-      "uniqueSourceFiles": 98,
-      "manifest": "docs/spec/completion-requirement-manifest-r2.3.json",
-      "overlay": "docs/spec/completion-requirement-traces-r2.3.json",
-      "overlaySha256": "8d831eba62a611bf0fb35ea548cfb841ba7839ce3ff37f86966463497b261b5d"
-    },
-    "toolchain": {
-      "node": "26.13.0 installed at ~/.local/opt/node-v26.13.0-linux-x64; published archive SHA-256 verified; npm 11.20.0",
-      "uiDependencies": "npm ls: 20 top-level packages present, 0 missing; existing NuGet assets and local dotnet-ef 11.0.1 are present; locked restore was previously verified.",
-      "dockerCli": "docker 29.7.2; Compose 2.40.3; Buildx 0.39.1",
-      "dockerDaemon": "BLOCKED_ENVIRONMENT: current session lacks the docker supplemental group; account membership is present in the group database."
-    },
-    "verification": "Manifest generator check, JSON syntax, documentation health, filename policy, narrative metrics, and diff checks passed. Angular production build passed at source 342a8ec6 with pinned Node 26.13.0/npm 11.20.0 in 24.697 seconds. Trace status is static path ownership only; no behavior or acceptance is inferred.",
-    "collaborationReview": "Read-only GitHub searches returned no open repository PRs or issues. Plane project AuditSphere is present; the prior PRA-028 identifier returned 404. AUDITSPHER-8 remains Backlog for a separate authenticated onboarding browser journey. No Plane changes were made.",
-    "evidencePath": ".local/autonomous/evidence/r23-m1-trace-and-toolchain-20261212.json",
-    "evidenceSha256": "589563b2a8d8ea8593d3e6ef576d7b2f36b408c385667c5e8017c319ee8c2878",
-    "credentialPatternScan": {
-      "status": "INITIAL_PATTERN_PASS; follow-up assignment review is recorded at the current source below",
-      "sourceSha": "fadb895eb8e564002edd63a6068a08f583d3c7c8",
-      "sourceTree": "2f449bfeae25ce4f640585a55bc41c86341d2b15",
-      "textFilesScanned": 3159,
-      "binaryFilesSkipped": 3,
-      "findings": {
-        "syntheticPemFixture": "scripts/agent/test_agent_check.py:163",
-        "syntheticUrlUserInfoFixtures": 4,
-        "scannedCommonTokenFamilyMatches": 0
-      },
-      "outOfScopeConfigurationObservation": "infra/modules/postgres.bicep:32 receives administratorPasswordSecretUri for administratorLoginPassword; infra/modules/stack.bicep:192 constructs the Key Vault secret URI. Not changed because Azure PostgreSQL templates are prohibited under this scope.",
-      "evidencePath": ".local/autonomous/evidence/wu-001-credential-pattern-scan-20261212.json",
-      "evidenceSha256": "17a763ee3fd90021781bf327374948329e4dfa5a47d9c15341784ad6833a5ad7",
-      "nextAction": "See credentialAssignmentReview at source b49a840c166ef441ad6e0425feb1bea87bbe4f3d."
-    },
-    "credentialAssignmentReview": {
-      "status": "CLASSIFIED_WITH_SCOPED_LIMITATIONS",
-      "sourceSha": "b49a840c166ef441ad6e0425feb1bea87bbe4f3d",
-      "sourceTree": "a744a14ce92cf8e881c3487d8bf9839557a26464",
-      "trackedFiles": 3162,
-      "textFiles": 3159,
-      "binaryFilesAlsoScannedRaw": 3,
-      "sensitiveKeyAssignmentCandidates": 357,
-      "unclassifiedCandidates": 0,
-      "highEntropySensitiveKeyLiteralCandidates": 73,
-      "rawPatternFileCounts": {
-        "pemPrivateKeyHeader": 1,
-        "urlUserInfo": 4,
-        "githubToken": 0,
-        "awsAccessKey": 0,
-        "slackToken": 0,
-        "googleApiKey": 0,
-        "jwt": 0,
-        "azureSas": 0
-      },
-      "preservedUnstagedM106Files": "Both were checked separately; no match for the scanned raw credential formats.",
-      "designTimeDatabaseObservation": "Loopback port 5433, no password field, fixed database name without a test marker. No connection was opened.",
-      "azurePostgresTemplateObservation": "infra/modules/postgres.bicep:32 passes administratorPasswordSecretUri to administratorLoginPassword; unchanged under the Azure PostgreSQL template prohibition.",
-      "evidencePath": ".local/autonomous/evidence/wu-001-credential-assignment-review-20261212.json",
-      "evidenceSha256": "e7e32c2be514b2ef774ceeaa648c17dd24efee775807e678954762170aa8752f",
-      "nextAction": "Continue WU-001 production sample-adapter and unbounded-query inventories; then classify marker contexts and requirement ownership."
-    },
-    "productionAdapterReview": {
-      "status": "STATIC_REVIEW_COMPLETE; comment corrected in current candidate",
-      "sourceSha": "177cc0a956309248680d632b934658d6195ab4d5",
-      "sourceTree": "d3d8cf6da9d9d4d1f8b9ddf50b0aa6975d56b5aa",
-      "simulationImplementations": 2,
-      "guardedSimulationPaths": [
-        "SimulatedMicrosoftTenant: Development/Test, explicit simulation, external effects off, DirectoryReader and TenantConsent disabled.",
-        "SimulationPbcProviderSink: Test worker only, explicit simulation, no live profiles."
-      ],
-      "apiPbcPath": "Verifies and enqueues a durable operation only; the separate worker owns ExecuteEffectAsync/ReconcileAsync.",
-      "livePbcPath": "GraphPbcProviderSink is wired only after isolated pbc worker profile and SelectedSite credential validation; Production requires external effects, an individually approved group, and simulation disabled.",
-      "releaseCheckpointStub": "GraphReleaseCheckpointStore fails closed and is unregistered; local append-only store is the composed implementation; feature defaults off.",
-      "staleComment": "PbcDocumentTransferHandler XML summary contradicted the existing live worker composition; corrected without runtime changes.",
-      "broadKeywordCandidateLines": 416,
-      "markerContextClassification": "PENDING; broad keyword matches are not all adapter findings.",
-      "runtimeTests": "NOT_RUN; comment-only change",
-      "evidencePath": ".local/autonomous/evidence/wu-001-production-adapter-scan-20261212.json",
-      "evidenceSha256": "641542fa0a9afd24ad10dfab3c4458e1499a4038da602d42d0c3e3f6bd9f82c9",
-      "nextAction": "Continue WU-001 unbounded-query candidate scan, then classify marker contexts and requirement ownership."
-    },
-    "nextAction": "Continue WU-001 unbounded-query candidate scan and marker-context classification; then resume requirement ownership auditing. Preserve M1-06 edits and resolve runtime/browser gates separately."
   },
   "wu001CommercialPipelineBounds20261212": {
     "status": "IMPLEMENTED; BUILDS_PASS; RUNTIME_ASSERTION_NOT_VERIFIED",
@@ -1179,5 +1092,27 @@
       "taskFirstWorkspaces20261201"
     ],
     "reason": "Moved closed Dec 1 workspace/release history out of the bounded live ledger without changing its content."
+  },
+  "ciTestExecutionRemoval20261214": {
+    "status": "LOCAL_VALIDATION_PASS; ACTIONS_PENDING",
+    "policy": "No workflow test cases; full suites local-only.",
+    "sourceBaseSha": "4aacf6365a6427cfe951c857dd763434b0caa3a1",
+    "evidence": "docs/execution/auditsphere-execution-current-slice.md#ci-cd-test-case-execution-removal--2026-12-14"
+  },
+  "betaHoldDeploymentStatus20261214": {
+    "status": "CAUSE_CONFIRMED; FIX_PREPARED; ACTIONS_PENDING",
+    "runId": 49308322765,
+    "sourceSha": "7ed9ed401bbe08efb738f85373bb9bba2abd143a",
+    "deploymentId": 8538030138,
+    "evidence": "docs/execution/auditsphere-execution-current-slice.md#beta-hold-deployment-status-correction--2026-12-14",
+    "beta": "NOT_DEPLOYED; hold preserved."
+  },
+  "statusHistoryArchive20261214": {
+    "path": "docs/execution/archive/auditsphere-status-history-20261214.json",
+    "sha256": "f0e78ffdcdb56aceb4ddf04956056a81c8776a7c03be335bcef8f7950d08208a",
+    "records": [
+      "r23M1TraceAndToolchainRefresh20261212"
+    ],
+    "reason": "Moved the closed Dec 12 trace/toolchain refresh record out of the bounded live status ledger without changing its content."
   }
 }

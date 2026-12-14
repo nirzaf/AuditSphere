@@ -160,6 +160,29 @@ esac
         self.assertIn("BLOCKED_EXTERNAL", result.stdout)
         self.assertEqual(result.stderr, "")
 
+    def test_active_hold_fails_closed_before_credentials_or_transport(self):
+        root = Path(__file__).parents[2]
+        script = Path(__file__).with_name("request_hostinger_beta.sh").resolve()
+        source_sha = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=root, text=True
+        ).strip()
+        with tempfile.TemporaryDirectory() as directory:
+            summary = Path(directory) / "summary.md"
+            result = subprocess.run(
+                ["bash", str(script)], cwd=root, capture_output=True, text=True, check=False,
+                env={
+                    "GITHUB_REPOSITORY": "nirzaf/AuditSphere",
+                    "GITHUB_REF": "refs/heads/master",
+                    "GITHUB_STEP_SUMMARY": str(summary),
+                    "SOURCE_SHA": source_sha,
+                    "BETA_HOLD": "TrUe",
+                },
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Beta deployment is held; no rollout was attempted.", result.stdout)
+            self.assertIn("Beta deployment is held; no rollout was attempted.", summary.read_text())
+            self.assertFalse((root / ".beta-release-receipt.json").exists())
+
     def test_pre_command_banner_timeout_retries_one_exact_request(self):
         result, requests, summary, downloads, receipt = self.run_simulated_rollout("recovered")
         self.assertEqual(result.returncode, 0, result.stderr)

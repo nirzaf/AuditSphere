@@ -2,6 +2,12 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## CI test policy and beta hold status correction — 2026-12-14 (unreleased)
+
+- Fast CI and exact-source release verification no longer execute automated test cases. The complete suites remain local-only; beta acceptance is performed by real users. Build, lint, contract/model, artifact-provenance, readiness and hold gates remain.
+- Hostinger run [49308322765](https://github.com/nirzaf/AuditSphere/actions/runs/49308322765) on `7ed9ed401bbe08efb738f85373bb9bba2abd143a` built and published images while the environment-scoped `AUDITSPHERE_BETA_HOLD` was `true`. The deploy helper exited successfully before SSH, but the environment job created deployment `8538030138` with status `success`; the beta was not updated. This was a workflow status error, not a deployment.
+- The candidate adds a `deployment: false` environment hold gate before image builds, skips image publication and the deployment job while held, and makes the transport-only check create no deployment record. The rollout helper fails closed if invoked while held. Focused local verification: actionlint on all four workflows; `bash -n` on all 85 embedded Bash run blocks across those workflows; the held-helper regression passed 1/1; documentation validators and `git diff --check` passed. Post-change GitHub verification and beta real-user acceptance are pending. No deployment occurred.
+
 ## .NET 11 dependency modernization (PR #63)
 
 - The candidate pins .NET SDK/runtime 11.0.101/11.0.1, EF Core and dotnet-ef 11.0.1, Npgsql 11.0.0, and compatible ASP.NET Core, Microsoft.Extensions, identity, cryptography and Serilog packages. EF Core interpolated SQL call sites use the EF 11 APIs with the same SQL and arguments. Locked restore, tool restore, vulnerability scan (no vulnerable packages in ten projects), Release build of the OpenAPI emitter and referenced API projects, 14/14 focused Domain tests, EF migration-model check, OpenAPI verification, and BuildKit checks for the API, worker, and migrations Dockerfiles passed locally. The focused `CompletionContractTraceTests` run had 17 passing tests and two PostgreSQL-dependent failures because `127.0.0.1:5433` refused the connection; those two cases remain environment-blocked, not verified. The separate OpenAPI contract verification passed. Full database-backed suites and full image builds were not run locally; Dockerfile checks do not establish image-build success.

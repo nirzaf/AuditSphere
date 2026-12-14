@@ -25,12 +25,73 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  resolve-source:
-    name: Resolve trusted beta candidate and reuse exact-source evidence
+  beta-hold-check:
+    name: Gate · Beta release hold
     if: >-
       ${{
         github.repository == 'nirzaf/AuditSphere' &&
         github.ref == 'refs/heads/master' &&
+        ((github.event_name == 'workflow_dispatch' && !inputs.transport_check) ||
+         (github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'master' &&
+          github.event.workflow_run.head_repository.full_name == github.repository))
+      }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    environment:
+      name: hostinger-production-beta
+      deployment: false
+    outputs:
+      deploy: ${{ steps.policy.outputs.deploy }}
+    steps:
+      - name: Read environment-scoped hold before publishing images
+        id: policy
+        env:
+          BETA_HOLD: ${{ vars.AUDITSPHERE_BETA_HOLD }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha || inputs.source_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          case "${BETA_HOLD,,}" in
+            true)
+              echo 'deploy=false' >> "$GITHUB_OUTPUT"
+              {
+                echo "## Beta rollout decision: NO_DEPLOYMENT"
+                echo
+                echo "- Source: \`$SOURCE_SHA\`"
+                echo "- Environment hold: active"
+                echo "- Images were not built or published."
+                echo "- No GitHub deployment record was created."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            false)
+              echo 'deploy=true' >> "$GITHUB_OUTPUT"
+              {
+                echo "## Beta rollout decision: eligible"
+                echo
+                echo "- Source: \`$SOURCE_SHA\`"
+                echo "- Environment hold: inactive"
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::AUDITSPHERE_BETA_HOLD must be explicitly true or false; refusing to build or deploy."
+              echo "Beta rollout blocked: AUDITSPHERE_BETA_HOLD is missing or invalid." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+          esac
+
+  resolve-source:
+    name: Resolve trusted beta candidate and reuse exact-source evidence
+    needs: [beta-hold-check]
+    if: >-
+      ${{
+        github.repository == 'nirzaf/AuditSphere' &&
+        github.ref == 'refs/heads/master' &&
+        needs.beta-hold-check.result == 'success' &&
+        needs.beta-hold-check.outputs.deploy == 'true' &&
         ((github.event_name == 'workflow_dispatch' && !inputs.transport_check) ||
          (github.event_name == 'workflow_run' &&
           github.event.workflow_run.conclusion == 'success' &&
@@ -66,7 +127,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ github.event.workflow_run.head_sha || inputs.source_sha || github.sha }}
-          BETA_HOLD: ${{ vars.AUDITSPHERE_BETA_HOLD }}
         run: |
           set -euo pipefail
           test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
@@ -409,9 +469,11 @@ jobs:
 
   deploy-beta:
     name: Deploy or verify the enrolled Hostinger beta
-    needs: [resolve-source, summarize]
+    needs: [beta-hold-check, resolve-source, summarize]
     if: >-
       ${{ always() && needs.resolve-source.result == 'success' &&
+          needs.beta-hold-check.result == 'success' &&
+          needs.beta-hold-check.outputs.deploy == 'true' &&
           (needs.resolve-source.outputs.mode == 'reuse' ||
            needs.resolve-source.outputs.mode == 'probe' ||
            (needs.resolve-source.outputs.mode == 'build' && needs.summarize.result == 'success')) }}
@@ -491,7 +553,9 @@ jobs:
     if: ${{ github.repository == 'nirzaf/AuditSphere' && github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' && inputs.transport_check }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    environment: hostinger-production-beta
+    environment:
+      name: hostinger-production-beta
+      deployment: false
     permissions:
       contents: read
     steps:

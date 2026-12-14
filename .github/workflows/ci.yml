@@ -26,9 +26,8 @@ env:
 jobs:
   # Narrow paths are limited to content-only documentation, the exact read-only PG19
   # preflight script/test pair, local agent packets, and Angular specs plus documentation.
-  # UI-spec-only pushes still run the complete Angular gate, but do not compile unrelated .NET
-  # projects. Pull requests, manual dispatches, empty diffs, mixed or unknown paths, and diff
-  # failures take the normal application gate. Docs health remains mandatory on every event.
+  # Pull requests, manual dispatches, empty diffs, mixed or unknown paths, and diff failures
+  # take the normal application build gate. No test cases run in CI/CD; full testing is local.
   change-scope:
     name: Classify · Fast CI change scope
     runs-on: ubuntu-24.04
@@ -89,7 +88,7 @@ jobs:
           "$cli" install --skills=agents
           test -s .agents/skills/playwright-cli/SKILL.md
 
-  # Angular presentation gate: production build, then the Vitest specs. Runs before the
+  # Angular presentation gate: lint and production build. Runs before the
   # .NET publication gate; its browser bundle is handed to the API publish verification through a build
   # artifact (the Api publish target globs ../AuditSphereOps.Ui/dist/auditsphere-ui/browser).
   ui-build:
@@ -112,14 +111,13 @@ jobs:
           cache: npm
           cache-dependency-path: src/AuditSphereOps.Ui/package-lock.json
 
-      - name: Build and test Angular presentation
+      - name: Lint and build Angular presentation
         working-directory: src/AuditSphereOps.Ui
         run: |
           set -euo pipefail
           npm ci
           npm run lint:ci
           npm run build
-          npm run test:ci
 
       - name: Upload Angular browser bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -140,8 +138,8 @@ jobs:
 
   # On master pushes and manual master CI runs, compile the .NET scope independently of Angular.
   # The checked Release outputs are passed to the fast gate and can later be reused by exact-source
-  # full verification. Other events retain the clean build path in dotnet-build. UI-spec-only
-  # pushes keep the complete Angular gate while skipping this unrelated solution compilation.
+  # build and contract verification. Other events retain the clean build path in dotnet-build.
+  # UI-spec-only pushes keep Angular lint/build while skipping this unrelated solution compilation.
   dotnet-release-compile:
     needs: [change-scope]
     if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' && (needs.change-scope.result != 'success' || needs.change-scope.outputs.dotnet_build != 'false') }}
@@ -267,10 +265,8 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  # Full application-scope push/PR gate: compile all projects, run database-free guards and
-  # OpenAPI semantics, check model/contract drift and publication, and run selected PostgreSQL
-  # cohorts. Narrow UI-spec-only pushes keep Angular checks and skip unrelated .NET verification.
-  # Full API/browser regressions run in release-verification.yml (nightly and manual).
+  # Full application-scope push/PR gate: compile Release outputs, check model/contract drift,
+  # and verify publication. Test cases run locally, outside all CI/CD workflows.
   dotnet-build:
     needs: [change-scope, ui-build, dotnet-release-compile]
     if: ${{ always() && (needs.change-scope.result != 'success' || (needs.change-scope.outputs.dotnet_build != 'false' && (needs.change-scope.outputs.full_build == 'false' || needs.ui-build.result == 'success') && (needs.dotnet-release-compile.result == 'success' || needs.dotnet-release-compile.result == 'skipped'))) }}
@@ -403,70 +399,6 @@ jobs:
             --source-sha "$GITHUB_SHA" --dotnet-sdk "$(dotnet --version)" \
             --runner-image ubuntu-24.04 --runner-version "${ImageVersion:-unknown}"
 
-      - name: Run fast database-free architecture and rounding guards
-        run: |
-          set -euo pipefail
-          dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj --no-build --no-restore \
-            --configuration Release --maxcpucount:1 \
-            --filter 'FullyQualifiedName~ArchitectureGuardTests|FullyQualifiedName~MaterialityPracticalRoundingTests' \
-            --logger 'trx;LogFileName=fast-guards.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
-
-      - name: Verify changed HTTP, trust and accounting boundaries on isolated PostgreSQL
-        if: ${{ github.ref == 'refs/heads/master' && (needs.change-scope.outputs.integrity_checks != 'false' || needs.change-scope.outputs.http_boundary_checks != 'false') }}
-        env:
-          INTEGRITY_CHECKS: ${{ needs.change-scope.outputs.integrity_checks }}
-          HTTP_BOUNDARY_CHECKS: ${{ needs.change-scope.outputs.http_boundary_checks }}
-        run: |
-          set -euo pipefail
-          database="$(docker run --rm -d -p 127.0.0.1::5432 \
-            -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=auditsphere_tests \
-            postgres:19.0-alpine3.24@sha256:8b0ff4cdf221f0c53d7fcda681d3b461be725c492cd881c5ec9c0ad25023f188)"
-          trap 'docker stop "$database" >/dev/null' EXIT
-          ready=false
-          for _ in {1..30}; do
-            if docker exec "$database" pg_isready -h 127.0.0.1 -U postgres -d auditsphere_tests; then
-              ready=true
-              break
-            fi
-            sleep 2
-          done
-          test "$ready" = true
-          port="$(docker port "$database" 5432/tcp | cut -d: -f2)"
-          export AUDITSPHERE_TEST_CONNECTION="Host=127.0.0.1;Port=$port;Database=auditsphere_tests;Username=postgres;Password=postgres;Pooling=false"
-          if [[ "$INTEGRITY_CHECKS" != false ]]; then
-            dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj --no-build --no-restore \
-              --configuration Release --maxcpucount:1 \
-              --filter 'FullyQualifiedName~AuthorizationDecisionTests.CrossFirm_DatasetRead_IsDenied|FullyQualifiedName~RoleAssignmentTests.ExpiredGrantsNeverAuthorize_AndAreRevokedWithEvidence|FullyQualifiedName~FinanceCommandAuthorityTests.CommandWaitingForFirmFence_UsesCommittedAuthority|FullyQualifiedName~PracticeTimeTests.ClientTaskAssignmentRequiresAnAssigneeWhoseGrantCoversTheWholeClient|FullyQualifiedName~PracticeTimeTests.FirmTaskTimeReviewRequiresAFirmWideApprovalRole' \
-              --logger 'trx;LogFileName=beta-integrity.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
-            python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-integrity.trx"
-          fi
-          if [[ "$HTTP_BOUNDARY_CHECKS" != false ]]; then
-            dotnet test tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj --no-build --no-restore \
-              --configuration Release --maxcpucount:1 \
-              --filter 'FullyQualifiedName~AuditSphereOps.Api.Tests.HttpBoundarySecurityTests|FullyQualifiedName~PortfolioWorkspaceApiTests.CurrentCookieScopeCsrfExportAndRevocationFenceEveryProjection' \
-              --logger 'trx;LogFileName=beta-http-boundary.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
-            python3 scripts/verification/assert-test-results.py "$RUNNER_TEMP/fast-ci-results/beta-http-boundary.trx"
-          fi
-
-      # This class generates the real contract in an in-process Test host. It does not
-      # create a PostgreSQL fixture or execute the wider authenticated API journeys.
-      - name: Verify database-free OpenAPI response semantics
-        run: |
-          set -euo pipefail
-          dotnet test tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj --no-build --no-restore \
-            --configuration Release --maxcpucount:1 \
-            --filter 'FullyQualifiedName~AuditSphereOps.Api.Tests.OpenApiContractTests' \
-            --logger 'trx;LogFileName=openapi-contracts.trx' --results-directory "$RUNNER_TEMP/fast-ci-results"
-
-      - name: Upload fast guard results
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: fast-ci-guards
-          path: ${{ runner.temp }}/fast-ci-results
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: Check EF model drift
         run: |
           set -euo pipefail
@@ -489,14 +421,9 @@ jobs:
           test ! -f "$RUNNER_TEMP/auditsphere-api/AuditSphereOps.Web.dll"
           test ! -f "$RUNNER_TEMP/auditsphere-api/MudBlazor.dll"
 
-      # Contract drift gate: regenerate the canonical OpenAPI 3.1 document in-memory (no
-      # database needed) and fail when the committed artifact is stale. Not a hosted test
-      # suite: a single in-process generation check, consistent with the build-gate policy.
+      # Contract drift gate: regenerate the canonical OpenAPI 3.1 document from the API host.
       - name: Verify OpenAPI contract drift
         run: bash scripts/contracts/verify-openapi.sh
-
-      - name: Verify source-bound Hostinger image manifest helper
-        run: python3 -m unittest scripts.release.test_hostinger_image_manifest
 
       - name: Archive verified standalone API publication
         if: ${{ github.ref == 'refs/heads/master' }}
@@ -588,27 +515,6 @@ jobs:
         run: |
           printf '.NET gate outcome: %s\nCommit: %s\nRun: %s / attempt %s\n' \
             "$RESULT" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
-          printf '\nFast CI includes database-free OpenAPI semantics; PostgreSQL integration and full API/browser suites remain in release-verification.yml. This gate is not full regression evidence.\n' >> "$GITHUB_STEP_SUMMARY"
-
-  mcp-test:
-    name: Test · AuditSphere MCP
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: src/AuditSphereOps.Ui/.nvmrc
-          cache: npm
-          cache-dependency-path: tools/auditsphere-mcp/package-lock.json
-      - name: Verify the MCP catalogue and stdio boundary
-        working-directory: tools/auditsphere-mcp
-        run: |
-          npm ci --ignore-scripts
-          npm test
-
   # Documentation health gate: canonical-link integrity, naming policy and
   # HISTORICAL_SOURCE banners. Pure stdlib Python; no .NET or database needed.
   docs-health:
@@ -631,24 +537,10 @@ jobs:
       - name: Verify audit programme source manifest against Word source
         run: python3 scripts/docs/verify-audit-program-source.py
 
-      - name: Validate capability packets and runner safety guards
+      - name: Validate capability packet catalog
         run: |
           set -euo pipefail
           python3 scripts/agent/agent-check.py --validate-catalog
-          bash scripts/diagnostics/test-image-build-memory.sh
-          python3 scripts/diagnostics/test-image-build-counters.py
-          python3 -m unittest discover -s scripts/agent -p 'test_*.py'
-          python3 -m unittest discover -s scripts/db/tests -p 'test_*.py'
-          python3 -m unittest discover -s scripts/verification -p 'test_*.py'
-          python3 -m unittest discover -s scripts/release -p 'test_ci_*.py'
-          python3 -m unittest discover -s scripts/dev/tests -p 'test_*.py'
-          python3 -m unittest discover -s scripts/m365 -p 'test_*.py'
-          python3 -m unittest discover -s scripts/release -p 'test_e2e_test_shards.py'
-          python3 -m unittest discover -s docs/task_breakdown/tools -p 'test_*.py'
-          units=(WU-017 WU-018 WU-020 WU-021 WU-022 WU-023 WU-024 WU-025)
-          printf '%s\n' "${units[@]}" | xargs -r -P 8 -I '{}' \
-            pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1 \
-              -Unit '{}' -Offline
 
       - name: Check UI source discovery drift
         run: python3 scripts/ui/inventory.py --check
@@ -670,24 +562,3 @@ jobs:
         run: |
           printf 'Docs health outcome: %s\nCommit: %s\nRun: %s / attempt %s\n' \
             "$RESULT" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
-
-  # WU-019 is kept intact but isolated from the eight concurrent PowerShell workers above.
-  # One hosted run overflowed the PowerShell stack inside its nested enrollment-test process;
-  # the isolated unit passed locally, so this avoids same-runner process pressure without
-  # weakening or dropping the capability checks.
-  m365-tenant-permission-safety:
-    name: M365 offline · Tenant permission safety (WU-019)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Run offline tenant-permission safety assertions
-        run: >-
-          pwsh -NoProfile -NonInteractive -File scripts/m365/Test-Automation.ps1
-          -Unit WU-019 -Offline
