@@ -2,6 +2,7 @@
 import copy
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch, Mock
@@ -99,6 +100,35 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(sorted(r["id"] for r in rows), sorted(x for group in expected for x in group))
 
     def test_verified_heavy_cases_get_fresh_processes_without_splitting_fixtures(self):
+        self.assertTrue({
+            "AuditSphereOps.Api.Tests.AnalyticalPreparationApiTests.PeriodScopeAndClosedOrRevokedSessionsFailClosed",
+            "AuditSphereOps.Api.Tests.AnalyticalPreparationApiTests.ReviewedAnalyticalPreparationIsScopedIdempotentAndKeepsIndependentReviewWritable",
+            "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.DisabledExperienceDoesNotExposePrerequisiteOrReceiptRoutes",
+            "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.ApplicabilityBoundaryPreservesExactInt64CookieCsrfScopeAndMandatoryTaskProtection",
+            "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.EvidenceChangesRequireCookieCsrfManagerScopeAndCurrentRevisionAndRecoverOnlyTheOwnersReceipt",
+        }.issubset({case[2] for case in shards.ISOLATED_API_CASES}))
+        self.assertEqual({
+            "AuditSphereOps.Api.Tests.RemeasurementApiTests.ExactScope_ExpiredWiderGrant_GuessedIds_AndEpochRevocation_DoNotDiscloseInputs",
+            "AuditSphereOps.Api.Tests.RemeasurementApiTests.ReviewedPreparation_IsExact_Idempotent_AndRequiresIndependentCurrentApproval",
+            "AuditSphereOps.Api.Tests.RemeasurementApiTests.HistoricalMissingGlLineage_IsReadable_WithoutInventingApprovalEligibility",
+            "AuditSphereOps.Api.Tests.RemeasurementApiTests.SourceChanges_InvalidateReviewedPreparation_AndPersistStaleApprovalOutcome",
+        }, {case[2] for case in shards.ISOLATED_API_CASES
+            if case[0] == "AuditSphereOps.Api.Tests.RemeasurementApiTests"})
+        self.assertEqual({
+            "AuditSphereOps.Api.Tests.MappingApprovalApiTests.ChangedSourceGenerationTaxonomyChartAndClosedBookRefuseTheReviewedSnapshot",
+            "AuditSphereOps.Api.Tests.MappingApprovalApiTests.SelfReviewHiddenScopeNullAssentAndRevocationFailClosed",
+            "AuditSphereOps.Api.Tests.MappingApprovalApiTests.LateEpochChangeRollsBackApprovalAndInputGeneration",
+            "AuditSphereOps.Api.Tests.MappingApprovalApiTests.UnsealedSourceCannotBecomeAnApprovedMapping",
+            "AuditSphereOps.Api.Tests.MappingApprovalApiTests.ImmutableAllocationUpdatesAreRefusedAndNewInvalidSplitsStaleTheReview",
+            "AuditSphereOps.Api.Tests.MappingApprovalApiTests.FreshIndependentReviewSerializesConcurrentApprovalAndPreservesAllocations",
+        }, {case[2] for case in shards.ISOLATED_API_CASES
+            if case[0] == "AuditSphereOps.Api.Tests.MappingApprovalApiTests"})
+        self.assertEqual({
+            "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.MissingUnsupportedStaleClosedAndRevokedInputsNeverCreateValuations",
+            "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.SourceOnlyReconciliationBlocksValuationPreparationForBothMethods",
+            "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.CurrentPreparationSchemaCannotBeDowngradedAndSourceRemainsUnchanged",
+        }, {case[2] for case in shards.ISOLATED_API_CASES
+            if case[0] == "AuditSphereOps.Api.Tests.ValuationPreparationApiTests"})
         rows = [dict(id=f"case-{i:02}", collection=f"collection-{case[0]}", className=case[0],
                      method=case[1], display=case[2], caseIsolatable=True)
                 for i, case in enumerate(sorted(shards.ISOLATED_API_CASES))]
@@ -106,6 +136,10 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(len(shards.ISOLATED_API_CASES), len(assignments))
         self.assertTrue(all(len(assignment) == 1 for assignment in assignments))
         self.assertEqual(sorted(row["id"] for row in rows), sorted(case for assignment in assignments for case in assignment))
+        warmup_case = next(case for case in shards.ISOLATED_API_CASES
+                           if case[0] == "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests")
+        warmup_id = next(row["id"] for row in rows if row["display"] == warmup_case[2])
+        self.assertEqual(1, sum(assignment.count(warmup_id) for assignment in assignments))
 
         with self.assertRaisesRegex(ValueError, "inventory changed"):
             shards.partition(rows[:-1])
@@ -138,6 +172,164 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(expected, shards.partition(rows))
         self.assertEqual(expected, shards.partition(list(reversed(rows))))
         self.assertEqual(3 * 1024 ** 3, shards.RSS_LIMIT)
+
+    def test_cold_template_budget_is_isolated_from_ordinary_api_shards(self):
+        self.assertEqual(3 * 1024 ** 3, shards.RSS_LIMIT)
+        self.assertEqual(3 * 1024 ** 3, shards.API_TEMPLATE_WARMUP_RSS_LIMIT)
+        self.assertEqual(9 * 1024 ** 3, shards.API_TEMPLATE_WARMUP_MIN_AVAILABLE)
+        self.assertEqual(1, sum(case[0] == "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests"
+                                for case in shards.ISOLATED_API_CASES))
+        self.assertIn((
+            "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests",
+            "CompleteMigrationTemplateClonesAllAppliedMigrations",
+            "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests.CompleteMigrationTemplateClonesAllAppliedMigrations",
+        ), shards.ISOLATED_API_CASES)
+
+    def test_template_setup_evidence_is_separate_from_exact_test_assignment(self):
+        identity = (
+            "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests",
+            "CompleteMigrationTemplateClonesAllAppliedMigrations",
+            "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests.CompleteMigrationTemplateClonesAllAppliedMigrations",
+        )
+        row = dict(id="template-test-id", className=identity[0], method=identity[1], display=identity[2],
+                   fqn=identity[0] + "." + identity[1], xunitId="template-xunit-id",
+                   caseIsolatable=True, collection="template-collection")
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "api-shards"
+            output.mkdir()
+
+            def make_evidence(group):
+                artifact = "template-warmup-all" if group is None else f"template-warmup-group-{group}"
+                directory = output / artifact
+                directory.mkdir()
+                setup = {"status": "PASSED", "migrationCount": 1, "migrationSetSha256": "a" * 64}
+                setup_path = directory / "setup.json"
+                shards.write(setup_path, setup)
+                peak = 2 * 1024 ** 3
+                exit_evidence = {"exit": 0, "reason": None, "groupDrained": True,
+                                 "rssLimitBytes": shards.API_TEMPLATE_WARMUP_RSS_LIMIT,
+                                 "peakRssBytes": peak}
+                shards.write(output / (artifact + ".exit.json"), exit_evidence)
+                return {
+                    "artifact": artifact,
+                    "regressionTestId": row["id"],
+                    "runnerGroup": group,
+                    "seconds": 2.5,
+                    "peakRssBytes": peak,
+                    "rssLimitBytes": shards.API_TEMPLATE_WARMUP_RSS_LIMIT,
+                    "groupDrained": True,
+                    "migrationCount": setup["migrationCount"],
+                    "migrationSetSha256": setup["migrationSetSha256"],
+                    "setupSha256": shards.digest(setup_path),
+                }
+
+            first_group = make_evidence(0)
+            second_group = make_evidence(1)
+            standalone = make_evidence(None)
+            self.assertEqual(set(), shards.validate_template_warmups(output, [first_group], [row], group=0))
+            self.assertEqual(set(), shards.validate_template_warmups(
+                output, [first_group, second_group], [row]))
+            self.assertEqual(set(), shards.validate_template_warmups(output, [standalone], [row]))
+
+            with self.assertRaisesRegex(ValueError, "Incomplete PostgreSQL template warmup evidence"):
+                shards.validate_template_warmups(output, [first_group], [row])
+            stale_digest = copy.deepcopy(second_group)
+            stale_digest["setupSha256"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "setup result/digest differs"):
+                shards.validate_template_warmups(output, [first_group, stale_digest], [row])
+
+            # Exercise canonical reconciliation with a separately assigned test result.
+            for group in (0, 1):
+                shutil.rmtree(output / f"template-warmup-group-{group}")
+                (output / f"template-warmup-group-{group}.exit.json").unlink()
+            (output / "shard-000").mkdir()
+            shard = output / "shard-000"
+            shards.write(shard / "ids.json", [row["id"]])
+            namespace = shards.NS["t"]
+            def element(parent, tag, **attributes):
+                return ET.SubElement(parent, "{" + namespace + "}" + tag, attributes)
+            root = ET.Element("{" + namespace + "}TestRun")
+            results = element(root, "Results")
+            definitions = element(root, "TestDefinitions")
+            entries = element(root, "TestEntries")
+            execution_id = "execution-test"
+            element(results, "UnitTestResult", testId=row["id"], testName=row["display"],
+                    outcome="Passed", executionId=execution_id)
+            definition = element(definitions, "UnitTest", id=row["id"], name=row["display"])
+            element(definition, "Execution", id=execution_id)
+            element(definition, "TestMethod", className=row["className"], name=row["method"])
+            element(entries, "TestEntry", testId=row["id"], executionId=execution_id)
+            summary = element(root, "ResultSummary", outcome="Completed")
+            element(summary, "Counters", total="1", executed="1", passed="1")
+            ET.ElementTree(root).write(shard / "results.trx", encoding="utf-8", xml_declaration=True)
+            shards.write(shard / "events.json", {"complete": True, "errors": [], "total": 1,
+                                                  "results": [{"id": row["id"], "outcome": "Passed"}]})
+            shard_trx = shard / "results.trx"
+            shard_events = shard / "events.json"
+            shards.write(output / "shard-000.exit.json", {
+                "exit": 0, "reason": None, "groupDrained": True,
+                "peakRssBytes": 2 * 1024 ** 2, "seconds": 1.5,
+            })
+            source_sha = "a" * 40
+            source = {
+                "schemaVersion": 1, "repository": "nirzaf/AuditSphere", "resolvedCommit": source_sha,
+                "runId": 77, "runAttempt": 1,
+                "artifactName": f"release-verification-test-build-{source_sha}-77-api",
+                "project": "tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj",
+                "assembly": "AuditSphereOps.Api.Tests", "configuration": "Release",
+                "targetFramework": "net11.0", "operatingSystem": "Linux", "dotnetSdk": "11.0.101",
+            }
+            shards.write(output / "source.json", source)
+            shards.write(output / "inventory.json", [row])
+            assignments = [[row["id"]]]
+            shards.write(output / "assignments.json", assignments)
+            shards.write(output / "xunit.json", {})
+            shards.write(output / "vstest.json", {})
+            binary_hashes = {
+                "AuditSphereOps.Api.Tests" + suffix: "b" * 64
+                for suffix in (".dll", ".pdb", ".deps.json", ".runtimeconfig.json")
+            }
+            binary_hashes["xunit.runner.json"] = "c" * 64
+            binary_manifest = output / "binary-hashes.json"
+            shards.write(binary_manifest, binary_hashes)
+            helper_directory = output / "helper-source"
+            helper_directory.mkdir()
+            helper_hashes = {}
+            for name in ("Discover.cs", "VsDiscover.cs"):
+                helper = helper_directory / name
+                helper.write_text(name, encoding="utf-8")
+                helper_hashes[name] = shards.digest(helper)
+            supervisor_directory = output / "supervisor-checks"
+            supervisor_directory.mkdir()
+            for name, reason in (("deadline", "Deadline"), ("cancel", "Synthetic cancellation"),
+                                 ("leader-exit", None)):
+                shards.write(supervisor_directory / f"{name}.exit.json", {
+                    "exit": 1 if reason else 0, "reason": reason,
+                    "groupDrained": True, "seconds": 0.1,
+                })
+            coverage = {
+                "status": "PASSED", "source": source_sha, "sdk": "11.0.101",
+                "targetFramework": "net11.0",
+                "discovered": 1, "collections": 1, "concurrency": 1,
+                "maxRowsPerShard": shards.MAX_ROWS,
+                "maxCollectionsPerShard": shards.MAX_COLLECTIONS,
+                "rssLimitBytes": shards.RSS_LIMIT,
+                "caseIsolatedCases": len(shards.ISOLATED_API_CASES),
+                "dotnetGcHeapHardLimitBytes": shards.DOTNET_GC_HEAP_HARD_LIMIT,
+                "shards": [{"index": 0, "passed": 1,
+                            "trxSha256": shards.digest(shard_trx),
+                            "eventsSha256": shards.digest(shard_events)}],
+                "templateWarmups": [standalone],
+                "binaryManifestSha256": shards.digest(binary_manifest),
+                "helpers": helper_hashes,
+            }
+            shards.write(output / "coverage.json", coverage)
+            with patch.object(shards, "inventory", return_value=[row]), \
+                 patch.object(shards, "partition", return_value=assignments), \
+                 patch.object(shards, "reconcile"):
+                self.assertEqual(1, shards.retained_count(
+                    Path(folder), "nirzaf/AuditSphere", source_sha, 77, 1,
+                    expected_sdk="11.0.101", expected_target_framework="net11.0"))
 
     def test_trx_and_runner_reconciliation_fail_closed(self):
         rows = shards.inventory(*discoveries())[:2]
@@ -216,13 +408,15 @@ class ProtocolTests(unittest.TestCase):
                      patch.object(shards, "group_state", side_effect=sample_state), patch.object(shards.os, "killpg") as kill, \
                      patch.object(shards.time, "sleep"), patch.object(shards.signal, "signal"):
                     log = Path(folder) / "command.log"
+                    rss_limit = shards.API_TEMPLATE_WARMUP_RSS_LIMIT if branch == "success" else shards.RSS_LIMIT
                     if branch == "success":
-                        shards.bounded(["fake"], log, 1, {})
+                        shards.bounded(["fake"], log, 1, {}, rss_limit=rss_limit)
                     else:
                         with self.assertRaises((ValueError, InterruptedError, PermissionError)):
                             shards.bounded(["fake"], log, -1 if branch == "timeout" else 1, {})
                     kill.assert_called_once_with(1234, shards.signal.SIGKILL)
                     evidence = json.loads(log.with_suffix(".exit.json").read_text())
+                    self.assertEqual(rss_limit, evidence["rssLimitBytes"])
                     self.assertEqual(evidence["groupDrained"], branch != "drain-error")
                     if branch == "rss":
                         sample = evidence["memoryBreakdown"]

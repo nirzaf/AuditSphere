@@ -26,7 +26,7 @@ public sealed class AngularWorkflowOrderingJourneyTests
     var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string, string> {
       ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true", ["WorkflowExperience__Enabled"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fapp%2Fwork");
     async Task OpenTaskActionsAsync(ILocator target) {

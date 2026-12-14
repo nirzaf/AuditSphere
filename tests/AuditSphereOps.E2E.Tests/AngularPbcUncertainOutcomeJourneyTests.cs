@@ -32,8 +32,7 @@ public sealed class AngularPbcUncertainOutcomeJourneyTests
           ["AngularUi__Enabled"] = "true",
           ["Storage__PbcStagingRoot"] = staged.StagingRoot
         });
-      using var playwright = await Playwright.CreateAsync();
-      await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+      await using var browser = await PlaywrightBrowser.LaunchAsync();
       await using var context = await browser.NewContextAsync();
       var page = await context.NewPageAsync();
       var errors = new List<string>();

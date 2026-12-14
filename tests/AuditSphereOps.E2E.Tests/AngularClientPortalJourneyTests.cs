@@ -43,8 +43,7 @@ public sealed class AngularClientPortalJourneyTests
       var origin = await host.StartApiForIdentityAsync(f.Client, new Dictionary<string, string> {
         ["AngularUi__Enabled"] = "true"
       });
-      using var playwright = await Playwright.CreateAsync();
-      await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+      await using var browser = await PlaywrightBrowser.LaunchAsync();
       await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 320, Height = 844 } });
       var page = await context.NewPageAsync();
       var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
@@ -166,8 +165,7 @@ public sealed class AngularClientPortalJourneyTests
       var origin = await host.StartApiForIdentityAsync(f.Client, new Dictionary<string, string> {
         ["AngularUi__Enabled"] = "true"
       });
-      using var playwright = await Playwright.CreateAsync();
-      await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+      await using var browser = await PlaywrightBrowser.LaunchAsync();
       await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
       var page = await context.NewPageAsync();
       var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
@@ -357,8 +355,7 @@ public sealed class AngularClientPortalJourneyTests
 
     var origin = await host.StartApiForIdentityAsync(clientUser,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -692,8 +689,7 @@ public sealed class AngularClientPortalJourneyTests
     if (Environment.GetEnvironmentVariable("AUDITSPHERE_TEST_UI_BUILD_PATH") is { Length: > 0 } buildPath)
       settings["AngularUi__BuildPath"] = buildPath;
     var origin = await host.StartApiForIdentityAsync(f.Client, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -756,8 +752,7 @@ public sealed class AngularClientPortalJourneyTests
       Assert.True((await PbcService.ChangeStateAsync(db, staff, new(requestId, PbcStates.Sent, 1))).Succeeded);
     }
     var origin = await host.StartApiForIdentityAsync(primary, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
     var page = await context.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fui%2Fportal");

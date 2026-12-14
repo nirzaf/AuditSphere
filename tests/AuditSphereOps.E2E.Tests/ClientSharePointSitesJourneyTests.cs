@@ -30,8 +30,7 @@ public sealed class ClientSharePointSitesJourneyTests
     }
     var origin = await host.StartApiForIdentityAsync(f.Admin,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await (await browser.NewContextAsync()).NewPageAsync();
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fui%2Fapp%2Fadministration%2Fmicrosoft365%2Ftenant-connection");
     await page.GetByRole(AriaRole.Heading, new() { Name = "Microsoft tenant connection", Exact = true }).WaitForAsync();

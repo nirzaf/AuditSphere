@@ -93,8 +93,7 @@ public sealed class AngularPeriodMaintenanceJourneyTests
 
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff, Angular);
     if (!dropResponse) await OwnedBrowserFixtureHandoff.WaitAsync(origin, "/app/accounting/rollforward");
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -222,8 +221,7 @@ public sealed class AngularPeriodMaintenanceJourneyTests
       await db.SaveChangesAsync();
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var preparerContext = await browser.NewContextAsync();
     var preparerPage = await preparerContext.NewPageAsync();
     var errors = new List<string>();

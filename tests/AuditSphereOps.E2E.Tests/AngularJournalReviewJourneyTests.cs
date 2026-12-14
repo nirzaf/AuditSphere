@@ -15,7 +15,7 @@ public sealed class AngularJournalReviewJourneyTests
     var settings=new Dictionary<string,string>{["AngularUi__Enabled"]="true"};
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,settings);
     var reviewerOrigin=await host.StartApiForIdentityAsync(host.Fixture.Reviewer,settings);
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page=await browser.NewPageAsync();var reviewer=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);reviewer.PageError+=(_,e)=>errors.Add(e);
     var route="/ui/app/accounting/journals/"+id;
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(route));
@@ -83,7 +83,7 @@ public sealed class AngularJournalReviewJourneyTests
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-JOURNAL-STALE");
     Guid id;await using(var db=host.CreateDbContext())id=await JournalReviewSeed.SeedAsync(db,host.Fixture);
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString("/ui/app/accounting/journals/"+id));
     await page.GetByRole(AriaRole.Button,new(){Name="Preview exact journal action",Exact=true}).ClickAsync();
     var assent=page.GetByLabel("I reviewed the exact source, period, purpose, lines, rationale and requested journal action.",new(){Exact=true});await assent.CheckAsync();
@@ -102,7 +102,7 @@ public sealed class AngularJournalReviewJourneyTests
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-JOURNAL-ABSENT-RECEIPT-RETRY");
     Guid id;await using(var db=host.CreateDbContext())id=await JournalReviewSeed.SeedAsync(db,host.Fixture);
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString("/ui/app/accounting/journals/"+id));
     await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="Exact journal context",Exact=true})).ToContainTextAsync("AJ-SYN");
     await page.GetByLabel("Debit 1",new(){Exact=true}).FillAsync("200.123456");

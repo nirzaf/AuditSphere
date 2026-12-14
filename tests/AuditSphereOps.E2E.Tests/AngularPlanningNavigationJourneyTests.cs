@@ -19,8 +19,7 @@ public sealed class AngularPlanningNavigationJourneyTests
         });
         var prefix = canonical ? "" : "/ui";
         var path = prefix + "/app/engagements/" + fixture.EngagementId;
-        using var playwright = await Playwright.CreateAsync();
-        await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+        await using var browser = await PlaywrightBrowser.LaunchAsync();
         await using var context = await browser.NewContextAsync();
         var page = await context.NewPageAsync();
         var errors = new List<string>();

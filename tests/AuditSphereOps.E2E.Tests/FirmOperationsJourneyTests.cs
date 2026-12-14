@@ -41,8 +41,7 @@ public sealed class FirmOperationsJourneyTests
       Assert.True((await LedgerService.CreateFirmPeriodAsync(db, financeActor, new CreateFirmPeriodRequest(DateTime.Today.ToString("yyyy-MM")))).Succeeded);
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var diagnostics = new List<string>();
     async Task<IPage> SignInAsync(Domain.Security.AppUser user, string path, string heading)
     {
@@ -52,7 +51,6 @@ public sealed class FirmOperationsJourneyTests
       await page.GotoAsync($"{origin}/auth/sign-in?returnUrl={Uri.EscapeDataString(path)}");
       await page.GetByRole(AriaRole.Heading, new() { Name = heading }).WaitForAsync(new() { Timeout = 20000 });
       await page.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = 15000 });
-      await page.WaitForTimeoutAsync(500);
       return page;
     }
 
@@ -77,7 +75,6 @@ public sealed class FirmOperationsJourneyTests
     await financePage.Locator("select[name='expenseAccount']").SelectOptionAsync(new SelectOptionValue { Label = "6100 Office rent" });
     await financePage.Locator("select[name='paymentAccount']").SelectOptionAsync(new SelectOptionValue { Label = "1000 Bank" });
     await financePage.GetByLabel("Source document", new() { Exact = true }).SetInputFilesAsync(new FilePayload { Name = "rent-invoice.pdf", MimeType = "application/pdf", Buffer = "%PDF rent invoice"u8.ToArray() });
-    await financePage.WaitForTimeoutAsync(500);
     await financePage.GetByRole(AriaRole.Button, new() { Name = "Record expense" }).ClickAsync();
     await Assertions.Expect(financePage.Locator(".command-result").Last).ToContainTextAsync("Expense recorded as a draft.");
     await financePage.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();
@@ -90,7 +87,6 @@ public sealed class FirmOperationsJourneyTests
     await financePage.ReloadAsync();
     await financePage.GetByRole(AriaRole.Heading, new() { Name = "Operating expenses" }).WaitForAsync();
     await financePage.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = 15000 });
-    await financePage.WaitForTimeoutAsync(500);
     await financePage.GetByRole(AriaRole.Button, new() { Name = "Post to ledger" }).ClickAsync();
     await Assertions.Expect(financePage.Locator(".command-result").Last).ToContainTextAsync("Posted to the firm ledger.");
     await financePage.GetByRole(AriaRole.Button, new() { Name = "Calculate" }).ClickAsync();

@@ -61,8 +61,7 @@ public sealed class AngularCashFlowPackageJourneyTests
     var preparerOrigin = await host.StartApiForIdentityAsync(host.Fixture.Staff, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(host.Fixture.Reviewer, settings);
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var preparerContext = await browser.NewContextAsync();
     var preparerPage = await preparerContext.NewPageAsync();
     var errors = new List<string>();

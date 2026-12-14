@@ -2,10 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Security;
+using System.Threading.Tasks;
 using Microsoft.TestPlatform.VsTestConsole.TranslationLayer;
 using Microsoft.VisualStudio.TestPlatform.ObjectModel;
 using Microsoft.VisualStudio.TestPlatform.ObjectModel.Client;
@@ -13,13 +17,42 @@ using Microsoft.VisualStudio.TestPlatform.ObjectModel.Logging;
 
 internal static class Program
 {
-    static int Main(string[] args)
+    static async Task<int> Main(string[] args)
     {
+        var templateWarmup = args.Length == 5 && args[3] == "--warmup-template";
+        var testAssemblyResolver = templateWarmup
+            ? new AssemblyDependencyResolver(Path.GetFullPath(args[1]))
+            : null;
         AssemblyLoadContext.Default.Resolving += (_, name) => {
+            var dependencyPath = testAssemblyResolver?.ResolveAssemblyToPath(name);
+            if (dependencyPath is not null)
+                return AssemblyLoadContext.Default.LoadFromAssemblyPath(dependencyPath);
             var path = Path.Combine(args[0], name.Name + ".dll");
             return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;
         };
+        if (args.Length == 5 && args[3] == "--warmup-template")
+            return await PrepareTemplate(args[1], args[4]);
         return Discover(args);
+    }
+
+    static async Task<int> PrepareTemplate(string assemblyPath, string outputPath)
+    {
+        var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
+        var type = assembly.GetType("AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmup", throwOnError: true)!;
+        var method = type.GetMethod("PrepareAsync", BindingFlags.Public | BindingFlags.Static)
+            ?? throw new MissingMethodException(type.FullName, "PrepareAsync");
+        var migrations = await ((Task<string[]>)method.Invoke(null, null)!).ConfigureAwait(false);
+        if (migrations.Length == 0 || migrations.Distinct(StringComparer.Ordinal).Count() != migrations.Length)
+            throw new InvalidOperationException("The PostgreSQL migration template inventory is empty or ambiguous.");
+        var migrationSetSha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n", migrations))))
+            .ToLowerInvariant();
+        File.WriteAllText(outputPath, JsonSerializer.Serialize(new {
+            status = "PASSED",
+            migrationCount = migrations.Length,
+            migrationSetSha256,
+        }, new JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"API_TEMPLATE phase=complete migrations={migrations.Length} sha256={migrationSetSha256}");
+        return 0;
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int Discover(string[] args)

@@ -43,13 +43,21 @@ public sealed partial class WorkflowEvidenceApiTests
     Assert.Equal(result, await client.GetFromJsonAsync<WorkflowEvidenceChangeReceipt>(path + "/receipts/" + change.IdempotencyKey));
     Assert.Equal(HttpStatusCode.Conflict, (await Post(client, csrf, path, change with { Required = false, IdempotencyKey = Guid.NewGuid() })).StatusCode);
     Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(path + "/receipts/" + Guid.NewGuid())).StatusCode);
-    using var staffFactory = Factory(pg, f.Staff); using var staff = staffFactory.CreateClient(); var staffCsrf = await SignIn(staff);
-    Assert.False((await staff.GetFromJsonAsync<WorkflowTaskEvidenceWorkspace>(path))!.CanManage);
-    Assert.Equal(HttpStatusCode.Forbidden, (await Post(staff, staffCsrf, path, change)).StatusCode);
-    Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(path + "/receipts/" + change.IdempotencyKey)).StatusCode);
-    using var outsiderFactory = Factory(pg, foreign.Admin); using var outsider = outsiderFactory.CreateClient(); await SignIn(outsider);
-    using var known = await outsider.GetAsync(path); using var guessed = await outsider.GetAsync(PathFor(Guid.NewGuid(), Guid.NewGuid()));
-    Assert.Equal(HttpStatusCode.Forbidden, known.StatusCode); Assert.Equal(await known.Content.ReadAsStringAsync(), await guessed.Content.ReadAsStringAsync());
+    using (var staffFactory = Factory(pg, f.Staff))
+    using (var staff = staffFactory.CreateClient())
+    {
+      var staffCsrf = await SignIn(staff);
+      Assert.False((await staff.GetFromJsonAsync<WorkflowTaskEvidenceWorkspace>(path))!.CanManage);
+      Assert.Equal(HttpStatusCode.Forbidden, (await Post(staff, staffCsrf, path, change)).StatusCode);
+      Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(path + "/receipts/" + change.IdempotencyKey)).StatusCode);
+    }
+    using (var outsiderFactory = Factory(pg, foreign.Admin))
+    using (var outsider = outsiderFactory.CreateClient())
+    {
+      await SignIn(outsider);
+      using var known = await outsider.GetAsync(path); using var guessed = await outsider.GetAsync(PathFor(Guid.NewGuid(), Guid.NewGuid()));
+      Assert.Equal(HttpStatusCode.Forbidden, known.StatusCode); Assert.Equal(await known.Content.ReadAsStringAsync(), await guessed.Content.ReadAsStringAsync());
+    }
     await using (var db = new AuditSphereDbContext(pg.Options)) {
       await db.Users.Where(x => x.Id == f.Admin.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.SessionEpoch, x => x.SessionEpoch + 1));
       Assert.Single(await db.WorkflowTaskEvidenceRules.ToListAsync()); Assert.Empty(await db.MaterialityApprovals.ToListAsync());

@@ -265,8 +265,17 @@ def build_record(repository, workflow_ref, workflow_sha, run_id, run_attempt, ev
                 count = module.retained_count(directory, repository, resolved_commit, run_id, run_attempt,
                     expected_sdk=contract['dotnetSdk'], expected_target_framework=contract['targetFramework'])
                 cohorts[cohort] = dict(executed=count, passed=count, failed=0, skipped=0)
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, module.ET.ParseError):
-                errors.append('api shard evidence is missing, malformed, incomplete or unbound')
+            except module.json.JSONDecodeError as error:
+                errors.append(f'api shard evidence contains invalid JSON: {error.msg}')
+                cohorts[cohort] = dict(executed=0, passed=0, failed=0, skipped=0)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, module.ET.ParseError) as error:
+                if isinstance(error, UnicodeError):
+                    detail = 'invalid text encoding'
+                elif isinstance(error, ValueError):
+                    detail = str(error)
+                else:
+                    detail = type(error).__name__
+                errors.append(f'api shard evidence is missing, malformed, incomplete or unbound ({detail})')
                 cohorts[cohort] = dict(executed=0, passed=0, failed=0, skipped=0)
         else:
             evidence = parse_trx(directory)

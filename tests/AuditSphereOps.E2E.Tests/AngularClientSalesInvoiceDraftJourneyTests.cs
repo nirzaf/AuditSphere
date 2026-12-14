@@ -38,7 +38,7 @@ public sealed class AngularClientSalesInvoiceDraftJourneyTests
       clientName = await db.PracticeClients.Where(x => x.Id == f.ClientId).Select(x => x.LegalName).SingleAsync();
     }
     var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright); await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(); await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync();
     var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fui%2Fapp%2Faccounting");
     await page.Locator("audit-accounting").GetByRole(AriaRole.Button, new() { Name = clientName, Exact = true }).ClickAsync();

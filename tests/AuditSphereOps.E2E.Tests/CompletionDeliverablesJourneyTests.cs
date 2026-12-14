@@ -114,8 +114,7 @@ public sealed class CompletionDeliverablesJourneyTests
     }
 
     var origin = await StartIdentityAsync(partner);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await (await browser.NewContextAsync()).NewPageAsync();
     var diagnostics = new List<string>();
     page.PageError += (_, error) => diagnostics.Add($"page-error: {error}");
@@ -123,7 +122,6 @@ public sealed class CompletionDeliverablesJourneyTests
     async Task SettleAsync()
     {
       await page.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = 15000 });
-      await page.WaitForTimeoutAsync(500);
     }
     var result = page.Locator(".command-result").Last;
 
@@ -240,7 +238,6 @@ public sealed class CompletionDeliverablesJourneyTests
     await clientPage.GotoAsync($"{clientOrigin}/auth/sign-in?returnUrl={Uri.EscapeDataString("/portal")}");
     await clientPage.GetByRole(AriaRole.Heading, new() { Name = "Documents for your review" }).WaitForAsync(new() { Timeout = 20000 });
     await clientPage.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = 15000 });
-    await clientPage.WaitForTimeoutAsync(500);
     var letter = clientPage.Locator(canonicalAngular ? "article.document" : ".client-review-item").Filter(new() { HasText = "Management Representation Letter" });
     await Assertions.Expect(letter).ToBeVisibleAsync();
     if (canonicalAngular)

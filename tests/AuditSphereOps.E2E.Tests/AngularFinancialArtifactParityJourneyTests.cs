@@ -48,8 +48,7 @@ public sealed class AngularFinancialArtifactParityJourneyTests
       expectedTextHash = artifact.ArtifactSha256Hex;
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var staffContext = await browser.NewContextAsync(new() { AcceptDownloads = true });
     var staffPage = await staffContext.NewPageAsync();
     var diagnostics = new List<string>();
@@ -230,8 +229,7 @@ public sealed class AngularFinancialArtifactParityJourneyTests
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
     var refreshOrigin = await host.StartApiForIdentityAsync(refreshClient,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     await using var refreshContext = await browser.NewContextAsync();
@@ -391,8 +389,7 @@ public sealed class AngularFinancialArtifactParityJourneyTests
 
     var origin = await host.StartApiForIdentityAsync(client,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -530,8 +527,7 @@ public sealed class AngularFinancialArtifactParityJourneyTests
     var settings = new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" };
     var staffOrigin = await host.StartApiForIdentityAsync(host.Fixture.Staff, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(host.Fixture.Reviewer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var mappingContext = await browser.NewContextAsync();
     await using var journalContext = await browser.NewContextAsync();
     await using var queueContext = await browser.NewContextAsync();
@@ -833,8 +829,7 @@ public sealed class AngularFinancialArtifactParityJourneyTests
 
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var diagnostics = new List<string>();
     page.PageError += (_, error) => diagnostics.Add($"page-error: {error}");
@@ -941,8 +936,7 @@ public sealed class AngularFinancialArtifactParityJourneyTests
     var reviewerOrigin = await host.StartApiForIdentityAsync(host.Fixture.Reviewer, settings);
     var layoutPath = $"/ui/app/accounting/clients/{clientId:D}/statement-layouts";
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var preparerContext = await browser.NewContextAsync(new() { AcceptDownloads = true });
     var preparerPage = await LoginAsync(preparerContext, preparerOrigin, layoutPath);
     await Assertions.Expect(preparerPage.GetByRole(AriaRole.Heading,

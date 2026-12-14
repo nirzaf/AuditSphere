@@ -31,8 +31,7 @@ public sealed class AngularInstallationBootstrapJourneyTests
     };
     var origin = await host.StartApiForIdentityAsync(identity, settings);
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var response = await page.GotoAsync(origin + "/auth/sign-in?returnUrl=%2Fsetup%2Fmicrosoft365");
 
@@ -63,8 +62,7 @@ public sealed class AngularInstallationBootstrapJourneyTests
     };
     var origin = await host.StartApiForIdentityAsync(identity, settings);
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);

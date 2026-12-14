@@ -30,8 +30,7 @@ public sealed class AngularAccountingJourneyTests
         [new("cash", "1000", "Synthetic chart cash", "ASSET", "DEBIT", true)])).Succeeded);
       await db.SaveChangesAsync();
     }
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();

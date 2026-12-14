@@ -13,7 +13,7 @@ public sealed class AngularMappingApprovalJourneyTests
   {
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-MAPPING-REVIEW");
     var seed=await Seed(host);var origin=await host.StartApiForIdentityAsync(host.Fixture.Reviewer,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString($"/ui/app/accounting/mappings/{seed.MappingId}"));
     await page.GetByRole(AriaRole.Link,new(){Name="Review mapping approval",Exact=true}).ClickAsync();
@@ -53,7 +53,7 @@ public sealed class AngularMappingApprovalJourneyTests
     var settings=new Dictionary<string,string>{["AngularUi__Enabled"]="true"};
     var staff=await host.StartApiForIdentityAsync(host.Fixture.Staff,settings);
     var reviewer=await host.StartApiForIdentityAsync(host.Fixture.Reviewer,settings);
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     var route=$"/ui/app/accounting/mappings/{seed.MappingId}/approval";
     await page.GotoAsync(staff+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(route));
     await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("preparer cannot approve");

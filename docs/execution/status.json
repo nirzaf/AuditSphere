@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-13T01:47:49Z",
+  "observedAtUtc": "2026-12-14T08:00:46Z",
   "source": {
-    "branch": "master",
-    "baseSha": "029dfbc65de7c6ed0e4864466183e0a38cd51c13",
-    "baseTreeSha": "b2f5eeeb3a0fb661cb11bbfc3076f920817c9234",
-    "originMasterSha": "029dfbc65de7c6ed0e4864466183e0a38cd51c13",
-    "workingTree": "Walkthrough slice is uncommitted in the main worktree; two pre-existing peer test edits are preserved.",
-    "wholeAssignment": "INCOMPLETE"
+    "branch": "codex/release-verification-stability",
+    "baseSha": "99cd5fa473fe89a0521db1a7ee12e052fab9b607",
+    "baseTreeSha": "dba64c6fc8e7b873e8eca7b6f1e8d66a0445ffe1",
+    "originMasterSha": "175b7bec5230568df2a3b0f70ea222a7d282e0ac",
+    "workingTree": "PR #66 candidate 99cd5fa4; only the execution checkpoint is pending commit. No unrelated edits are included.",
+    "wholeAssignment": "INCOMPLETE: candidate Fast CI and exact-source full verification are pending; no beta deployment."
   },
   "activeWork": {
     "practiceManagement": "INCOMPLETE; CRM hierarchy page query code commit 687abcd3 is local. Focused Release build/test passed. Exact-source CI is pending; full run 49010802225 remains active on base a7f92447. Hostinger BETA_HOLD=true was verified on run 49013601684; no deployment.",
@@ -176,7 +176,7 @@
     "runId": 49017827801,
     "status": "SUCCESS for the current base SHA; AUDITSPHERE_BETA_HOLD=true and release helper stopped before SSH; no deployment."
   },
-  "updatedAtUtc": "2026-12-13T02:18:02Z",
+  "updatedAtUtc": "2026-12-14T08:00:46Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1070,49 +1070,44 @@
     "pushStatus": "NOT_PUSHED: the verified code commit and aligned documentation checkpoint remain local on master; push is pending."
   },
   "wu001ApiShardRssContainment20261212": {
-    "status": "CASE_ISOLATION_PATCH_PUSHED; FAST_CI_DOCS_FAILURE; LOCAL_DOCS_PASS; PRIOR_FULL_RUNNING",
+    "status": "SECOND_RSS_FIX_COMMITTED; FAST_CI_PENDING; FULL_CANDIDATE_ACTIVE",
     "planeWorkItem": null,
     "historicalSourceSha": "4e113c36d6565d4242289162eee6b109ba5ab978",
-    "candidateBaseSha": "71e6f9b013cf46a76066b2f0f9de98549f8275b8",
-    "candidateCommitSha": "11908ec46335e35972c16c5d9ddda715316a032e",
-    "finding": "Run 489873 on 11908ec: UiPortal (19 cases) and WorkspaceProvisioning (4 cases) exceeded the retained 3 GiB RSS guard (3.28/3.23 GB). Local patch isolates those 23 cases.",
-    "change": "Raise the per-process GC heap cap to 2.5 GiB. Retain the 3 GiB process-group RSS cap, all tests, fixture collections, discovery and TRX/drain checks.",
+    "candidateBaseSha": "1dd63068d2dfa75eb4f5a0669dd4f3220af1e1ff",
+    "candidateCommitSha": "6d6d8122c3f3af58772aabc041dfe9f97e394892",
+    "finding": "Run 49245209738 on 1dd63068: Release, Angular and contracts pass. API group 0 shard 020 peaked at 3,228,151,808 B across three ValuationPreparation cases; group 1 shard 007 peaked at 3,286,913,024 B in one TenantSetup case. Both exceeded 3,221,225,472 B; RSS guard stopped them, no kernel OOM established.",
+    "change": "Commit 6d6d8122 bounds host/request lifetimes in TenantSetup and Valuation tests, and isolates three fixture-free Valuation cases. All 490 test IDs remain; 51 cases explicitly isolated; 3 GiB guard unchanged.",
     "localVerification": {
-      "runnerProtocolTests": "PASS: scripts/release/test_ci_api_test_shards.py, 11/11 after adding 23 measured cases; git diff --check.",
-      "apiDiscoveryAndPartition": "PASS: 489 tests across 104 collections; exact CI inventory matches all 32 isolated cases; partition creates 132 shards.",
-      "releaseEvidenceTests": "PASS: 10/10.",
+      "runnerProtocolTests": "PASS: scripts/release/test_ci_api_test_shards.py, 13/13.",
+      "apiDiscoveryAndPartition": "PASS: exact 490-ID CI inventory partitions once into 146 shards; 51 explicit isolated cases.",
+      "releaseEvidenceTests": "PASS: scripts/release/test_verify_release_source.py, 10/10.",
       "lockedRestore": "PASS: dotnet tool restore and dotnet restore AuditSphereOps.slnx --locked-mode; all projects up to date.",
       "uiDependencies": "PASS: pinned Node 26.13.0/npm 11.20.0; npm ci installed 369 packages with 0 reported vulnerabilities.",
       "uiProductionBuild": "PASS after npm ci: Angular production bundle generated in 31.106 seconds.",
-      "documentation": "PASS after trimming archived history: 219 Markdown files; 3,178 relative links; handoff 58,290 bytes.",
-      "diffCheck": "PASS.",
-      "apiExecution": "BLOCKED_TEST_ENV: CI API groups 0/1 hit the 3 GiB RSS guard in those two collections; local commercial retry OOMed in EF migration-model setup before assertions."
+      "documentation": "PASS: narrative-metrics validator; current-slice handoff remains under its 60 KiB limit.",
+      "diffCheck": "PASS: git diff --check.",
+      "apiExecution": "BLOCKED_LOCAL_RESOURCE: focused Release API test build ran 7:22 and was cancelled before database tests; sampled Roslyn peak 12,799,212 KiB (~12.2 GiB), minimum MemAvailable 405,256 KiB, SwapFree 2,936,808 KiB. No PostgreSQL assertions ran locally."
     },
-    "observedFastCi": "Fast CI 48989681253 on 08367487: Docs Health failed because the then-pushed handoff was 61,874 bytes (60 KB maximum). The local trimmed handoff is 58,290 bytes and the docs validator passes; other jobs were still running.",
-    "observedFullCi": "48987394637 on exact SHA 11908ec46335e35972c16c5d9ddda715316a032e remains RUNNING; API failed on 3 GiB RSS limit, Domain/E2E are still executing.",
+    "observedFastCi": "Fast CI 49240225404 passed on 1dd63068; it predates commit 6d6d8122 and is not candidate evidence.",
+    "observedFullCi": "https://github.com/nirzaf/AuditSphere/actions/runs/49245209738 verifies exact 1dd63068. Release build (21:48), Angular and contracts passed; both API groups hit the unchanged RSS cap as above. Domain and four E2E shards were active at checkpoint.",
     "hostinger": "Run 48985585901 built and published private API, migration and worker images on 11908ec. BETA_HOLD=true; request wrapper exited before SSH. No beta rollout or deployment occurred.",
-    "evidencePath": ".local/autonomous/evidence/wu001-api-rss-isolation-48987394637.json",
-    "evidenceSha256": "0b24e667d8c227f0a870860b9915039fda5a7a676898efde6e3002fbd7bb57fa",
+    "evidencePath": ".local/autonomous/evidence/wu001-api-rss-followup-49245209738.json",
+    "evidenceSha256": "06483da0490c647fccdaf775f65474ed479dbc52264a193592d7fa5a0cc56c1a",
     "preservedConcurrentEdits": [
       "tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs",
       "tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs"
     ],
-    "nextAction": "Commit the docs-size repair and rerun fast CI. Finish predecessor full run 48987394637 before dispatching exact full verification for the 132-shard source. Do not deploy.",
+    "nextAction": "Commit the status/handoff checkpoint and push the candidate; verify Fast CI, let run 49245209738 finish, then dispatch one full verification for the latest exact SHA. Preserve BETA_HOLD; no deployment.",
     "domainEvidence": {
       "path": ".local/autonomous/evidence/ci-48968478669-domain/domain.trx",
       "sha256": "cfa4507b3917d4d4e2ff558c00c9bad4db7279df0640c49419f17044cbb46072"
     },
     "localCandidate": {
-      "baseSha": "71e6f9b013cf46a76066b2f0f9de98549f8275b8",
-      "candidateSha": "11908ec46335e35972c16c5d9ddda715316a032e",
-      "status": "PUSHED; FAST_CI_PASS; FULL_CI_RUNNING; API_FAILURE_OBSERVED",
-      "evidencePath": ".local/autonomous/evidence/wu001-api-case-isolation-candidate-20261212.json",
-      "evidenceSha256": "c50611ad7aa9c5df2a06fffa6055e52da3b527275e4c4b800bbdaff88315d038",
-      "evidenceSizeBytes": 5750,
-      "fullCiRunId": 48987394637,
-      "fastCiRunId": 48982857263
+      "baseSha": "1dd63068d2dfa75eb4f5a0669dd4f3220af1e1ff",
+      "candidateSha": "6d6d8122c3f3af58772aabc041dfe9f97e394892",
+      "status": "CODE_COMMITTED; PUSH_PENDING; FAST_CI_PENDING"
     },
-    "evidenceSizeBytes": 2052,
+    "evidenceSizeBytes": 3397,
     "rssIsolationCandidate": {
       "baseSha": "11908ec46335e35972c16c5d9ddda715316a032e",
       "status": "PUSHED; FAST_CI_DOCS_FAILURE; LOCAL_DOCS_PASS; RECHECK_PENDING",

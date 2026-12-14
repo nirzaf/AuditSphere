@@ -39,8 +39,7 @@ public sealed class AngularOpeningBalanceReviewRecoveryJourneyTests
       ["AngularUi__Enabled"] = "true",
       ["AngularUi__CanonicalRoutes"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var completion = $"/app/engagements/{scope.EngagementId:D}/completion";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(completion));

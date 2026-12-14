@@ -65,8 +65,7 @@ public sealed class LivePbcBrowserJourneyTests(ITestOutputHelper output)
         new Dictionary<string, string>(selectedSite) { ["PbcTransfer__LiveProvider"] = "true" });
       await host.StartLivePbcWorkerAsync(selectedSite);
 
-      using var playwright = await Playwright.CreateAsync();
-      await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+      await using var browser = await PlaywrightBrowser.LaunchAsync();
       var clientPage = await (await browser.NewContextAsync()).NewPageAsync();
       var staffPage = await (await browser.NewContextAsync()).NewPageAsync();
       var fileBytes = System.Text.Encoding.UTF8.GetBytes($"%PDF-1.7 AuditSphere synthetic live PBC document {Guid.NewGuid():N}");
@@ -75,7 +74,6 @@ public sealed class LivePbcBrowserJourneyTests(ITestOutputHelper output)
       await clientPage.GotoAsync($"{host.ClientUrl}/auth/sign-in?returnUrl={Uri.EscapeDataString($"/portal/requests/{host.RequestId:D}")}");
       await clientPage.GetByRole(AriaRole.Heading, new() { Name = "PBC request" }).WaitForAsync();
       await clientPage.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = 15000 });
-      await clientPage.WaitForTimeoutAsync(300);
       var fileInputId = $"pbc-file-{host.RequestId:N}";
       await clientPage.Locator($"#{fileInputId}").SetInputFilesAsync(new FilePayload
         { Name = "AuditSphere-Live-Synthetic-PBC.pdf", MimeType = "application/pdf", Buffer = fileBytes });

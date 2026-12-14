@@ -38,8 +38,7 @@ public sealed class AngularProjectProgressAuthorizationJourneyTests
       ["AngularUi__Enabled"] = "true",
       ["AngularUi__CanonicalRoutes"] = "true"
     };
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var pageErrors = new List<string>();
 
     foreach (var (role, user, allowed) in identities)
@@ -120,8 +119,7 @@ public sealed class AngularProjectProgressAuthorizationJourneyTests
       await db.SaveChangesAsync();
     }
     var origin = await host.StartApiForIdentityAsync(user, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);
@@ -162,8 +160,7 @@ public sealed class AngularProjectProgressAuthorizationJourneyTests
       await db.SaveChangesAsync();
     }
     var origin = await host.StartApiForIdentityAsync(user, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);
@@ -230,8 +227,7 @@ public sealed class AngularProjectProgressAuthorizationJourneyTests
       Assert.Equal("FK_role_grants_users_firm_id_user_id", postgres.ConstraintName);
     }
     var origin = await host.StartApiForIdentityAsync(user, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);

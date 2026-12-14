@@ -28,8 +28,8 @@ slug="$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' 
 log_file="$(printf '%s/%02d-%s.log' "$VERIFICATION_LOG_DIR" "$sequence" "$slug")"
 
 printf '### %s\n$ %s\n\n' "$label" "$command_text" | tee "$log_file"
-# Only the full API gate needs runner-loss evidence. Do not change its test command,
-# deadline or exit status. The sampler has no child processes and prints no command lines.
+# Full API and isolated E2E shards retain live runner/resource evidence if a job disconnects.
+# The sampler has no child processes and never reads or prints command lines.
 sampler_pid=
 stop_sampler() {
   if [ -n "$sampler_pid" ]; then
@@ -41,11 +41,20 @@ stop_sampler() {
     sampler_pid=
   fi
 }
+resource_kind=
+sample_interval=60
 if [ "${TEST_PROJECT_KEY:-}" = api ] && { [ "$label" = 'Full api test project (no --filter)' ] || [ "$label" = 'Complete API suite via verified process-isolated shards' ]; }; then
+  resource_kind=API_RUNNER_RESOURCES
+elif [ "${TEST_PROJECT_KEY:-}" = e2e ] && [[ "$label" == 'Verified isolated browser shard '* ]]; then
+  resource_kind=E2E_RUNNER_RESOURCES
+  sample_interval=30
+fi
+if [ -n "$resource_kind" ]; then
   trap stop_sampler EXIT
   trap 'exit 143' TERM
   trap 'exit 130' INT
-  python3 -B "$(dirname "$0")/ci-api-resource-sampler.py" "$log_file" &
+  python3 -B "$(dirname "$0")/ci-api-resource-sampler.py" \
+    "$log_file" "$resource_kind" "$sample_interval" "$$" &
   sampler_pid=$!
 fi
 "$@" 2>&1 | tee -a "$log_file"

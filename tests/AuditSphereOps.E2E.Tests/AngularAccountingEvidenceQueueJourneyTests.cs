@@ -23,8 +23,7 @@ public sealed class AngularAccountingEvidenceQueueJourneyTests
 
     var origin = await host.StartApiForIdentityAsync(siblingPartner,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -45,8 +44,7 @@ public sealed class AngularAccountingEvidenceQueueJourneyTests
     var (f, _) = await AccountingEvidenceQueueSeed.SeedAsync(host.Database);
     var origin = await host.StartApiForIdentityAsync(f.Staff, new Dictionary<string, string> {
       ["AngularUi__Enabled"] = "true", ["Application__FirmId"] = f.FirmId.ToString("D") });
-    using var pw = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(pw);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=/ui/app/accounting/evidence");

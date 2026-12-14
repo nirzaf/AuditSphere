@@ -12,7 +12,7 @@ public sealed class AngularStatementReviewJourneyTests
     await using var host = await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-STATEMENT-REVIEW");
     StatementReviewSeed.Context seed; await using(var db=host.CreateDbContext()) seed=await StatementReviewSeed.SeedAsync(db,host.Fixture,true);
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString($"/ui/app/engagements/{host.Fixture.EngagementId}/statements?section=position&filter=cash"));
     var basis = page.GetByRole(AriaRole.Region, new() { Name = "Approved statement basis", Exact = true });
@@ -70,7 +70,7 @@ public sealed class AngularStatementReviewJourneyTests
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-STATEMENT-STALE");
     await using(var db=host.CreateDbContext()) await StatementReviewSeed.SeedAsync(db,host.Fixture);
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString($"/ui/app/engagements/{host.Fixture.EngagementId}/statements?section=position"));
     await Assertions.Expect(page.GetByRole(AriaRole.Table,new(){Name="Financial position statement lines",Exact=true})).ToContainTextAsync("100.123456");
     await using(var db=host.CreateDbContext()) await db.ClientSafetyStates.Where(x=>x.Id==host.Fixture.ClientId).ExecuteUpdateAsync(x=>x.SetProperty(s=>s.InputGeneration,s=>s.InputGeneration+1));

@@ -37,8 +37,7 @@ public sealed class CommercialJourneyTests
 
     var adminOrigin = await host.StartApiForIdentityAsync(host.Fixture.Admin);
     var partnerOrigin = await host.StartApiForIdentityAsync(partner);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var adminContext = await browser.NewContextAsync();
     var adminPage = await adminContext.NewPageAsync();
     var errors = new List<string>();
@@ -134,8 +133,7 @@ public sealed class CommercialJourneyTests
     }
 
     var origin = await host.StartApiForIdentityAsync(partner);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var diagnostics = new List<string>();
@@ -167,7 +165,6 @@ public sealed class CommercialJourneyTests
     await page.GotoAsync($"{origin}/app/practice/commercial-settings");
     await page.GetByRole(AriaRole.Heading, new() { Name = "Commercial settings" }).First.WaitForAsync();
     await page.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = 15000 });
-    await page.WaitForTimeoutAsync(500); // let the interactive circuit attach before typing
     await page.GetByLabel("Legal name").FillAsync("Journey Audit Partners");
     await page.GetByLabel("Address").FillAsync("West Bay, Doha");
     await page.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed this firm profile and confirm the new version.", Exact = true }).CheckAsync();

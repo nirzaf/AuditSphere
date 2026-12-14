@@ -12,7 +12,7 @@ public sealed class AngularJournalManagementJourneyTests
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-JOURNAL-CLIENT-MANAGEMENT");Guid id;
     await using(var db=host.CreateDbContext())id=await JournalReviewSeed.SeedAsync(db,host.Fixture);
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Client,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl=/ui/portal");await page.GetByRole(AriaRole.Link,new(){Name="AJ-SYN · revision 1",Exact=true}).ClickAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="Exact management journal context",Exact=true})).ToContainTextAsync("Your authenticated client response");
     await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="Management journal lines",Exact=true})).ToContainTextAsync("100.123456");
@@ -36,7 +36,7 @@ public sealed class AngularJournalManagementJourneyTests
   {
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-JOURNAL-OFFLINE-MANAGEMENT");Guid id;
     await using(var db=host.CreateDbContext())id=await JournalReviewSeed.SeedAsync(db,host.Fixture);
-    var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString("/ui/app/accounting/journals/"+id));await page.GetByRole(AriaRole.Link,new(){Name="Review management response",Exact=true}).ClickAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="Exact management journal context",Exact=true})).ToContainTextAsync("Staff records offline management evidence");
     await page.GetByLabel("Management response rationale",new(){Exact=true}).FillAsync("Synthetic evidenced client acceptance");await page.GetByLabel("Management response evidence reference",new(){Exact=true}).FillAsync("Synthetic signed client letter");await page.GetByRole(AriaRole.Button,new(){Name="Preview management response",Exact=true}).ClickAsync();

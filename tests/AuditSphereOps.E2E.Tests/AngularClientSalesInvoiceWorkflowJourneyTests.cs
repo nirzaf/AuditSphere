@@ -74,8 +74,7 @@ public sealed class AngularClientSalesInvoiceWorkflowJourneyTests
     var angular = new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" };
     var makerOrigin = await host.StartApiForIdentityAsync(f.Admin, angular);
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var makerContext = await browser.NewContextAsync();
     await using var reviewerContext = await browser.NewContextAsync();
     var makerPage = await makerContext.NewPageAsync();

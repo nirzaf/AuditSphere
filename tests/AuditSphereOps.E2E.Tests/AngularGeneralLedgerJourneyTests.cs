@@ -10,7 +10,7 @@ public sealed class AngularGeneralLedgerJourneyTests
   {
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-GL-INSPECTION");var id=await Seed(host);
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Admin,new Dictionary<string,string>{{"AngularUi__Enabled","true"}});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(Route(host.Fixture.EngagementId)));
     var catalogue = page.GetByRole(AriaRole.Region, new() { Name = "Sealed ledger sources", Exact = true });
     await Assertions.Expect(catalogue).ToContainTextAsync("UTC", new() { Timeout = 3500 });
@@ -33,7 +33,7 @@ public sealed class AngularGeneralLedgerJourneyTests
   public async Task FailedRead_ClearsData_ExplicitRefreshRecovers_AndAnotherContextIsRefused()
   {
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-GL-RECOVERY");var id=await Seed(host);
-    var origin=await host.StartApiForIdentityAsync(host.Fixture.Admin,new Dictionary<string,string>{{"AngularUi__Enabled","true"}});using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);var page=await browser.NewPageAsync();
+    var origin=await host.StartApiForIdentityAsync(host.Fixture.Admin,new Dictionary<string,string>{{"AngularUi__Enabled","true"}});await using var browser = await PlaywrightBrowser.LaunchAsync();var page=await browser.NewPageAsync();
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(Route(host.Fixture.EngagementId)));await page.GetByRole(AriaRole.Button,new(){Name="Inspect ledger "+id,Exact=true}).ClickAsync();await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="General ledger lines",Exact=true})).ToBeVisibleAsync();
     var fail=true;await page.RouteAsync($"**/general-ledger/{id}?*",async r=>{if(fail){await r.FulfillAsync(new(){Status=503,ContentType="application/json",Body="{}"});return;}await r.ContinueAsync();});
     await page.GetByRole(AriaRole.Button,new(){Name="Refresh ledger records",Exact=true}).ClickAsync();await Assertions.Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Temporarily unavailable");await Assertions.Expect(page.GetByRole(AriaRole.Region,new(){Name="General ledger lines",Exact=true})).Not.ToBeVisibleAsync();

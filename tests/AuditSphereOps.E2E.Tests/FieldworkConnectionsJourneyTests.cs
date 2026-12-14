@@ -98,8 +98,7 @@ public sealed class FieldworkConnectionsJourneyTests
       PbcSeed.Actor(f.Client, "ClientUser"), host.RequestId, uploadBytes, "client-sales-listing.txt", "text/plain");
     var origin = await host.StartApiForIdentityAsync(senior,
       new Dictionary<string, string> { ["Storage__PbcStagingRoot"] = stagedUpload.StagingRoot });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await (await browser.NewContextAsync()).NewPageAsync();
     var diagnostics = new List<string>();
     page.PageError += (_, error) => diagnostics.Add($"page-error: {error}");
@@ -107,7 +106,6 @@ public sealed class FieldworkConnectionsJourneyTests
     async Task SettleAsync()
     {
       await page.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = 15000 });
-      await page.WaitForTimeoutAsync(500);
     }
 
     var pbcPath = $"/app/engagements/{f.EngagementId:D}/pbc";

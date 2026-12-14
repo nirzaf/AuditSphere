@@ -62,8 +62,7 @@ public sealed class AngularAuditRevocationParityJourneyTests
     }
 
     var origin = await host.StartApiForIdentityAsync(f.Staff, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var workpaperContext = await browser.NewContextAsync();
     await using var findingContext = await browser.NewContextAsync();
     await using var planContext = await browser.NewContextAsync();

@@ -59,8 +59,7 @@ public sealed class AngularFirmExpenseActionRecoveryJourneyTests
     };
     var preparerOrigin = await host.StartApiForIdentityAsync(f.Admin, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var errors = new List<string>();
 
     var preparerPage = await browser.NewPageAsync();

@@ -11,7 +11,7 @@ public sealed class AngularConfirmationJourneyTests
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-CONFIRMATION-LIFECYCLE");
     var settings=new Dictionary<string,string>{["AngularUi__Enabled"]="true"};
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,settings);var reviewerOrigin=await host.StartApiForIdentityAsync(host.Fixture.Reviewer,settings);
-    using var playwright=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var staffContext=await browser.NewContextAsync();await using var reviewContext=await browser.NewContextAsync();
     var staff=await staffContext.NewPageAsync();var reviewer=await reviewContext.NewPageAsync();var errors=new List<string>();staff.PageError+=(_,e)=>errors.Add(e);reviewer.PageError+=(_,e)=>errors.Add(e);
     var route="/ui/app/engagements/"+host.Fixture.EngagementId+"/confirmations";
@@ -48,7 +48,7 @@ public sealed class AngularConfirmationJourneyTests
   {
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-CONFIRMATION-BATCH");
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var playwright=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     var route="/ui/app/engagements/"+host.Fixture.EngagementId+"/confirmations";
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(route));
     await page.GetByText("Prepare confirmation batch",new(){Exact=true}).ClickAsync();
@@ -78,7 +78,7 @@ public sealed class AngularConfirmationJourneyTests
   {
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-CONFIRMATION-DRAFT-RECOVERY");
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var playwright=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);await using var context=await browser.NewContextAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();await using var context=await browser.NewContextAsync();
     var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     var route="/ui/app/engagements/"+host.Fixture.EngagementId+"/confirmations";
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(route));
@@ -113,7 +113,7 @@ public sealed class AngularConfirmationJourneyTests
   {
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-CONFIRMATION-DRAFT-STORAGE-FAILURE");
     var origin=await host.StartApiForIdentityAsync(host.Fixture.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true"});
-    using var playwright=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);await using var context=await browser.NewContextAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();await using var context=await browser.NewContextAsync();
     await context.AddInitScriptAsync("Storage.prototype.setItem = function(){ throw new DOMException('Unavailable', 'QuotaExceededError'); }");
     var page=await context.NewPageAsync();var route="/ui/app/engagements/"+host.Fixture.EngagementId+"/confirmations";await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(route));
     await page.GetByText("Prepare confirmation",new(){Exact=true}).ClickAsync();await page.GetByLabel("Respondent",new(){Exact=true}).FillAsync("Memory only bank");

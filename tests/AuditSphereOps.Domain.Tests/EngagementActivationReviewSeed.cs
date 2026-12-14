@@ -33,9 +33,11 @@ internal static class EngagementActivationReviewSeed
   }
 
   internal static async Task<(Guid DocumentId,Guid DispatchId,Guid AcceptanceId)> SeedCurrentLetterTermsAsync(
-    AuditSphereDbContext db,PbcSeed.Fixture f,Guid decisionId,string responseChannel=ProposalResponseChannels.Email)
+    AuditSphereDbContext db,PbcSeed.Fixture f,Guid decisionId,string responseChannel=ProposalResponseChannels.Email,
+    Guid? proposalId=null)
   {
-    var proposal=await db.Proposals.AsNoTracking().SingleAsync(x=>x.FirmId==f.FirmId&&x.PracticeClientId==f.ClientId);
+    var proposal=await db.Proposals.AsNoTracking().SingleAsync(x=>x.FirmId==f.FirmId&&x.PracticeClientId==f.ClientId&&
+      (!proposalId.HasValue||x.Id==proposalId.Value));
     var quotation=await db.QuotationVersions.AsNoTracking().SingleAsync(x=>x.FirmId==f.FirmId&&x.ProposalId==proposal.Id);
     var letterEvidence=await CommercialAcceptanceTestSupport.EnsureSignedLetterSpecimensAsync(db,f.FirmId,f.Staff.Id);
     var bytes=System.Text.Encoding.UTF8.GetBytes("Synthetic exact engagement terms, test evidence only.");
@@ -48,14 +50,19 @@ internal static class EngagementActivationReviewSeed
       ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document",Bytes=bytes,
       Sha256Hex=Hashing.Sha256Hex(bytes),CreatedByUserId=letterEvidence.PartnerUserId,CreatedAt=DateTimeOffset.UtcNow};
     db.CommercialDocuments.Add(document);
-    var contact=new ClientContact{Id=Guid.CreateVersion7(),FirmId=f.FirmId,PracticeClientId=f.ClientId,
-      FullName="Synthetic authorized signatory",Email="signatory@example.test",Role="Director",
-      SignatoryAuthority="DIRECTOR",Primary=true,IsActive=true};
-    db.ClientContacts.Add(contact);
-    var routing=new ClientContactRouting{Id=Guid.CreateVersion7(),FirmId=f.FirmId,PracticeClientId=f.ClientId,
-      ClientContactId=contact.Id,Purpose=CorrespondencePurposes.Commercial,IsPrimaryForPurpose=true,
-      CreatedByUserId=f.Staff.Id,CreatedAt=DateTimeOffset.UtcNow};
-    db.ClientContactRoutings.Add(routing);
+    var hasPrimaryCommercialRoute=await db.ClientContactRoutings.AsNoTracking().AnyAsync(r=>
+      r.FirmId==f.FirmId&&r.PracticeClientId==f.ClientId&&r.Purpose==CorrespondencePurposes.Commercial&&
+      r.IsPrimaryForPurpose&&db.ClientContacts.Any(c=>c.FirmId==r.FirmId&&c.Id==r.ClientContactId&&c.IsActive));
+    if(!hasPrimaryCommercialRoute)
+    {
+      var contact=new ClientContact{Id=Guid.CreateVersion7(),FirmId=f.FirmId,PracticeClientId=f.ClientId,
+        FullName="Synthetic authorized signatory",Email="signatory@example.test",Role="Director",
+        SignatoryAuthority="DIRECTOR",Primary=true,IsActive=true};
+      db.ClientContacts.Add(contact);
+      db.ClientContactRoutings.Add(new ClientContactRouting{Id=Guid.CreateVersion7(),FirmId=f.FirmId,
+        PracticeClientId=f.ClientId,ClientContactId=contact.Id,Purpose=CorrespondencePurposes.Commercial,
+        IsPrimaryForPurpose=true,CreatedByUserId=f.Staff.Id,CreatedAt=DateTimeOffset.UtcNow});
+    }
     await db.SaveChangesAsync();
     var partner=PbcSeed.Actor(f.Staff,"Partner");
     var authorized=await EngagementLetterTermsService.RecordAuthorizationAsync(db,partner,proposal.Id,
@@ -77,7 +84,8 @@ internal static class EngagementActivationReviewSeed
   /// Stages the linked commercial chain the STE 4.1.5 / C-02 advance gate requires: lead → opportunity → accepted
   /// proposal → fee agreement → advance milestone. Rows are staged only, so the caller owns SaveChanges.
   /// </summary>
-  internal static void LinkFeeAgreement(AuditSphereDbContext db,Guid firmId,Guid clientId,Guid engagementId,Guid userId,
+  internal static (Guid ProposalId,Guid AgreementId,Guid AdvanceMilestoneId) LinkFeeAgreement(
+    AuditSphereDbContext db,Guid firmId,Guid clientId,Guid? engagementId,Guid userId,
     string advanceState,string serviceRoute="FinancialStatementAudit",decimal allocatedAdvance=10000m)
   {
     var leadId=Guid.NewGuid();
@@ -148,5 +156,6 @@ internal static class EngagementActivationReviewSeed
             ReceiptId=receiptId,InvoiceId=invoiceId,Amount=allocatedAdvance,CreatedAt=now });
       }
     }
+    return (proposalId, agreementId, milestone.Id);
   }
 }

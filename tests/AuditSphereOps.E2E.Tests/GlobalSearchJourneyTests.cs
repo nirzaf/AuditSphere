@@ -67,8 +67,7 @@ public sealed class GlobalSearchJourneyTests
     try
     {
       var origin = await host.StartApiForIdentityAsync(user);
-      using var playwright = await Playwright.CreateAsync();
-      await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+      await using var browser = await PlaywrightBrowser.LaunchAsync();
       await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 1440, Height = 900 } });
       var page = await context.NewPageAsync();
       var diagnostics = new List<string>();
@@ -274,8 +273,7 @@ public sealed class GlobalSearchJourneyTests
     await using var host = await OwnedHost.StartAsync(startWorker: false,
       caseId: "AS-PAR-002-ANG-GLOBAL-SEARCH-TIMEOUT-01");
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var diagnostics = new List<string>();
@@ -360,8 +358,7 @@ public sealed class GlobalSearchJourneyTests
       caseId: "AS-PAR-002-ANG-GLOBAL-SEARCH-SESSION-01");
     var staff = host.Fixture.Staff;
     var origin = await host.StartApiForIdentityAsync(staff);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var diagnostics = new List<string>();
@@ -454,8 +451,7 @@ public sealed class GlobalSearchJourneyTests
     try
     {
       var origin = await host.StartApiForIdentityAsync(staff);
-      using var playwright = await Playwright.CreateAsync();
-      await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+      await using var browser = await PlaywrightBrowser.LaunchAsync();
       await using (var context = await browser.NewContextAsync())
       {
         var page = await context.NewPageAsync();

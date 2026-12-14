@@ -12,7 +12,7 @@ public sealed class AngularRemeasurementJourneyTests
     RemeasurementFixture.Inputs i; await using (var db = host.CreateDbContext()) i = await RemeasurementFixture.SeedAsync(db, host.Fixture);
     var settings = new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" };
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff, settings); var reviewerOrigin = await host.StartApiForIdentityAsync(host.Fixture.Reviewer, settings);
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright); await using var context = await browser.NewContextAsync(); await using var reviewContext = await browser.NewContextAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync(); await using var context = await browser.NewContextAsync(); await using var reviewContext = await browser.NewContextAsync();
     var page = await context.NewPageAsync(); var reviewer = await reviewContext.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e); reviewer.PageError += (_, e) => errors.Add(e);
     const string route = "/ui/app/accounting/remeasurement";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(route));

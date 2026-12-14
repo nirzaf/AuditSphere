@@ -24,8 +24,7 @@ public sealed class AngularCommercialJourneyTests
     if (!string.IsNullOrWhiteSpace(buildPath)) settings["AngularUi__BuildPath"] = buildPath;
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Admin, settings);
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -108,8 +107,7 @@ public sealed class AngularCommercialJourneyTests
     if (Environment.GetEnvironmentVariable("AUDITSPHERE_TEST_UI_BUILD_PATH") is { Length: > 0 } buildPath)
       settings["AngularUi__BuildPath"] = buildPath;
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Admin, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -270,8 +268,7 @@ public sealed class AngularCommercialJourneyTests
       leadId = lead.Value;
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -335,7 +332,6 @@ public sealed class AngularCommercialJourneyTests
     await page.GetByLabel("Period start", new() { Exact = true }).FillAsync("2026-01-01");
     await page.GetByLabel("Period end", new() { Exact = true }).FillAsync("2026-12-31");
     await page.GetByLabel("I verified the prospective client's identity and confirm this scope. Subsidiaries and additional entities are excluded unless explicitly listed above.", new() { Exact = true }).CheckAsync();
-    await page.GetByLabel("I reviewed the discovery details.", new() { Exact = true }).CheckAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Record opportunity", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByText("Opportunity outcome unconfirmed", new() { Exact = false })).ToBeVisibleAsync();
     Assert.NotEqual(Guid.Empty, requestIdentity);
@@ -355,7 +351,6 @@ public sealed class AngularCommercialJourneyTests
     await page.GetByLabel("Period start", new() { Exact = true }).FillAsync("2026-01-01");
     await page.GetByLabel("Period end", new() { Exact = true }).FillAsync("2026-12-31");
     await page.GetByLabel("I verified the prospective client's identity and confirm this scope. Subsidiaries and additional entities are excluded unless explicitly listed above.", new() { Exact = true }).CheckAsync();
-    await page.GetByLabel("I reviewed the discovery details.", new() { Exact = true }).CheckAsync();
     await page.GetByRole(AriaRole.Button, new() { Name = "Record opportunity", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByText("Opportunity outcome unconfirmed", new() { Exact = false })).ToBeVisibleAsync();
     Assert.NotEqual(Guid.Empty, retryIdentity);
@@ -365,10 +360,9 @@ public sealed class AngularCommercialJourneyTests
     recovery = page.GetByRole(AriaRole.Button,
       new() { Name = "Resolve saved opportunity request", Exact = true });
     await Assertions.Expect(recovery).ToBeVisibleAsync();
-    await Assertions.Expect(recovery).ToBeDisabledAsync();
     await Assertions.Expect(page.GetByLabel("Entity scope", new() { Exact = true })).ToHaveValueAsync("Internal audit services for Synthetic opportunity recovery prospect, limited to the approved operations scope.");
-    await page.GetByLabel("I verified the prospective client's identity and confirm this scope. Subsidiaries and additional entities are excluded unless explicitly listed above.", new() { Exact = true }).CheckAsync();
-    await page.GetByLabel("I reviewed the discovery details.", new() { Exact = true }).CheckAsync();
+    var scopeConfirmation = page.GetByLabel("I verified the prospective client's identity and confirm this scope. Subsidiaries and additional entities are excluded unless explicitly listed above.", new() { Exact = true });
+    await Assertions.Expect(scopeConfirmation).ToBeCheckedAsync();
     await recovery.ClickAsync();
     await Assertions.Expect(page.GetByText("Opportunity recorded.", new() { Exact = false })).ToBeVisibleAsync();
     Assert.Equal(3, postCount);
@@ -447,8 +441,7 @@ public sealed class AngularCommercialJourneyTests
       }
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -589,8 +582,7 @@ public sealed class AngularCommercialJourneyTests
       proposalId = proposal.Value;
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -779,8 +771,7 @@ public sealed class AngularCommercialJourneyTests
       Assert.True((await CommercialDocumentService.SaveProfileAsync(db, actor,
         new("Synthetic Angular Firm", "Address", "", "", "#0F766E", "Closing", "Reviewed history", "Reviewed credentials", "Reviewed methodology"))).Succeeded);
     }
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -1048,7 +1039,10 @@ public sealed class AngularCommercialJourneyTests
     {
       Assert.Equal(2, await db.FirmCommercialProfiles.Where(p => p.FirmId == host.Fixture.FirmId).CountAsync());
       Assert.Equal(0, await db.CommercialApprovalRules.Where(r => r.FirmId == host.Fixture.FirmId && r.Active).CountAsync());
-      Assert.Equal(1, (await db.CommercialDocuments.SingleAsync(d => d.ProposalId == proposalId)).ProfileVersion);
+      var retainedDocuments = await db.CommercialDocuments.Where(d => d.ProposalId == proposalId).ToListAsync();
+      Assert.Equal(new[] { CommercialDocumentKinds.EngagementLetter, CommercialDocumentKinds.Quotation },
+        retainedDocuments.Select(document => document.Kind).Order().ToArray());
+      Assert.All(retainedDocuments, document => Assert.Equal(1, document.ProfileVersion));
     }
     Assert.Empty(errors);
   }
@@ -1092,8 +1086,7 @@ public sealed class AngularCommercialJourneyTests
         new("Synthetic Angular Firm", "Address", "", "", "#0F766E", "Closing", "Reviewed history", "Reviewed credentials", "Reviewed methodology"))).Succeeded);
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -1229,8 +1222,7 @@ public sealed class AngularCommercialJourneyTests
           "Synthetic firm history and registrations", "Synthetic industry credentials", "Synthetic audit methodology"))).Succeeded);
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
     var page = await context.NewPageAsync();
     var pageErrors = new List<string>();
