@@ -20,10 +20,11 @@ class SamplerTests(unittest.TestCase):
     def test_missing_fields_and_fixed_keys(self):
         self.assertEqual(sampler.counters('/nonexistent', ('oom',)), {'oom': None})
         sample = sampler.sample()
-        self.assertEqual(set(sample), {'kind', 'sampler_pid', 'unix_seconds', 'memory_kib',
+        self.assertEqual(set(sample), {'kind', 'sampler_pid', 'unix_seconds', 'phase', 'elapsed_seconds', 'memory_kib',
             'cgroup_memory_events', 'cgroup_cpu', 'disk_available_bytes', 'host_cpu_ticks', 'host_vm_events',
             'host_process_rss_kib', 'host_process_count', 'process_tree_root_pid',
             'process_tree_rss_kib', 'process_tree_process_count'})
+        self.assertEqual(set(sample['memory_kib']), {'MemTotal', 'MemAvailable', 'SwapTotal', 'SwapFree'})
         self.assertEqual(set(sample['host_vm_events']), {'oom_kill', 'pgmajfault', 'pswpin', 'pswpout'})
         self.assertTrue(all(value is None or isinstance(value, int) for value in sample['host_vm_events'].values()))
         json.dumps(sample, allow_nan=False)
@@ -38,6 +39,13 @@ class SamplerTests(unittest.TestCase):
         build = sampler.sample('DOTNET_BUILD_RESOURCES')
         self.assertEqual(build['kind'], 'DOTNET_BUILD_RESOURCES')
         self.assertEqual(set(build), set(sampler.sample()))
+
+    def test_build_sample_records_phase_and_elapsed_time(self):
+        started_at = int(time.time()) - 45
+        build = sampler.sample('DOTNET_BUILD_RESOURCES', os.getpid(), 'RELEASE_COMPILE_OUTPUTS', started_at)
+        self.assertEqual(build['phase'], 'RELEASE_COMPILE_OUTPUTS')
+        self.assertGreaterEqual(build['elapsed_seconds'], 45)
+        self.assertIsInstance(build['memory_kib']['SwapTotal'], int)
 
     def test_environment_secret_is_not_serialized(self):
         sentinel = 'diagnostic-secret-sentinel-do-not-print'

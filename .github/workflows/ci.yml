@@ -2,7 +2,7 @@ name: AuditSphereOps CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, codex/ci-disconnect-diagnostic]
   pull_request:
   workflow_dispatch:
 
@@ -142,7 +142,7 @@ jobs:
   # UI-spec-only pushes keep Angular lint/build while skipping this unrelated solution compilation.
   dotnet-release-compile:
     needs: [change-scope]
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' && (needs.change-scope.result != 'success' || needs.change-scope.outputs.dotnet_build != 'false') }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/codex/ci-disconnect-diagnostic') && (needs.change-scope.result != 'success' || needs.change-scope.outputs.dotnet_build != 'false') }}
     name: Build · .NET Release outputs
     runs-on: ubuntu-24.04
     # Leave time for checkout, restore and artifact upload after the cold .NET 11 build.
@@ -201,11 +201,22 @@ jobs:
           set -euo pipefail
           diagnostics="$RUNNER_TEMP/auditsphere-release-compile-diagnostics"
           mkdir -p "$diagnostics"
+          # This branch is an isolated, non-deploying diagnostic candidate. The application
+          # source is unchanged; only the same Release producer gets richer local telemetry.
           # Run 45158798029 reached 20 MiB available RAM and about 1 MiB free swap before the
           # build step was cancelled; cgroup OOM counters were unavailable. Keep MSBuild and
           # Roslyn single-worker until a later exact run demonstrates adequate memory headroom.
           free -b
-          python3 scripts/release/ci-api-resource-sampler.py "$diagnostics/resources.jsonl" DOTNET_BUILD_RESOURCES &
+          compile_started_epoch="$(date +%s)"
+          SECONDS=0
+          dotnet build AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1 \
+            -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
+            -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
+            -bl:"$diagnostics/release.binlog;ProjectImports=None" \
+            -clp:PerformanceSummary &
+          build_pid=$!
+          python3 scripts/release/ci-api-resource-sampler.py "$diagnostics/resources.jsonl" DOTNET_BUILD_RESOURCES 30 \
+            "$build_pid" RELEASE_COMPILE_OUTPUTS "$compile_started_epoch" &
           sampler_pid=$!
           cleanup_sampler() {
             local running
@@ -213,24 +224,39 @@ jobs:
               if [[ $running == "$sampler_pid" ]]; then kill "$sampler_pid" 2>/dev/null || :; fi
             done
             wait "$sampler_pid" 2>/dev/null || :
-            if [[ -f "$diagnostics/compiler-time.txt" ]]; then
-              cat "$diagnostics/compiler-time.txt" || :
+            if [[ -f "$diagnostics/compile-summary.txt" ]]; then
+              cat "$diagnostics/compile-summary.txt" || :
+            fi
+            if [[ -s "$diagnostics/release.binlog" ]]; then
+              local replay_log="$diagnostics/msbuild-replay.log"
+              if timeout 120s dotnet msbuild "$diagnostics/release.binlog" -noconlog \
+                "-flp:v=diag;logfile=$replay_log;performancesummary" >/dev/null 2>&1 && [[ -f "$replay_log" ]]; then
+                python3 scripts/release/summarize-msbuild-performance.py "$replay_log" \
+                  > "$diagnostics/msbuild-performance-summary.txt" || :
+              else
+                printf 'Binary log replay did not produce a timing summary.\n' \
+                  > "$diagnostics/msbuild-performance-summary.txt"
+              fi
+              rm -f "$replay_log" "$diagnostics/release.binlog"
             fi
           }
           trap cleanup_sampler EXIT
-          /usr/bin/time -v -o "$diagnostics/compiler-time.txt" dotnet build AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1 \
-            -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
-            -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
-            -clp:PerformanceSummary
+          if wait "$build_pid"; then build_status=0; else build_status=$?; fi
+          elapsed_seconds="$SECONDS"
+          printf '{"phase":"RELEASE_COMPILE_OUTPUTS","elapsed_seconds":%s,"exit_code":%s}\n' \
+            "$elapsed_seconds" "$build_status" > "$diagnostics/compile-summary.txt"
+          cat "$diagnostics/compile-summary.txt"
+          if (( build_status != 0 )); then exit "$build_status"; fi
 
-      - name: Retain failed Release compile diagnostics
-        if: ${{ failure() && steps.compile-release-outputs.outcome == 'failure' }}
+      - name: Retain diagnostic Release compile measurements
+        if: ${{ always() && github.ref == 'refs/heads/codex/ci-disconnect-diagnostic' && (steps.compile-release-outputs.outcome == 'success' || steps.compile-release-outputs.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auditsphere-release-compile-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/auditsphere-release-compile-diagnostics/resources.jsonl
-            ${{ runner.temp }}/auditsphere-release-compile-diagnostics/compiler-time.txt
+            ${{ runner.temp }}/auditsphere-release-compile-diagnostics/compile-summary.txt
+            ${{ runner.temp }}/auditsphere-release-compile-diagnostics/msbuild-performance-summary.txt
           if-no-files-found: warn
           retention-days: 7
 
@@ -316,7 +342,7 @@ jobs:
 
       - name: Download exact-run Release outputs
         id: download-parallel-build
-        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/codex/ci-disconnect-diagnostic') }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

@@ -38,10 +38,13 @@ def process_tree_pids(root_pid, parent_by_pid, exclude=()):
     return sorted(result)
 
 
-def sample(kind='API_RUNNER_RESOURCES', root_pid=None):
+def sample(kind='API_RUNNER_RESOURCES', root_pid=None, phase=None, started_at=None):
     # Host totals, not a claim about just the test process. Never read /proc/*/cmdline.
-    result = {'kind': kind, 'sampler_pid': os.getpid(), 'unix_seconds': int(time.time()),
-              'memory_kib': counters('/proc/meminfo', ('MemTotal', 'MemAvailable', 'SwapFree')),
+    sampled_at = int(time.time())
+    result = {'kind': kind, 'sampler_pid': os.getpid(), 'unix_seconds': sampled_at,
+              'phase': phase,
+              'elapsed_seconds': max(0, sampled_at - started_at) if started_at is not None else None,
+              'memory_kib': counters('/proc/meminfo', ('MemTotal', 'MemAvailable', 'SwapTotal', 'SwapFree')),
               # Cumulative host counters still help when cgroup OOM counters are unavailable.
               'host_vm_events': counters('/proc/vmstat', ('oom_kill', 'pgmajfault', 'pswpin', 'pswpout')),
               'cgroup_memory_events': counters('/sys/fs/cgroup/memory.events', ('low', 'high', 'max', 'oom', 'oom_kill')),
@@ -94,9 +97,16 @@ def main():
     if interval_seconds < 1 or interval_seconds > 3600:
         raise SystemExit('Sampler interval must be between one and 3600 seconds')
     root_pid = int(sys.argv[4]) if len(sys.argv) > 4 else os.getppid()
+    phase = sys.argv[5] if len(sys.argv) > 5 else None
+    if phase is not None and (not phase.isascii() or not phase.replace('_', '').isalnum() or len(phase) > 64):
+        raise SystemExit('Phase must be a bounded ASCII identifier')
+    try:
+        started_at = int(sys.argv[6]) if len(sys.argv) > 6 else None
+    except ValueError as error:
+        raise SystemExit('Start time must be Unix seconds') from error
     parent = os.getppid()
     while os.getppid() == parent:
-        line = json.dumps(sample(kind, root_pid), separators=(',', ':'), allow_nan=False) + '\n'
+        line = json.dumps(sample(kind, root_pid, phase, started_at), separators=(',', ':'), allow_nan=False) + '\n'
         try:
             # Both the command artifact and live Actions log retain the same bounded record.
             with open(sys.argv[1], 'a', encoding='utf-8') as output:
