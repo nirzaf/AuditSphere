@@ -55,6 +55,40 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: python3 scripts/release/ci_change_scope.py
 
+  playwright-cli:
+    needs: [change-scope]
+    if: ${{ always() && (needs.change-scope.result != 'success' || needs.change-scope.outputs.full_build != 'false') }}
+    name: Verify · Codex browser tooling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install the locked browser CLI package
+        run: |
+          set -euo pipefail
+          expected_bun="$(python3 -c 'import json; print(json.load(open("tools/auditsphere-browser/package.json"))["packageManager"].split("@", 1)[1])')"
+          test "$(bun --version)" = "$expected_bun"
+          bun install --cwd tools/auditsphere-browser --frozen-lockfile
+
+      - name: Verify CLI version and install the agent skill
+        run: |
+          set -euo pipefail
+          expected_cli="$(python3 -c 'import json; print(json.load(open("tools/auditsphere-browser/package.json"))["devDependencies"]["@playwright/cli"])')"
+          cli=./tools/auditsphere-browser/node_modules/.bin/playwright-cli
+          test "$("$cli" --version)" = "$expected_cli"
+          "$cli" install --skills=agents
+          test -s .agents/skills/playwright-cli/SKILL.md
+
   # Angular presentation gate: production build, then the Vitest specs. Runs before the
   # .NET publication gate; its browser bundle is handed to the API publish verification through a build
   # artifact (the Api publish target globs ../AuditSphereOps.Ui/dist/auditsphere-ui/browser).

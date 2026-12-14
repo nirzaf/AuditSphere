@@ -11,7 +11,7 @@ The [historical CI optimization review at revision `0400e2fe`](https://github.co
 ## Verification tiers
 
 1. **Focused local checks:** select the smallest existing named test, build, contract, or validator that covers the changed behavior. Add a minimal regression test when the invariant is not already covered. Do not run full .NET, Angular, or Playwright suites locally.
-2. **Browser checks:** for a user-visible change, use the built-in browser when available to exercise the affected workflow, inspect visible results, responsive layout, console and network errors, and persistence/authorization where observable. State exactly what was and was not exercised.
+2. **Browser checks:** for a user-visible change, prefer the repository-pinned Microsoft Playwright CLI to exercise the affected local/synthetic workflow, inspect visible results, responsive layout, console and network errors, and persistence/authorization where observable. Reuse a named ephemeral session and active app servers, use bounded semantic waits, and check 320 CSS px and 640 CSS px reflow. State exactly what was and was not exercised.
 3. **CI/CD:** `.github/workflows/ci.yml` is the fast gate. `.github/workflows/release-verification.yml` runs complete unfiltered Domain, Angular, and Playwright/PostgreSQL cohorts and the complete API suite via verified process-isolated shards against a resolved immutable SHA. The API planner keeps fixture collections intact and isolates only reviewed, fixture-free heavy cases one per fresh process; every discovered case ID must reconcile to an exact result under the process-group RSS guard. Every required job and the aggregate must pass on the same SHA for `FULL_CI_PASS`.
 4. **External/professional acceptance:** tenant consent, provider behavior, human audit/accounting decisions, accessibility acceptance, and deployment are separate evidence leaves. Tests and green CI do not supply them.
 
@@ -46,6 +46,8 @@ Use `./scripts/agent-check --list` to find an existing bounded capability packet
 E2E journeys should exercise observable user outcomes at a supported boundary with isolated PostgreSQL data, exact source identity, and cleanup. Assertions cover the workflow's original security, scope, persistence, and professional boundary checks. Do not replace a meaningful failure with a weaker selector or status assertion; correct the test only when evidence shows the observed UI contract or timing changed, and retain the unique invariants.
 
 All Playwright journeys use the installed Google Chrome channel (`E2E_BROWSER=chrome`; unset also defaults to Chrome). Other browser engines are rejected by the shared launcher and browser preflight; Edge is neither installed nor used.
+
+For focused Codex browser checks, install the pinned `@playwright/cli` package from `tools/auditsphere-browser/` with Bun and install its agent skill into `.agents/skills/`. The CLI is preferred for interactive browser testing and debugging; it does not replace Angular specs or the .NET Playwright regression suite. Fast CI verifies the locked package and skill installer; complete browser regressions remain in nightly and release-candidate verification.
 
 The archive handoff journey waits for the deferred planning read to finish before following either engagement link, then verifies the exact handoff URL and archive ID. The variance recovery journey captures the exact receipt response before delivering it to the browser and still verifies the refreshed period, persisted receipt, and absence of a duplicate write.
 
