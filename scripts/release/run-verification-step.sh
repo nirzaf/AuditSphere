@@ -45,7 +45,8 @@ if [ "${TEST_PROJECT_KEY:-}" = api ] && { [ "$label" = 'Full api test project (n
   trap stop_sampler EXIT
   trap 'exit 143' TERM
   trap 'exit 130' INT
-  python3 -B "$(dirname "$0")/ci-api-resource-sampler.py" "$log_file" &
+  python3 -B "$(dirname "$0")/ci-api-resource-sampler.py" \
+    "$log_file" API_RUNNER_RESOURCES 60 "$$" &
   sampler_pid=$!
 fi
 "$@" 2>&1 | tee -a "$log_file"

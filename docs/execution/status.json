@@ -1184,5 +1184,15 @@
       "taskFirstWorkspaces20261201"
     ],
     "reason": "Moved closed Dec 1 workspace/release history out of the bounded live ledger without changing its content."
+  },
+  "ciCompilationOptimization20261214": {
+    "observedAtUtc": "2026-12-14T11:08:56Z",
+    "sourceSha": "e149ccac236f6cb99200f1569e18ed911251044d",
+    "candidateBranch": "codex/ci-compilation-optimization",
+    "status": "BASELINE_RECORDED; PROFILE_PENDING",
+    "baseline": "See testing journal; baseline Actions run 49252785993 at e149; compiler process RSS unknown.",
+    "activeFullRun": "49262831474 active at e149; two API failures detailed in testing journal.",
+    "workingTree": "Profiler/docs uncommitted.",
+    "nextAction": "Commit and measure one diagnostic run; then optimize from evidence."
   }
 }

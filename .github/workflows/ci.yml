@@ -5,6 +5,12 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      profile_dotnet_compile:
+        description: Run a non-deploying Release compiler profile with process-tree RSS and an ephemeral MSBuild binary log
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -207,33 +213,52 @@ jobs:
           # build step was cancelled; cgroup OOM counters were unavailable. Keep MSBuild and
           # Roslyn single-worker until a later exact run demonstrates adequate memory headroom.
           free -b
-          python3 scripts/release/ci-api-resource-sampler.py "$diagnostics/resources.jsonl" DOTNET_BUILD_RESOURCES &
-          sampler_pid=$!
+          sampler_pid=
+          build_pid=
           cleanup_sampler() {
             local running
-            for running in $(jobs -pr); do
-              if [[ $running == "$sampler_pid" ]]; then kill "$sampler_pid" 2>/dev/null || :; fi
-            done
-            wait "$sampler_pid" 2>/dev/null || :
+            if [[ -n "$sampler_pid" ]]; then
+              for running in $(jobs -pr); do
+                if [[ $running == "$sampler_pid" ]]; then kill "$sampler_pid" 2>/dev/null || :; fi
+              done
+              wait "$sampler_pid" 2>/dev/null || :
+              sampler_pid=
+            fi
             if [[ -f "$diagnostics/compiler-time.txt" ]]; then
               cat "$diagnostics/compiler-time.txt" || :
             fi
           }
+          stop_build() {
+            if [[ -n "$build_pid" ]]; then kill "$build_pid" 2>/dev/null || :; fi
+            exit 143
+          }
           trap cleanup_sampler EXIT
+          trap stop_build TERM
           /usr/bin/time -v -o "$diagnostics/compiler-time.txt" dotnet build AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1 \
             -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
             -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
-            -clp:PerformanceSummary
+            -clp:PerformanceSummary &
+          build_pid=$!
+          python3 scripts/release/ci-api-resource-sampler.py \
+            "$diagnostics/resources.jsonl" DOTNET_BUILD_RESOURCES 30 "$build_pid" &
+          sampler_pid=$!
+          if wait "$build_pid"; then
+            build_status=0
+          else
+            build_status=$?
+          fi
+          cleanup_sampler
+          exit "$build_status"
 
-      - name: Retain failed Release compile diagnostics
-        if: ${{ failure() && steps.compile-release-outputs.outcome == 'failure' }}
+      - name: Retain Release compile resource measurements
+        if: ${{ always() && steps.compile-release-outputs.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auditsphere-release-compile-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/auditsphere-release-compile-diagnostics/resources.jsonl
             ${{ runner.temp }}/auditsphere-release-compile-diagnostics/compiler-time.txt
-          if-no-files-found: warn
+          if-no-files-found: ignore
           retention-days: 7
 
       # The same manifest, confined archive and digest checks protect this same-run handoff and
@@ -366,29 +391,135 @@ jobs:
 
       - name: Add temporary swap for clean Release fallback
         if: ${{ steps.verify-parallel-build.outputs.reused != 'true' }}
+        env:
+          PROFILE_DOTNET_COMPILE: ${{ inputs.profile_dotnet_compile }}
         run: |
           set -euo pipefail
           free_kib="$(df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { print $4 }')"
-          if (( free_kib < 18 * 1024 * 1024 )); then
-            echo "::error::Release fallback runner needs 18 GiB free to allocate swap and build outputs."
+          required_free_kib=18
+          if [[ "$PROFILE_DOTNET_COMPILE" == true ]]; then required_free_kib=26; fi
+          if (( free_kib < required_free_kib * 1024 * 1024 )); then
+            echo "::error::Release fallback runner needs $required_free_kib GiB free to allocate swap and build outputs."
             exit 1
           fi
           swap_file="$(mktemp "$RUNNER_TEMP/auditsphere-dotnet-fallback-swap.XXXXXXXX")"
-          dd if=/dev/zero of="$swap_file" bs=1M count=8192 status=none
-          sudo mkswap "$swap_file"
-          sudo swapon "$swap_file"
+          if [[ "$PROFILE_DOTNET_COMPILE" == true ]]; then
+            if fallocate -l 16G "$swap_file" && sudo mkswap "$swap_file" && sudo swapon "$swap_file"; then
+              echo "Activated preallocated 16 GiB diagnostic compiler swap."
+            else
+              dd if=/dev/zero of="$swap_file" bs=1M count=16384 status=none
+              sudo mkswap "$swap_file"
+              sudo swapon "$swap_file"
+              echo "Activated fully written 16 GiB diagnostic compiler swap."
+            fi
+          else
+            dd if=/dev/zero of="$swap_file" bs=1M count=8192 status=none
+            sudo mkswap "$swap_file"
+            sudo swapon "$swap_file"
+          fi
           swapon --show=NAME --noheadings --raw | grep -Fx -- "$swap_file" >/dev/null
           free -h
 
       - name: Build Release when parallel outputs are unavailable or rejected
         if: ${{ steps.verify-parallel-build.outputs.reused != 'true' }}
+        id: fallback-release-build
+        env:
+          PROFILE_DOTNET_COMPILE: ${{ inputs.profile_dotnet_compile }}
         run: |
           set -euo pipefail
+          build_args=(AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1
+            -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1
+            -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false
+            -clp:PerformanceSummary)
+          if [[ "$PROFILE_DOTNET_COMPILE" == true ]]; then
+            diagnostics="$RUNNER_TEMP/auditsphere-release-compile-diagnostics"
+            mkdir -p "$diagnostics"
+            binlog="$diagnostics/build.binlog"
+            sampler_pid=
+            build_pid=
+            cleanup_sampler() {
+              local running
+              if [[ -n "$sampler_pid" ]]; then
+                for running in $(jobs -pr); do
+                  if [[ $running == "$sampler_pid" ]]; then kill "$sampler_pid" 2>/dev/null || :; fi
+                done
+                wait "$sampler_pid" 2>/dev/null || :
+                sampler_pid=
+              fi
+              if [[ -f "$diagnostics/compiler-time.txt" ]]; then cat "$diagnostics/compiler-time.txt" || :; fi
+            }
+            stop_build() {
+              if [[ -n "$build_pid" ]]; then kill "$build_pid" 2>/dev/null || :; fi
+              exit 143
+            }
+            trap cleanup_sampler EXIT
+            trap stop_build TERM
+            /usr/bin/time -v -o "$diagnostics/compiler-time.txt" \
+              dotnet build "${build_args[@]}" -p:ReportAnalyzer=true \
+              -v:detailed "-bl:$binlog;ProjectImports=None" > "$diagnostics/build.verbose.log" 2>&1 &
+            build_pid=$!
+            python3 scripts/release/ci-api-resource-sampler.py \
+              "$diagnostics/resources.jsonl" DOTNET_BUILD_RESOURCES 30 "$build_pid" &
+            sampler_pid=$!
+            if wait "$build_pid"; then build_status=0; else build_status=$?; fi
+            cleanup_sampler
+            if [[ -s "$binlog" ]]; then
+              tool_dir="$RUNNER_TEMP/auditsphere-binlogtool"
+              dotnet tool install binlogtool --version 1.0.34 --tool-path "$tool_dir"
+              DOTNET_ROOT="${DOTNET_ROOT:-/usr/share/dotnet}" \
+                "$tool_dir/binlogtool" stats "$binlog" > "$diagnostics/binlog-stats.txt"
+              python3 - "$diagnostics/binlog-stats.txt" <<'PY'
+          import sys
+          from pathlib import Path
+          allowed = ('File size:', 'Uncompressed:', 'Event records:', 'Format version:')
+          for line in Path(sys.argv[1]).read_text(encoding='utf-8').splitlines():
+              if line.startswith(allowed):
+                  print(line)
+          PY
+              python3 - "$diagnostics/build.verbose.log" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          lines = Path(sys.argv[1]).read_text(encoding='utf-8', errors='replace').splitlines()
+          headings = {
+              'Project Evaluation Performance Summary:',
+              'Project Performance Summary:',
+              'Target Performance Summary:',
+              'Task Performance Summary:',
+          }
+          duration = re.compile(r'^\s*[\d,]+(?:\.\d+)?\s*ms\b')
+          for index, line in enumerate(lines):
+              if line.strip() not in headings:
+                  continue
+              print(line.strip())
+              for detail in lines[index + 1:]:
+                  if detail.strip() in headings:
+                      break
+                  if duration.match(detail):
+                      print(detail.strip())
+          PY
+              # Do not upload a raw binlog: it can include environment values and build inputs.
+              rm -f "$binlog" "$diagnostics/binlog-stats.txt" "$diagnostics/build.verbose.log"
+            else
+              echo "::error::The diagnostic compiler did not produce its requested MSBuild binary log."
+              exit 1
+            fi
+            exit "$build_status"
+          fi
           # If exact-run outputs are unavailable, use the same memory-bounded graph build.
-          dotnet build AuditSphereOps.slnx --no-restore --configuration Release --graphBuild --maxcpucount:1 \
-            -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
-            -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
-            -clp:PerformanceSummary
+          dotnet build "${build_args[@]}"
+
+      - name: Retain Release fallback compile measurements
+        if: ${{ always() && steps.fallback-release-build.outcome != 'skipped' && inputs.profile_dotnet_compile }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auditsphere-release-compile-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/auditsphere-release-compile-diagnostics/resources.jsonl
+            ${{ runner.temp }}/auditsphere-release-compile-diagnostics/compiler-time.txt
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Package exact PR merge outputs for verification only
         id: package-pr-merge-build

@@ -20,9 +20,11 @@ class SamplerTests(unittest.TestCase):
     def test_missing_fields_and_fixed_keys(self):
         self.assertEqual(sampler.counters('/nonexistent', ('oom',)), {'oom': None})
         sample = sampler.sample()
-        self.assertEqual(set(sample), {'kind', 'sampler_pid', 'unix_seconds', 'memory_kib',
+        self.assertEqual(set(sample), {'kind', 'phase', 'sampler_pid', 'unix_seconds', 'elapsed_seconds', 'memory_kib',
             'cgroup_memory_events', 'cgroup_cpu', 'disk_available_bytes', 'host_cpu_ticks', 'host_vm_events',
-            'host_process_rss_kib', 'host_process_count'})
+            'host_process_rss_kib', 'host_process_count', 'process_tree_root_pid',
+            'process_tree_rss_kib', 'process_tree_process_count'})
+        self.assertEqual(set(sample['memory_kib']), {'MemTotal', 'MemAvailable', 'SwapTotal', 'SwapFree'})
         self.assertEqual(set(sample['host_vm_events']), {'oom_kill', 'pgmajfault', 'pswpin', 'pswpout'})
         self.assertTrue(all(value is None or isinstance(value, int) for value in sample['host_vm_events'].values()))
         json.dumps(sample, allow_nan=False)
@@ -30,13 +32,26 @@ class SamplerTests(unittest.TestCase):
     def test_build_label_preserves_resource_fields(self):
         build = sampler.sample('DOTNET_BUILD_RESOURCES')
         self.assertEqual(build['kind'], 'DOTNET_BUILD_RESOURCES')
+        self.assertEqual(build['phase'], 'release-compile')
         self.assertEqual(set(build), set(sampler.sample()))
+        self.assertGreaterEqual(build['elapsed_seconds'], 0)
 
     def test_environment_secret_is_not_serialized(self):
         sentinel = 'diagnostic-secret-sentinel-do-not-print'
         with patch.dict(os.environ, {'AUDITSPHERE_DIAGNOSTIC_SECRET_SENTINEL': sentinel}):
             rendered = json.dumps(sampler.sample('DOTNET_BUILD_RESOURCES'), allow_nan=False)
         self.assertNotIn(sentinel, rendered)
+
+    def test_explicit_process_root_captures_its_process_tree(self):
+        workload = subprocess.Popen(['sleep', '5'])
+        try:
+            record = sampler.sample('DOTNET_BUILD_RESOURCES', workload.pid)
+            self.assertEqual(workload.pid, record['process_tree_root_pid'])
+            self.assertGreaterEqual(record['process_tree_process_count'], 1)
+            self.assertGreater(record['process_tree_rss_kib'], 0)
+        finally:
+            workload.terminate()
+            workload.wait(timeout=3)
 
     def exercise(self, status, cancel=False, enabled=True):
         with tempfile.TemporaryDirectory() as directory:
@@ -57,6 +72,8 @@ class SamplerTests(unittest.TestCase):
                 with self.assertRaises(ProcessLookupError):
                     os.kill(record['sampler_pid'], 0)
             if enabled:
+                self.assertIsNotNone(records[0]['process_tree_root_pid'])
+                self.assertGreater(records[0]['process_tree_rss_kib'], 0)
                 self.assertIn('API_RUNNER_RESOURCES', next(Path(directory).glob('*.log')).read_text())
 
     def test_success_reaps_sampler(self):

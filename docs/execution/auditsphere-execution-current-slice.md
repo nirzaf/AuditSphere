@@ -2,6 +2,10 @@
 
 Closed execution and release observations are preserved in the [history archive](archive/auditsphere-execution-current-slice-history-20261212.md); their source-bound CI and deployment facts are historical, not current-source acceptance.
 
+## CI compilation optimization — 2026-12-14
+
+The exact `e149ccac` compile baseline and pending process-tree diagnostic are recorded in the [CI compilation journal](../testing/auditsphere-ci-compilation-optimization-journal-20261214.md) and `status.json#ciCompilationOptimization20261214`. No performance change is claimed yet.
+
 ## Stakeholder walkthrough discovery and acceptance — 2026-12-13
 
 - **Source state:** implementation commit `5dd98b39bcbf9705d744a1d272bd0fec0ea9e2dd` is pushed to `master`; corrective response commit `6149e59b0cefa1cd2ea319da90d6ecf4fcee437a` and browser-journey commit `3515040d6e925880143bba938d6913c061242198` are local on `master` and ready to push. `origin/master` was fetched and remains at `5dd98b39`. The shared main worktree is the only checkout. Preserve concurrent edits in `tests/AuditSphereOps.Domain.Tests/EngagementWorkspaceProvisioningTests.cs` and `tests/AuditSphereOps.Domain.Tests/FakeGraphDrive.cs`.
