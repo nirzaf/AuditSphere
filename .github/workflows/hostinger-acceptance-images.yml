@@ -168,7 +168,7 @@ jobs:
         id: download-angular
         if: ${{ matrix.name == 'API' && steps.stage-artifact.outputs.available != 'true' && steps.find-angular.outputs.run_id != '' }}
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: angular-ui-browser
           path: ${{ runner.temp }}/release-angular-ui
@@ -178,7 +178,7 @@ jobs:
 
       - name: Download exact-source Release outputs for worker publication
         if: ${{ matrix.key == 'worker' && steps.stage-artifact.outputs.available != 'true' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.resolve-source.outputs.build_artifact_name }}
           path: ${{ runner.temp }}/auditsphere-release-build
@@ -188,7 +188,7 @@ jobs:
 
       - name: Set up the exact .NET SDK and verify Release outputs
         if: ${{ matrix.key == 'worker' && steps.stage-artifact.outputs.available != 'true' }}
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -305,7 +305,7 @@ jobs:
             --run-attempt "$GITHUB_RUN_ATTEMPT"
 
       - name: Upload immutable image digest record
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hostinger-image-digest-${{ matrix.key }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/hostinger-image-records/${{ matrix.key }}.json
@@ -357,7 +357,7 @@ jobs:
           printf 'artifact_ids=%s\n' "$(IFS=,; echo "${selected[*]}")" >> "$GITHUB_OUTPUT"
 
       - name: Download selected image digest records
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ steps.image-records.outputs.artifact_ids }}
           path: ${{ runner.temp }}/hostinger-image-records/downloaded
@@ -395,7 +395,7 @@ jobs:
             --run-attempt "$GITHUB_RUN_ATTEMPT" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload complete immutable image manifest
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hostinger-image-manifest-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/hostinger-image-manifest.json
@@ -430,7 +430,7 @@ jobs:
 
       - name: Download previous verified image manifest
         if: ${{ needs.resolve-source.outputs.mode == 'reuse' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.resolve-source.outputs.manifest_id }}
           path: ${{ runner.temp }}/beta-manifest
@@ -441,14 +441,14 @@ jobs:
 
       - name: Download this run's image manifest
         if: ${{ needs.resolve-source.outputs.mode == 'build' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hostinger-image-manifest-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/beta-manifest
 
       - name: Restore checksum-pinned Cloudflare tunnel client
         id: cloudflared-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@a7833574556fa59680c1b7cb190c1735db73ebf0 # v6.1.0
         with:
           path: ${{ runner.temp }}/auditsphere-cloudflared-2026.10.7
           key: auditsphere-cloudflared-2026.10.7-1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872
@@ -471,14 +471,14 @@ jobs:
 
       - name: Save checksum-pinned Cloudflare tunnel client
         if: ${{ success() && steps.cloudflared-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@a7833574556fa59680c1b7cb190c1735db73ebf0 # v6.1.0
         with:
           path: ${{ runner.temp }}/auditsphere-cloudflared-2026.10.7
           key: auditsphere-cloudflared-2026.10.7-1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872
 
       - name: Retain verified beta receipt
         if: ${{ hashFiles('.beta-release-receipt.json') != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hostinger-beta-receipt-${{ github.run_id }}-${{ github.run_attempt }}
           path: .beta-release-receipt.json

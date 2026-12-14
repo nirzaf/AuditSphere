@@ -115,7 +115,7 @@ jobs:
           PY
 
       - name: Upload resolved-source metadata
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-source
           path: ${{ runner.temp }}/release-verification-source/source.json
@@ -159,7 +159,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up pinned Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: src/AuditSphereOps.Ui/.nvmrc
           cache: npm
@@ -211,7 +211,7 @@ jobs:
             npm --prefix src/AuditSphereOps.Ui run test:ci
 
       - name: Upload Angular browser bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: angular-ui-browser
           path: src/AuditSphereOps.Ui/dist/auditsphere-ui/browser
@@ -219,7 +219,7 @@ jobs:
 
       - name: Upload npm operational scan evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-operational-scan-npm-${{ needs.resolve-ref.outputs.commit }}
           path: artifacts/completion/wu038-scans
@@ -229,7 +229,7 @@ jobs:
 
       - name: Upload Angular verification logs
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-logs-angular
           path: ${{ runner.temp }}/release-verification/logs
@@ -354,7 +354,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up the pinned .NET SDK
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           cache: true
@@ -371,13 +371,13 @@ jobs:
             dotnet restore "$TEST_PROJECT" --locked-mode
 
       - name: Download Angular browser bundle for API and E2E hosts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: angular-ui-browser
           path: src/AuditSphereOps.Ui/dist/auditsphere-ui/browser
 
       - name: Download source-bound test build artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-${{ matrix.key }}
           path: ${{ runner.temp }}/release-verification-test-build
@@ -449,7 +449,7 @@ jobs:
       - name: Cache lockfile-associated Playwright support files
         if: ${{ matrix.key == 'e2e' }}
         id: playwright-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@a7833574556fa59680c1b7cb190c1735db73ebf0 # v6.1.0
         continue-on-error: true
         with:
           path: ~/.cache/ms-playwright
@@ -490,7 +490,7 @@ jobs:
 
       - name: Save Playwright cache before the long E2E suite
         if: ${{ always() && matrix.key == 'e2e' && steps.playwright-install.outcome == 'success' && steps.playwright-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@a7833574556fa59680c1b7cb190c1735db73ebf0 # v6.1.0
         continue-on-error: true
         with:
           path: ~/.cache/ms-playwright
@@ -520,7 +520,7 @@ jobs:
 
       - name: Retain browser shard discovery, results and execution evidence
         if: ${{ always() && matrix.key == 'e2e' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-e2e-shard-${{ matrix.shard }}
           path: |
@@ -559,7 +559,7 @@ jobs:
 
       - name: Upload ${{ matrix.name }} command logs
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-logs-${{ matrix.key }}${{ matrix.key != 'domain' && format('-shard-{0}', matrix.shard) || '' }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-verification/logs
@@ -568,7 +568,7 @@ jobs:
 
       - name: Upload ${{ matrix.name }} TRX results
         if: ${{ always() && matrix.key != 'e2e' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.key == 'api' && format('api-runner-group-{0}', matrix.shard) || 'release-verification-trx-domain' }}
           path: ${{ runner.temp }}/release-verification/trx
@@ -605,7 +605,7 @@ jobs:
           persist-credentials: false
 
       - name: Download the four independent browser shard artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: browser-e2e-shard-*
           path: ${{ runner.temp }}/browser-shards
@@ -621,7 +621,7 @@ jobs:
           cat "$RUNNER_TEMP/verified-browser-trx/coverage.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload canonical browser TRX aggregate
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-trx-e2e
           path: ${{ runner.temp }}/verified-browser-trx
@@ -630,7 +630,7 @@ jobs:
           overwrite: true
 
       - name: Upload canonical browser coverage evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-logs-e2e-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/verified-browser-trx/coverage.json
@@ -681,7 +681,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up the pinned .NET SDK
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           cache: true
@@ -757,7 +757,7 @@ jobs:
         id: download-fast-build
         if: ${{ steps.fast-build.outputs.available == 'true' }}
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ steps.fast-build.outputs.artifact_name }}
           path: ${{ runner.temp }}/auditsphere-fast-release-build
@@ -935,7 +935,7 @@ jobs:
           done
 
       - name: Upload source-bound Domain test build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-domain
           path: ${{ runner.temp }}/release-verification-test-build/domain
@@ -945,7 +945,7 @@ jobs:
           include-hidden-files: true
 
       - name: Upload source-bound API test build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-api
           path: ${{ runner.temp }}/release-verification-test-build/api
@@ -955,7 +955,7 @@ jobs:
           include-hidden-files: true
 
       - name: Upload source-bound E2E test and host build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-e2e
           path: ${{ runner.temp }}/release-verification-test-build/e2e
@@ -966,7 +966,7 @@ jobs:
 
       - name: Upload Release build preparation logs
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-logs-build
           path: ${{ runner.temp }}/release-verification/logs
@@ -1027,7 +1027,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up the pinned .NET SDK
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           cache: true
@@ -1045,7 +1045,7 @@ jobs:
             dotnet restore AuditSphereOps.slnx --locked-mode
 
       - name: Download source-bound E2E test and host build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-verification-test-build-${{ needs.resolve-ref.outputs.commit }}-${{ github.run_id }}-e2e
           path: ${{ runner.temp }}/release-verification-e2e-build
@@ -1148,7 +1148,7 @@ jobs:
             bash scripts/contracts/verify-openapi.sh
 
       - name: Download Angular browser bundle for standalone publication
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: angular-ui-browser
           path: src/AuditSphereOps.Ui/dist/auditsphere-ui/browser
@@ -1208,7 +1208,7 @@ jobs:
 
       - name: Upload build and contract verification logs
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-logs-contract
           path: ${{ runner.temp }}/release-verification/logs
@@ -1217,7 +1217,7 @@ jobs:
 
       - name: Upload NuGet operational scan evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-operational-scan-nuget-${{ needs.resolve-ref.outputs.commit }}
           path: artifacts/completion/wu038-scans
@@ -1292,21 +1292,21 @@ jobs:
           echo "All release verification gates passed for $SOURCE_COMMIT."
 
       - name: Download independent API runner evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: api-runner-group-*
           path: ${{ runner.temp }}/api-runner-evidence
           merge-multiple: false
 
       - name: Download API runner diagnostics
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-verification-logs-api-shard-*
           path: ${{ runner.temp }}/api-runner-logs
           merge-multiple: false
 
       - name: Upload canonical API diagnostics
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-logs-api-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/api-runner-logs
@@ -1336,7 +1336,7 @@ jobs:
           PY
 
       - name: Upload canonical API TRX aggregate
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-trx-api
           path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-api
@@ -1347,13 +1347,13 @@ jobs:
       # The API aggregate was already reconciled in this job. Download only the
       # outputs of the other jobs, so artifact indexing cannot race an API overwrite.
       - name: Download Domain test results for evidence counting
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-verification-trx-domain
           path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-domain
 
       - name: Download browser test results for evidence counting
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-verification-trx-e2e
           path: ${{ runner.temp }}/release-verification/retained-trx/release-verification-trx-e2e
@@ -1389,7 +1389,7 @@ jobs:
             --output "$RUNNER_TEMP/release-verification/release-verification-evidence.json"
 
       - name: Upload exact-source full-regression evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-evidence-${{ needs.resolve-ref.outputs.commit }}
           path: ${{ runner.temp }}/release-verification/release-verification-evidence.json

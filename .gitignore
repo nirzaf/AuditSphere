@@ -77,6 +77,7 @@ desktop.ini
 .qoder/
 .claude/
 .agents/skills/
+.playwright-cli/
 skills-lock.json
 .graphify_*
 graphify-out/

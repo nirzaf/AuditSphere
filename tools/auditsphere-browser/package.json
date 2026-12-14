@@ -1,0 +1,9 @@
+{
+  "name": "@auditsphere/browser-tooling",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "dependencies": {},
+  "devDependencies": {
+    "@playwright/cli": "0.1.26"
+  }
+}
