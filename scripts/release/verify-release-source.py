@@ -346,6 +346,8 @@ def run_reasons(repository, trusted_branch, workflow, run, run_id):
               for key in ('repository', 'head_repository')]
     if owners != [repository, repository]:
         reasons.append('run did not execute this repository\'s own workflow source')
+    if str(run.get('display_title', '')).startswith('AuditSphere PR artifact verification only ·'):
+        reasons.append('PR-artifact verification runs cannot supply release evidence')
     if run.get('event') not in TRUSTED_EVENTS:
         reasons.append(f'run event {run.get("event")!r} is not a schedule or manual dispatch')
     if run.get('head_branch') != trusted_branch:

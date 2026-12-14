@@ -390,6 +390,19 @@ jobs:
             -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
             -clp:PerformanceSummary
 
+      - name: Package exact PR merge outputs for verification only
+        id: package-pr-merge-build
+        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master' }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/release/ci_build_artifact.py create \
+            --root "$GITHUB_WORKSPACE" --output-dir "$RUNNER_TEMP/auditsphere-pr-merge-build" \
+            --repository "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --source-sha "$GITHUB_SHA" --dotnet-sdk "$(dotnet --version)" \
+            --runner-image ubuntu-24.04 --runner-version "${ImageVersion:-unknown}"
+
       - name: Run fast database-free architecture and rounding guards
         run: |
           set -euo pipefail
@@ -556,6 +569,17 @@ jobs:
           compression-level: 1
           if-no-files-found: error
           retention-days: 7
+
+      - name: Upload exact PR merge outputs for verification only
+        if: ${{ success() && steps.package-pr-merge-build.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auditsphere-pr-merge-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/auditsphere-pr-merge-build
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
       - name: Summarize
         if: ${{ always() }}
