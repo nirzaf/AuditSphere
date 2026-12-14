@@ -106,6 +106,22 @@ ISOLATED_API_CASES = frozenset({
      "AuditSphereOps.Api.Tests.MappingApprovalApiTests.ImmutableAllocationUpdatesAreRefusedAndNewInvalidSplitsStaleTheReview"),
     ("AuditSphereOps.Api.Tests.MappingApprovalApiTests", "FreshIndependentReviewSerializesConcurrentApprovalAndPreservesAllocations",
      "AuditSphereOps.Api.Tests.MappingApprovalApiTests.FreshIndependentReviewSerializesConcurrentApprovalAndPreservesAllocations"),
+    # Exact-source run 49232692311 crossed the unchanged 3 GiB process-group RSS
+    # ceiling in the two-test analytical-preparation collection (3,229,675,520
+    # bytes) and the three-test workflow-evidence collection (3,247,628,288
+    # bytes). Both groups used fresh databases and disposed their hosts, but the
+    # testhost retained EF/API graphs between cases. These cases have no shared
+    # xUnit fixtures; run each in a fresh process to release those graphs.
+    ("AuditSphereOps.Api.Tests.AnalyticalPreparationApiTests", "PeriodScopeAndClosedOrRevokedSessionsFailClosed",
+     "AuditSphereOps.Api.Tests.AnalyticalPreparationApiTests.PeriodScopeAndClosedOrRevokedSessionsFailClosed"),
+    ("AuditSphereOps.Api.Tests.AnalyticalPreparationApiTests", "ReviewedAnalyticalPreparationIsScopedIdempotentAndKeepsIndependentReviewWritable",
+     "AuditSphereOps.Api.Tests.AnalyticalPreparationApiTests.ReviewedAnalyticalPreparationIsScopedIdempotentAndKeepsIndependentReviewWritable"),
+    ("AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests", "DisabledExperienceDoesNotExposePrerequisiteOrReceiptRoutes",
+     "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.DisabledExperienceDoesNotExposePrerequisiteOrReceiptRoutes"),
+    ("AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests", "ApplicabilityBoundaryPreservesExactInt64CookieCsrfScopeAndMandatoryTaskProtection",
+     "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.ApplicabilityBoundaryPreservesExactInt64CookieCsrfScopeAndMandatoryTaskProtection"),
+    ("AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests", "EvidenceChangesRequireCookieCsrfManagerScopeAndCurrentRevisionAndRecoverOnlyTheOwnersReceipt",
+     "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.EvidenceChangesRequireCookieCsrfManagerScopeAndCurrentRevisionAndRecoverOnlyTheOwnersReceipt"),
     # Exact-source run 48987394637 hit the 3 GiB RSS limit in one 19-case portal
     # collection and one four-case workspace-provisioning collection. Each test case
     # has no xUnit class/collection fixture and creates its own PostgreSQL database;
