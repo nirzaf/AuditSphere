@@ -122,6 +122,15 @@ ISOLATED_API_CASES = frozenset({
      "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.ApplicabilityBoundaryPreservesExactInt64CookieCsrfScopeAndMandatoryTaskProtection"),
     ("AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests", "EvidenceChangesRequireCookieCsrfManagerScopeAndCurrentRevisionAndRecoverOnlyTheOwnersReceipt",
      "AuditSphereOps.Api.Tests.WorkflowEvidenceApiTests.EvidenceChangesRequireCookieCsrfManagerScopeAndCurrentRevisionAndRecoverOnlyTheOwnersReceipt"),
+    # Exact-source run 49245209738 measured the three-case ValuationPreparationApiTests
+    # collection at 3,228,151,808 bytes, above the unchanged 3 GiB cap. All cases are
+    # fixture-free; isolate them in fresh processes after bounding the dual-host case.
+    ("AuditSphereOps.Api.Tests.ValuationPreparationApiTests", "MissingUnsupportedStaleClosedAndRevokedInputsNeverCreateValuations",
+     "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.MissingUnsupportedStaleClosedAndRevokedInputsNeverCreateValuations"),
+    ("AuditSphereOps.Api.Tests.ValuationPreparationApiTests", "SourceOnlyReconciliationBlocksValuationPreparationForBothMethods",
+     "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.SourceOnlyReconciliationBlocksValuationPreparationForBothMethods"),
+    ("AuditSphereOps.Api.Tests.ValuationPreparationApiTests", "CurrentPreparationSchemaCannotBeDowngradedAndSourceRemainsUnchanged",
+     "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.CurrentPreparationSchemaCannotBeDowngradedAndSourceRemainsUnchanged"),
     # Exact-source run 48987394637 hit the 3 GiB RSS limit in one 19-case portal
     # collection and one four-case workspace-provisioning collection. Each test case
     # has no xUnit class/collection fixture and creates its own PostgreSQL database;

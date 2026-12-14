@@ -123,6 +123,12 @@ class ProtocolTests(unittest.TestCase):
             "AuditSphereOps.Api.Tests.MappingApprovalApiTests.FreshIndependentReviewSerializesConcurrentApprovalAndPreservesAllocations",
         }, {case[2] for case in shards.ISOLATED_API_CASES
             if case[0] == "AuditSphereOps.Api.Tests.MappingApprovalApiTests"})
+        self.assertEqual({
+            "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.MissingUnsupportedStaleClosedAndRevokedInputsNeverCreateValuations",
+            "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.SourceOnlyReconciliationBlocksValuationPreparationForBothMethods",
+            "AuditSphereOps.Api.Tests.ValuationPreparationApiTests.CurrentPreparationSchemaCannotBeDowngradedAndSourceRemainsUnchanged",
+        }, {case[2] for case in shards.ISOLATED_API_CASES
+            if case[0] == "AuditSphereOps.Api.Tests.ValuationPreparationApiTests"})
         rows = [dict(id=f"case-{i:02}", collection=f"collection-{case[0]}", className=case[0],
                      method=case[1], display=case[2], caseIsolatable=True)
                 for i, case in enumerate(sorted(shards.ISOLATED_API_CASES))]
