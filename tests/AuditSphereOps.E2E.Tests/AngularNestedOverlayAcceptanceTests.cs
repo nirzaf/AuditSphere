@@ -29,8 +29,7 @@ public sealed class AngularNestedOverlayAcceptanceTests
     }
     var origin = await host.StartApiForIdentityAsync(f.Staff,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     // The compact navigation dialog only opens below the 700px breakpoint.
     await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
     {

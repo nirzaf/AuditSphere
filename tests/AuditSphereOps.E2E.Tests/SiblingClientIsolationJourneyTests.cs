@@ -48,8 +48,7 @@ public sealed partial class SiblingClientIsolationJourneyTests(ITestOutputHelper
     }
 
     var origin = await host.StartApiForIdentityAsync(scoped);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     host.ReportPhase("browser-ready");
@@ -117,8 +116,7 @@ public sealed partial class SiblingClientIsolationJourneyTests(ITestOutputHelper
   public async Task SiblingClientDataNeverChangesWhatAnotherClientSeesInThePortal()
   {
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "AS-PAR-002-SIBLING-PORTAL-DIFF-01");
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var diagnostics = new List<string>();
@@ -188,8 +186,7 @@ public sealed partial class SiblingClientIsolationJourneyTests(ITestOutputHelper
     }
 
     var origin = await host.StartApiForIdentityAsync(groupUser);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var diagnostics = new List<string>();
@@ -320,8 +317,7 @@ public sealed partial class SiblingClientIsolationJourneyTests(ITestOutputHelper
     }
 
     var origin = await host.StartApiForIdentityAsync(reviewer);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var diagnostics = new List<string>();

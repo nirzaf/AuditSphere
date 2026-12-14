@@ -50,8 +50,7 @@ public sealed class AngularPracticeAnalyticsCurrencyJourneyTests
       ["AngularUi__Enabled"] = "true",
       ["AngularUi__CanonicalRoutes"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(new()
     {
       ViewportSize = new() { Width = 1440, Height = 1000 }

@@ -33,8 +33,7 @@ public sealed class AngularAssessmentDecisionRouteJourneyTests
       ["AngularUi__Enabled"] = "true",
       ["AngularUi__CanonicalRoutes"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -139,8 +138,7 @@ public sealed class AngularAssessmentDecisionRouteJourneyTests
     var prefix = canonical ? string.Empty : "/ui";
     var partnerOrigin = await host.StartApiForIdentityAsync(partner, settings);
     var managerOrigin = await host.StartApiForIdentityAsync(unrelatedManager, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
 
     await using (var partnerContext = await browser.NewContextAsync())
     {
@@ -236,8 +234,7 @@ public sealed class AngularAssessmentDecisionRouteJourneyTests
     var seniorOrigin = await host.StartApiForIdentityAsync(senior, settings);
     var origin = await host.StartApiForIdentityAsync(f.Admin, settings);
     var prefix = canonical ? string.Empty : "/ui";
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
 
     // Both the ordinary detail route and the legacy Partner decision deep link must
     // preserve the legacy staff gate. The decision URL must not reveal assessment data.

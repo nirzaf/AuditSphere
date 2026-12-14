@@ -59,8 +59,7 @@ public sealed class AngularAcceptanceChecklistWorkspaceJourneyTests
 
     var staffOrigin = await host.StartApiForIdentityAsync(staff, Angular);
     var managerOrigin = await host.StartApiForIdentityAsync(manager, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
 
     await using (var context = await browser.NewContextAsync())
     {
@@ -89,7 +88,7 @@ public sealed class AngularAcceptanceChecklistWorkspaceJourneyTests
         new() { Name = "Independence specialist review", Exact = true }))
         .ToContainTextAsync("PENDING");
       await Assertions.Expect(page.GetByRole(AriaRole.Button,
-        new() { Name = "Review answer for CE-001", Exact = true })).ToBeVisibleAsync();
+        new() { Name = "Review answer for CE-001", Exact = true })).ToHaveCountAsync(0);
       await Assertions.Expect(page.GetByRole(AriaRole.Button,
         new() { Name = "Review specialist result for Independence", Exact = true })).ToHaveCountAsync(0);
       await Assertions.Expect(page.GetByRole(AriaRole.Button,
@@ -97,8 +96,8 @@ public sealed class AngularAcceptanceChecklistWorkspaceJourneyTests
 
       var question = page.GetByRole(AriaRole.Region,
         new() { Name = "CE-001 assessment question", Exact = true });
-      await question.GetByLabel("Answer for CE-001", new() { Exact = true }).SelectOptionAsync("Yes");
-      await question.GetByLabel("Evidence reference (required)", new() { Exact = true })
+      await question.GetByLabel("Answer", new() { Exact = true }).SelectOptionAsync("Yes");
+      await question.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true })
         .FillAsync("SYN-PAR-002-UNSUBMITTED-EVIDENCE");
       var readsBeforePrompt = assessmentReads;
       await page.GetByRole(AriaRole.Button,
@@ -107,7 +106,7 @@ public sealed class AngularAcceptanceChecklistWorkspaceJourneyTests
       await Assertions.Expect(discardDialog.GetByRole(AriaRole.Heading,
         new() { Name = "Unsubmitted assessment edits", Exact = true })).ToBeVisibleAsync();
       await discardDialog.GetByRole(AriaRole.Button, new() { Name = "Keep editing", Exact = true }).ClickAsync();
-      await Assertions.Expect(question.GetByLabel("Answer for CE-001", new() { Exact = true }))
+      await Assertions.Expect(question.GetByLabel("Answer", new() { Exact = true }))
         .ToHaveValueAsync("Yes");
       Assert.Equal(readsBeforePrompt, assessmentReads);
 
@@ -115,9 +114,9 @@ public sealed class AngularAcceptanceChecklistWorkspaceJourneyTests
         new() { Name = "Refresh current evaluation", Exact = true }).ClickAsync();
       await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button,
         new() { Name = "Discard edits and continue", Exact = true }).ClickAsync();
-      await Assertions.Expect(question.GetByLabel("Answer for CE-001", new() { Exact = true }))
+      await Assertions.Expect(question.GetByLabel("Answer", new() { Exact = true }))
         .ToHaveValueAsync("No");
-      await Assertions.Expect(question.GetByLabel("Evidence reference (required)", new() { Exact = true }))
+      await Assertions.Expect(question.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true }))
         .ToHaveValueAsync(recordedEvidence);
 
       await using (var db = host.CreateDbContext())

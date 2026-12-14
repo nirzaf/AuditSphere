@@ -25,7 +25,7 @@ public sealed class AngularClientAccountRoleJourneyTests
       accountId=await db.ClientAccounts.Where(x=>x.ChartVersionId==chart.Value&&x.AccountCode=="1100").Select(x=>x.Id).SingleAsync();
       clientName=await db.PracticeClients.Where(x=>x.Id==f.ClientId).Select(x=>x.LegalName).SingleAsync();
     }
-    using var playwright=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);var errors=new List<string>();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();var errors=new List<string>();
     async Task<IPage> Open(string origin)
     {
       var page=await browser.NewPageAsync();page.PageError+=(_,e)=>errors.Add(e);await page.GotoAsync(origin+"/auth/sign-in?returnUrl=%2Fui%2Fapp%2Faccounting");await page.Locator("audit-accounting").GetByRole(AriaRole.Button,new(){Name=clientName,Exact=true}).ClickAsync();

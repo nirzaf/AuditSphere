@@ -53,8 +53,7 @@ public sealed class AngularInvoiceOutcomeRecoveryJourneyTests
     };
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, settings);
     var managerOrigin = await host.StartApiForIdentityAsync(f.Admin, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var pageErrors = new List<string>();
     var invoiceRoute = $"/app/practice/invoices/{invoiceId:D}";
 

@@ -79,8 +79,7 @@ public sealed class AngularInvoiceWorkflowJourneyTests
     };
     var managerOrigin = await host.StartApiForIdentityAsync(f.Admin, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(f.Reviewer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var errors = new List<string>();
 
     var managerPage = await browser.NewPageAsync();

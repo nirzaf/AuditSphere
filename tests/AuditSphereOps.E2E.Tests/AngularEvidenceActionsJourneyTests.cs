@@ -13,7 +13,7 @@ public sealed class AngularEvidenceActionsJourneyTests
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-EVIDENCE-ACTIONS-KEYBOARD");
     var seed=await AccountingAnalysisReviewSeed.SeedAsync(host.Database,false,false);var f=seed.Fixture;var id=seed.Evidence["ECL"];
     var origin=await host.StartApiForIdentityAsync(f.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true",["Application__FirmId"]=f.FirmId.ToString("D")});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();var errors=new List<string>();
     page.PageError+=(_,e)=>errors.Add(e);
     var route=$"/ui/app/accounting/evidence/ECL/{id}/actions";
@@ -88,7 +88,7 @@ public sealed class AngularEvidenceActionsJourneyTests
     var seed=await AccountingAnalysisReviewSeed.SeedAsync(host.Database,false,false);var f=seed.Fixture;var id=seed.Evidence["ECL"];
     var settings=new Dictionary<string,string>{["AngularUi__Enabled"]="true",["Application__FirmId"]=f.FirmId.ToString("D")};
     var staffOrigin=await host.StartApiForIdentityAsync(f.Staff,settings);var reviewerOrigin=await host.StartApiForIdentityAsync(f.Reviewer,settings);
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var staffContext=await browser.NewContextAsync();await using var reviewerContext=await browser.NewContextAsync();
     var staff=await staffContext.NewPageAsync();var reviewer=await reviewerContext.NewPageAsync();var errors=new List<string>();
     staff.PageError+=(_,e)=>errors.Add(e);reviewer.PageError+=(_,e)=>errors.Add(e);

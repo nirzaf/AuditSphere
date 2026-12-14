@@ -33,7 +33,7 @@ public sealed class AngularReviewPointCommandJourneyTests
       initialEvents = await setup.ReviewPointDispositionEvents.CountAsync(x => x.ReviewPointId == pointId);
     }
     var origin = await StartAsync(host, f); var path = $"/app/reviews/{pointId:D}";
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync();
     var errors = new List<string>(); var identities = new List<(string Id, string Hash)>();
     page.PageError += (_, error) => errors.Add(error);
@@ -213,7 +213,7 @@ public sealed class AngularReviewPointCommandJourneyTests
   {
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "AS-ANG-REVIEW-POINT-STALE-02");
     var world = await ReviewPointCommandReceiptSeed.SeedAsync(host.Database); var origin = await StartAsync(host, world.Fixture);
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync(); var writes = 0;
     page.Request += (_, request) => { if (request.Method == "POST" && request.Url.EndsWith("/commands/actions", StringComparison.Ordinal)) writes++; };
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString($"/app/reviews/{world.ReviewPointId:D}"));
@@ -256,7 +256,7 @@ public sealed class AngularReviewPointCommandJourneyTests
       await db.SaveChangesAsync();
     }
     var origin = await StartAsync(host, f);
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync(); var writes = 0;
     page.Request += (_, request) => { if (request.Method == "POST" && request.Url.EndsWith("/commands/actions", StringComparison.Ordinal)) writes++; };
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString($"/app/reviews/{world.ReviewPointId:D}")); await PrepareAsync(page, "CLEAR");
@@ -288,7 +288,7 @@ public sealed class AngularReviewPointCommandJourneyTests
     var world = await ReviewPointCommandReceiptSeed.SeedAsync(host.Database);
     await using (var db = host.CreateDbContext()) await ReviewPointCommandReceiptSeed.FreezeAsync(db, world);
     var origin = await StartAsync(host, world.Fixture);
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync(); var writes = 0;
     page.Request += (_, request) => { if (request.Method == "POST" && request.Url.Contains("/commands/", StringComparison.Ordinal)) writes++; };
     var path = $"/app/reviews/{world.ReviewPointId:D}";

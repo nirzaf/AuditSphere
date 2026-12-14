@@ -31,8 +31,7 @@ public sealed class AngularFirmLedgerSetupJourneyTests
     };
     var managerOrigin = await host.StartApiForIdentityAsync(f.Admin, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(reviewer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var pageErrors = new List<string>();
     var managerPage = await browser.NewPageAsync();
     managerPage.PageError += (_, error) => pageErrors.Add(error);

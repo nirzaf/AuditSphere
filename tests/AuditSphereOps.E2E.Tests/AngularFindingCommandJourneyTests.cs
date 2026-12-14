@@ -35,7 +35,7 @@ public sealed class AngularFindingCommandJourneyTests
       initialAmendments = await setup.FindingAmendments.CountAsync(x => x.FindingId == findingId);
     }
     var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync();
     var errors = new List<string>(); var identities = new List<(string Id, string Hash)>(); var recoveryStateStatuses = new List<int>();
     page.PageError += (_, error) => errors.Add(error);
@@ -206,7 +206,7 @@ public sealed class AngularFindingCommandJourneyTests
       Assert.True(created.Succeeded, created.Message); findingId = created.Value!.FindingId;
     }
     var origin = await host.StartApiForIdentityAsync(host.Fixture.Staff, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync(); var writes = 0;
     page.Request += (_, request) => { if (request.Method == "POST" && request.Url.EndsWith("/commands/actions", StringComparison.Ordinal)) writes++; };
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString($"/app/findings/{findingId:D}"));

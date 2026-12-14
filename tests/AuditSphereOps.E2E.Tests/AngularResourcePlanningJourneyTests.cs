@@ -38,8 +38,7 @@ public sealed class AngularResourcePlanningJourneyTests
       settings["AngularUi__BuildPath"] = buildPath;
     var origin = await host.StartApiForIdentityAsync(f.Admin, settings);
     var prefix = canonical ? "" : "/ui";
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await (await browser.NewContextAsync(new() { ViewportSize = new() { Width = 1280, Height = 900 } })).NewPageAsync();
     var errors = new List<string>();
     page.PageError += (_, error) => errors.Add(error);
@@ -136,8 +135,7 @@ public sealed class AngularResourcePlanningJourneyTests
       settings["AngularUi__BuildPath"] = buildPath;
     var origin=await host.StartApiForIdentityAsync(f.Admin,settings);
     var prefix=canonical ? "" : "/ui";
-    using var playwright=await Playwright.CreateAsync();
-    await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page=await (await browser.NewContextAsync(new(){ViewportSize=new(){Width=390,Height=844}})).NewPageAsync();
     var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(prefix+"/app/practice/resources"));

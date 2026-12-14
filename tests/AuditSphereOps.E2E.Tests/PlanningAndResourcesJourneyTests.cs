@@ -79,8 +79,7 @@ public sealed class PlanningAndResourcesJourneyTests
 
     var origin = await host.StartApiForIdentityAsync(partner,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await (await browser.NewContextAsync()).NewPageAsync();
     var diagnostics = new List<string>();
     page.PageError += (_, error) => diagnostics.Add($"page-error: {error}");
@@ -88,7 +87,6 @@ public sealed class PlanningAndResourcesJourneyTests
     async Task SettleAsync()
     {
       await page.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = 15000 });
-      await page.WaitForTimeoutAsync(500);
     }
 
     // Staffing at the four levels (associate omitted: the fixture's staff user is added to prove the list order).

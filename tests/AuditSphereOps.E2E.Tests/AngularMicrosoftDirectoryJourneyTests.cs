@@ -16,7 +16,7 @@ public sealed class AngularMicrosoftDirectoryJourneyTests
     var seeded = await TenantAdministrationSeed.SeedAsync(host, verified: true);
     var settings = TenantAdministrationSeed.Simulation(seeded); settings["AngularUi__Enabled"] = "true";
     var origin = await host.StartApiForIdentityAsync(seeded.Admin, settings);
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     var writes = 0;
     await page.RouteAsync("**/api/ui/administration/directory/bind", async route => {
@@ -71,7 +71,7 @@ public sealed class AngularMicrosoftDirectoryJourneyTests
       settings[$"TenantAdministration__Simulation__Users__{i}__UserPrincipalName"] = $"paging{i:D2}@example.test";
     }
     var origin = await host.StartApiForIdentityAsync(seeded.Admin, settings);
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync(); string? failedBody = null; var deny = false; var failNext = true; var writes = 0;
     await page.RouteAsync("**/api/ui/administration/directory/bind", async route => { Interlocked.Increment(ref writes); await route.ContinueAsync(); });
     await page.RouteAsync("**/api/ui/administration/directory/search", async route => {

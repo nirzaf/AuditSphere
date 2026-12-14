@@ -53,7 +53,7 @@ public sealed class AngularAdministrationJourneyTests
     var settings = new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" };
     var adminOrigin = await host.StartApiForIdentityAsync(administrator, settings);
     var staffOrigin = await host.StartApiForIdentityAsync(staff, settings);
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var adminContext = await browser.NewContextAsync(); await using var staffContext = await browser.NewContextAsync();
     var page = await adminContext.NewPageAsync(); var staffPage = await staffContext.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, e) => errors.Add(e);
     await using var adminEvidence = new SyntheticBrowserEvidence(page, host, "administration-admin", administrator.Id);

@@ -21,7 +21,7 @@ public sealed class AngularTenantSetupEditJourneyTests
     var settings=new Dictionary<string,string>{["AngularUi__Enabled"]="true",["AngularUi__CanonicalRoutes"]="true"};
     if(Environment.GetEnvironmentVariable("AUDITSPHERE_TEST_UI_BUILD_PATH") is {Length:>0} assets) settings["AngularUi__BuildPath"]=assets;
     var origin=await host.StartApiForIdentityAsync(f.Admin,settings);
-    using var playwright=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page=await browser.NewPageAsync();var errors=new List<string>();page.PageError+=(_,error)=>errors.Add(error);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl=/app/administration/microsoft365/tenant-connection");
     var editor=page.GetByRole(AriaRole.Region,new(){Name="Edit local setup configuration",Exact=true});

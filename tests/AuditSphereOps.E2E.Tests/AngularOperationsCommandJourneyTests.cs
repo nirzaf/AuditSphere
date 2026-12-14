@@ -46,7 +46,7 @@ public sealed class AngularOperationsCommandJourneyTests
       }
     }
     var origin = await host.StartApiForIdentityAsync(administrator, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     await page.SetViewportSizeAsync(390, 844);
     var writes = 0; string? requestId = null; string? requestHash = null;

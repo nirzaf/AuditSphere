@@ -40,8 +40,7 @@ public sealed class PeriodWorkbenchScopeJourneyTests
     var settings = new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" };
     var partnerOrigin = await host.StartApiForIdentityAsync(clientPartner, settings);
     var engagementOrigin = await host.StartApiForIdentityAsync(engagementPreparer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var errors = new List<string>();
 
     foreach (var route in new[] { "rollforward", "restatements" })
@@ -107,8 +106,7 @@ public sealed class PeriodWorkbenchScopeJourneyTests
       await db.SaveChangesAsync();
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     var maintenanceResponses = new List<string>();
@@ -199,8 +197,7 @@ public sealed class PeriodWorkbenchScopeJourneyTests
       priorPeriodId = prior.Id;
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var errors = new List<string>();
     var maintenanceResponses = new List<string>();

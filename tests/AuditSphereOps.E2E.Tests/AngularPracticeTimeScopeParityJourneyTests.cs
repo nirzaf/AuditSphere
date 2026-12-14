@@ -55,8 +55,7 @@ public sealed class AngularPracticeTimeScopeParityJourneyTests
 
     var managerOrigin = await host.StartApiForIdentityAsync(manager,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var managerContext = await browser.NewContextAsync();
     var managerPage = await managerContext.NewPageAsync();
     var errors = new List<string>();
@@ -344,8 +343,7 @@ public sealed class AngularPracticeTimeScopeParityJourneyTests
 
     var origin = await host.StartApiForIdentityAsync(engagementManager,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     await using var evidence = new SyntheticBrowserEvidence(page, host, "time-scope-manager", engagementManager.Id);

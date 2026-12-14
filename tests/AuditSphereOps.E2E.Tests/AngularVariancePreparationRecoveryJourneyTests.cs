@@ -52,8 +52,7 @@ public sealed class AngularVariancePreparationRecoveryJourneyTests
     };
     var origin = await host.StartApiForIdentityAsync(preparer, angular);
     var replacementOrigin = await host.StartApiForIdentityAsync(reviewer, angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync();
     var completion = $"/app/engagements/{scope.EngagementId:D}/completion";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(completion));

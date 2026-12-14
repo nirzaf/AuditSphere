@@ -62,7 +62,7 @@ public sealed class AngularAuditPlanningCommandJourneyTests
     var digest = await source.TrialBalanceDatasets.Where(x => x.EngagementId == f.EngagementId).Select(x => x.NormalizedDatasetDigest).SingleAsync();
     var origin = await host.StartApiForIdentityAsync(user, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true", ["Application__FirmId"] = f.FirmId.ToString("D") });
     var path = $"/app/engagements/{f.EngagementId}/" + (action == "LINK_PROCEDURE_RISK" ? "audit-fieldwork" : "audit-plan");
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync(); var errors = new List<string>();
     var writes = 0; string? requestId = null; string? requestHash = null;
     page.PageError += (_, error) => errors.Add(error);
@@ -180,7 +180,7 @@ public sealed class AngularAuditPlanningCommandJourneyTests
     var (actor, fields) = await AuditPlanningReceiptSeed.FieldsAsync(database, world, "ASSIGN_RISK_OWNER");
     await using var db = host.CreateDbContext(); var user = await db.Users.SingleAsync(x => x.Id == actor.UserId);
     var origin = await host.StartApiForIdentityAsync(user, new Dictionary<string, string> { ["AngularUi__Enabled"] = "true", ["Application__FirmId"] = f.FirmId.ToString("D") });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync(); var writes = 0;
     page.Request += (_, request) => { if (request.Method == "POST" && request.Url.EndsWith("/commands/actions", StringComparison.Ordinal)) writes++; };
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString($"/app/engagements/{f.EngagementId}/audit-plan"));

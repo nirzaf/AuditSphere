@@ -5,6 +5,9 @@ using AuditSphereOps.Domain.Microsoft365;
 using AuditSphereOps.Domain.Security;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -128,6 +131,54 @@ public sealed class AcceptanceDecisionTests
       $"UPDATE evaluation_responses SET answer = 'tampered' WHERE firm_id = {scope.FirmId} AND id = {responseId}"));
     Assert.NotNull(responseMutation);
     Assert.Contains("append-only", responseMutation.ToString(), StringComparison.OrdinalIgnoreCase);
+  }
+
+  [Fact]
+  public async Task EvaluationMigrationRollsBackOnlyWhenNoScoringEvidenceIsRetained()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    var scope = await SeedAsync(pg, "Partner", withResponse: false);
+    await using var db = new AuditSphereDbContext(pg.Options);
+    var migrations = db.Database.GetMigrations().ToArray();
+    var evaluationMigration = migrations.Single(x => x.EndsWith("_DiscoveryAndAcceptanceEvaluation", StringComparison.Ordinal));
+    var evaluationIndex = Array.IndexOf(migrations, evaluationMigration);
+    Assert.True(evaluationIndex > 0, "The evaluation migration must have a preceding migration.");
+    var precedingMigration = migrations[evaluationIndex - 1];
+    var migrator = db.GetService<IMigrator>();
+
+    await migrator.MigrateAsync(precedingMigration);
+    Assert.DoesNotContain(evaluationMigration, await db.Database.GetAppliedMigrationsAsync());
+    await migrator.MigrateAsync(evaluationMigration);
+    Assert.Contains(evaluationMigration, await db.Database.GetAppliedMigrationsAsync());
+
+    await migrator.MigrateAsync(precedingMigration);
+    Assert.DoesNotContain(evaluationMigration, await db.Database.GetAppliedMigrationsAsync());
+    await migrator.MigrateAsync(evaluationMigration);
+    Assert.Contains(evaluationMigration, await db.Database.GetAppliedMigrationsAsync());
+
+    var checklist = await AcceptanceChecklistService.GetAsync(db, scope.Actor, scope.ClientId);
+    Assert.True(checklist.Succeeded, checklist.Message);
+    var questions = checklist.Value!.Items.Select(x => x.Question).ToArray();
+    var rules = new AcceptanceScoringRuleDocument(1,
+      questions.Select(question => new AcceptanceQuestionScoreRule(question.Code, 1m, 1m, 1m, 1m)).ToArray(),
+      [new(0m, 62m, "RED"), new(63m, 124m, "AMBER"), new(125m, 186m, "GREEN")]);
+    var created = await AcceptanceScoringService.CreateRevisionAsync(db, scope.ManagerActor,
+      new(Guid.NewGuid(), "CE", questions[0].TemplateVersion, rules));
+    Assert.True(created.Succeeded, created.Message);
+
+    var refused = await Record.ExceptionAsync(() => migrator.MigrateAsync(precedingMigration));
+    Assert.NotNull(refused);
+    Assert.Equal("55000", Assert.IsType<PostgresException>(refused.GetBaseException()).SqlState);
+    Assert.Contains(evaluationMigration, await db.Database.GetAppliedMigrationsAsync());
+    Assert.Single(await db.AcceptanceScoringRuleSetRevisions.ToListAsync());
+    var retainedForeignKey = await db.Database.SqlQueryRaw<bool>("""
+      SELECT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'fk_acceptance_decision_scoring_rule_revision'
+          AND conrelid = 'acceptance_decisions'::regclass
+      ) AS "Value"
+      """).SingleAsync();
+    Assert.True(retainedForeignKey);
   }
 
   private static async Task<Scope> SeedAsync(PgTestSchema pg, string role, bool withResponse)

@@ -14,7 +14,7 @@ public sealed class AngularValuationPreparationJourneyTests
     var seed=await AccountingAnalysisReviewSeed.SeedAsync(host.Database,false,false);var f=seed.Fixture;
     Guid rec;await using(var db=host.CreateDbContext())rec=await db.EclAssessments.Where(x=>x.Id==seed.Evidence["ECL"]).Select(x=>x.ReconciliationId).SingleAsync();
     var origin=await host.StartApiForIdentityAsync(f.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true",["Application__FirmId"]=f.FirmId.ToString("D")});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+$"/ui/app/accounting/reconciliations/{rec}");
     await page.GetByRole(AriaRole.Link,new(){Name="Prepare ECL from this reconciliation",Exact=true}).ClickAsync();
     await Assertions.Expect(page.Locator("body")).ToContainTextAsync("distinct independently evidenced control population");

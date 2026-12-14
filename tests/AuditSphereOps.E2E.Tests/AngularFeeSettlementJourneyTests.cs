@@ -2,6 +2,7 @@ using System.Text.Json;
 using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Domain.Completion;
 using AuditSphereOps.Domain.Practice;
+using AuditSphereOps.Domain.Shared;
 using AuditSphereOps.Domain.Tests;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
@@ -54,11 +55,56 @@ public sealed class AngularFeeSettlementJourneyTests
         Id = Guid.NewGuid(), FirmId = f.FirmId, FunctionalCurrency = "QAR", ProfileKind = BillingStates.TestProfile,
         Approved = true, ApprovedByUserId = f.Admin.Id, ApprovedAt = now, CreatedAt = now
       });
+      // The finance recovery journey must use a real accepted commercial offer and exact accepted
+      // engagement letter. Seed it before the synthetic pagination rows so the shared helper resolves
+      // the single fixture proposal without weakening its commercial evidence requirements.
+      var acceptanceDecisionId = await EngagementActivationReviewSeed.PopulateAsync(db, f,
+        advanceState: FeeMilestoneStates.Planned, includeLetterTerms: false);
+      await EngagementActivationReviewSeed.SeedCurrentLetterTermsAsync(db, f, acceptanceDecisionId);
+      var acceptedLetter = await db.CommercialDocuments.AsNoTracking().SingleAsync(x =>
+        x.FirmId == f.FirmId && x.AcceptanceDecisionId == acceptanceDecisionId &&
+        x.Kind == CommercialDocumentKinds.EngagementLetter);
+      proposalId = acceptedLetter.ProposalId ?? throw new InvalidOperationException(
+        "The accepted engagement letter must retain its exact proposal.");
+      agreementId = await db.EngagementFeeAgreements.AsNoTracking()
+        .Where(x => x.FirmId == f.FirmId && x.ProposalId == proposalId).Select(x => x.Id).SingleAsync();
+      advanceMilestoneId = await db.FeeMilestones.AsNoTracking()
+        .Where(x => x.FirmId == f.FirmId && x.AgreementId == agreementId && x.Kind == FeeMilestoneKinds.Advance)
+        .Select(x => x.Id).SingleAsync();
+      var acceptedAgreement = await db.EngagementFeeAgreements.AsNoTracking()
+        .SingleAsync(x => x.FirmId == f.FirmId && x.Id == agreementId);
+      var agreedAdvance = MoneyPolicy.Normalize(acceptedAgreement.AgreedFee * acceptedAgreement.AdvancePercent / 100m,
+        QuotationCalculator.CurrencyScale);
+      db.FeeMilestones.Add(new FeeMilestone
+      {
+        Id = Guid.CreateVersion7(), FirmId = f.FirmId, AgreementId = agreementId,
+        Kind = FeeMilestoneKinds.Balance, Amount = acceptedAgreement.AgreedFee - agreedAdvance,
+        State = FeeMilestoneStates.Planned, CreatedAt = now
+      });
+      var postedOrphan = EngagementActivationReviewSeed.LinkFeeAgreement(db, f.FirmId, f.ClientId,
+        engagementId: null, userId: f.Staff.Id, advanceState: FeeMilestoneStates.Planned);
+      await db.SaveChangesAsync();
+      await EngagementActivationReviewSeed.SeedCurrentLetterTermsAsync(db, f, acceptanceDecisionId,
+        proposalId: postedOrphan.ProposalId);
+      postedOrphanAgreementId = postedOrphan.AgreementId;
+      postedOrphanMilestoneId = postedOrphan.AdvanceMilestoneId;
+      var postedOrphanAgreement = await db.EngagementFeeAgreements.AsNoTracking()
+        .SingleAsync(x => x.FirmId == f.FirmId && x.Id == postedOrphanAgreementId);
+      var postedOrphanAdvance = MoneyPolicy.Normalize(
+        postedOrphanAgreement.AgreedFee * postedOrphanAgreement.AdvancePercent / 100m,
+        QuotationCalculator.CurrencyScale);
+      db.FeeMilestones.Add(new FeeMilestone
+      {
+        Id = Guid.CreateVersion7(), FirmId = f.FirmId, AgreementId = postedOrphanAgreementId,
+        Kind = FeeMilestoneKinds.Balance, Amount = postedOrphanAgreement.AgreedFee - postedOrphanAdvance,
+        State = FeeMilestoneStates.Planned, CreatedAt = now
+      });
+
       // Existing-agreement source fixtures only. These are not evidence that commercial acceptance,
       // Partner risk clearance, professional work or a real transfer has occurred.
-      for (var index = 0; index < 22; index++)
+      for (var index = 0; index < 20; index++)
       {
-        var clientId = index == 21 ? siblingClient : f.ClientId;
+        var clientId = index == 19 ? siblingClient : f.ClientId;
         var lead = Guid.NewGuid(); var opportunity = Guid.NewGuid(); var proposal = Guid.NewGuid();
         var quotation = Guid.NewGuid(); var agreement = Guid.NewGuid();
         db.Leads.Add(new Lead { Id = lead, FirmId = f.FirmId, Name = "PRIVATE-COMMERCIAL-METADATA", Source = "TEST", CreatedAt = now });
@@ -92,14 +138,11 @@ public sealed class AngularFeeSettlementJourneyTests
             Id = milestoneId, FirmId = f.FirmId, AgreementId = agreement, Kind = kind,
             Amount = 10000m, State = FeeMilestoneStates.Planned, CreatedAt = now
           });
-          if (index == 20 && kind == FeeMilestoneKinds.Advance) advanceMilestoneId = milestoneId;
-          if (index == 19 && kind == FeeMilestoneKinds.Advance) postedOrphanMilestoneId = milestoneId;
         }
-        if (index == 20) { agreementId = agreement; proposalId = proposal; }
-        if (index == 21) siblingAgreementId = agreement;
-        if (index == 19) postedOrphanAgreementId = agreement;
+        if (index == 19) siblingAgreementId = agreement;
       }
       await db.SaveChangesAsync();
+
       // Simulate the legacy interruption after the existing draft/source was saved but before
       // the milestone link. Do not erase a committed link or rewrite issued evidence.
       var financeActor = PbcSeed.Actor(manager, "FinanceManager");
@@ -126,8 +169,7 @@ public sealed class AngularFeeSettlementJourneyTests
     var settings = new Dictionary<string, string> { ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true" };
     var origin = await host.StartApiForIdentityAsync(manager, settings);
     var reviewerOrigin = await host.StartApiForIdentityAsync(reviewer, settings);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     await using var reviewerContext = await browser.NewContextAsync();
     var page = await context.NewPageAsync(); var reviewerPage = await reviewerContext.NewPageAsync();

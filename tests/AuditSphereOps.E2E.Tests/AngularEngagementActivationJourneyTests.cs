@@ -5,12 +5,12 @@ namespace AuditSphereOps.E2E.Tests;
 public sealed class AngularEngagementActivationJourneyTests
 {
   [Fact]
-  public async Task RecurringPeriodRequiresItsOwnDecisionBeforeOfferingActivationReview()
+  public async Task RecurringPeriodRequiresFreshDecisionAndCurrentLetterBeforeActivationReview()
   {
     await using var host = await OwnedHost.StartAsync(startWorker: false, caseId: "ANGULAR-RECURRING-RISK"); var f = host.Fixture;
     await using (var db = host.CreateDbContext())
     {
-      await EngagementActivationReviewSeed.PopulateAsync(db, f);
+      await EngagementActivationReviewSeed.PopulateAsync(db, f, includeLetterTerms: false);
       db.Engagements.Add(new AuditSphereOps.Domain.Engagements.Engagement
       {
         Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = f.ClientId, ServiceRoute = "FinancialStatementAudit",
@@ -20,7 +20,7 @@ public sealed class AngularEngagementActivationJourneyTests
     }
     var origin = await host.StartApiForIdentityAsync(f.Staff, new Dictionary<string, string>
       { ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true" });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await browser.NewPageAsync(); var errors = new List<string>(); page.PageError += (_, error) => errors.Add(error);
     var path = "/app/engagements/" + f.EngagementId + "/activation";
     await page.GotoAsync(origin + "/auth/sign-in?returnUrl=" + Uri.EscapeDataString(path));
@@ -31,21 +31,32 @@ public sealed class AngularEngagementActivationJourneyTests
     await Assertions.Expect(checklist).ToHaveAttributeAsync("href",
       $"/app/clients/{f.ClientId}/assessment?engagementId={f.EngagementId}");
     await OwnedBrowserFixtureHandoff.WaitAsync(origin, path);
+    var currentDecisionId = Guid.NewGuid();
     await using (var db = host.CreateDbContext())
     {
       var generation = await db.ClientSafetyStates.Where(x => x.Id == f.ClientId).Select(x => x.InputGeneration).SingleAsync();
       db.AcceptanceDecisions.Add(new()
       {
-        Id = Guid.NewGuid(), FirmId = f.FirmId, PracticeClientId = f.ClientId, EngagementId = f.EngagementId,
+        Id = currentDecisionId, FirmId = f.FirmId, PracticeClientId = f.ClientId, EngagementId = f.EngagementId,
         ServiceRoute = "FinancialStatementAudit", Decision = "Accepted", Generation = generation,
         Path = AuditSphereOps.Domain.Acceptance.AcceptancePaths.Continuance, Rationale = "Synthetic new-period risk fixture",
         EvaluationTemplateVersion = "synthetic.v1", EvaluationSnapshotDigest = new string('c', 64),
         DecidedByUserId = f.Staff.Id, DecidedAt = DateTimeOffset.UtcNow
       });
-      await db.SaveChangesAsync(); Assert.Empty(await db.EngagementActivations.ToListAsync());
+      await db.SaveChangesAsync();
+      Assert.Empty(await db.EngagementActivations.ToListAsync());
     }
     await page.GetByRole(AriaRole.Button, new() { Name = "Refresh activation context", Exact = true }).ClickAsync();
-    await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Prepare activation review", Exact = true })).ToBeEnabledAsync();
+    var basis = page.GetByRole(AriaRole.Region, new() { Name = "Acceptance basis", Exact = true });
+    await Assertions.Expect(basis).ToContainTextAsync(currentDecisionId.ToString("D"));
+    await Assertions.Expect(basis).ToContainTextAsync("CONTINUANCE");
+    await Assertions.Expect(page.GetByText(
+      "Generate the engagement letter from the current accepted offer and unconditional Partner clearance.",
+      new() { Exact = true })).ToBeVisibleAsync();
+    await Assertions.Expect(page.GetByRole(AriaRole.Button,
+      new() { Name = "Prepare activation review", Exact = true })).ToHaveCountAsync(0);
+    await using (var db = host.CreateDbContext())
+      Assert.Empty(await db.EngagementActivations.AsNoTracking().ToListAsync());
     Assert.Empty(errors);
   }
 
@@ -83,8 +94,7 @@ public sealed class AngularEngagementActivationJourneyTests
     }
     var origin = await host.StartApiForIdentityAsync(f.Staff, new Dictionary<string, string>
       { ["AngularUi__Enabled"] = "true", ["AngularUi__CanonicalRoutes"] = "true" });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     await context.AddInitScriptAsync("sessionStorage.clear();");
     var page = await context.NewPageAsync();
@@ -128,7 +138,7 @@ public sealed class AngularEngagementActivationJourneyTests
     await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-PARTNER-ACTIVATION");var f=host.Fixture;
     await using(var db=host.CreateDbContext()){await EngagementActivationReviewSeed.PopulateAsync(db,f);}
     var origin=await host.StartApiForIdentityAsync(f.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true",["AngularUi__CanonicalRoutes"]=canonical.ToString()});var prefix=canonical?"":"/ui";
-    using var playwright=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();
     var errors=new System.Collections.Concurrent.ConcurrentQueue<string>();page.PageError+=(_,e)=>errors.Enqueue(e);
     await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(prefix+"/app/engagements/"+f.EngagementId+"/activation?holdPage=1&holdPageSize=25"));
     var basis=page.GetByRole(AriaRole.Region,new(){Name="Activation context",Exact=true});await Assertions.Expect(basis).ToContainTextAsync("9007199254740993");

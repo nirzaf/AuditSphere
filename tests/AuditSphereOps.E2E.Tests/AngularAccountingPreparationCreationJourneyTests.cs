@@ -17,7 +17,7 @@ public sealed class AngularAccountingPreparationCreationJourneyTests
     Guid sourcePeriod;await using(var contextDb=host.CreateDbContext())
       sourcePeriod=await contextDb.TrialBalanceDatasets.Where(x=>x.Id==seed.SourceId).Select(x=>x.PeriodId!.Value).SingleAsync();
     var origin=await host.StartApiForIdentityAsync(f.Staff,new Dictionary<string,string>{["AngularUi__Enabled"]="true",["Application__FirmId"]=f.FirmId.ToString("D")});
-    using var pw=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(pw);await using var context=await browser.NewContextAsync();
+    await using var browser = await PlaywrightBrowser.LaunchAsync();await using var context=await browser.NewContextAsync();
     var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);page.Console+=(_,e)=>{if(e.Type=="error"&&!e.Text.Contains("net::ERR_FAILED",StringComparison.Ordinal))errors.Add(e.Text);};
     var existingReconciliationCount=0;
     await using(var existingDb=host.CreateDbContext())existingReconciliationCount=await existingDb.AccountingReconciliations.CountAsync();

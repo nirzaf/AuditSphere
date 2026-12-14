@@ -35,8 +35,7 @@ public sealed class ClientPortalOnboardingJourneyTests
       Assert.True((await PbcService.ChangeStateAsync(db, staff, new(request.Value, PbcStates.Sent, 1))).Succeeded);
     }
     var origin = await host.StartApiForIdentityAsync(f.Client);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await (await browser.NewContextAsync()).NewPageAsync();
     await page.GotoAsync($"{origin}/auth/sign-in?returnUrl=/portal");
     await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Portal setup pending" })).ToBeVisibleAsync();
@@ -77,15 +76,13 @@ public sealed class ClientPortalOnboardingJourneyTests
       Assert.True((await PbcService.ChangeStateAsync(db, PbcSeed.Actor(f.Staff, "Staff"), new PbcStateChangeRequest(requestId, PbcStates.Sent, 1))).Succeeded);
 
     var origin = await host.StartApiForIdentityAsync(primary);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await (await browser.NewContextAsync()).NewPageAsync();
     var diagnostics = new List<string>();
     page.PageError += (_, error) => diagnostics.Add($"page-error: {error}");
     async Task SettleAsync()
     {
       await page.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = 15000 });
-      await page.WaitForTimeoutAsync(500);
     }
 
     // The request page withholds uploads until the first sign-in is complete.

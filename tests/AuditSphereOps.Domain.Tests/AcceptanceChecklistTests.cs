@@ -394,10 +394,16 @@ public sealed partial class AcceptanceChecklistTests
     Assert.DoesNotContain(start.Blockers, x => x.Kind == "unanswered");
     Assert.Contains(start.Blockers, x => x.Kind == "evidence-missing");
 
-    // Evidence-bearing questions refuse an answer without a supporting reference; garbage answers are refused.
+    // Incomplete answers remain resumable, while missing required evidence still blocks progression.
     var noEvidence = await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "CE-030", "Yes", null);
-    Assert.False(noEvidence.Succeeded);
-    Assert.Contains("evidence", noEvidence.Message);
+    Assert.True(noEvidence.Succeeded, noEvidence.Message);
+    var incomplete = (await AcceptanceChecklistService.GetAsync(db, w.Staff, w.ClientId)).Value!;
+    var incompleteItem = Assert.Single(incomplete.Items, x => x.Question.Code == "CE-030");
+    Assert.Equal(EvaluationAnswerStates.Answered, incompleteItem.Answer!.State);
+    Assert.Null(incompleteItem.Answer.EvidenceReference);
+    Assert.Contains("CE-030", incomplete.Evaluation.MissingEvidence);
+    Assert.Contains(incomplete.Blockers, x => x.Kind == "evidence-missing" && x.QuestionCode == "CE-030");
+    Assert.False(incomplete.Ready);
     Assert.False((await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "CE-030", "Perhaps", "DOC")).Succeeded);
     Assert.Equal(ErrorCodes.ScopeDenied, (await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "RV-003", "No", null)).ErrorCode); // a delta question is not on this path
 

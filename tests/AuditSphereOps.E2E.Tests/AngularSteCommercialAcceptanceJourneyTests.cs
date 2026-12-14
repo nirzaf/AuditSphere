@@ -88,8 +88,7 @@ public sealed class AngularSteCommercialAcceptanceJourneyTests
     {
       ["AngularUi__Enabled"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -242,8 +241,7 @@ public sealed class AngularSteCommercialAcceptanceJourneyTests
       ["AngularUi__CanonicalRoutes"] = "true",
       ["AutomaticFeeInvoices:Enabled"] = "false"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();

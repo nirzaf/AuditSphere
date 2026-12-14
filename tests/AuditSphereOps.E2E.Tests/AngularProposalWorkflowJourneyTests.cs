@@ -94,8 +94,7 @@ public sealed class AngularProposalWorkflowJourneyTests
     {
       ["AngularUi__Enabled"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -240,8 +239,7 @@ public sealed class AngularProposalWorkflowJourneyTests
       await db.SaveChangesAsync();
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var settings = new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" };
 
     var authorOrigin = await host.StartApiForIdentityAsync(fixture.Admin, settings);

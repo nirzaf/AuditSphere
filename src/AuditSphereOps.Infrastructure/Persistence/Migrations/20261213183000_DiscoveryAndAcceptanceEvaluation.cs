@@ -305,7 +305,8 @@ public partial class DiscoveryAndAcceptanceEvaluation : Migration
           OR EXISTS (SELECT 1 FROM acceptance_decisions WHERE scoring_rule_set_revision_id IS NOT NULL)
           OR EXISTS (SELECT 1 FROM evaluation_responses
             WHERE answer_state <> 'ANSWERED' OR applicability_reason IS NOT NULL) THEN
-          RAISE EXCEPTION 'Discovery and acceptance evaluation evidence is retained; rollback is refused.';
+          RAISE EXCEPTION 'Discovery and acceptance evaluation evidence is retained; rollback is refused.'
+            USING ERRCODE = '55000';
         END IF;
       END;
       $$;
@@ -323,11 +324,6 @@ public partial class DiscoveryAndAcceptanceEvaluation : Migration
       DROP FUNCTION IF EXISTS guard_acceptance_discovery_evidence_mutation();
       """);
 
-    migrationBuilder.DropTable(name: "unlisted_service_route_decisions");
-    migrationBuilder.DropTable(name: "acceptance_scoring_rule_set_decisions");
-    migrationBuilder.DropTable(name: "unlisted_service_route_requests");
-    migrationBuilder.DropTable(name: "acceptance_scoring_rule_set_revisions");
-
     migrationBuilder.DropIndex(
       name: "ix_acceptance_decision_scoring_rule_revision",
       table: "acceptance_decisions");
@@ -335,6 +331,11 @@ public partial class DiscoveryAndAcceptanceEvaluation : Migration
       name: "fk_acceptance_decision_scoring_rule_revision",
       table: "acceptance_decisions");
     migrationBuilder.DropColumn(name: "scoring_rule_set_revision_id", table: "acceptance_decisions");
+
+    migrationBuilder.DropTable(name: "unlisted_service_route_decisions");
+    migrationBuilder.DropTable(name: "acceptance_scoring_rule_set_decisions");
+    migrationBuilder.DropTable(name: "unlisted_service_route_requests");
+    migrationBuilder.DropTable(name: "acceptance_scoring_rule_set_revisions");
 
     migrationBuilder.DropCheckConstraint(
       name: "ck_evaluation_response_values",

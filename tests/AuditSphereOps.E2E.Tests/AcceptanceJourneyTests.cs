@@ -80,8 +80,7 @@ public sealed class AcceptanceJourneyTests
       ["AngularUi__Enabled"] = "true",
       ["AngularUi__CanonicalRoutes"] = "true"
     });
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var diagnostics = new List<string>();
@@ -113,21 +112,21 @@ public sealed class AcceptanceJourneyTests
     var progress = page.GetByRole(AriaRole.Region, new() { Name = "Evaluation progress", Exact = true });
     await Assertions.Expect(progress).ToContainTextAsync("60 of 62 questions answered");
 
-    // An evidence-bearing answer cannot be reviewed until the required reference is entered.
+    // Record the question response directly. The consolidated Partner review remains separate.
     var identity = page.GetByRole(AriaRole.Region, new() { Name = "CE-001 assessment question", Exact = true });
-    await identity.GetByLabel("Answer for CE-001", new() { Exact = true }).SelectOptionAsync("Yes");
-    await identity.GetByRole(AriaRole.Button, new() { Name = "Review answer for CE-001", Exact = true }).ClickAsync();
-    await Assertions.Expect(identity.Locator("[role='alert']").First).ToContainTextAsync("evidence reference");
-    await identity.GetByLabel("Evidence reference (required)", new() { Exact = true }).FillAsync("REG-CERT-2026-11");
-    await ConfirmReviewedActionAsync(identity.GetByRole(AriaRole.Button, new() { Name = "Review answer for CE-001", Exact = true }));
+    await identity.GetByLabel("Response", new() { Exact = true }).SelectOptionAsync("ANSWERED");
+    await identity.GetByLabel("Answer", new() { Exact = true }).SelectOptionAsync("Yes");
+    await identity.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true }).FillAsync("REG-CERT-2026-11");
+    await identity.GetByRole(AriaRole.Button, new() { Name = "Save response", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "CE-001 assessment question", Exact = true }))
       .ToContainTextAsync("Recorded: Yes");
 
     // An adverse answer stays a blocker until a requested specialist review is cleared with evidence.
     var sanctions = page.GetByRole(AriaRole.Region, new() { Name = "CE-032 assessment question", Exact = true });
-    await sanctions.GetByLabel("Answer for CE-032", new() { Exact = true }).SelectOptionAsync("Yes");
-    await sanctions.GetByLabel("Evidence reference (required)", new() { Exact = true }).FillAsync("SYNTHETIC-SANCTIONS-SCREEN-2026");
-    await ConfirmReviewedActionAsync(sanctions.GetByRole(AriaRole.Button, new() { Name = "Review answer for CE-032", Exact = true }));
+    await sanctions.GetByLabel("Response", new() { Exact = true }).SelectOptionAsync("ANSWERED");
+    await sanctions.GetByLabel("Answer", new() { Exact = true }).SelectOptionAsync("Yes");
+    await sanctions.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true }).FillAsync("SYNTHETIC-SANCTIONS-SCREEN-2026");
+    await sanctions.GetByRole(AriaRole.Button, new() { Name = "Save response", Exact = true }).ClickAsync();
     await Assertions.Expect(sanctions).ToContainTextAsync("Adverse answer: specialist clearance is required.");
     await Assertions.Expect(page.GetByText("Checklist blocked", new() { Exact = true })).ToBeVisibleAsync();
 
@@ -178,7 +177,7 @@ public sealed class AcceptanceJourneyTests
       Assert.Equal("AccountingOnly", decision.ServiceRoute);
       Assert.Equal("Cleared after the sanctions review.", decision.Rationale);
       var receipts = await db.AssessmentCommandReceipts.Where(x => x.ClientId == clientId).ToListAsync();
-      Assert.Equal(9, receipts.Count);
+      Assert.Equal(7, receipts.Count);
       var continuances = receipts.Where(x => x.Kind == "CONTINUANCE").OrderBy(x => x.Generation).ToArray();
       Assert.Equal(2, continuances.Length);
       Assert.Equal((1L, 2L), (continuances[0].Generation, continuances[0].ResultGeneration));

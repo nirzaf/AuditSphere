@@ -12,7 +12,7 @@ public sealed class AngularClientConversionJourneyTests
   await using var host=await OwnedHost.StartAsync(startWorker:false,caseId:"ANGULAR-CLIENT-CONVERSION");var f=host.Fixture;Guid id;
   await using(var db=host.CreateDbContext())id=await ClientConversionReviewSeed.PopulateAsync(db,f);
   var origin=await host.StartApiForIdentityAsync(f.Admin,new Dictionary<string,string>{["AngularUi__Enabled"]="true",["AngularUi__CanonicalRoutes"]=canonical.ToString()});
-  using var playwright=await Playwright.CreateAsync();await using var browser=await PlaywrightBrowser.LaunchAsync(playwright);await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
+  await using var browser = await PlaywrightBrowser.LaunchAsync();await using var context=await browser.NewContextAsync();var page=await context.NewPageAsync();var errors=new List<string>();page.PageError+=(_,e)=>errors.Add(e);
   var path=(canonical?"":"/ui")+"/app/practice/proposals/"+id+"/client-conversion";await page.GotoAsync(origin+"/auth/sign-in?returnUrl="+Uri.EscapeDataString(path));
   await page.GetByLabel("Legal name",new(){Exact=true}).FillAsync("Unmatched synthetic prospect");
   await page.GetByRole(AriaRole.Button,new(){Name="Review client conversion",Exact=true}).ClickAsync();

@@ -102,8 +102,7 @@ public sealed class AngularCompletionFileRecordsJourneyTests
     }
 
     var origin = await host.StartApiForIdentityAsync(partner, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync();
     var page = await context.NewPageAsync();
     var errors = new List<string>();
@@ -333,8 +332,7 @@ public sealed class AngularCompletionFileRecordsJourneyTests
     var requesterOrigin = await host.StartApiForIdentityAsync(requester, Angular);
     var partnerOrigin = await host.StartApiForIdentityAsync(secondPartner, Angular);
     var contenderOrigin = await host.StartApiForIdentityAsync(lockContender, Angular);
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var errors = new List<string>();
     var route = $"/app/engagements/{f.EngagementId:D}/completion";
 

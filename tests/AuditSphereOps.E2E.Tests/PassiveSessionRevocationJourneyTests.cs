@@ -19,8 +19,7 @@ public sealed class PassiveSessionRevocationJourneyTests
     var origin = client ? host.ClientUrl : await host.StartApiForIdentityAsync(identity,
       new Dictionary<string, string> { ["AngularUi__Enabled"] = "true" });
     var route = client ? "/portal" : "/app/administration";
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var page = await (await browser.NewContextAsync()).NewPageAsync();
     var protectedHeading = client
       ? page.GetByRole(AriaRole.Heading, new() { Name = "Client portal", Exact = true })

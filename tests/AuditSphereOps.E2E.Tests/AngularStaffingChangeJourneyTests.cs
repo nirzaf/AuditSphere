@@ -14,7 +14,7 @@ public sealed class AngularStaffingChangeJourneyTests
     var f = host.Fixture;
     var origin = await host.StartApiForIdentityAsync(f.Admin, new Dictionary<string,string> {
       ["AngularUi__Enabled"]="true", ["AngularUi__CanonicalRoutes"]=canonical.ToString() });
-    using var playwright = await Playwright.CreateAsync(); await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     await using var context = await browser.NewContextAsync(); var page = await context.NewPageAsync();
     var errors = new List<string>(); page.PageError += (_,e) => errors.Add(e);
     var path = (canonical?"":"/ui")+"/app/engagements/"+f.EngagementId;

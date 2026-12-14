@@ -28,8 +28,7 @@ public sealed class AngularTechnicalLibraryParityJourneyTests
       await db.SaveChangesAsync();
     }
 
-    using var playwright = await Playwright.CreateAsync();
-    await using var browser = await PlaywrightBrowser.LaunchAsync(playwright);
+    await using var browser = await PlaywrightBrowser.LaunchAsync();
     var pageErrors = new List<string>();
     async Task<(IPage Page, string Origin)> SignInAsync(Domain.Security.AppUser user, string path)
     {
