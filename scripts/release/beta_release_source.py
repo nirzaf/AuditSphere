@@ -65,6 +65,8 @@ def full_verification(sha):
                 (run.get("repository") or {}).get("full_name") != REPO or
                 run.get("event") not in {"workflow_dispatch", "schedule"}):
             continue
+        if (run.get("display_title") or "").startswith("AuditSphere PR artifact verification only ·"):
+            continue
         requested_ref = (run.get("display_title") or "").partition(" · ")[2].partition(" · ")[0]
         # Skip an explicitly different SHA. Named refs and scheduled runs need their resolved evidence.
         if SHA.fullmatch(requested_ref) and requested_ref != sha:

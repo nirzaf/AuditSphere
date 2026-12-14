@@ -18,6 +18,63 @@ import ci_build_artifact as build_artifact
 SOURCE_SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
+class PrMergeArtifactTests(unittest.TestCase):
+    def test_reuses_only_successful_exact_same_repository_pr_merge_artifact(self):
+        repo = "owner/repo"
+        source, base, head = "a" * 40, "b" * 40, "c" * 40
+        own = dict(id=1, full_name=repo)
+        branch = dict(ref="master", sha=base, repo=own)
+        feature = dict(ref="feature", sha=head, repo=own)
+        relation = dict(number=66, base=branch, head=feature)
+        start, end = "2026-12-14T06:01:00Z", "2026-12-14T06:01:02Z"
+        fixtures = {
+            "/actions/workflows/ci.yml": {"id": 8},
+            "/actions/runs/123": dict(id=123, event="pull_request", workflow_id=8, path=".github/workflows/ci.yml",
+                status="completed", conclusion="success", head_sha=head, head_branch="feature",
+                repository=own, head_repository=own, run_attempt=2, pull_requests=[relation]),
+            "/pulls/66": dict(relation, state="open", merge_commit_sha=source),
+            f"/git/commits/{source}": dict(sha=source, parents=[dict(sha=base), dict(sha=head)]),
+            f"/contents/.github/workflows/ci.yml?ref={base}": {"sha": "same-workflow"},
+            f"/contents/.github/workflows/ci.yml?ref={source}": {"sha": "same-workflow"},
+            "/actions/runs/123/attempts/2/jobs?per_page=100": {"jobs": [
+                dict(name="Build · .NET Release", head_sha=head, run_id=123, run_attempt=2,
+                     conclusion="success", steps=[dict(name="Upload exact PR merge outputs for verification only",
+                        conclusion="success", started_at=start, completed_at=end)])]},
+            "/actions/runs/123/artifacts?per_page=100": {"artifacts": [
+                dict(name="auditsphere-pr-merge-build-123-2", id=9, expired=False, size_in_bytes=10,
+                     created_at="2026-12-14T06:01:01Z")]},
+        }
+        def select(response):
+            def api(_url, _token, path):
+                return response[path.removeprefix("/repos/owner/repo")]
+            with patch.object(build_artifact, "_github_json", side_effect=api):
+                return build_artifact.find_pr_merge_artifact(api_url="https://api.github.com", token="fake",
+                    repository=repo, branch="master", source_sha=source, pr_run_id=123)
+        result = select(fixtures)
+        self.assertTrue(result["available"])
+        self.assertEqual((123, 2, 9, source),
+            (result["runId"], result["runAttempt"], result["artifactId"], result["sourceSha"]))
+        variants = [
+            ("/actions/runs/123", "head_repository", {"full_name": "outside/repo"}),
+            ("/actions/runs/123", "workflow_id", 100),
+            ("/actions/runs/123", "conclusion", "failure"),
+            ("/actions/runs/123", "event", "push"),
+            ("/actions/runs/123", "head_sha", "d" * 40),
+            ("/actions/runs/123", "run_attempt", 3),
+            ("/pulls/66", "state", "closed"),
+            ("/pulls/66", "merge_commit_sha", head),
+            ("/pulls/66", "base", dict(branch, ref="other")),
+            (f"/git/commits/{source}", "parents", [{"sha": head}, {"sha": base}]),
+            (f"/contents/.github/workflows/ci.yml?ref={source}", "sha", "different-workflow"),
+            ("/actions/runs/123/artifacts?per_page=100", "artifacts", []),
+        ]
+        for path, key, value in variants:
+            with self.subTest(path=path, key=key):
+                replacement = dict(fixtures)
+                replacement[path] = dict(fixtures[path], **{key: value})
+                self.assertFalse(select(replacement)["available"])
+
+
 class CiBuildArtifactTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
