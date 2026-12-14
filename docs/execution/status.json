@@ -10,8 +10,8 @@
     "wholeAssignment": "Question policy and evidence workflow are implemented locally. Domain/Application, Angular, synthetic browser, OpenAPI and docs checks pass; full-source Infrastructure/migration compilation, official EF drift and PostgreSQL migration/evidence tests remain unverified after local compiler memory pressure. Exact-source CI is next. AUDITSPHERE_BETA_HOLD=true; no deployment."
   },
   "activeWork": {
-    "acceptanceQuestionEvidence20261214": "Implement source-bound CE/RV question classifications and immutable per-question PDF evidence with reasoned deferral and later attachment. Focused UI checks pass; backend persistence verification remains blocked by local compiler memory pressure.",
-    "nextAction": "Push the scoped implementation for exact-source CI; resolve any compile, EF drift or focused PostgreSQL evidence failure. Keep unrelated dirty test file excluded and preserve the beta hold."
+    "acceptanceQuestionEvidence20261214": "Pushed to master as f56a78aa; focused local checks pass, but exact-source Release compilation remains blocked by repeated hosted-runner communication loss.",
+    "nextAction": "Obtain runner-side diagnostics before another compile; continue independent approved commercial work and keep the beta hold."
   },
   "externalAndProfessionalAcceptance": "OPEN: Q01/Q02, Q05-Q08 decisions/acceptance and Q04 recovery. Nomination tracker: 13 nominees; 0/9 roles approved; 11 exact scope IDs missing; no Fazrin Administrator approval or grants.",
   "ciCdAccelerationCandidate20261110": {
@@ -86,16 +86,17 @@
   },
   "release": "NOT_RELEASED; exact-source verification is pending. BETA_HOLD=true; no beta or production deployment.",
   "currentFullCi": {
-    "sourceSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
-    "runId": 49346048831,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49346048831",
-    "status": "Predecessor failure on older source 693fb4d: API RSS cutoff and a separate E2E assertion failure. No full verification has run for the current acceptance evidence change."
+    "sourceSha": "f56a78aafd0ead3a06239c0c7da52a1842be41aa",
+    "runId": null,
+    "url": null,
+    "status": "NOT_RUN for f56a78aa; Release compile has not completed successfully."
   },
   "currentFastCi": {
-    "sourceSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
-    "runId": 49370227680,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49370227680",
-    "status": "PASS for the docs-only checkpoint: Docs Health and change-scope passed; application checks were correctly skipped. It does not include or verify the uncommitted acceptance evidence change. Earlier 49365718978 failed Docs Health while .NET Release outputs passed."
+    "sourceSha": "c41cd4ffac0d3af2fb322fa16c77f64bedd430ab",
+    "applicationSourceSha": "f56a78aafd0ead3a06239c0c7da52a1842be41aa",
+    "runId": 49406352318,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49406352318",
+    "status": "FAIL: Docs/classifier/Angular/browser-tooling passed; .NET Release runner lost communication at compile. Details in ciRunnerDisconnectDiagnostic20261215."
   },
   "currentImagesCi": {
     "sourceSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
@@ -103,7 +104,7 @@
     "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49370323601",
     "status": "BETA_HOLD=true was observed; image and deployment jobs skipped. No deployment."
   },
-  "updatedAtUtc": "2026-12-14T20:50:06Z",
+  "updatedAtUtc": "2026-12-14T23:26:53Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1100,7 +1101,7 @@
     "fullVerification": "NOT_RUN for candidate; wait for green exact-source fast CI."
   },
   "acceptanceQuestionEvidence20261214": {
-    "status": "IMPLEMENTED_LOCALLY; DOMAIN_AND_APPLICATION_RELEASE_BUILD_PASS; ANGULAR_TARGETED_PASS; SYNTHETIC_BROWSER_PASS; INFRA_API_DATABASE_NOT_VERIFIED; NOT_PUSHED; NOT_DEPLOYED",
+    "status": "PUSHED_MASTER; FOCUSED_UI_AND_DOMAIN_APPLICATION_CHECKS_PASS; EXACT_SOURCE_CI_RUNNER_DISCONNECT; INFRA_API_MIGRATION_DATABASE_NOT_VERIFIED; NOT_DEPLOYED",
     "baseSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
     "source": {
       "url": "https://docs.google.com/spreadsheets/d/13zrfi8tJwkB2t67SCZXozgXqDAHv3yS9HYPjHAY7o1w/edit?gid=71#gid=71",
@@ -1144,11 +1145,20 @@
       "migrationExecution": "NOT_VERIFIED: migration class compilation and PostgreSQL up/down/up, downgrade refusal, immutable trigger and evidence persistence have not been executed."
     },
     "external": {
-      "sourceCi": "NOT_RUN_FOR_THIS_LOCAL_CHANGE",
+      "sourceCi": "See ciRunnerDisconnectDiagnostic20261215: exact-source 49390812584 and diagnostic 49406352318 both lost runner communication during Release compile; logs unavailable and no OOM/compiler error confirmed.",
       "betaHold": "AUDITSPHERE_BETA_HOLD=true",
       "deployment": "NOT_PERFORMED"
     },
     "unrelatedWork": "tests/AuditSphereOps.Api.Tests/PermanentFileFreezeMigrationAssertions.cs was dirty before this task and is excluded from the feature scope.",
-    "nextAction": "Obtain a successful exact-source Release compile with all historical migrations, then run the official EF pending-model check and focused PostgreSQL migration/evidence cohort. Preserve the beta hold."
+    "nextAction": "Obtain runner telemetry for jobs 152014326966 and 152069644433 before another compile, then verify EF drift and PostgreSQL migration/evidence. Preserve the hold.",
+    "sourceSha": "f56a78aafd0ead3a06239c0c7da52a1842be41aa"
+  },
+  "ciRunnerDisconnectDiagnostic20261215": {
+    "status": "REPRODUCED_RUNNER_COMMUNICATION_LOSS; CAUSE_UNCONFIRMED",
+    "baseline": "Run 49390812584, f56a78aa, job 152014326966, ubuntu-24.04; job duration 62:02; compile step remained in progress.",
+    "diagnostic": "Commit c41cd4ff, unchanged application source f56a78aa; run 49406352318, job 152069644433, runner 1000221427; job duration 60:02; compile began 22:15:47Z and remained in progress.",
+    "evidence": "Both runs show GitHub hosted-runner lost-communication annotations. Logs unavailable; diagnostic run retained only the 1,522,240-byte Angular bundle. No OOM or compiler error is confirmed.",
+    "localChecks": "Sampler 10/10, timing-summary 3/3, Python compilation, actionlint, diff check passed; run Docs Health, classifier, Angular and browser-tooling jobs passed.",
+    "nextAction": "Obtain runner-side host memory/OOM/transport telemetry before another compile attempt. AUDITSPHERE_BETA_HOLD=true; no Hostinger run or deployment."
   }
 }
