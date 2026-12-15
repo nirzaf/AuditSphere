@@ -50,16 +50,18 @@ public sealed partial class AcceptanceChecklistTests
   private static string? Evidence(ChecklistQuestion q) => q.RequiresEvidence ? $"DOC-{q.Code}" : null;
 
   private static Task AnswerAllAsync(PgTestSchema pg, World w, params (string Code, string Answer)[] overrides)
-    => AnswerAllCoreAsync(pg, w, null, overrides);
+    => AnswerAllCoreAsync(pg, w, null, null, overrides);
 
   private static Task AnswerAllAsync(PgTestSchema pg, World w, Guid engagementId,
-    params (string Code, string Answer)[] overrides) => AnswerAllCoreAsync(pg, w, engagementId, overrides);
+    string serviceRoute, params (string Code, string Answer)[] overrides) =>
+    AnswerAllCoreAsync(pg, w, engagementId, serviceRoute, overrides);
 
   private static async Task AnswerAllCoreAsync(PgTestSchema pg, World w, Guid? engagementId,
-    IReadOnlyCollection<(string Code, string Answer)> overrides)
+    string? serviceRoute, IReadOnlyCollection<(string Code, string Answer)> overrides)
   {
     await using var db = new AuditSphereDbContext(pg.Options);
-    var checklist = (await AcceptanceChecklistService.GetAsync(db, w.Staff, w.ClientId)).Value!;
+    var checklist = (await AcceptanceChecklistService.GetAsync(db, w.Staff, w.ClientId,
+      serviceRoute: serviceRoute, engagementId: engagementId)).Value!;
     var forced = overrides.ToDictionary(x => x.Code, x => x.Answer, StringComparer.Ordinal);
     foreach (var item in checklist.Items)
     {
@@ -68,7 +70,7 @@ public sealed partial class AcceptanceChecklistTests
       Assert.True(result.Succeeded, $"{item.Question.Code}: {result.Message}");
     }
     await CommercialAcceptanceTestSupport.AttachRequiredQuestionEvidenceAsync(db, w.Staff, w.ClientId,
-      checklist.Generation, engagementId: engagementId);
+      checklist.Generation, serviceRoute: serviceRoute, engagementId: engagementId);
   }
 
   private static Task<CommandResult<Guid>> Decide(PgTestSchema pg, World w, string decision, out AuditSphereDbContext db, long generation = 1)

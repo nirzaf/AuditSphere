@@ -136,9 +136,9 @@ public sealed class SteV22OwnerDecisionTests
 
     await db.GetService<IMigrator>().MigrateAsync(MigrationBeforeDecisions);
     await db.GetService<IMigrator>().MigrateAsync(MigrationBeforeSundayWeek);
-    await db.Database.MigrateAsync();
 
-    // The migration never invents a template: questions appear only where the continuance bank already exists.
+    // Stop at the migration under test. A later migration intentionally provisions the approved banks.
+    // This historical migration must leave a database with no loaded bank untouched.
     Assert.Empty(await db.QuestionnaireTemplates.AsNoTracking().ToListAsync());
     Assert.Empty(await db.QuestionDefinitions.AsNoTracking().ToListAsync());
   }

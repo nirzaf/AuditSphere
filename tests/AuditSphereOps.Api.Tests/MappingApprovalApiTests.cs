@@ -10,6 +10,7 @@ using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql;
 
 namespace AuditSphereOps.Api.Tests;
 
@@ -88,8 +89,10 @@ public sealed class MappingApprovalApiTests
     using var factory=Factory(pg,f.Reviewer);using var c=factory.CreateClient();var csrf=await SignIn(c);var url=Url(seed.MappingId);
     var plan=await Read(c,url);
     await using(var db=new AuditSphereDbContext(pg.Options)) {
-      await Assert.ThrowsAsync<InvalidOperationException>(()=>db.MappingAllocations.Where(x=>x.MappingVersionId==seed.MappingId)
+      var immutable = await Assert.ThrowsAsync<PostgresException>(()=>db.MappingAllocations.Where(x=>x.MappingVersionId==seed.MappingId)
         .ExecuteUpdateAsync(s=>s.SetProperty(x=>x.Fraction,.5m)));
+      Assert.Equal("55000", immutable.SqlState);
+      Assert.Contains("append-only", immutable.MessageText, StringComparison.OrdinalIgnoreCase);
     }
     await using(var db=new AuditSphereDbContext(pg.Options)) {
       db.MappingAllocations.Add(new(){Id=Guid.NewGuid(),FirmId=f.FirmId,ClientId=f.ClientId,EngagementId=f.EngagementId,

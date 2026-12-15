@@ -21,18 +21,21 @@ public sealed partial class AuditDeliverablesTests
     await using var pg = await PgTestSchema.CreateAsync();
     var w = await SeedSupportedDeliverablesAsync(pg, refreshPortalRisk: false);
     await using var db = new AuditSphereDbContext(pg.Options);
+    const string serviceRoute = "FinancialStatementAudit";
     var letter = await db.CommercialDocuments.AsNoTracking()
       .SingleAsync(x => x.FirmId == w.FirmId && x.Kind == "ENGAGEMENT_LETTER");
     Assert.False(await ClientPortalService.CommercialOnboardingClearedAsync(db, w.FirmId, w.ClientId, w.EngagementId, default));
     var preparer = w.A("partner2", "Partner");
-    var checklist = await AcceptanceChecklistService.GetAsync(db, preparer, w.ClientId);
+    var checklist = await AcceptanceChecklistService.GetAsync(db, preparer, w.ClientId,
+      serviceRoute: serviceRoute, engagementId: w.EngagementId);
     Assert.True(checklist.Succeeded, checklist.Message);
     if (checklist.Value!.Path == AcceptancePaths.Continuance)
     {
       var started = await AcceptanceChecklistService.StartContinuanceAsync(db, preparer, w.ClientId,
         expectedGeneration: checklist.Value.Generation);
       Assert.True(started.Succeeded, started.Message);
-      checklist = await AcceptanceChecklistService.GetAsync(db, preparer, w.ClientId);
+      checklist = await AcceptanceChecklistService.GetAsync(db, preparer, w.ClientId,
+        serviceRoute: serviceRoute, engagementId: w.EngagementId);
       Assert.True(checklist.Succeeded, checklist.Message);
     }
     foreach (var item in checklist.Value!.Items)
@@ -43,6 +46,8 @@ public sealed partial class AuditDeliverablesTests
         expectedGeneration: checklist.Value.Generation, expectedRevision: item.Answer?.Revision ?? 0);
       Assert.True(saved.Succeeded, saved.Message);
     }
+    await CommercialAcceptanceTestSupport.AttachRequiredQuestionEvidenceAsync(db, preparer, w.ClientId,
+      checklist.Value.Generation, serviceRoute: serviceRoute, engagementId: w.EngagementId);
     var recorded = await AcceptanceDecisionService.RecordAsync(db, w.A("partner", "Partner"),
       new(w.ClientId, w.EngagementId, "FinancialStatementAudit", decision,
         "Independent current risk decision.", decision == "ACCEPTED_WITH_CONDITIONS" ? "Resolve the recorded condition." : null,
