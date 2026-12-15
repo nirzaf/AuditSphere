@@ -430,7 +430,7 @@ jobs:
               --arg machine "$(uname -m)" \
               --arg operatingSystem "$(uname -s)" \
               --argjson expectedHosts "$expected_hosts" \
-              ".schemaVersion == 1 and .artifactName == \$artifact and .repository == \$repository and .resolvedCommit == \$commit and .project == \$project and .assembly == \$assembly and .configuration == \"Release\" and .targetFramework == \"net11.0\" and .dotnetSdk == \$sdk and .runId == (\$runId | tonumber) and .runAttempt >= 1 and .runAttempt <= (\$runAttempt | tonumber) and .machine == \$machine and .operatingSystem == \$operatingSystem and .hostArtifacts == \$expectedHosts" \
+              ".schemaVersion == 2 and .artifactName == \$artifact and .repository == \$repository and .resolvedCommit == \$commit and .project == \$project and .assembly == \$assembly and .configuration == \"Release\" and .targetFramework == \"net11.0\" and .dotnetSdk == \$sdk and .runId == (\$runId | tonumber) and .runAttempt >= 1 and .runAttempt <= (\$runAttempt | tonumber) and .machine == \$machine and .operatingSystem == \$operatingSystem and .hostArtifacts == \$expectedHosts and (.hostOutputSha256 | type == \"object\") and ((.hostOutputSha256 | keys | sort) == (\$expectedHosts | map(.assembly) | sort))" \
               "$manifest" >/dev/null
             test -s "$binary_root/$TEST_ASSEMBLY.dll"
             test -s "$binary_root/$TEST_ASSEMBLY.deps.json"
@@ -452,6 +452,11 @@ jobs:
                 host_binary_root="$RUNNER_TEMP/release-verification-test-build/hosts/bin/$host_assembly/release"
                 test -s "$host_binary_root/$host_assembly.dll"
                 test -s "$host_binary_root/$host_assembly.deps.json"
+                dll_sha256="$(jq -er --arg assembly "$host_assembly" '.hostOutputSha256[$assembly].dll' "$manifest")"
+                deps_sha256="$(jq -er --arg assembly "$host_assembly" '.hostOutputSha256[$assembly].depsJson' "$manifest")"
+                [[ "$dll_sha256" =~ ^[0-9a-f]{64}$ && "$deps_sha256" =~ ^[0-9a-f]{64}$ ]]
+                printf '%s  %s\n' "$dll_sha256" "$host_binary_root/$host_assembly.dll" | sha256sum --check --status
+                printf '%s  %s\n' "$deps_sha256" "$host_binary_root/$host_assembly.deps.json" | sha256sum --check --status
                 case "$host" in
                   infrastructure|application|domain|migrations) ;;
                   *) test -s "$host_binary_root/$host_assembly.runtimeconfig.json" ;;
@@ -964,8 +969,10 @@ jobs:
             ARTIFACT_NAME="release-verification-test-build-${SOURCE_COMMIT}-${GITHUB_RUN_ID}-${key}" \
               PROJECT="$project" ASSEMBLY="$assembly" PROJECT_KEY="$key" DOTNET_SDK="$actual_sdk" \
               python3 - "$staging/source.json" <<'PY'
-          import json, os, platform, sys
+          import hashlib, json, os, platform, sys
+          from pathlib import Path
           host_artifacts = []
+          host_output_sha256 = {}
           if os.environ["PROJECT_KEY"] == "e2e":
               host_artifacts = [
                   {"key": "api", "project": "src/AuditSphereOps.Api/AuditSphereOps.Api.csproj", "assembly": "AuditSphereOps.Api", "objPath": "hosts/obj/AuditSphereOps.Api/release"},
@@ -976,8 +983,19 @@ jobs:
                   {"key": "domain", "project": "src/AuditSphereOps.Domain/AuditSphereOps.Domain.csproj", "assembly": "AuditSphereOps.Domain", "objPath": "hosts/obj/AuditSphereOps.Domain/release"},
                   {"key": "openapi-emitter", "project": "tools/AuditSphereOps.OpenApiEmitter/AuditSphereOps.OpenApiEmitter.csproj", "assembly": "AuditSphereOps.OpenApiEmitter", "objPath": "hosts/obj/AuditSphereOps.OpenApiEmitter/release"},
               ]
+              output_root = Path(sys.argv[1]).parent / "hosts" / "bin"
+              for host in host_artifacts:
+                  assembly = host["assembly"]
+                  binary_root = output_root / assembly / "release"
+                  host_output_sha256[assembly] = {}
+                  for identity, file_name in (("dll", f"{assembly}.dll"), ("depsJson", f"{assembly}.deps.json")):
+                      path = binary_root / file_name
+                      if not path.is_file() or path.stat().st_size == 0:
+                          raise SystemExit(f"Missing or empty exact-source host output: {path}")
+                      with path.open("rb") as stream:
+                          host_output_sha256[assembly][identity] = hashlib.file_digest(stream, "sha256").hexdigest()
           json.dump({
-              "schemaVersion": 1,
+              "schemaVersion": 2,
               "artifactName": os.environ["ARTIFACT_NAME"],
               "repository": os.environ["GITHUB_REPOSITORY"],
               "runId": int(os.environ["GITHUB_RUN_ID"]),
@@ -991,6 +1009,7 @@ jobs:
               "operatingSystem": platform.system(),
               "machine": platform.machine(),
               "hostArtifacts": host_artifacts,
+              "hostOutputSha256": host_output_sha256,
           }, open(sys.argv[1], "w"), indent=2)
           PY
           done
@@ -1132,7 +1151,7 @@ jobs:
             --arg machine "$(uname -m)" \
             --arg operatingSystem "$(uname -s)" \
             --argjson expectedHosts "$expected_hosts" \
-            '.schemaVersion == 1 and .artifactName == $artifact and .repository == $repository and .resolvedCommit == $commit and .project == "tests/AuditSphereOps.E2E.Tests/AuditSphereOps.E2E.Tests.csproj" and .assembly == "AuditSphereOps.E2E.Tests" and .configuration == "Release" and .targetFramework == "net11.0" and .dotnetSdk == $sdk and .runId == ($runId | tonumber) and (.runAttempt >= 1 and .runAttempt <= ($runAttempt | tonumber)) and .machine == $machine and .operatingSystem == $operatingSystem and .hostArtifacts == $expectedHosts' \
+            '.schemaVersion == 2 and .artifactName == $artifact and .repository == $repository and .resolvedCommit == $commit and .project == "tests/AuditSphereOps.E2E.Tests/AuditSphereOps.E2E.Tests.csproj" and .assembly == "AuditSphereOps.E2E.Tests" and .configuration == "Release" and .targetFramework == "net11.0" and .dotnetSdk == $sdk and .runId == ($runId | tonumber) and (.runAttempt >= 1 and .runAttempt <= ($runAttempt | tonumber)) and .machine == $machine and .operatingSystem == $operatingSystem and .hostArtifacts == $expectedHosts and (.hostOutputSha256 | type == "object") and ((.hostOutputSha256 | keys | sort) == ($expectedHosts | map(.assembly) | sort))' \
             "$manifest" >/dev/null
           for host in api worker migrations infrastructure application domain openapi-emitter; do
             case "$host" in
@@ -1148,6 +1167,11 @@ jobs:
             output="${project%/*}/bin/Release/net11.0"
             test -s "$source/$assembly.dll"
             test -s "$source/$assembly.deps.json"
+            dll_sha256="$(jq -er --arg assembly "$assembly" '.hostOutputSha256[$assembly].dll' "$manifest")"
+            deps_sha256="$(jq -er --arg assembly "$assembly" '.hostOutputSha256[$assembly].depsJson' "$manifest")"
+            [[ "$dll_sha256" =~ ^[0-9a-f]{64}$ && "$deps_sha256" =~ ^[0-9a-f]{64}$ ]]
+            printf '%s  %s\n' "$dll_sha256" "$source/$assembly.dll" | sha256sum --check --status
+            printf '%s  %s\n' "$deps_sha256" "$source/$assembly.deps.json" | sha256sum --check --status
             case "$host" in
               infrastructure|application|domain|migrations) ;;
               *) test -s "$source/$assembly.runtimeconfig.json" ;;
@@ -1158,6 +1182,8 @@ jobs:
             test -d "$artifact/hosts/obj/$assembly/release"
             mkdir -p "$output"
             cp -a "$source/." "$output/"
+            printf '%s  %s\n' "$dll_sha256" "$output/$assembly.dll" | sha256sum --check --status
+            printf '%s  %s\n' "$deps_sha256" "$output/$assembly.deps.json" | sha256sum --check --status
             obj_output="${project%/*}/obj/Release/net11.0"
             mkdir -p "$obj_output"
             cp -a "$artifact/hosts/obj/$assembly/release/." "$obj_output/"
@@ -1165,7 +1191,7 @@ jobs:
               chmod u+x "$output/$assembly"
             fi
           done
-          echo "Restored exact-source API, Infrastructure, Application, Domain, Worker and OpenAPI emitter Release outputs for no-build contract checks."
+          echo "Restored exact-source API, migrations, Infrastructure, Application, Domain, Worker and OpenAPI emitter Release outputs with verified SHA-256 identities for no-build contract checks."
 
       - name: Capture NuGet operational scan evidence
         env:
@@ -1214,6 +1240,28 @@ jobs:
         with:
           name: angular-ui-browser
           path: src/AuditSphereOps.Ui/dist/auditsphere-ui/browser
+
+      - name: Rehydrate exact-source migrations output for no-build API publish
+        env:
+          SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
+        run: |
+          set -euo pipefail
+          artifact="$RUNNER_TEMP/release-verification-e2e-build/hosts/bin/AuditSphereOps.Migrations/release"
+          manifest="$RUNNER_TEMP/release-verification-e2e-build/source.json"
+          output=src/AuditSphereOps.Migrations/bin/Release/net11.0
+          test "$(jq -r .resolvedCommit "$manifest")" = "$SOURCE_COMMIT"
+          migration_dll_sha256="$(jq -er '.hostOutputSha256["AuditSphereOps.Migrations"].dll' "$manifest")"
+          migration_deps_sha256="$(jq -er '.hostOutputSha256["AuditSphereOps.Migrations"].depsJson' "$manifest")"
+          [[ "$migration_dll_sha256" =~ ^[0-9a-f]{64}$ && "$migration_deps_sha256" =~ ^[0-9a-f]{64}$ ]]
+          test -s "$artifact/AuditSphereOps.Migrations.dll"
+          test -s "$artifact/AuditSphereOps.Migrations.deps.json"
+          printf '%s  %s\n' "$migration_dll_sha256" "$artifact/AuditSphereOps.Migrations.dll" | sha256sum --check --status
+          printf '%s  %s\n' "$migration_deps_sha256" "$artifact/AuditSphereOps.Migrations.deps.json" | sha256sum --check --status
+          mkdir -p "$output"
+          cp -a "$artifact/." "$output/"
+          printf '%s  %s\n' "$migration_dll_sha256" "$output/AuditSphereOps.Migrations.dll" | sha256sum --check --status
+          printf '%s  %s\n' "$migration_deps_sha256" "$output/AuditSphereOps.Migrations.deps.json" | sha256sum --check --status
+          echo "Verified exact-source migration DLL and dependency SHA-256 identities for $SOURCE_COMMIT before standalone API publication."
 
       - name: Standalone API and Angular publication
         run: |

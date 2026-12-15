@@ -421,7 +421,8 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
     require(not any(p.is_symlink() for p in directory.rglob("*")), "Linked API artifact evidence")
     coverage, source = read("coverage.json"), read("source.json")
     require(coverage["status"] == "PASSED" and coverage["source"] == source_sha, "Incomplete/stale API coverage")
-    require(source["schemaVersion"] == 1 and source["repository"] == repository and
+    source_schema = source.get("schemaVersion")
+    require(type(source_schema) is int and source_schema in (1, 2) and source["repository"] == repository and
             source["resolvedCommit"] == source_sha and type(source["runId"]) is int and source["runId"] == run_id and
             type(source["runAttempt"]) is int and 1 <= source["runAttempt"] <= run_attempt and
             source["artifactName"] == f"release-verification-test-build-{source_sha}-{run_id}-api" and
@@ -429,6 +430,20 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
             source["assembly"] == "AuditSphereOps.Api.Tests" and source["configuration"] == "Release" and
             source["targetFramework"] == expected_target_framework and source["operatingSystem"] == "Linux" and
             source["dotnetSdk"] == coverage["sdk"] == expected_sdk, "Unbound API build evidence")
+    if source_schema == 2:
+        host_artifacts = source.get("hostArtifacts")
+        host_output_sha256 = source.get("hostOutputSha256")
+        require(type(host_artifacts) is list and type(host_output_sha256) is dict and
+                all(type(host) is dict and isinstance(host.get("assembly"), str) and host["assembly"]
+                    for host in host_artifacts), "Invalid API host output provenance")
+        host_assemblies = [host["assembly"] for host in host_artifacts]
+        require(len(host_assemblies) == len(set(host_assemblies)) and
+                set(host_output_sha256) == set(host_assemblies), "API host output provenance differs")
+        def valid_sha256(value):
+            return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+        require(all(type(output_hashes) is dict and set(output_hashes) == {"dll", "depsJson"} and
+                    valid_sha256(output_hashes["dll"]) and valid_sha256(output_hashes["depsJson"])
+                    for output_hashes in host_output_sha256.values()), "Invalid API host output digests")
     rows = inventory(read("xunit.json"), read("vstest.json"))
     assignments = partition(rows, require_case_inventory=True)
     require(rows == read("inventory.json") and assignments == read("assignments.json"), "Discovery/assignment evidence differs")
