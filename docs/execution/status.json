@@ -1101,11 +1101,11 @@
     "fullVerification": "NOT_RUN for candidate; wait for green exact-source fast CI."
   },
   "acceptanceQuestionEvidence20261214": {
-    "status": "PUSHED_MASTER; FOCUSED_UI_AND_DOMAIN_APPLICATION_CHECKS_PASS; WORKBOOK_ATTACHMENT_AND_RISK_APPROVAL_PENDING; EXACT_SOURCE_CI_RUNNER_DISCONNECT; INFRA_API_MIGRATION_DATABASE_NOT_VERIFIED; NOT_DEPLOYED",
+    "status": "PUSHED_MASTER; OWNER_DIRECTED_QUESTION_AND_ATTACHMENT_POLICY; RV016_AND_ANSWER_RISK_POLICY_UNRESOLVED; FOCUSED_UI_AND_DOMAIN_APPLICATION_CHECKS_PASS; EXACT_SOURCE_CI_RUNNER_DISCONNECT; INFRA_API_MIGRATION_DATABASE_NOT_VERIFIED; NOT_DEPLOYED",
     "baseSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
     "source": {
       "url": "https://docs.google.com/spreadsheets/d/13zrfi8tJwkB2t67SCZXozgXqDAHv3yS9HYPjHAY7o1w/edit?gid=71#gid=71",
-      "readAtUtc": "2026-12-15T00:08:39Z",
+      "readAtUtc": "2026-12-15T00:33:22Z",
       "modifiedAtUtc": "2026-12-14T19:05:47.195Z",
       "questions": 94,
       "sourceQuestionDecisions": {
@@ -1127,7 +1127,7 @@
         "optionalNoImpact": 5
       },
       "questionIdAndPromptComparison": "All 94 IDs, prompts, question dispositions, attachment classes and answer-risk labels match seeded CE/RV questions.",
-      "policyApproval": "F1/G1 header notes mark attachment and answer-risk values as proposed defaults, not approved policy. Authorized professional approval is pending; master currently maps them into gate metadata."
+      "policyApproval": "Owner instruction on 2026-12-15 adopts the workbook question dispositions and attachment behavior: Required is mandatory; RV-016 remains pending; the workbook contains no Optional or Recommended question dispositions; apply the Required/Optional/None attachment labels and permit authorized editors to defer with a reason and attach later. Deferred required evidence remains a progression blocker. This does not approve G1 answer-risk treatments: those remain proposed and require qualified firm approval; RV-016 also remains unresolved."
     },
     "implementation": "Per-question source policies; scoped append-only PDF evidence with integrity hash; reasoned skip/defer for required attachments while retaining the blocker; later upload appends a replacement evidence action. Migration 20261214193000_AcceptanceQuestionSourcePoliciesAndEvidence advances CE 1.1/RV 1.2 and preserves rollback refusal when new evidence/decisions exist.",
     "verification": {
