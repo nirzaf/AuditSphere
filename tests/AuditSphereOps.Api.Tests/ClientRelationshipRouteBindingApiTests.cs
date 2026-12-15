@@ -163,7 +163,7 @@ public sealed class ClientRelationshipRouteBindingApiTests
       {
         Id = id,
         FirmId = fixture.FirmId,
-        LegalName = $"Paged subsidiary {index:D2}",
+        LegalName = $"Paged parent {index:D2}",
         Status = "Active",
         CreatedAt = createdAt.AddSeconds(index)
       }));
@@ -171,8 +171,11 @@ public sealed class ClientRelationshipRouteBindingApiTests
       {
         Id = Guid.CreateVersion7(),
         FirmId = fixture.FirmId,
-        PrimaryClientId = fixture.ClientId,
-        RelatedClientId = id,
+        // For a Parent relationship the primary client is the parent of the related client.
+        // Put the generated counterpart on the primary side so this fixture populates the
+        // requested client's parent page rather than its subsidiary page.
+        PrimaryClientId = id,
+        RelatedClientId = fixture.ClientId,
         RelationshipKind = ClientRelationshipKinds.Parent,
         CreatedByUserId = fixture.Admin.Id,
         CreatedAt = createdAt.AddSeconds(index)
