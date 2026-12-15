@@ -6,13 +6,13 @@
     "baseSha": "2c1ff5fc407002b1200f798ab664cd033e98d2be",
     "baseTreeSha": "7b4db1fc578b17563d0b645dea694f33589e79c9",
     "originMasterSha": "2c1ff5fc407002b1200f798ab664cd033e98d2be",
-    "workingTree": "Migration assembly changes are local. EngagementLifecycleQuery.cs and the pre-existing PermanentFileFreezeMigrationAssertions.cs edit remain excluded.",
-    "wholeAssignment": "700 migration files moved byte-identically with 345 IDs retained. Locked restore, Infrastructure build and static checks pass; migration compile, EF/DB and exact CI are NOT_VERIFIED. BETA_HOLD=true; no deployment."
+    "workingTree": "PR #68 is pushed; test-adapter fix awaits commit. Excluded dirty files: EngagementLifecycleQuery.cs and PermanentFileFreezeMigrationAssertions.cs.",
+    "wholeAssignment": "700 migration files and 345 IDs moved byte-identically; restore and Infrastructure build passed. CI compiled Migrations once, then failed on the test adapter. EF/PostgreSQL/full verification pending; beta held."
   },
   "activeWork": {
     "acceptanceQuestionEvidence20261214": "Workbook implementation f56a78aa is on master; full migration/PostgreSQL verification remains incomplete; not deployed.",
-    "migrationAssemblyIsolation20261215": "On 2c1ff5fc: 700 byte-identical migration files and 345 IDs. Locked restore and Infrastructure build pass; Migrations compile, EF/PostgreSQL and exact CI are NOT_VERIFIED.",
-    "nextAction": "Verify the scoped PR through exact-source build and EF/PostgreSQL gates; keep BETA_HOLD, no deployment."
+    "migrationAssemblyIsolation20261215": "PR #68 at 5e6d719. Migrations CI compile passed once; Domain build exposed a missing test DbSet, now fixed locally. EF/PostgreSQL/full verification pending.",
+    "nextAction": "Commit and push the adapter fix; run fast CI once, then EF/PostgreSQL verification. Keep BETA_HOLD=true; no deployment."
   },
   "externalAndProfessionalAcceptance": "OPEN: Q01/Q02, Q05-Q08 decisions/acceptance and Q04 recovery. Nomination tracker: 13 nominees; 0/9 roles approved; 11 exact scope IDs missing; no Fazrin Administrator approval or grants.",
   "ciCdAccelerationCandidate20261110": {
@@ -93,11 +93,11 @@
     "status": "NOT_RUN for f56a78aa; Release compile has not completed successfully."
   },
   "currentFastCi": {
-    "sourceSha": "c41cd4ffac0d3af2fb322fa16c77f64bedd430ab",
+    "sourceSha": "5e6d71924671018a76862df81917b45275a7406a",
     "applicationSourceSha": "f56a78aafd0ead3a06239c0c7da52a1842be41aa",
-    "runId": 49406352318,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49406352318",
-    "status": "FAIL: Docs/classifier/Angular/browser-tooling passed; .NET Release runner lost communication at compile. Details in ciRunnerDisconnectDiagnostic20261215."
+    "runId": 49445258033,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49445258033",
+    "status": "PR #68: docs, classifier, Angular and browser tooling passed. Migrations compiled; Domain test adapter compile failed. Narrow fix pending."
   },
   "currentImagesCi": {
     "sourceSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
