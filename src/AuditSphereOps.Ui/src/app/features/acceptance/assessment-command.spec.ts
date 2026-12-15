@@ -8,6 +8,7 @@ import { SessionService } from '../../core/session';
 import { TabDrafts } from '../../core/tab-drafts';
 import { AcceptanceChecklist } from './checklist';
 import { AssessmentCommandEditor } from './assessment-command-editor';
+import type { AssessmentCommandFields } from './assessment-command-contracts';
 import {
   assessmentFields,
   decodeAssessmentFields,
@@ -79,7 +80,7 @@ const fields = {
   answer: 'Yes',
   evidence: 'PRIVATE-EVIDENCE',
 };
-function preview(requestId: string, f = fields) {
+function preview(requestId: string, f: AssessmentCommandFields = fields) {
   return {
     clientId: id,
     requestId,
@@ -167,7 +168,21 @@ describe('Assessment reviewed command contracts', () => {
     ])
       expect(() => decodeAssessmentFields(f)).toThrow();
   });
-  it('refuses fabricated readiness, contradictory results and unbound receipts', () => {
+  it('preserves a server-authorized Amber Partner decision with an incomplete checklist', () => {
+    const decision: AssessmentCommandFields = {
+      ...assessmentFields('DECISION', '9007199254740993'),
+      serviceRoute: 'AccountingOnly',
+      decision: 'Accepted',
+      rationale: 'Reviewed by the authorized Partner',
+      engagementId: other,
+    };
+    const amber = preview(id, decision);
+    amber.before.path = 'CONTINUANCE';
+    const decoded = decodeAssessmentPreview(amber);
+    expect(decoded.before.ready).toBe(false);
+    expect(decoded.fields.engagementId).toBe(other);
+  });
+  it('refuses contradictory results, invalid preview paths and unbound receipts', () => {
     const p = preview(id),
       r = receipt(p);
     expect(decodeAssessmentReceipt(r).generation).toBe(fields.generation);
@@ -183,7 +198,7 @@ describe('Assessment reviewed command contracts', () => {
           decision: 'Accepted',
           rationale: 'Reviewed',
         },
-        before: { ...p.before, revision: null },
+        before: { ...p.before, revision: null, path: 'UNSUPPORTED' },
       }),
     ).toThrow();
   });

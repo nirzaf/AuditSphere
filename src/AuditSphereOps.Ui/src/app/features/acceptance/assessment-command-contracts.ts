@@ -201,9 +201,6 @@ export function decodeAssessmentPreview(raw: unknown) {
     (p.before.revision !== null && !counter(p.before.revision, 0n)) ||
     (p.fields.kind === 'ANSWER' && p.before.revision !== p.fields.revision) ||
     (p.fields.kind === 'RECORD_REVIEW' && p.before.reviewStatus !== p.fields.expectedStatus) ||
-    (p.fields.kind === 'DECISION' &&
-      ['Accepted', 'AcceptedWithConditions'].includes(p.fields.decision ?? '') &&
-      !p.before.ready) ||
     !p.effect.trim()
   )
     throw new Error('Invalid assessment preview');

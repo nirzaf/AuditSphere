@@ -156,6 +156,9 @@ public sealed class AcceptanceDecisionTests
     await migrator.MigrateAsync(evaluationMigration);
     Assert.Contains(evaluationMigration, await db.Database.GetAppliedMigrationsAsync());
 
+    // Later migrations extend the questionnaire model; restore the current schema before reading it via EF.
+    await migrator.MigrateAsync();
+
     var checklist = await AcceptanceChecklistService.GetAsync(db, scope.Actor, scope.ClientId);
     Assert.True(checklist.Succeeded, checklist.Message);
     var questions = checklist.Value!.Items.Select(x => x.Question).ToArray();

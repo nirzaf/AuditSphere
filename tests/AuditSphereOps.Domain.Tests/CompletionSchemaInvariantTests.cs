@@ -2359,7 +2359,7 @@ public sealed partial class CompletionSchemaInvariantTests(Xunit.Abstractions.IT
     var root = AppContext.BaseDirectory;
     for (var dir = new DirectoryInfo(root); dir is not null; dir = dir.Parent)
       if (File.Exists(Path.Combine(dir.FullName, "AuditSphereOps.slnx"))) { root = dir.FullName; break; }
-    var migrations = Directory.GetFiles(Path.Combine(root, "src", "AuditSphereOps.Infrastructure", "Persistence", "Migrations"), "*.cs")
+    var migrations = Directory.GetFiles(Path.Combine(root, "src", "AuditSphereOps.Migrations", "Persistence", "Migrations"), "*.cs")
       .Where(file => !file.EndsWith(".Designer.cs") && Regex.IsMatch(Path.GetFileName(file), @"^\d{14}_")).Order(StringComparer.Ordinal);
     var live = new HashSet<string>(StringComparer.Ordinal);
     foreach (var file in migrations)

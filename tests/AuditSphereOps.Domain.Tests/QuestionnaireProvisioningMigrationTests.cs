@@ -22,8 +22,8 @@ public sealed class QuestionnaireProvisioningMigrationTests
       await db.Database.MigrateAsync();
       var templates = await db.QuestionnaireTemplates.AsNoTracking().OrderBy(x => x.Bank).ToListAsync();
       Assert.Collection(templates,
-        ce => { Assert.Equal("CE", ce.Bank); Assert.Equal("1.0", ce.Version); Assert.True(ce.IsActive); },
-        rv => { Assert.Equal("RV", rv.Bank); Assert.Equal("1.1", rv.Version); Assert.True(rv.IsActive); });
+        ce => { Assert.Equal("CE", ce.Bank); Assert.Equal("1.1", ce.Version); Assert.True(ce.IsActive); },
+        rv => { Assert.Equal("RV", rv.Bank); Assert.Equal("1.2", rv.Version); Assert.True(rv.IsActive); });
 
       var questions = await db.QuestionDefinitions.AsNoTracking().ToListAsync();
       Assert.Equal(94, questions.Count);

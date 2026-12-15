@@ -3,16 +3,15 @@
   "observedAtUtc": "2026-12-15T02:02:21Z",
   "source": {
     "branch": "master",
-    "baseSha": "2c1ff5fc407002b1200f798ab664cd033e98d2be",
+    "baseSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
     "baseTreeSha": "7b4db1fc578b17563d0b645dea694f33589e79c9",
-    "originMasterSha": "2c1ff5fc407002b1200f798ab664cd033e98d2be",
-    "workingTree": "PR #68 is pushed; test-adapter fix awaits commit. Excluded dirty files: EngagementLifecycleQuery.cs and PermanentFileFreezeMigrationAssertions.cs.",
-    "wholeAssignment": "700 migration files and 345 IDs moved byte-identically; restore and Infrastructure build passed. CI compiled Migrations once, then failed on the test adapter. EF/PostgreSQL/full verification pending; beta held."
+    "originMasterSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
+    "workingTree": "Acceptance correction is uncommitted. Preserve unrelated edits in EngagementLifecycleQuery.cs and PermanentFileFreezeMigrationAssertions.cs.",
+    "wholeAssignment": "PR #68 migration assembly is merged. Exact-source full run 49484256169 passed build, Angular and Contracts but failed Domain/API/E2E. Focused acceptance/test-fixture repairs are in progress; local migration compilation is resource intensive."
   },
   "activeWork": {
-    "acceptanceQuestionEvidence20261214": "Workbook implementation f56a78aa is on master; full migration/PostgreSQL verification remains incomplete; not deployed.",
-    "migrationAssemblyIsolation20261215": "PR #68 at 5e6d719. Migrations CI compile passed once; Domain build exposed a missing test DbSet, now fixed locally. EF/PostgreSQL/full verification pending.",
-    "nextAction": "Commit and push the adapter fix; run fast CI once, then EF/PostgreSQL verification. Keep BETA_HOLD=true; no deployment."
+    "acceptanceQuestionEvidence20261215": "Current-source repair for workbook-backed question evidence and Amber Partner decision fixtures. Full CI run 49484256169 exposed stale/missing fixture evidence and one unrelated billing fixture failure. Focused local verification is in progress. Targeted Domain test compilation is still active after 24 minutes; Roslyn RSS ~12 GB and host swap nearly full, so local verification is resource constrained.",
+    "nextAction": "Finish focused local checks and documentation health. Commit only acceptance repair files; preserve two unrelated dirty edits. Run fast CI and one exact-source full verification. Keep BETA_HOLD unchanged."
   },
   "externalAndProfessionalAcceptance": "OPEN: Q01/Q02, Q05-Q08 decisions/acceptance and Q04 recovery. Nomination tracker: 13 nominees; 0/9 roles approved; 11 exact scope IDs missing; no Fazrin Administrator approval or grants.",
   "ciCdAccelerationCandidate20261110": {
@@ -85,27 +84,26 @@
       "evidence": ".local/autonomous/evidence/pg19-live-readonly-5d38e40e-20261121T061336Z/role-sheet-readonly-summary.json"
     }
   },
-  "release": "NOT_RELEASED; exact-source verification is pending. BETA_HOLD=true; no beta or production deployment.",
+  "release": "NOT_RELEASED; Hostinger run 49484132341 observed BETA_HOLD=true and NO_DEPLOYMENT. Beta runtime revision/readiness not checked.",
   "currentFullCi": {
-    "sourceSha": "f56a78aafd0ead3a06239c0c7da52a1842be41aa",
-    "runId": null,
-    "url": null,
-    "status": "NOT_RUN for f56a78aa; Release compile has not completed successfully."
+    "sourceSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
+    "runId": 49484256169,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49484256169",
+    "status": "FAILED: Release build outputs, Angular and Contracts passed; complete Domain, API and E2E suites failed on this pre-repair source."
   },
   "currentFastCi": {
-    "sourceSha": "5e6d71924671018a76862df81917b45275a7406a",
-    "applicationSourceSha": "f56a78aafd0ead3a06239c0c7da52a1842be41aa",
-    "runId": 49445258033,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49445258033",
-    "status": "PR #68: docs, classifier, Angular and browser tooling passed. Migrations compiled; Domain test adapter compile failed. Narrow fix pending."
+    "sourceSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
+    "runId": 49480153390,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49480153390",
+    "status": "PASSED for current master before local acceptance repair; does not verify the working-tree candidate."
   },
   "currentImagesCi": {
-    "sourceSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
-    "runId": 49370323601,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49370323601",
-    "status": "BETA_HOLD=true was observed; image and deployment jobs skipped. No deployment."
+    "sourceSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
+    "runId": 49484132341,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49484132341",
+    "status": "BETA_HOLD=true; NO_DEPLOYMENT; image/deploy jobs skipped. Green result confirms hold handling, not a rollout."
   },
-  "updatedAtUtc": "2026-12-15T02:02:21Z",
+  "updatedAtUtc": "2026-12-15T10:18:55Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -996,24 +994,6 @@
     "evidence": ".local/autonomous/evidence/activation-projection-transaction-read-20261212.json",
     "nextAction": "Push under the observed beta hold; run exact-source fast and full CI."
   },
-  "walkthroughDiscoveryAcceptanceEnhancements20261213": {
-    "status": "PUSHED; FAST_CI_BLOCKED_HOSTED_RUNNER; BETA_HOLD_ACTIVE; NO_RELEASE",
-    "sourceSha": "2e2cb4fd8a58176faf5ac5aab1f55536526ece19",
-    "sourceTreeSha": "2c7d56c173065b8b024984de286a25ecd05ae33e",
-    "codeFilesSnapshotSha256": "c2b08bf3d0c12da625c3878aa496bda492cf3682b2b137fbed9141a233614c8a",
-    "codeFileCount": 38,
-    "workingTree": "Verified source 2e2cb4fd is pushed to master and matches origin/master; this failure checkpoint is local. Preserve and exclude the two peer test edits listed in the handoff.",
-    "scope": "Discovery supports optional registration, editable Qatar-default jurisdiction and idempotent Partner review for unlisted services; approvals stay pending D03 profile approval. Acceptance is resumable with explicit answer states, firm-approved scoring only and Red/Amber/Green outcomes, subject to existing evidence, specialist, authorization and workflow gates.",
-    "verification": "Earlier focused Domain/Application/API, scoring and Angular checks passed; Application Release build passed in 59.71s. Local Infrastructure compile is blocked by paging. Fast CI 49055649667 on exact SHA 2e2cb4fd passed Angular/Docs/MCP/M365 but failed after 59m when GitHub reported hosted-runner communication loss during .NET compilation. The step never completed; no .NET logs or diagnostics artifact were retained. Exact-source EF drift, migration/database, OpenAPI, authenticated E2E and full release verification were not run. Beta image workflow 49060790063 skipped; beta hold remains true.",
-    "infrastructure": "BLOCKED_LOCAL_RESOURCE. Source-matched Infrastructure-only Release attempt reused restore and matching references, retained analyzers, and disabled shared compilation; stopped after 37:42 under sustained paging, sampled csc RSS about 12426000 KB, 10948000 major faults, about 9.4 GiB swap use and 390 MiB available RAM; csc exited 130 on intentional interrupt with no compiler diagnostics or new assembly. `/usr/bin/time` measured the wrapper, not csc. Earlier attempts stopped at 1:00:27 and 0:53:40 with comparable severe paging. No builds overlapped; build-server shutdown released retained workers. See current-slice checkpoint.",
-    "openGates": "Fast CI 49055649667 is blocked by hosted-runner communication loss. EF model drift, migration/PostgreSQL, OpenAPI, authenticated browser journeys, full exact-source release verification and beta deployment remain pending. Do not force a rerun; preserve beta and hold.",
-    "localValidationFinding": "Reuse locked restore and incremental outputs; build changed projects serially and avoid overlapping heavy compiles. The Infrastructure compile is not trustworthy on this host, so exact-source hosted CI is the next compile/model/DB path; do not repeat the same local attempt. The latest Application compile passed in 1:00.20 wrapper elapsed, with a 1.43 GB direct csc sample versus 136656 KB reported for its parent wrapper. No comparable same-project baseline is available, so no speedup is claimed. UI-only changes use focused Angular checks; persistence changes need Infrastructure, EF drift and targeted PostgreSQL verification once per checkpoint. Full CI/release gates remain unchanged.",
-    "releaseAuthorization": "Owner approved beta release, conditional on required verification and documented hold/recovery controls. AUDITSPHERE_BETA_HOLD=true remains unchanged. No deployment.",
-    "nextAction": "Preserve current beta and wait for an approved resolution of hosted-runner failure 49055649667. Do not force reruns. When eligible, run exact-SHA full verification once and deploy only through Hostinger beta workflow after all gates pass.",
-    "deployment": "NOT_PERFORMED",
-    "commitSha": "2e2cb4fd8a58176faf5ac5aab1f55536526ece19",
-    "evidencePath": "docs/execution/auditsphere-execution-current-slice.md#stakeholder-walkthrough-discovery-and-acceptance-2026-12-13"
-  },
   "statusHistoryArchive20261213": {
     "path": "docs/execution/archive/auditsphere-status-history-20261213.json",
     "sha256": "8a1762cbc486668a7e9dc39305aa96ec03f89da97dd5f5ac07516ba20544932d",
@@ -1038,42 +1018,6 @@
     "evidence": "docs/execution/auditsphere-execution-current-slice.md#beta-hold-deployment-status-correction--2026-12-14",
     "beta": "NOT_DEPLOYED; AUDITSPHERE_BETA_HOLD=true; held run creates no deployment record; erroneous success status now inactive."
   },
-  "apiReleaseVerificationRepair20261214": {
-    "status": "LOCAL_RSS_POLICY_AND_EVIDENCE_TESTS_PASS; PREDECESSOR_FULL_RUNNING_WITH_OLD_API_CAP_FAILURES; CANDIDATE_NOT_PUSHED; NOT_DEPLOYED",
-    "baseSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
-    "failedFullRunId": 49289403601,
-    "apiGroup1ArtifactId": 16755016853,
-    "apiGroup0ArtifactId": 16756541407,
-    "changes": "Prior API test fixture and assignment repair is on master 693fb4d. Current local runner change keeps the 3 GiB API test-shard RSS value as warning-only telemetry, records peak/process breakdown, and preserves exact assignment, passing-result, timeout and cleanup gates. The migration-template warmup retains its hard cap; the 2.5 GiB GC heap limit is unchanged. The EF downgrade-guard helper optimization remains a separate unverified local edit.",
-    "focusedBuild": "Exact-source base artifact run 49314137721, SHA 778d35cf8f318310011c38a6ee0c2f37b3d88a49, verified/extracted by ci_build_artifact.py inside Ubuntu 24.04 with SDK 11.0.101. Locked restore passed. Changed API test project built with 0 warnings/errors in 14.65 seconds; peak process-tree RSS 799059968 bytes.",
-    "focusedReleaseGateTests": "No additional full-regression beta prerequisite remains in the candidate; existing fast-CI, image-provenance, smoke/readiness and protected hold checks remain unchanged.",
-    "apiCases": "PASS 3/3 under separate fresh process groups and 3221225472-byte RSS cap: receivables 33.38s / 783892480 bytes; setup API/CSRF/receipt 18.57s / 629309440 bytes; retained-receipt migration guard 8.28s / 473075712 bytes.",
-    "fullVerification": "Predecessor run 49346048831 failed on old source/policy; exact API RSS and E2E results are in apiShardRssTelemetry20261214. Candidate 8cec2109 full verification has not run.",
-    "beta": "NOT_DEPLOYED; AUDITSPHERE_BETA_HOLD=true unchanged; candidate Hostinger workflow 49342455303 was skipped.",
-    "nextAction": "Repair Docs Health size budget without cancelling active build; then verify exact-source fast CI and one full candidate run. Keep BETA_HOLD=true.",
-    "candidateSha": "693fb4d6094eb5f744a6cdfe9497ef74d765949f",
-    "fastCiRunId": 49328866509,
-    "fastCiUrl": "https://github.com/nirzaf/AuditSphere/actions/runs/49328866509",
-    "fastCiResult": "Docs, change-scope classifier, Playwright tooling and Angular passed. .NET Release job 151792402712 failed after 1h 2m 2s in Compile Release outputs with the GitHub annotation: hosted runner lost communication with the server. Logs unavailable; failed-diagnostic step never started; no .NET artifact. This is not evidence of a compiler error or OOM.",
-    "priorControlledDiagnostic": {
-      "runId": 49089059499,
-      "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49089059499",
-      "sourceSha": "70d1fb8a1d4cb38608a58c75c7c3a4dd611d2f31",
-      "sourceComparison": "Same src/ tree as candidate 693fb4d; earlier test/workflow revision.",
-      "buildResult": "Release compile succeeded in 18m 17.53s.",
-      "infrastructureProjectMilliseconds": 950985,
-      "cscTaskTotalMilliseconds": 1081867,
-      "sampleCount": 38,
-      "minimumHostMemAvailableKiB": 108340,
-      "maximumSwapUsedKiB": 1212864,
-      "hostOomKillDelta": 0,
-      "cgroupMemoryEvents": "Unavailable",
-      "compilerTreeRss": "0 KiB and zero compiler processes in every emitted sample; compiler peak RSS is unknown.",
-      "minimumEmittedHostMemAvailableKiB": 139996,
-      "maximumBuildProcessTreeRssKiB": 155504,
-      "buildProcessTreePeak": "One process observed; no Roslyn process detected."
-    }
-  },
   "statusHistoryArchive20261214": {
     "path": "docs/execution/archive/auditsphere-status-history-20261214.json",
     "sha256": "d191e3a6eca0987caac9d6ecf621fdd6feb0668aaa019016bd42196ba73fa34e",
@@ -1095,71 +1039,30 @@
     "fastCiUrl": "https://github.com/nirzaf/AuditSphere/actions/runs/49370227680",
     "fullVerification": "NOT_RUN for candidate; wait for green exact-source fast CI."
   },
-  "acceptanceQuestionEvidence20261214": {
-    "status": "PUSHED_MASTER; OWNER_DIRECTED_QUESTION_AND_ATTACHMENT_POLICY; RV016_AND_ANSWER_RISK_POLICY_UNRESOLVED; FOCUSED_UI_AND_DOMAIN_APPLICATION_CHECKS_PASS; EXACT_SOURCE_CI_RUNNER_DISCONNECT; INFRA_API_MIGRATION_DATABASE_NOT_VERIFIED; NOT_DEPLOYED",
-    "baseSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
-    "source": {
-      "url": "https://docs.google.com/spreadsheets/d/13zrfi8tJwkB2t67SCZXozgXqDAHv3yS9HYPjHAY7o1w/edit?gid=71#gid=71",
-      "readAtUtc": "2026-12-15T00:33:22Z",
-      "modifiedAtUtc": "2026-12-14T19:05:47.195Z",
-      "questions": 94,
-      "sourceQuestionDecisions": {
-        "required": 93,
-        "pendingDecision": [
-          "RV-016"
-        ],
-        "optional": 0,
-        "recommended": 0
-      },
-      "attachments": {
-        "required": 24,
-        "optional": 66,
-        "none": 4
-      },
-      "answerRisk": {
-        "mandatoryFavorableRed": 16,
-        "partnerReviewAmber": 73,
-        "optionalNoImpact": 5
-      },
-      "questionIdAndPromptComparison": "All 94 IDs, prompts, question dispositions, attachment classes and answer-risk labels match seeded CE/RV questions.",
-      "policyApproval": "Owner instruction on 2026-12-15 adopts the workbook question dispositions and attachment behavior: Required is mandatory; RV-016 remains pending; the workbook contains no Optional or Recommended question dispositions; apply the Required/Optional/None attachment labels and permit authorized editors to defer with a reason and attach later. Deferred required evidence remains a progression blocker. This does not approve G1 answer-risk treatments: those remain proposed and require qualified firm approval; RV-016 also remains unresolved."
-    },
-    "implementation": "Per-question source policies; scoped append-only PDF evidence with integrity hash; reasoned skip/defer for required attachments while retaining the blocker; later upload appends a replacement evidence action. Migration 20261214193000_AcceptanceQuestionSourcePoliciesAndEvidence advances CE 1.1/RV 1.2 and preserves rollback refusal when new evidence/decisions exist.",
-    "verification": {
-      "lockedRestore": "PASS; SDK 11.0.101; dotnet restore AuditSphereOps.slnx --locked-mode --disable-parallel.",
-      "domainAndApplicationReleaseBuild": "PASS according to isolated targeted build; application compile completed after its new AuthorizationRequest signature was corrected.",
-      "infrastructureAndApiReleaseBuild": "Full source with migrations NOT_VERIFIED: first stop 2m27s at 6.5 GB csc RSS / 2.8 GB host available / 4.5 GB swap; serial retry stop 1m42s at 8.57 GB csc RSS / 1.5 GB available / 4.9 GB swap. Both cancellations emitted no compiler diagnostic. A separate API/OpenAPI Release build with temporary ignored MSBuild Compile Remove of only Persistence/Migrations/**/*.cs passed with zero warnings/errors; this does not compile or verify migration sources.",
-      "focusedDomainPersistenceTests": "NOT_RUN; test project references Worker and Infrastructure; source-current test build was not attempted after the high-memory compile stop.",
-      "efModelDriftMigrationPostgresOpenApi": "NOT_VERIFIED; depends on source-current Infrastructure/API build and database fixture.",
-      "angularSpec": "PASS 10/10: checklist.spec.ts; 1.04 seconds.",
-      "angularProductionBuild": "PASS; 31.774 seconds.",
-      "playwrightCli": "PASS on local synthetic UI/API: keyboard deferral retains required-evidence blocker; later multipart PDF upload appends revision and clears blocker. 320/640 CSS-pixel reflow passed; no console errors, failed or unexpected API requests. Session closed. Not authenticated backend/PostgreSQL coverage.",
-      "fullSuites": "NOT_RUN_LOCALLY per AGENTS.md; remain CI/CD responsibility.",
-      "openApi": "PASS: supported emitter produced source-current endpoint contract using current API and Infrastructure model compiled with migration source excluded. Full diff reviewed (three evidence routes and additive acceptance question/evidence fields); contracts/auditsphere-openapi.json copied from emitter output, SHA-256 9a2a5923f031ddbd1d1d65e253ff6d7f6cca2973278869380c275ea84f0b7f01; scripts/contracts/verify-openapi.sh passed using the same isolated outputs.",
-      "efSnapshotDiff": "CONTROLLED_PASS: IMigrationsModelDiffer reports 0 relational model differences between the compiled current AuditSphereDbContext model and source-current AuditSphereDbContextModelSnapshot. Infrastructure build included the snapshot but excluded all migration classes.",
-      "efModelDrift": "NOT_VERIFIED: dotnet ef migrations has-pending-model-changes in the reduced assembly returned pending; this is not conclusive because the migration classes were excluded. Full-source CI/verification is required.",
-      "migrationExecution": "NOT_VERIFIED: migration class compilation and PostgreSQL up/down/up, downgrade refusal, immutable trigger and evidence persistence have not been executed."
-    },
-    "external": {
-      "sourceCi": "See ciRunnerDisconnectDiagnostic20261215: exact-source 49390812584 and diagnostic 49406352318 both lost runner communication during Release compile; logs unavailable and no OOM/compiler error confirmed.",
-      "betaHold": "AUDITSPHERE_BETA_HOLD=true",
-      "deployment": "NOT_PERFORMED"
-    },
-    "unrelatedWork": "tests/AuditSphereOps.Api.Tests/PermanentFileFreezeMigrationAssertions.cs was dirty before this task and is excluded from the feature scope.",
-    "nextAction": "Obtain runner telemetry for jobs 152014326966 and 152069644433 before another compile, then verify EF drift and PostgreSQL migration/evidence. Preserve the hold.",
-    "sourceSha": "f56a78aafd0ead3a06239c0c7da52a1842be41aa"
-  },
-  "ciRunnerDisconnectDiagnostic20261215": {
-    "status": "REPRODUCED_RUNNER_COMMUNICATION_LOSS; CAUSE_UNCONFIRMED",
-    "baseline": "Run 49390812584, f56a78aa, job 152014326966, ubuntu-24.04; job duration 62:02; compile step remained in progress.",
-    "diagnostic": "Commit c41cd4ff, unchanged application source f56a78aa; run 49406352318, job 152069644433, runner 1000221427; job duration 60:02; compile began 22:15:47Z and remained in progress.",
-    "evidence": "Both runs show GitHub hosted-runner lost-communication annotations. Logs unavailable; diagnostic run retained only the 1,522,240-byte Angular bundle. No OOM or compiler error is confirmed.",
-    "localChecks": "Sampler 10/10, timing-summary 3/3, Python compilation, actionlint, diff check passed; run Docs Health, classifier, Angular and browser-tooling jobs passed.",
-    "nextAction": "Obtain runner-side host memory/OOM/transport telemetry before another compile attempt. AUDITSPHERE_BETA_HOLD=true; no Hostinger run or deployment."
-  },
   "ciTestExecutionRemoval20261214": {
     "status": "SUPERSEDED_BY_OWNER_DIRECTION_2026-12-14",
     "archive": "docs/execution/archive/auditsphere-ci-test-policy-superseded-20261214.json",
     "currentPolicy": "AGENTS.md §4: targeted local checks; affected fast CI and complete regression verification remain in CI/CD."
-  }
+  },
+  "acceptanceQuestionEvidence20261214": {
+    "status": "HISTORICAL_DETAIL_ARCHIVED",
+    "archive": "docs/execution/archive/auditsphere-status-history-20261215.json#acceptanceQuestionEvidence20261214",
+    "note": "Prior source-bound evidence is preserved verbatim; current status is recorded in activeWork/current run fields."
+  },
+  "apiReleaseVerificationRepair20261214": {
+    "status": "HISTORICAL_DETAIL_ARCHIVED",
+    "archive": "docs/execution/archive/auditsphere-status-history-20261215.json#apiReleaseVerificationRepair20261214",
+    "note": "Prior source-bound evidence is preserved verbatim; current status is recorded in activeWork/current run fields."
+  },
+  "walkthroughDiscoveryAcceptanceEnhancements20261213": {
+    "status": "HISTORICAL_DETAIL_ARCHIVED",
+    "archive": "docs/execution/archive/auditsphere-status-history-20261215.json#walkthroughDiscoveryAcceptanceEnhancements20261213",
+    "note": "Prior source-bound evidence is preserved verbatim; current status is recorded in activeWork/current run fields."
+  },
+  "ciRunnerDisconnectDiagnostic20261215": {
+    "status": "HISTORICAL_DETAIL_ARCHIVED",
+    "archive": "docs/execution/archive/auditsphere-status-history-20261215.json#ciRunnerDisconnectDiagnostic20261215",
+    "note": "Prior source-bound evidence is preserved verbatim; current status is recorded in activeWork/current run fields."
+  },
+  "statusHistoryArchive20261215": "docs/execution/archive/auditsphere-status-history-20261215.json"
 }

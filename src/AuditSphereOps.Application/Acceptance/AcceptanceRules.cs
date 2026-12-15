@@ -105,6 +105,13 @@ public static class AcceptanceRules
   }
 
   /// <summary>
+  /// A pending source-workbook disposition is an Amber hold for an authorized Partner's decision. It may be
+  /// resolved only by that decision; missing required evidence and unresolved specialist checks remain hard blockers.
+  /// </summary>
+  public static bool HasOnlyPendingQuestionPolicyBlockers(IReadOnlyList<AcceptanceBlocker> blockers) =>
+    blockers.Count > 0 && blockers.All(x => x.Kind == "question-policy-pending");
+
+  /// <summary>
   /// Evaluates only against an approved firm rule revision. An absent, incomplete or non-covering rule set is Amber;
   /// unanswered questions never contribute points and can never turn an otherwise Green score into Green.
   /// </summary>
@@ -192,9 +199,13 @@ public static class AcceptanceRules
     var unresolved = blockers.Where(x => x.Kind is "adverse-uncleared" or "clearance-open").ToArray();
     if (unresolved.Length > 0)
       reasons.Add($"{unresolved.Length} adverse-answer or specialist-clearance item(s) remain unresolved.");
-    var pendingPolicies = blockers.Count(x => x.Kind == "question-policy-pending");
-    if (pendingPolicies > 0)
-      reasons.Add($"{pendingPolicies} question(s) still need a firm decision on their questionnaire requirement.");
+    var pendingPolicies = questions.Where(x => x.QuestionRequirement == AcceptanceQuestionRequirements.PendingDecision)
+      .Select(x => x.Code).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+    if (pendingPolicies.Length > 0)
+    {
+      if (status != "RED") status = "AMBER";
+      reasons.Add($"{string.Join(", ", pendingPolicies)} still needs a firm questionnaire-policy decision; an authorized Partner decision is required before progression.");
+    }
     if (status == "AMBER" && !reasons.Any(x => x.Contains("Partner review", StringComparison.Ordinal)))
       reasons.Add("Partner decision is required before progression.");
     return new(status, score, ruleSetVersion, ruleSetRevisionId, reasons, risks, unanswered, missingEvidence);

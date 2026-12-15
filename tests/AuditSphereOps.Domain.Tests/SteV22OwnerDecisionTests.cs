@@ -9,6 +9,7 @@ using AuditSphereOps.Domain.Audit;
 using AuditSphereOps.Domain.Practice;
 using AuditSphereOps.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace AuditSphereOps.Domain.Tests;
 
@@ -22,60 +23,93 @@ public sealed class SteV22OwnerDecisionTests
   private const string MigrationBeforeDecisions = "20261012080058_WorkflowChangesRequiredQueue";
   private const string MigrationBeforeSundayWeek = "20261012095835_SteV22OwnerDecisions";
 
+  private sealed record LegacyQuestion(Guid Id, Guid TemplateId, string QuestionCode, string Section,
+    string PromptText, string Category, string AnswerType, bool RequiresEvidence, int SortOrder,
+    string? AdverseAnswer, bool EscalatesOnChange);
+
+  private sealed record LegacyBankState(string RvVersion, IReadOnlyList<LegacyQuestion> Questions);
+
+  private static async Task<LegacyBankState> ReadLegacyBankStateAsync(ITestPostgresDatabase pg)
+  {
+    await using var connection = new NpgsqlConnection(pg.ConnectionString);
+    await connection.OpenAsync();
+    await using var versionCommand = new NpgsqlCommand(
+      "SELECT version FROM questionnaire_templates WHERE id = @id", connection);
+    versionCommand.Parameters.AddWithValue("id", QuestionnaireSeed.RvTemplateId);
+    var version = (string)(await versionCommand.ExecuteScalarAsync())!;
+    await using var command = new NpgsqlCommand("""
+      SELECT id, template_id, question_code, section, prompt_text, category, answer_type,
+             requires_evidence, sort_order, adverse_answer, escalates_on_change
+      FROM question_definitions ORDER BY template_id, question_code
+      """, connection);
+    await using var reader = await command.ExecuteReaderAsync();
+    var questions = new List<LegacyQuestion>();
+    while (await reader.ReadAsync())
+      questions.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
+        reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetBoolean(7),
+        reader.GetInt32(8), reader.IsDBNull(9) ? null : reader.GetString(9), reader.GetBoolean(10)));
+    return new(version, questions);
+  }
+
   [Fact]
   [Trait("Profile", "Database")]
   public async Task ContinuanceMigration_AddsTheTrackBQuestionsToADatabaseThatAlreadyHoldsTheBank()
   {
-    await using var pg = await PgTestSchema.CreateAsync(MigrationBeforeSundayWeek);
+    // Seed on the current model, then move the disposable DB back to the historical boundary. Historical
+    // schemas intentionally lack the current policy columns, so inspect that interval through its old columns.
+    await using var pg = await PgTestSchema.CreateAsync();
     var templateId = QuestionnaireSeed.RvTemplateId;
     List<QuestionDefinition> canonical;
-    List<QuestionnaireTemplate> canonicalTemplates;
     await using (var seed = new AuditSphereDbContext(pg.Options))
     {
       await QuestionnaireSeed.SeedTemplatesAndDefinitionsAsync(seed);
       await seed.SaveChangesAsync();
       canonical = await seed.QuestionDefinitions.AsNoTracking().OrderBy(x => x.QuestionCode).ToListAsync();
-      canonicalTemplates = await seed.QuestionnaireTemplates.AsNoTracking().OrderBy(x => x.Bank).ToListAsync();
       Assert.Equal(62, canonical.Count(x => x.TemplateId == QuestionnaireSeed.CeTemplateId));
       Assert.Equal(32, canonical.Count(x => x.TemplateId == templateId));
-      Assert.Equal("1.1", canonicalTemplates.Single(x => x.Id == templateId).Version);
       Assert.Equal(40, canonical.Single(x => x.QuestionCode == "RV-030").SortOrder);
     }
-    await using (var down = new AuditSphereDbContext(pg.Options))
-      await down.GetService<IMigrator>().MigrateAsync(MigrationBeforeDecisions);
+    await using (var migrator = new AuditSphereDbContext(pg.Options))
+      await migrator.GetService<IMigrator>().MigrateAsync(MigrationBeforeDecisions);
 
-    await using var baseline = new AuditSphereDbContext(pg.Options);
-    var legacyTemplate = await baseline.QuestionnaireTemplates.AsNoTracking().SingleAsync(x => x.Id == templateId);
-    Assert.Equal("1.0", legacyTemplate.Version);
-    var ceTemplate = await baseline.QuestionnaireTemplates.AsNoTracking().SingleAsync(x => x.Id == QuestionnaireSeed.CeTemplateId);
-    var prior = await baseline.QuestionDefinitions.AsNoTracking().OrderBy(x => x.QuestionCode).ToListAsync();
-    Assert.Equal(62, prior.Count(x => x.TemplateId == QuestionnaireSeed.CeTemplateId));
-    Assert.Equal(30, prior.Count(x => x.TemplateId == templateId));
-    Assert.DoesNotContain(prior, x => x.QuestionCode is "RV-031" or "RV-032");
-    Assert.Equal(30, prior.Single(x => x.QuestionCode == "RV-030").SortOrder);
-    foreach (var original in canonical.Where(x => x.QuestionCode is not ("RV-031" or "RV-032")))
-    {
-      if (original.QuestionCode == "RV-030") original.SortOrder = 30;
-      Assert.Equal(JsonSerializer.Serialize(original), JsonSerializer.Serialize(prior.Single(x => x.Id == original.Id)));
-    }
-    foreach (var original in canonicalTemplates)
-    {
-      if (original.Id == templateId) original.Version = "1.0";
-      Assert.Equal(JsonSerializer.Serialize(original), JsonSerializer.Serialize(
-        await baseline.QuestionnaireTemplates.AsNoTracking().SingleAsync(x => x.Id == original.Id)));
-    }
+    var baseline = await ReadLegacyBankStateAsync(pg);
+    Assert.Equal("1.0", baseline.RvVersion);
+    Assert.Equal(62, baseline.Questions.Count(x => x.TemplateId == QuestionnaireSeed.CeTemplateId));
+    Assert.Equal(30, baseline.Questions.Count(x => x.TemplateId == templateId));
+    Assert.DoesNotContain(baseline.Questions, x => x.QuestionCode is "RV-031" or "RV-032");
+    Assert.Equal(30, Assert.Single(baseline.Questions, x => x.QuestionCode == "RV-030").SortOrder);
+
     await using (var up = new AuditSphereDbContext(pg.Options))
       await up.GetService<IMigrator>().MigrateAsync(MigrationBeforeSundayWeek);
+    var migrated = await ReadLegacyBankStateAsync(pg);
+    Assert.Equal("1.1", migrated.RvVersion);
+    Assert.Equal(62, migrated.Questions.Count(x => x.TemplateId == QuestionnaireSeed.CeTemplateId));
+    Assert.Equal(32, migrated.Questions.Count(x => x.TemplateId == templateId));
+    var expectedPrior = baseline.Questions.Where(x => x.TemplateId == templateId &&
+        x.QuestionCode is not ("RV-031" or "RV-032"))
+      .Select(x => x.QuestionCode == "RV-030" ? x with { SortOrder = 40 } : x).OrderBy(x => x.QuestionCode);
+    Assert.Equal(expectedPrior, migrated.Questions.Where(x => x.TemplateId == templateId &&
+      x.QuestionCode is not ("RV-031" or "RV-032")).OrderBy(x => x.QuestionCode));
+    Assert.Equal(("Any legal notice, claim or demand received since the last acceptance?", true, "YES", true, 31),
+      (migrated.Questions.Single(x => x.QuestionCode == "RV-031").PromptText,
+       migrated.Questions.Single(x => x.QuestionCode == "RV-031").RequiresEvidence,
+       migrated.Questions.Single(x => x.QuestionCode == "RV-031").AdverseAnswer,
+       migrated.Questions.Single(x => x.QuestionCode == "RV-031").EscalatesOnChange,
+       migrated.Questions.Single(x => x.QuestionCode == "RV-031").SortOrder));
+    Assert.Equal(("Are all prior-year professional fees settled?", true, "NO", false, 32),
+      (migrated.Questions.Single(x => x.QuestionCode == "RV-032").PromptText,
+       migrated.Questions.Single(x => x.QuestionCode == "RV-032").RequiresEvidence,
+       migrated.Questions.Single(x => x.QuestionCode == "RV-032").AdverseAnswer,
+       migrated.Questions.Single(x => x.QuestionCode == "RV-032").EscalatesOnChange,
+       migrated.Questions.Single(x => x.QuestionCode == "RV-032").SortOrder));
+
+    await using (var current = new AuditSphereDbContext(pg.Options))
+      await current.Database.MigrateAsync();
 
     await using var db = new AuditSphereDbContext(pg.Options);
-    legacyTemplate.Version = "1.1"; // Expected migration projection only; detached, never saved.
-    Assert.Equal(JsonSerializer.Serialize(legacyTemplate), JsonSerializer.Serialize(
-      await db.QuestionnaireTemplates.AsNoTracking().SingleAsync(x => x.Id == templateId)));
-    Assert.Equal(JsonSerializer.Serialize(ceTemplate), JsonSerializer.Serialize(
-      await db.QuestionnaireTemplates.AsNoTracking().SingleAsync(x => x.Id == QuestionnaireSeed.CeTemplateId)));
     var all = await db.QuestionDefinitions.AsNoTracking().OrderBy(x => x.QuestionCode).ToListAsync();
     Assert.Equal(62, all.Count(x => x.TemplateId == QuestionnaireSeed.CeTemplateId));
-    foreach (var original in prior)
+    foreach (var original in canonical.Where(x => x.QuestionCode is not ("RV-031" or "RV-032")))
     {
       if (original.QuestionCode == "RV-030") original.SortOrder = 40;
       Assert.Equal(JsonSerializer.Serialize(original), JsonSerializer.Serialize(all.Single(x => x.Id == original.Id)));
@@ -85,10 +119,10 @@ public sealed class SteV22OwnerDecisionTests
     Assert.Equal(["RV-031", "RV-032", "RV-030"], questions
       .Where(x => x.QuestionCode is "RV-031" or "RV-032" or "RV-030").Select(x => x.QuestionCode));
     var legalNotice = questions.Single(x => x.QuestionCode == "RV-031");
-    Assert.Equal((true, "YES", true), (legalNotice.RequiresEvidence, legalNotice.AdverseAnswer, legalNotice.EscalatesOnChange));
+    Assert.Equal((false, "YES", true), (legalNotice.RequiresEvidence, legalNotice.AdverseAnswer, legalNotice.EscalatesOnChange));
     var feesSettled = questions.Single(x => x.QuestionCode == "RV-032");
-    Assert.Equal((true, "NO", false), (feesSettled.RequiresEvidence, feesSettled.AdverseAnswer, feesSettled.EscalatesOnChange));
-    // The migrated rows carry the same wording as the seed that new databases load.
+    Assert.Equal((false, "NO", false), (feesSettled.RequiresEvidence, feesSettled.AdverseAnswer, feesSettled.EscalatesOnChange));
+    // The source-policy migration records these two questions as optional attachments in the current model.
     Assert.Equal(QuestionnaireSeed.RvQuestions.Single(x => x.QuestionCode == "RV-031").PromptText, legalNotice.PromptText);
     Assert.Equal(QuestionnaireSeed.RvQuestions.Single(x => x.QuestionCode == "RV-032").PromptText, feesSettled.PromptText);
   }
@@ -97,10 +131,12 @@ public sealed class SteV22OwnerDecisionTests
   [Trait("Profile", "Database")]
   public async Task ContinuanceMigration_InsertsNothingWhenTheBankWasNeverLoaded()
   {
-    await using var pg = await PgTestSchema.CreateAsync(MigrationBeforeDecisions);
+    await using var pg = await PgTestSchema.CreateAsync();
     await using var db = new AuditSphereDbContext(pg.Options);
 
+    await db.GetService<IMigrator>().MigrateAsync(MigrationBeforeDecisions);
     await db.GetService<IMigrator>().MigrateAsync(MigrationBeforeSundayWeek);
+    await db.Database.MigrateAsync();
 
     // The migration never invents a template: questions appear only where the continuance bank already exists.
     Assert.Empty(await db.QuestionnaireTemplates.AsNoTracking().ToListAsync());

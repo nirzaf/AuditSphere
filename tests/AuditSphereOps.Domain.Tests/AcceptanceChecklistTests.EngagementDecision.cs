@@ -42,9 +42,12 @@ public sealed partial class AcceptanceChecklistTests
     Assert.True((await db.Engagements.AsNoTracking().SingleAsync(x => x.Id == created.Value)).ProfessionalWorkBlocked);
     var migrations = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
     var scopedMigration = Assert.Single(migrations, x => x.EndsWith("EngagementScopedAssessmentReceipts", StringComparison.Ordinal));
-    await db.GetService<IMigrator>().MigrateAsync(migrations[Array.IndexOf(migrations, scopedMigration) - 1]);
+    var downgrade = await Record.ExceptionAsync(() => db.GetService<IMigrator>()
+      .MigrateAsync(migrations[Array.IndexOf(migrations, scopedMigration) - 1]));
+    Assert.NotNull(downgrade);
+    Assert.Equal("55000", Assert.IsType<Npgsql.PostgresException>(downgrade.GetBaseException()).SqlState);
+    Assert.Contains(scopedMigration, await db.Database.GetAppliedMigrationsAsync());
     Assert.True(await db.AssessmentCommandReceipts.AnyAsync(x => x.Id == result.Value.Id));
-    await db.GetService<IMigrator>().MigrateAsync();
     Assert.Equal(created.Value, (await AssessmentCommandWorkspace.LookupAsync(db, w.Partner, w.ClientId,
       request.RequestId, request.RequestHash)).Value!.Receipt!.Preview.Fields.EngagementId);
   }

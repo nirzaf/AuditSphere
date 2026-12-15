@@ -49,7 +49,14 @@ public sealed partial class AcceptanceChecklistTests
   private static string SafeAnswer(ChecklistQuestion q) => q.AdverseAnswer == "NO" ? "Yes" : q.AdverseAnswer == "YES" ? "No" : "Yes";
   private static string? Evidence(ChecklistQuestion q) => q.RequiresEvidence ? $"DOC-{q.Code}" : null;
 
-  private static async Task AnswerAllAsync(PgTestSchema pg, World w, params (string Code, string Answer)[] overrides)
+  private static Task AnswerAllAsync(PgTestSchema pg, World w, params (string Code, string Answer)[] overrides)
+    => AnswerAllCoreAsync(pg, w, null, overrides);
+
+  private static Task AnswerAllAsync(PgTestSchema pg, World w, Guid engagementId,
+    params (string Code, string Answer)[] overrides) => AnswerAllCoreAsync(pg, w, engagementId, overrides);
+
+  private static async Task AnswerAllCoreAsync(PgTestSchema pg, World w, Guid? engagementId,
+    IReadOnlyCollection<(string Code, string Answer)> overrides)
   {
     await using var db = new AuditSphereDbContext(pg.Options);
     var checklist = (await AcceptanceChecklistService.GetAsync(db, w.Staff, w.ClientId)).Value!;
@@ -60,7 +67,8 @@ public sealed partial class AcceptanceChecklistTests
         forced.GetValueOrDefault(item.Question.Code) ?? SafeAnswer(item.Question), Evidence(item.Question));
       Assert.True(result.Succeeded, $"{item.Question.Code}: {result.Message}");
     }
-    await CommercialAcceptanceTestSupport.AttachRequiredQuestionEvidenceAsync(db, w.Staff, w.ClientId, checklist.Generation);
+    await CommercialAcceptanceTestSupport.AttachRequiredQuestionEvidenceAsync(db, w.Staff, w.ClientId,
+      checklist.Generation, engagementId: engagementId);
   }
 
   private static Task<CommandResult<Guid>> Decide(PgTestSchema pg, World w, string decision, out AuditSphereDbContext db, long generation = 1)
@@ -411,7 +419,7 @@ public sealed partial class AcceptanceChecklistTests
     // Skipped questions do not create blockers; required evidence and other compliance gates still do.
     var early = await AcceptanceDecisionService.RecordAsync(db, w.Partner, new(w.ClientId, null, "AccountingOnly", "ACCEPTED", "Reviewed.", null, 1));
     Assert.Equal(ErrorCodes.GateBlocked, early.ErrorCode);
-    Assert.Contains("evidence", early.Message, StringComparison.OrdinalIgnoreCase);
+    Assert.Contains("supporting document", early.Message, StringComparison.OrdinalIgnoreCase);
 
     // Every field filled, but a sanctions match (adverse) is reported: still not acceptable.
     await AnswerAllAsync(pg, w, ("CE-032", "Yes"));
@@ -486,14 +494,14 @@ public sealed partial class AcceptanceChecklistTests
     Assert.Equal((AcceptancePaths.Continuance, 32, first.Value), (review.Path, review.Items.Count, review.PriorDecision!.Id));
     Assert.All(review.Items, x => Assert.Equal("RV", x.Question.Bank));
     Assert.Equal(["RV-003", "RV-007", "RV-009", "RV-020", "RV-031"], review.Items.Where(x => x.Question.EscalatesOnChange).Select(x => x.Question.Code));
-    // STE v2.2 Track B (ADR-0017): legal notices and prior-year fee settlement are asked on their own, each with evidence.
+    // The source workbook marks the new legal-notice and fee-settlement questions as optional attachments.
     var legalNotice = review.Items.Single(x => x.Question.Code == "RV-031").Question;
-    Assert.Equal((true, "YES"), (legalNotice.RequiresEvidence, legalNotice.AdverseAnswer));
+    Assert.Equal((false, "YES"), (legalNotice.RequiresEvidence, legalNotice.AdverseAnswer));
     var feesSettled = review.Items.Single(x => x.Question.Code == "RV-032").Question;
-    Assert.Equal((true, "NO"), (feesSettled.RequiresEvidence, feesSettled.AdverseAnswer));
+    Assert.Equal((false, "NO"), (feesSettled.RequiresEvidence, feesSettled.AdverseAnswer));
     // The concluding question stays last.
     Assert.Equal("RV-030", review.Items[^1].Question.Code);
-    Assert.All(review.Items, x => Assert.Equal("1.1", x.Question.TemplateVersion));
+    Assert.All(review.Items, x => Assert.Equal("1.2", x.Question.TemplateVersion));
     Assert.Equal(ErrorCodes.ScopeDenied, (await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "CE-001", "Yes", "DOC")).ErrorCode); // onboarding bank is not asked again
     var oldGeneration = await AcceptanceDecisionService.RecordAsync(db, w.Partner, new(w.ClientId, null, "AccountingOnly", "ACCEPTED", "Stale.", null, 1));
     Assert.Equal(ErrorCodes.StaleRevision, oldGeneration.ErrorCode);
@@ -511,9 +519,10 @@ public sealed partial class AcceptanceChecklistTests
     var currentFeesSettled = filled.Items.Single(x => x.Question.Code == "RV-032").Answer!;
     Assert.Equal((33L, "Yes", "SYNTHETIC-RV-032-33"),
       (currentFeesSettled.Revision, currentFeesSettled.Answer, currentFeesSettled.EvidenceReference));
-    var blocker = Assert.Single(filled.Blockers);
-    Assert.Equal(("adverse-uncleared", "RV-020"), (blocker.Kind, blocker.QuestionCode));
+    var blocker = Assert.Single(filled.Blockers, x => x.Kind == "adverse-uncleared");
+    Assert.Equal("RV-020", blocker.QuestionCode);
     Assert.Contains("change that needs a cleared", blocker.Message);
+    Assert.Contains(filled.Blockers, x => x.Kind == "question-policy-pending" && x.QuestionCode == "RV-016");
     var blocked = await AcceptanceDecisionService.RecordAsync(db, w.Partner, new(w.ClientId, null, "AccountingOnly", "ACCEPTED", "Year two.", null, 2));
     Assert.Equal(ErrorCodes.GateBlocked, blocked.ErrorCode);
 
@@ -533,7 +542,8 @@ public sealed partial class AcceptanceChecklistTests
     var effectiveClearance = Assert.Single(clearanceHistory.Clearances);
     Assert.Equal((clearance, "Continuance", "CLEARED"),
       (effectiveClearance.Id, effectiveClearance.Area, effectiveClearance.Status));
-    Assert.Empty(clearanceHistory.Blockers);
+    var policyHold = Assert.Single(clearanceHistory.Blockers);
+    Assert.Equal(("question-policy-pending", "RV-016"), (policyHold.Kind, policyHold.QuestionCode));
     var second = await AcceptanceDecisionService.RecordAsync(db, w.Partner, new(w.ClientId, null, "AccountingOnly", "ACCEPTED", "Year two after fraud review.", null, 2));
     Assert.True(second.Succeeded, second.Message);
     var decision = await db.AcceptanceDecisions.AsNoTracking().SingleAsync(x => x.Id == second.Value);

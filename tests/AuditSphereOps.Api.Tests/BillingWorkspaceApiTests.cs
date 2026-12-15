@@ -6,6 +6,7 @@ using System.Text.Json;
 using AuditSphereOps.Application.Practice;
 using AuditSphereOps.Domain.Completion;
 using AuditSphereOps.Domain.Practice;
+using AuditSphereOps.Domain.Security;
 using AuditSphereOps.Domain.Tests;
 using AuditSphereOps.Infrastructure.Persistence;
 using AuditSphereOps.Testing;
@@ -229,13 +230,15 @@ public sealed class BillingWorkspaceApiTests
     await using (var db = new AuditSphereDbContext(pg.Options))
     {
       db.Users.Add(managerUser);
-      db.RoleGrants.Add(PbcSeed.Grant(seed.FirmId, managerUser, "FinanceManager", clientId: seed.ClientId));
+      db.RoleGrants.AddRange(
+        PbcSeed.Grant(seed.FirmId, managerUser, "FinanceManager", clientId: seed.ClientId),
+        PbcSeed.Grant(seed.FirmId, seed.Admin, "Partner"));
       db.PracticeClients.Add(new PracticeClient
       {
         Id = siblingClientId, FirmId = seed.FirmId, LegalName = "SYNTHETIC SIBLING FEE CLIENT", CreatedAt = DateTimeOffset.UtcNow
       });
       db.ClientSafetyStates.Add(new ClientSafetyState { Id = siblingClientId, FirmId = seed.FirmId });
-      ownAgreementId = SeedFeeAgreement(db, seed.FirmId, seed.ClientId, seed.Admin.Id);
+      ownAgreementId = await SeedAcceptedFeeAgreementAsync(db, seed.FirmId, seed.ClientId, seed.Admin);
       siblingAgreementId = SeedFeeAgreement(db, seed.FirmId, siblingClientId, seed.Admin.Id);
       foreignAgreementId = SeedFeeAgreement(db, foreign.FirmId, foreign.ClientId, foreign.Admin.Id);
       await db.SaveChangesAsync();
@@ -440,6 +443,79 @@ public sealed class BillingWorkspaceApiTests
       new FeeMilestone { Id = Guid.NewGuid(), FirmId = firmId, AgreementId = agreementId, Kind = FeeMilestoneKinds.Advance, Amount = 50m, CreatedAt = now },
       new FeeMilestone { Id = Guid.NewGuid(), FirmId = firmId, AgreementId = agreementId, Kind = FeeMilestoneKinds.Balance, Amount = 50m, CreatedAt = now });
     return agreementId;
+  }
+
+  private static async Task<Guid> SeedAcceptedFeeAgreementAsync(AuditSphereDbContext db, Guid firmId,
+    Guid clientId, AppUser partnerUser)
+  {
+    var now = DateTimeOffset.UtcNow;
+    var actor = PbcSeed.Actor(partnerUser, "Partner");
+    var leadId = Guid.NewGuid();
+    var opportunityId = Guid.NewGuid();
+    var proposalId = Guid.NewGuid();
+    var quotationId = Guid.NewGuid();
+    var lead = new Lead
+    {
+      Id = leadId, FirmId = firmId, Name = "SYNTHETIC ACCEPTED FEE TERMS", Source = "TEST", CreatedAt = now
+    };
+    var proposal = new Proposal
+    {
+      Id = proposalId, FirmId = firmId, OpportunityId = opportunityId, PracticeClientId = clientId,
+      Status = CrmStates.ProposalAccepted, ServiceProfileId = "synthetic", Scope = "Synthetic scope",
+      Deliverables = "Synthetic invoice fixture", PeriodStart = "2026-01-01", PeriodEnd = "2026-12-31",
+      Fee = 100m, Currency = "QAR", CreatedAt = now, SentAt = now, ResponseAt = now
+    };
+    db.Leads.Add(lead);
+    db.Opportunities.Add(new Opportunity
+    {
+      Id = opportunityId, FirmId = firmId, LeadId = leadId, PracticeClientId = clientId,
+      ServiceRoute = "FinancialStatementAudit", EntityScope = "Synthetic scope", PeriodStart = "2026-01-01",
+      PeriodEnd = "2026-12-31", ExpectedFee = 100m, Currency = "QAR", CreatedAt = now
+    });
+    db.Proposals.Add(proposal);
+    db.QuotationVersions.Add(new QuotationVersion
+    {
+      Id = quotationId, FirmId = firmId, ProposalId = proposalId, Revision = 1, Currency = "QAR",
+      BaseAmount = 100m, Fee = 100m, InputHash = new string('a', 64), Status = QuotationStates.Approved,
+      CreatedByUserId = partnerUser.Id, ApprovedAt = now, CreatedAt = now, ValidUntil = now.AddDays(30)
+    });
+    await db.SaveChangesAsync();
+
+    await ProposalDispatchTestSetup.EnsureCurrentQuotationArtifactAsync(db, actor, proposalId);
+    var offer = await db.CommercialDocuments.AsNoTracking().SingleAsync(x =>
+      x.FirmId == firmId && x.ProposalId == proposalId && x.Kind == CommercialDocumentKinds.Quotation);
+    const string recipient = "owner@fee-invoice.example.test";
+    var dispatchId = Guid.NewGuid();
+    proposal.SentOfferSha256 = offer.Sha256Hex;
+    proposal.ResponseOfferSha256 = offer.Sha256Hex;
+    proposal.RespondentName = "Synthetic client owner";
+    proposal.RespondentEmail = recipient;
+    proposal.ResponseEvidenceReference = "SYN-CLIENT-ACCEPTANCE";
+    proposal.ResponseChannel = ProposalResponseChannels.Email;
+    db.CommercialNotifications.Add(new CommercialNotification
+    {
+      Id = dispatchId, FirmId = firmId, Kind = CommercialNotificationKinds.Proposal,
+      ProposalId = proposalId, PracticeClientId = clientId, QuotationVersionId = quotationId,
+      DocumentId = offer.Id, OfferSha256 = offer.Sha256Hex,
+      RecipientAuthorityBasis = ProposalRecipientAuthorityBases.LegacyDispatchSnapshot,
+      Recipient = recipient, Subject = "Synthetic dispatched offer", Body = "Synthetic test evidence", CreatedAt = now
+    });
+    db.ProposalResponseRecords.Add(new ProposalResponseRecord
+    {
+      Id = Guid.NewGuid(), FirmId = firmId, ProposalId = proposalId, CommercialNotificationId = dispatchId,
+      Decision = CrmStates.ProposalAccepted, OfferSha256 = offer.Sha256Hex,
+      DispatchRecipient = recipient, AuthorityBasis = ProposalRecipientAuthorityBases.LegacyDispatchSnapshot,
+      RespondentName = "Synthetic client owner", RespondentEmail = recipient,
+      EvidenceReference = "SYN-CLIENT-ACCEPTANCE", Channel = ProposalResponseChannels.Email,
+      RecordedByUserId = partnerUser.Id, RecordedAt = now
+    });
+    await db.SaveChangesAsync();
+
+    await CommercialAcceptanceTestSupport.SeedCurrentEngagementLetterAsync(db, firmId, clientId,
+      partnerUser.Id, proposalId);
+    var agreement = await FeeAgreementService.CreateAgreementAsync(db, actor, proposalId);
+    Assert.True(agreement.Succeeded, agreement.Message);
+    return agreement.Value;
   }
 
   private static decimal Decimal(JsonElement value) => decimal.Parse(value.GetString()!, CultureInfo.InvariantCulture);

@@ -50,6 +50,8 @@ public sealed class AcceptanceJourneyTests
           evidence, expectedGeneration: generation, expectedRevision: item.Answer?.Revision ?? 0);
         Assert.True(saved.Succeeded, saved.Message);
       }
+      await CommercialAcceptanceTestSupport.AttachRequiredQuestionEvidenceAsync(db, actor, clientId, generation,
+        excludedQuestionCodes: ["CE-001"]);
       return await AcceptanceChecklistService.LoadAsync(db, actor.FirmId, clientId, null, generation, default);
     }
 
@@ -114,18 +116,32 @@ public sealed class AcceptanceJourneyTests
 
     // Record the question response directly. The consolidated Partner review remains separate.
     var identity = page.GetByRole(AriaRole.Region, new() { Name = "CE-001 assessment question", Exact = true });
+    await identity.GetByLabel("Reason for attaching this required evidence later", new() { Exact = true })
+      .FillAsync("Synthetic source file will be attached after review.");
+    var skipResponse = await page.RunAndWaitForResponseAsync(
+      () => identity.GetByRole(AriaRole.Button, new() { Name = "Skip attachment for now", Exact = true }).ClickAsync(),
+      response => response.Url.Contains("/acceptance/answers/CE-001/evidence/skip", StringComparison.Ordinal));
+    Assert.True(skipResponse.Status == 204,
+      $"Required evidence deferral returned HTTP {skipResponse.Status}: {await skipResponse.TextAsync()}");
+    await Assertions.Expect(identity).ToContainTextAsync("Evidence deferred by decision");
     await identity.GetByLabel("Response", new() { Exact = true }).SelectOptionAsync("ANSWERED");
     await identity.GetByLabel("Answer", new() { Exact = true }).SelectOptionAsync("Yes");
-    await identity.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true }).FillAsync("REG-CERT-2026-11");
+    await identity.GetByLabel("Evidence note (optional context)", new() { Exact = true }).FillAsync("Client registration verified.");
     await identity.GetByRole(AriaRole.Button, new() { Name = "Save response", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "CE-001 assessment question", Exact = true }))
       .ToContainTextAsync("Recorded: Yes");
+    await identity.GetByLabel("Attach PDF evidence (up to 10 MB)", new() { Exact = true }).SetInputFilesAsync(new FilePayload
+    {
+      Name = "registration-certificate.pdf", MimeType = "application/pdf", Buffer = CompletionTestFixtures.SignedPdf()
+    });
+    await identity.GetByRole(AriaRole.Button, new() { Name = "Attach evidence", Exact = true }).ClickAsync();
+    await Assertions.Expect(identity).ToContainTextAsync("Evidence attached: registration-certificate.pdf");
 
     // An adverse answer stays a blocker until a requested specialist review is cleared with evidence.
     var sanctions = page.GetByRole(AriaRole.Region, new() { Name = "CE-032 assessment question", Exact = true });
     await sanctions.GetByLabel("Response", new() { Exact = true }).SelectOptionAsync("ANSWERED");
     await sanctions.GetByLabel("Answer", new() { Exact = true }).SelectOptionAsync("Yes");
-    await sanctions.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true }).FillAsync("SYNTHETIC-SANCTIONS-SCREEN-2026");
+    await sanctions.GetByLabel("Evidence note (optional context)", new() { Exact = true }).FillAsync("Synthetic sanctions screen reviewed.");
     await sanctions.GetByRole(AriaRole.Button, new() { Name = "Save response", Exact = true }).ClickAsync();
     await Assertions.Expect(sanctions).ToContainTextAsync("Adverse answer: specialist clearance is required.");
     await Assertions.Expect(page.GetByText("Checklist blocked", new() { Exact = true })).ToBeVisibleAsync();
@@ -157,7 +173,12 @@ public sealed class AcceptanceJourneyTests
     // RV is not an eligible bank during NEW_CLIENT. Complete a genuine first continuance before
     // checking retained RV evidence in the next cycle, rather than inserting a historical answer.
     var priorCycle = await AnswerPrerequisitesAsync("RV");
-    Assert.True(priorCycle.Ready);
+    Assert.False(priorCycle.Ready);
+    Assert.Equal("AMBER", priorCycle.Evaluation.Status);
+    var pendingPolicy = Assert.Single(priorCycle.Blockers);
+    Assert.Equal("question-policy-pending", pendingPolicy.Kind);
+    Assert.Equal("RV-016", pendingPolicy.QuestionCode);
+    // The policy remains unresolved; only the authorized Partner's Amber decision allows progression.
     await AcceptPreparedContinuanceAsync();
     await page.ReloadAsync();
     await ConfirmReviewedActionAsync(page.GetByRole(AriaRole.Button, new() { Name = "Review continuance", Exact = true }));

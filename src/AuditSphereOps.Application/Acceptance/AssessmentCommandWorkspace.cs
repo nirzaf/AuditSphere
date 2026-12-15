@@ -153,10 +153,11 @@ public static class AssessmentCommandWorkspace
     if (f.Kind == "REQUEST_REVIEW")
       review = await db.SpecialistClearances.AsNoTracking().Where(x => x.FirmId == a.FirmId && x.PracticeClientId == id &&
         x.EngagementId == null && x.Area == f.Area && x.Status != "CLEARED").OrderBy(x => x.Id).FirstOrDefaultAsync(ct);
-    if (f.Kind == "DECISION" && f.Decision is "Accepted" or "AcceptedWithConditions" && !checklist.Ready)
-      return CommandResult<AssessmentCommandPreview>.Fail(ErrorCodes.GateBlocked, "Resolve the checklist blockers before acceptance.");
     if (f.Kind == "DECISION" && f.Decision is "Accepted" or "AcceptedWithConditions" && checklist.Evaluation.Status == "RED")
       return CommandResult<AssessmentCommandPreview>.Fail(ErrorCodes.GateBlocked, "Red evaluation status stops progression.");
+    if (f.Kind == "DECISION" && f.Decision is "Accepted" or "AcceptedWithConditions" && !checklist.Ready &&
+        !AcceptanceRules.HasOnlyPendingQuestionPolicyBlockers(checklist.Blockers))
+      return CommandResult<AssessmentCommandPreview>.Fail(ErrorCodes.GateBlocked, "Resolve required evidence and specialist blockers before acceptance.");
     if (f.Kind == "CONTINUANCE")
     {
       var accepted = db.AcceptanceDecisions.AsNoTracking().Where(x => x.FirmId == a.FirmId &&

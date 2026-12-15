@@ -112,7 +112,8 @@ public static class AcceptanceDecisionService
     if (decision is "Accepted" or "AcceptedWithConditions" && checklist.Evaluation.Status == "RED")
       return CommandResult<Guid>.Fail(ErrorCodes.GateBlocked,
         "Red evaluation status stops progression. Record a non-acceptance decision or complete a new reviewed evaluation.");
-    if (decision is "Accepted" or "AcceptedWithConditions" && !checklist.Ready)
+    if (decision is "Accepted" or "AcceptedWithConditions" && !checklist.Ready &&
+        !AcceptanceRules.HasOnlyPendingQuestionPolicyBlockers(checklist.Blockers))
     {
       var shown = string.Join(" ", checklist.Blockers.Take(3).Select(x => x.Message));
       var more = checklist.Blockers.Count > 3 ? $" (+{checklist.Blockers.Count - 3} more)" : string.Empty;

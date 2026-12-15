@@ -320,10 +320,15 @@ internal static class SupportedAuditCompletionWorldBuilder
         serviceRoute: opportunityId.HasValue ? route : null, opportunityId: opportunityId);
       Assert.True(result.Succeeded, $"{item.Question.Code}: {result.ErrorCode} {result.Message}");
     }
+    await CommercialAcceptanceTestSupport.AttachRequiredQuestionEvidenceAsync(db, preparer, clientId,
+      checklist.Value.Generation, opportunityId.HasValue ? route : null, opportunityId);
     var current = await AcceptanceChecklistService.GetAsync(db, preparer, clientId,
       serviceRoute: opportunityId.HasValue ? route : null, opportunityId: opportunityId);
     Assert.True(current.Succeeded, current.Message);
-    Assert.True(current.Value!.Ready, string.Join("; ", current.Value.Blockers.Select(x => x.Message)));
+    var partnerPolicyHold = AcceptanceRules.HasOnlyPendingQuestionPolicyBlockers(current.Value!.Blockers);
+    Assert.True(current.Value.Ready || partnerPolicyHold,
+      string.Join("; ", current.Value.Blockers.Select(x => x.Message)));
+    if (partnerPolicyHold) Assert.Equal("AMBER", current.Value.Evaluation.Status);
     var decision = await AcceptanceDecisionService.RecordAsync(db, partner,
       new(clientId, engagementId, route, "ACCEPTED", "Synthetic test acceptance review.", null,
         current.Value.Generation, opportunityId));

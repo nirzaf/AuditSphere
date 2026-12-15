@@ -303,7 +303,7 @@ internal static class CommercialAcceptanceTestSupport
 
   public static async Task AttachRequiredQuestionEvidenceAsync(IAuditSphereDbContext db, ActorContext actor,
     Guid clientId, long generation, string? serviceRoute = null, Guid? opportunityId = null,
-    Guid? engagementId = null, CancellationToken ct = default)
+    Guid? engagementId = null, CancellationToken ct = default, IReadOnlyCollection<string>? excludedQuestionCodes = null)
   {
     var workspace = await AcceptanceChecklistService.GetAsync(db, actor, clientId, ct,
       serviceRoute, opportunityId, engagementId);
@@ -313,6 +313,7 @@ internal static class CommercialAcceptanceTestSupport
       throw new InvalidOperationException("Synthetic acceptance evidence fixture observed a changed evaluation generation.");
     var pdf = CompletionTestFixtures.SignedPdf();
     foreach (var item in workspace.Value.Items.Where(x => x.Question.AttachmentRequirement == AcceptanceAttachmentRequirements.Required &&
+        !(excludedQuestionCodes?.Contains(x.Question.Code, StringComparer.Ordinal) ?? false) &&
         x.Evidence?.Action != AcceptanceQuestionEvidenceActions.Attached))
     {
       var attached = await AcceptanceQuestionEvidenceService.UploadAsync(db, actor, clientId,

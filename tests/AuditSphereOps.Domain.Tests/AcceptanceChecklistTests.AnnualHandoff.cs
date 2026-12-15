@@ -17,7 +17,7 @@ public sealed partial class AcceptanceChecklistTests
     var source = await EngagementLifecycleService.CreateDraftAsync(db, w.Partner,
       new(w.ClientId, "AccountingOnly", "2026-01-01", "2026-12-31", "SYNTHETIC"));
     Assert.True(source.Succeeded, source.Message);
-    await AnswerAllAsync(pg, w);
+    await AnswerAllAsync(pg, w, source.Value);
     var prior = await AcceptanceDecisionService.RecordAsync(db, w.Partner,
       new(w.ClientId, source.Value, "AccountingOnly", "Accepted", "Synthetic prior-period decision", null, 1));
     Assert.True(prior.Succeeded, prior.Message);
@@ -50,7 +50,7 @@ public sealed partial class AcceptanceChecklistTests
     Assert.False(fresh.Value.Checklist.CanStartContinuance);
     Assert.All(fresh.Value.Checklist.Questions, x => Assert.Null(x.Answer));
     Assert.False(fresh.Value.Checklist.Ready);
-    await AnswerAllAsync(pg, w);
+    await AnswerAllAsync(pg, w, target.Value);
     var decisionRequest = await ReviewAsync(db, w.Partner, w.ClientId, new("DECISION", "2",
       ServiceRoute: "AccountingOnly", Decision: "Accepted", Rationale: "Synthetic fresh annual decision", EngagementId: target.Value));
     var recorded = await AssessmentCommandWorkspace.ExecuteAsync(db, w.Partner, w.ClientId, decisionRequest);

@@ -97,7 +97,7 @@ public sealed class AngularAcceptanceChecklistWorkspaceJourneyTests
       var question = page.GetByRole(AriaRole.Region,
         new() { Name = "CE-001 assessment question", Exact = true });
       await question.GetByLabel("Answer", new() { Exact = true }).SelectOptionAsync("Yes");
-      await question.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true })
+      await question.GetByLabel("Evidence note (optional context)", new() { Exact = true })
         .FillAsync("SYN-PAR-002-UNSUBMITTED-EVIDENCE");
       var readsBeforePrompt = assessmentReads;
       await page.GetByRole(AriaRole.Button,
@@ -116,7 +116,7 @@ public sealed class AngularAcceptanceChecklistWorkspaceJourneyTests
         new() { Name = "Discard edits and continue", Exact = true }).ClickAsync();
       await Assertions.Expect(question.GetByLabel("Answer", new() { Exact = true }))
         .ToHaveValueAsync("No");
-      await Assertions.Expect(question.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true }))
+      await Assertions.Expect(question.GetByLabel("Evidence note (optional context)", new() { Exact = true }))
         .ToHaveValueAsync(recordedEvidence);
 
       await using (var db = host.CreateDbContext())

@@ -42,7 +42,7 @@ public sealed class AngularAssessmentParityJourneyTests
     var answer = page.GetByRole(AriaRole.Region, new() { Name = "CE-001 assessment question", Exact = true });
     await answer.GetByLabel("Response", new() { Exact = true }).SelectOptionAsync("ANSWERED");
     await answer.GetByLabel("Answer", new() { Exact = true }).SelectOptionAsync("Yes");
-    await answer.GetByLabel("Evidence reference (required before acceptance)", new() { Exact = true }).FillAsync("SYNTHETIC-ASSESSMENT-EVIDENCE");
+    await answer.GetByLabel("Evidence note (optional context)", new() { Exact = true }).FillAsync("SYNTHETIC-ASSESSMENT-EVIDENCE");
     var assent = page.GetByRole(AriaRole.Checkbox, new() { Name = "I reviewed this exact assessment action and its effects.", Exact = true });
     var answerSavePosts = 0;
     var answerRoute = "**/api/ui/clients/" + f.ClientId + "/acceptance/answers/CE-001";

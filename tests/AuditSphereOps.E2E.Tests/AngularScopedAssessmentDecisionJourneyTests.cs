@@ -25,6 +25,8 @@ public sealed class AngularScopedAssessmentDecisionJourneyTests
           answer, item.Question.RequiresEvidence ? "SYNTHETIC-" + item.Question.Code : null);
         Assert.True(saved.Succeeded, saved.Message);
       }
+      await CommercialAcceptanceTestSupport.AttachRequiredQuestionEvidenceAsync(db, actor, f.ClientId,
+        checklist.Generation);
       var created = await EngagementLifecycleService.CreateDraftAsync(db, actor,
         new(f.ClientId, "FinancialStatementAudit", "2027-01-01", "2027-12-31", "Synthetic scoped assessment"));
       Assert.True(created.Succeeded, created.Message); engagementId = created.Value;

@@ -106,7 +106,9 @@ public sealed partial class AcceptanceChecklistTests
     await using var db = new AuditSphereDbContext(pg.Options);
     db.QuestionDefinitions.Add(new QuestionDefinition { Id=Guid.NewGuid(), TemplateId=QuestionnaireSeed.CeTemplateId,
       QuestionCode="CE-TEXT", Section="Evidence", PromptText="Reviewed bounded text", Category="KYC", AnswerType="TEXT",
-      RequiresEvidence=true, SortOrder=10000 });
+      RequiresEvidence=true, QuestionRequirement=AcceptanceQuestionRequirements.Required,
+      AttachmentRequirement=AcceptanceAttachmentRequirements.Required,
+      AnswerRiskTreatment=AcceptanceAnswerRiskTreatments.PartnerReviewIfUnfavorableAmber, SortOrder=10000 });
     await db.SaveChangesAsync();
     var previous = new string('界', 2000); var evidence = new string('界', 500);
     Assert.True((await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "CE-TEXT", previous, evidence)).Succeeded);

@@ -19,11 +19,12 @@ public sealed class AcceptanceEvaluationScoringTests
     [new(-2m, -1m, "RED"), new(-0.9m, -0.1m, "AMBER"), new(0m, 3m, "GREEN")]);
 
   private static ChecklistItem Item(ChecklistQuestion question, string? answer,
-    string state = EvaluationAnswerStates.Answered, string? evidence = null) =>
-    new(question,
-      answer is null && state == EvaluationAnswerStates.Unanswered ? null :
-        new ChecklistAnswer("CE", question.Code, answer, evidence, DateTimeOffset.UnixEpoch, 1, state),
-      null, false, null);
+    string state = EvaluationAnswerStates.Answered, string? evidence = null)
+  {
+    var checklistAnswer = answer is null && state == EvaluationAnswerStates.Unanswered ? null :
+      new ChecklistAnswer(question.Bank, question.Code, answer, evidence, DateTimeOffset.UnixEpoch, 1, state);
+    return new(question, checklistAnswer, null, AcceptanceRules.IsAdverse(question, checklistAnswer), null);
+  }
 
   [Fact]
   public void AppliesConfiguredRedAmberAndGreenBandsWithoutScoringAnUnansweredItemAsFavourable()
@@ -127,14 +128,17 @@ public sealed class AcceptanceEvaluationScoringTests
       .Count(q => q.AnswerRiskTreatment == AcceptanceAnswerRiskTreatments.OptionalNoImpact));
 
     var pending = new ChecklistQuestion("RV", "RV-016", "B.1", "Pending source decision", "Continuance", "BOOLEAN",
-      false, "YES", false, 16, "test-v1", AcceptanceQuestionRequirements.PendingDecision,
+      false, "NO", false, 16, "test-v1", AcceptanceQuestionRequirements.PendingDecision,
       AcceptanceAttachmentRequirements.Optional, AcceptanceAnswerRiskTreatments.PartnerReviewIfUnfavorableAmber);
-    var item = Item(pending, "No");
+    var item = Item(pending, "Yes");
     var blockers = AcceptanceRules.Evaluate([pending],
       new Dictionary<(string Bank, string Code), ChecklistAnswer> { [("RV", pending.Code)] = item.Answer! }, []);
-    var summary = AcceptanceRules.Summarize([pending], [item], blockers, Rules(pending), "test-v1");
+    var summary = AcceptanceRules.Summarize([pending], [item], [], Rules(pending), "test-v1");
     Assert.Equal("AMBER", summary.Status);
     Assert.Contains(blockers, x => x.Kind == "question-policy-pending" && x.QuestionCode == "RV-016");
+    Assert.True(AcceptanceRules.HasOnlyPendingQuestionPolicyBlockers(blockers));
+    Assert.False(AcceptanceRules.HasOnlyPendingQuestionPolicyBlockers(
+      [.. blockers, new("evidence-missing", "Required supporting document is missing.", "RV-023")]));
   }
 
   [Fact]
