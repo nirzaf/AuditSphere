@@ -6,6 +6,10 @@ from collections import defaultdict
 from pathlib import Path
 import sys
 import time
+from datetime import datetime, timezone
+import re
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 
 def counters(path, keys):
@@ -86,6 +90,69 @@ def sample(kind='API_RUNNER_RESOURCES', root_pid=None):
     return result
 
 
+def safe_progress_summary(samples):
+    def mib(value):
+        return 'n/a' if value is None else f'{value / 1024:.0f}'
+
+    rows = [
+        'Sanitized process and host resource counters only. No command lines, environment values, or build properties are published.',
+        '',
+        '| UTC | Phase | Elapsed (s) | Process-tree RSS (MiB) | Peak sampled RSS (MiB) | RAM available (MiB) | Swap free (MiB) | OOM kills host/cgroup | Swap in/out | CPU use/throttled (s) |',
+        '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    ]
+    peak_rss = max(
+        (item.get('process_tree_rss_kib') for item in samples
+         if isinstance(item.get('process_tree_rss_kib'), int)),
+        default=None,
+    )
+    for item in samples[-100:]:
+        timestamp = datetime.fromtimestamp(item['unix_seconds'], timezone.utc).isoformat(timespec='seconds')
+        memory = item.get('memory_kib', {})
+        host_events = item.get('host_vm_events', {})
+        cgroup_events = item.get('cgroup_memory_events', {})
+        cpu = item.get('cgroup_cpu', {})
+        cpu_seconds = None if cpu.get('usage_usec') is None else cpu['usage_usec'] / 1_000_000
+        throttled_seconds = None if cpu.get('throttled_usec') is None else cpu['throttled_usec'] / 1_000_000
+        line = (
+            f"| {timestamp} | {item.get('phase', 'n/a')} | {item.get('elapsed_seconds', 'n/a')} | "
+            f"{mib(item.get('process_tree_rss_kib'))} | {mib(peak_rss)} | "
+            f"{mib(memory.get('MemAvailable'))} | {mib(memory.get('SwapFree'))} | "
+            f"{host_events.get('oom_kill', 'n/a')}/{cgroup_events.get('oom_kill', 'n/a')} | "
+            f"{host_events.get('pswpin', 'n/a')}/{host_events.get('pswpout', 'n/a')} | "
+            f"{cpu_seconds if cpu_seconds is not None else 'n/a'}/"
+            f"{throttled_seconds if throttled_seconds is not None else 'n/a'} |"
+        )
+        rows.append(line)
+    return '\n'.join(rows)
+
+
+def publish_progress(samples, repository, check_run_id, token):
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository or ''):
+        raise ValueError('Invalid repository identifier for progress telemetry')
+    if not re.fullmatch(r'[1-9][0-9]{0,17}', check_run_id or ''):
+        raise ValueError('Invalid check run identifier for progress telemetry')
+    body = json.dumps({
+        'output': {
+            'title': 'Sanitized .NET compiler resource progress',
+            'summary': safe_progress_summary(samples),
+        },
+    }).encode('utf-8')
+    request = Request(
+        f'https://api.github.com/repos/{repository}/check-runs/{check_run_id}',
+        data=body,
+        method='PATCH',
+        headers={
+            'Accept': 'application/vnd.github+json',
+            'Authorization': f'Bearer {token}',
+            'Content-Type': 'application/json',
+            'User-Agent': 'AuditSphere-dotnet-runner-diagnostic',
+            'X-GitHub-Api-Version': '2022-11-28',
+        },
+    )
+    with urlopen(request, timeout=10) as response:
+        response.read(1)
+
+
 def main():
     kind = sys.argv[2] if len(sys.argv) > 2 else 'API_RUNNER_RESOURCES'
     if kind not in ('API_RUNNER_RESOURCES', 'DOTNET_BUILD_RESOURCES', 'E2E_RUNNER_RESOURCES'):
@@ -94,9 +161,18 @@ def main():
     if interval_seconds < 1 or interval_seconds > 3600:
         raise SystemExit('Sampler interval must be between one and 3600 seconds')
     root_pid = int(sys.argv[4]) if len(sys.argv) > 4 else os.getppid()
+    phase = sys.argv[5] if len(sys.argv) > 5 else None
+    start_epoch = int(sys.argv[6]) if len(sys.argv) > 6 else int(time.time())
     parent = os.getppid()
+    samples = []
+    publish_error_logged = False
     while os.getppid() == parent:
-        line = json.dumps(sample(kind, root_pid), separators=(',', ':'), allow_nan=False) + '\n'
+        item = sample(kind, root_pid)
+        if phase is not None:
+            item['phase'] = phase
+            item['elapsed_seconds'] = max(0, int(time.time()) - start_epoch)
+        samples.append(item)
+        line = json.dumps(item, separators=(',', ':'), allow_nan=False) + '\n'
         try:
             # Both the command artifact and live Actions log retain the same bounded record.
             with open(sys.argv[1], 'a', encoding='utf-8') as output:
@@ -104,6 +180,17 @@ def main():
             print(line, end='', flush=True)
         except (OSError, BrokenPipeError):
             return
+        token = os.environ.get('GH_TOKEN')
+        check_run_id = os.environ.get('GITHUB_CHECK_RUN_ID')
+        repository = os.environ.get('GITHUB_REPOSITORY')
+        if token and check_run_id and repository:
+            try:
+                publish_progress(samples, repository, check_run_id, token)
+            except (HTTPError, URLError, TimeoutError, OSError, ValueError) as error:
+                # Keep the compiler independent of telemetry availability; never print response bodies or credentials.
+                if not publish_error_logged:
+                    print(f'::warning::Could not persist a sanitized compiler sample to the check summary ({type(error).__name__}).', flush=True)
+                    publish_error_logged = True
         time.sleep(interval_seconds)
 
 

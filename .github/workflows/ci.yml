@@ -5,6 +5,12 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      runner_diagnostic:
+        description: Run the isolated .NET compiler diagnostic (candidate branch only; never publishes or deploys)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -269,7 +275,7 @@ jobs:
   # and verify publication. Full regression suites remain in release-verification.yml.
   dotnet-build:
     needs: [change-scope, ui-build, dotnet-release-compile]
-    if: ${{ always() && (needs.change-scope.result != 'success' || (needs.change-scope.outputs.dotnet_build != 'false' && (needs.change-scope.outputs.full_build == 'false' || needs.ui-build.result == 'success') && (needs.dotnet-release-compile.result == 'success' || needs.dotnet-release-compile.result == 'skipped'))) }}
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.runner_diagnostic == true && github.ref != 'refs/heads/master') && (needs.change-scope.result != 'success' || (needs.change-scope.outputs.dotnet_build != 'false' && (needs.change-scope.outputs.full_build == 'false' || needs.ui-build.result == 'success') && (needs.dotnet-release-compile.result == 'success' || needs.dotnet-release-compile.result == 'skipped'))) }}
     name: Build · .NET Release
     runs-on: ubuntu-24.04
     # GitHub may assign different patch releases of ubuntu-24.04 to separate jobs. The artifact
@@ -515,6 +521,129 @@ jobs:
         run: |
           printf '.NET gate outcome: %s\nCommit: %s\nRun: %s / attempt %s\n' \
             "$RESULT" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
+
+  # Explicit, non-deploying diagnostic for runner disconnects. A short-lived candidate-branch
+  # dispatch publishes only sanitized resource samples to this check summary; the binlog stays
+  # on the ephemeral runner and is never uploaded as a public artifact.
+  dotnet-runner-diagnostic:
+    name: Diagnose · .NET Release runner
+    if: >-
+      ${{
+        github.repository == 'nirzaf/AuditSphere' &&
+        github.event_name == 'workflow_dispatch' &&
+        inputs.runner_diagnostic == true &&
+        github.ref == 'refs/heads/codex/diagnose-dotnet-runner-cc146'
+      }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+    env:
+      DOTNET_gcServer: '0'
+      DOTNET_GCConserveMemory: '9'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Add the baseline compiler swap
+        run: |
+          set -euo pipefail
+          free_kib="$(df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { print $4 }')"
+          if (( free_kib < 26 * 1024 * 1024 )); then
+            echo "::error::Release compiler runner needs 26 GiB free for the baseline swap and outputs."
+            exit 1
+          fi
+          swap_file="$(mktemp "$RUNNER_TEMP/auditsphere-dotnet-diagnostic-swap.XXXXXXXX")"
+          if fallocate -l 16G "$swap_file" && sudo mkswap "$swap_file" && sudo swapon "$swap_file"; then
+            echo "Activated the baseline 16 GiB compiler swap."
+          else
+            dd if=/dev/zero of="$swap_file" bs=1M count=16384 status=none
+            sudo mkswap "$swap_file"
+            sudo swapon "$swap_file"
+          fi
+          swapon --show=NAME --noheadings --raw | grep -Fx -- "$swap_file" >/dev/null
+          free -h
+
+      - name: Restore the locked Release graph
+        run: |
+          set -euo pipefail
+          test "$(dotnet --version)" = "$(jq -r .sdk.version global.json)"
+          dotnet restore AuditSphereOps.slnx --locked-mode
+
+      - name: Resolve this job's check run for live telemetry
+        id: check-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          check_run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name == "Diagnose · .NET Release runner") | .id')"
+          [[ "$check_run_id" =~ ^[1-9][0-9]{0,17}$ ]]
+          echo "check_run_id=$check_run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Compile with MSBuild binlog and publish bounded live samples
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_CHECK_RUN_ID: ${{ steps.check-run.outputs.check_run_id }}
+        run: |
+          set -euo pipefail
+          diagnostics="$RUNNER_TEMP/auditsphere-dotnet-diagnostic"
+          mkdir -p "$diagnostics"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          free -b
+
+          # Keep the token out of the compiler/MSBuild process environment and binlog.
+          telemetry_token="$GH_TOKEN"
+          unset GH_TOKEN
+          started_epoch="$(date +%s)"
+          /usr/bin/time -v -o "$diagnostics/compiler-time.txt" dotnet build AuditSphereOps.slnx \
+            --no-restore --configuration Release --graphBuild --maxcpucount:1 \
+            -p:BuildInParallel=true -p:UseSharedCompilation=false -p:RunAnalyzers=false \
+            -p:CscEnvironment=DOTNET_PROCESSOR_COUNT=1 \
+            -bl:"$diagnostics/release.binlog" -clp:PerformanceSummary &
+          build_pid=$!
+
+          sampler_pid=
+          cleanup() {
+            if [[ -n "${sampler_pid:-}" ]] && kill -0 "$sampler_pid" 2>/dev/null; then
+              kill "$sampler_pid" 2>/dev/null || :
+              wait "$sampler_pid" 2>/dev/null || :
+            fi
+          }
+          trap cleanup EXIT
+          GH_TOKEN="$telemetry_token" GITHUB_CHECK_RUN_ID="$GITHUB_CHECK_RUN_ID" \
+            python3 scripts/release/ci-api-resource-sampler.py \
+              "$diagnostics/resources.jsonl" DOTNET_BUILD_RESOURCES 60 "$build_pid" \
+              "Compile Release outputs" "$started_epoch" &
+          sampler_pid=$!
+
+          set +e
+          wait "$build_pid"
+          build_status=$?
+          set -e
+          cleanup
+          sampler_pid=
+          if [[ -s "$diagnostics/compiler-time.txt" ]]; then
+            cat "$diagnostics/compiler-time.txt"
+          fi
+          if [[ -s "$diagnostics/release.binlog" ]]; then
+            printf 'MSBuild binlog captured locally on the ephemeral runner (%s bytes; not uploaded).\n' \
+              "$(stat -c '%s' "$diagnostics/release.binlog")"
+          fi
+          exit "$build_status"
+
   # Documentation health gate: canonical-link integrity, naming policy and
   # HISTORICAL_SOURCE banners. Pure stdlib Python; no .NET or database needed.
   docs-health:
