@@ -19,20 +19,94 @@ public sealed class QuestionnaireProvisioningMigrationTests
 
     await using (var db = new AuditSphereDbContext(pg.Options))
     {
+      // Exercise this historical initializer at its own migration boundary. Later migrations
+      // deliberately revise the bank versions and contents; replaying this initializer after
+      // those revisions must not be mistaken for a compatible replay.
+      await db.Database.MigrateAsync(ProvisioningMigration);
+      var templates = await db.QuestionnaireTemplates.AsNoTracking().OrderBy(x => x.Bank).ToListAsync();
+      Assert.Collection(templates,
+        ce => { Assert.Equal("CE", ce.Bank); Assert.Equal("1.0", ce.Version); Assert.True(ce.IsActive); },
+        rv => { Assert.Equal("RV", rv.Bank); Assert.Equal("1.1", rv.Version); Assert.True(rv.IsActive); });
+
+      originalIds = await db.QuestionDefinitions.AsNoTracking().Select(x => new { x.QuestionCode, x.Id })
+        .ToDictionaryAsync(x => x.QuestionCode, x => x.Id, StringComparer.Ordinal);
+      Assert.Equal(94, originalIds.Count);
+      Assert.Equal(62, await db.QuestionDefinitions.CountAsync(x => x.TemplateId == QuestionnaireSeed.CeTemplateId));
+      Assert.Equal(32, await db.QuestionDefinitions.CountAsync(x => x.TemplateId == QuestionnaireSeed.RvTemplateId));
+      ceTemplateId = templates.Single(x => x.Bank == "CE").Id;
+
+      await RemoveProvisioningHistoryAsync(db);
+      await db.Database.MigrateAsync(ProvisioningMigration);
+      var currentIds = await db.QuestionDefinitions.AsNoTracking().Select(x => new { x.QuestionCode, x.Id })
+        .ToDictionaryAsync(x => x.QuestionCode, x => x.Id, StringComparer.Ordinal);
+      Assert.Equal(originalIds, currentIds);
+
+      // A compatible partial bank is completed without replacing retained identities.
+      await RemoveProvisioningHistoryAsync(db);
+      Assert.Equal(1, await db.Database.ExecuteSqlAsync(
+        $"DELETE FROM question_definitions WHERE template_id = {ceTemplateId} AND question_code = {"CE-062"}"));
+      var retainedIds = originalIds.Where(x => x.Key != "CE-062")
+        .ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+      await db.Database.MigrateAsync(ProvisioningMigration);
+      var partialIds = await db.QuestionDefinitions.AsNoTracking().Select(x => new { x.QuestionCode, x.Id })
+        .ToDictionaryAsync(x => x.QuestionCode, x => x.Id, StringComparer.Ordinal);
+      Assert.Equal(94, partialIds.Count);
+      Assert.Equal(retainedIds, partialIds.Where(x => x.Key != "CE-062")
+        .ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
+      Assert.Contains("CE-062", partialIds.Keys);
+
+      // Concurrent migrators converge on one exact bank under PostgreSQL's migration lock.
+      await RemoveProvisioningHistoryAsync(db);
+      await using (var first = new AuditSphereDbContext(pg.Options))
+      await using (var second = new AuditSphereDbContext(pg.Options))
+        await Task.WhenAll(first.Database.MigrateAsync(ProvisioningMigration), second.Database.MigrateAsync(ProvisioningMigration));
+      var concurrentIds = await db.QuestionDefinitions.AsNoTracking().Select(x => new { x.QuestionCode, x.Id })
+        .ToDictionaryAsync(x => x.QuestionCode, x => x.Id, StringComparer.Ordinal);
+      Assert.Equal(partialIds, concurrentIds);
+
+      // A conflicting prompt and a missing code refuse atomically: no missing row or marker is written.
+      await RemoveProvisioningHistoryAsync(db);
+      await db.Database.ExecuteSqlAsync(
+        $"UPDATE question_definitions SET prompt_text = {"conflicting retained prompt"} WHERE template_id = {ceTemplateId} AND question_code = {"CE-001"}");
+      await db.Database.ExecuteSqlAsync(
+        $"DELETE FROM question_definitions WHERE template_id = {ceTemplateId} AND question_code = {"CE-060"}");
+      var exception = await Assert.ThrowsAsync<PostgresException>(() => db.Database.MigrateAsync(ProvisioningMigration));
+      Assert.Equal("P0001", exception.SqlState);
+      Assert.Equal(61, await db.QuestionDefinitions.CountAsync(x => x.TemplateId == ceTemplateId));
+      Assert.False(await db.QuestionDefinitions.AnyAsync(x => x.TemplateId == ceTemplateId && x.QuestionCode == "CE-060"));
+      Assert.DoesNotContain(await db.Database.GetAppliedMigrationsAsync(), x => x == ProvisioningMigration);
+      Assert.Equal("conflicting retained prompt", await db.QuestionDefinitions.AsNoTracking()
+        .Where(x => x.TemplateId == ceTemplateId && x.QuestionCode == "CE-001").Select(x => x.PromptText).SingleAsync());
+
+      // Restore approved text and retry; the missing code is safely completed.
+      var canonicalPrompt = QuestionnaireSeed.CeQuestions.Single(x => x.QuestionCode == "CE-001").PromptText;
+      await db.Database.ExecuteSqlAsync(
+        $"UPDATE question_definitions SET prompt_text = {canonicalPrompt} WHERE template_id = {ceTemplateId} AND question_code = {"CE-001"}");
+      await db.Database.MigrateAsync(ProvisioningMigration);
+      Assert.Equal(62, await db.QuestionDefinitions.CountAsync(x => x.TemplateId == ceTemplateId));
+      Assert.Equal(94, await db.QuestionDefinitions.CountAsync());
+    }
+  }
+
+  [Fact]
+  [Trait("Profile", "Database")]
+  public async Task CurrentQuestionnaireBankAndRecordedAnswerSurviveNormalMigrationRecheck()
+  {
+    await using var pg = await PgTestSchema.CreateAsync();
+    Dictionary<string, Guid> originalIds;
+    await using (var db = new AuditSphereDbContext(pg.Options))
+    {
       await db.Database.MigrateAsync();
       var templates = await db.QuestionnaireTemplates.AsNoTracking().OrderBy(x => x.Bank).ToListAsync();
       Assert.Collection(templates,
         ce => { Assert.Equal("CE", ce.Bank); Assert.Equal("1.1", ce.Version); Assert.True(ce.IsActive); },
         rv => { Assert.Equal("RV", rv.Bank); Assert.Equal("1.2", rv.Version); Assert.True(rv.IsActive); });
-
       var questions = await db.QuestionDefinitions.AsNoTracking().ToListAsync();
       Assert.Equal(94, questions.Count);
       Assert.Equal(62, questions.Count(x => x.TemplateId == QuestionnaireSeed.CeTemplateId));
       Assert.Equal(32, questions.Count(x => x.TemplateId == QuestionnaireSeed.RvTemplateId));
       originalIds = questions.ToDictionary(x => x.QuestionCode, x => x.Id, StringComparer.Ordinal);
-      ceTemplateId = templates.Single(x => x.Bank == "CE").Id;
-
-      var checklist = await AcceptanceChecklistService.LoadAsync(db, Guid.NewGuid(), Guid.NewGuid(), null, 1, CancellationToken.None);
+      var checklist = await AcceptanceChecklistService.LoadAsync(db, Guid.NewGuid(), Guid.NewGuid(), null, 1, default);
       Assert.Equal(62, checklist.Items.Count);
       Assert.All(checklist.Items, item => Assert.Null(item.Answer));
       Assert.Null(checklist.CurrentDecision);
@@ -53,79 +127,15 @@ public sealed class QuestionnaireProvisioningMigrationTests
     Assert.True(saved.Succeeded, saved.Message);
     var originalAnswer = await answers.EvaluationResponses.AsNoTracking().SingleAsync();
     Assert.Equal(answeredCode, originalAnswer.QuestionId);
-    // Recording an initial checklist answer is not a professional decision and must not open
-    // a continuance or create an approval record before the required evaluation is complete.
     Assert.Empty(await answers.AcceptanceDecisions.AsNoTracking().ToListAsync());
 
-    async Task AssertAnswerPreservedAsync(AuditSphereDbContext db)
-    {
-      Assert.Equivalent(originalAnswer, await db.EvaluationResponses.AsNoTracking().SingleAsync(), strict: true);
-      Assert.Empty(await db.AcceptanceDecisions.AsNoTracking().ToListAsync());
-    }
-
-    // Replaying the initializer against a complete pre-existing bank must preserve all retained IDs.
-    await using (var db = new AuditSphereDbContext(pg.Options))
-    {
-      await RemoveProvisioningHistoryAsync(db);
-      await db.Database.MigrateAsync();
-      var currentIds = await db.QuestionDefinitions.AsNoTracking()
-        .ToDictionaryAsync(x => x.QuestionCode, x => x.Id, StringComparer.Ordinal);
-      Assert.Equal(originalIds, currentIds);
-      await AssertAnswerPreservedAsync(db);
-    }
-
-    // A compatible partial bank is completed; two concurrent deployment migrators converge on one bank.
-    await using (var db = new AuditSphereDbContext(pg.Options))
-    {
-      await RemoveProvisioningHistoryAsync(db);
-      Assert.Equal(1, await db.Database.ExecuteSqlAsync(
-        $"DELETE FROM question_definitions WHERE template_id = {ceTemplateId} AND question_code = {"CE-062"}"));
-    }
-    await using (var first = new AuditSphereDbContext(pg.Options))
-    await using (var second = new AuditSphereDbContext(pg.Options))
-      await Task.WhenAll(first.Database.MigrateAsync(), second.Database.MigrateAsync());
-
-    await using (var db = new AuditSphereDbContext(pg.Options))
-    {
-      var current = await db.QuestionDefinitions.AsNoTracking().ToListAsync();
-      Assert.Equal(94, current.Count);
-      Assert.Equal(62, current.Count(x => x.TemplateId == QuestionnaireSeed.CeTemplateId));
-      Assert.Equal(32, current.Count(x => x.TemplateId == QuestionnaireSeed.RvTemplateId));
-      foreach (var question in current.Where(x => x.QuestionCode != "CE-062"))
-        Assert.Equal(originalIds[question.QuestionCode], question.Id);
-      Assert.Contains(current, x => x.QuestionCode == "CE-062");
-      await AssertAnswerPreservedAsync(db);
-    }
-
-    // A conflicting prompt and a missing code refuse atomically: no missing row or migration marker is written.
-    var canonicalPrompt = QuestionnaireSeed.CeQuestions.Single(x => x.QuestionCode == answeredCode).PromptText;
-    await using (var db = new AuditSphereDbContext(pg.Options))
-    {
-      await RemoveProvisioningHistoryAsync(db);
-      await db.Database.ExecuteSqlAsync(
-        $"UPDATE question_definitions SET prompt_text = {"conflicting retained prompt"} WHERE template_id = {ceTemplateId} AND question_code = {answeredCode}");
-      await db.Database.ExecuteSqlAsync(
-        $"DELETE FROM question_definitions WHERE template_id = {ceTemplateId} AND question_code = {"CE-060"}");
-    }
-    await using (var db = new AuditSphereDbContext(pg.Options))
-    {
-      var exception = await Assert.ThrowsAsync<PostgresException>(() => db.Database.MigrateAsync());
-      Assert.Equal("P0001", exception.SqlState);
-      Assert.Equal(61, await db.QuestionDefinitions.CountAsync(x => x.TemplateId == ceTemplateId));
-      Assert.False(await db.QuestionDefinitions.AnyAsync(x => x.TemplateId == ceTemplateId && x.QuestionCode == "CE-060"));
-      Assert.DoesNotContain(await db.Database.GetAppliedMigrationsAsync(), x => x == ProvisioningMigration);
-      Assert.Equal("conflicting retained prompt", await db.QuestionDefinitions.AsNoTracking()
-        .Where(x => x.TemplateId == ceTemplateId && x.QuestionCode == answeredCode).Select(x => x.PromptText).SingleAsync());
-      await AssertAnswerPreservedAsync(db);
-
-      // Restore the existing approved text and retry; the missing code is then safely completed.
-      await db.Database.ExecuteSqlAsync(
-        $"UPDATE question_definitions SET prompt_text = {canonicalPrompt} WHERE template_id = {ceTemplateId} AND question_code = {answeredCode}");
-      await db.Database.MigrateAsync();
-      Assert.Equal(62, await db.QuestionDefinitions.CountAsync(x => x.TemplateId == ceTemplateId));
-      Assert.Equal(94, await db.QuestionDefinitions.CountAsync());
-      await AssertAnswerPreservedAsync(db);
-    }
+    await using var migrationCheck = new AuditSphereDbContext(pg.Options);
+    await migrationCheck.Database.MigrateAsync();
+    var currentIds = await migrationCheck.QuestionDefinitions.AsNoTracking()
+      .ToDictionaryAsync(x => x.QuestionCode, x => x.Id, StringComparer.Ordinal);
+    Assert.Equal(originalIds, currentIds);
+    Assert.Equivalent(originalAnswer, await migrationCheck.EvaluationResponses.AsNoTracking().SingleAsync(), strict: true);
+    Assert.Empty(await migrationCheck.AcceptanceDecisions.AsNoTracking().ToListAsync());
   }
 
   private static Task<int> RemoveProvisioningHistoryAsync(AuditSphereDbContext db) =>

@@ -731,7 +731,14 @@ public sealed class FinancialStatementPresentationTests
     {
       var first = FinancialStatementPresentationRenderer.Render(p, format);
       var second = FinancialStatementPresentationRenderer.Render(p, format);
-      Assert.True(first.AsSpan().SequenceEqual(second), $"{format} output differs between two renders.");
+      var commonLength = Math.Min(first.Length, second.Length);
+      var firstDifference = 0;
+      while (firstDifference < commonLength && first[firstDifference] == second[firstDifference]) firstDifference++;
+      Assert.True(first.AsSpan().SequenceEqual(second),
+        $"{format} output differs between two renders (lengths {first.Length}/{second.Length}, first differing byte " +
+        $"{firstDifference}, values " +
+        $"{(firstDifference < first.Length ? first[firstDifference].ToString("X2") : "EOF")}/" +
+        $"{(firstDifference < second.Length ? second[firstDifference].ToString("X2") : "EOF")}).");
       Assert.Equal(64, Hashing.Sha256Hex(first).Length);
     }
     Assert.Throws<ArgumentOutOfRangeException>(() => FinancialStatementPresentationRenderer.Render(p, "html"));

@@ -11,6 +11,7 @@ import {
   sha256,
   str,
 } from '../../core/decode';
+import { decodeLetterTerms } from '../commercial/letter-terms-contracts';
 const generation = (v: unknown): string => {
   if (typeof v !== 'string' || !/^[1-9]\d{0,18}$/.test(v) || BigInt(v) > 9223372036854775807n)
     throw new Error('Unsupported revision');
@@ -55,6 +56,7 @@ const state = obj({
   activation: nullable(obj({ id: guid, acceptanceDecisionId: guid, acceptancePath: oneOf('NEW_CLIENT', 'CONTINUANCE'),
     clientGeneration: generation, activatedAt: timestamp })),
   commercial: nullable(commercial),
+  letterTerms: nullable(decodeLetterTerms),
   activeHolds: nat,
   eligible: bool,
   reviewBasis: sha256,

@@ -102,7 +102,7 @@ public sealed partial class CompletionContractTraceTests(Xunit.Abstractions.ITes
 
     output.WriteLine($"Angular direct API calls checked: {checkedCalls}; dynamic route fragments checked separately: {dynamicFragments}; verb/path mismatches: {mismatches.Count}");
     if (mismatches.Count > 0) output.WriteLine(string.Join(Environment.NewLine, mismatches));
-    Assert.Equal(164, checkedCalls);
+    Assert.Equal(169, checkedCalls);
     Assert.Equal(12, dynamicFragments);
     Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
   }

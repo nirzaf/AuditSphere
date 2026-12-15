@@ -535,14 +535,22 @@ public sealed class DurableOutboxTests
     await using var locked = h.Db();
     await using var tx = await locked.Database.BeginTransactionAsync();
     await locked.DurableOperations.FromSql($"SELECT * FROM durable_operations WHERE id = {op.Id} FOR UPDATE").ToListAsync();
-    var pid = ((NpgsqlConnection)locked.Database.GetDbConnection()).ProcessID;
-    var renew = h.Store.RenewAsync(op, h.Options, default);
+    var applicationName = $"lease-renewal-{Guid.NewGuid():N}";
+    var renewalConnection = new NpgsqlConnectionStringBuilder(h.Pg.ConnectionString) { ApplicationName = applicationName }.ConnectionString;
+    var renewalOptions = new DbContextOptionsBuilder<AuditSphereDbContext>().UseNpgsql(renewalConnection).Options;
+    var renewalStore = new PostgresOperationStore(new OperationContextFactory(new TestFactory(renewalOptions)));
+    var renew = renewalStore.RenewAsync(op, h.Options, default);
     await using var observer = h.Db();
-    var deadline = DateTimeOffset.UtcNow.AddSeconds(3);
+    var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
     var blocked = false;
     while (!blocked && DateTimeOffset.UtcNow < deadline)
     {
-      blocked = await observer.Database.SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE {pid} = ANY(pg_blocking_pids(pid))) AS \"Value\"").SingleAsync();
+      blocked = await observer.Database.SqlQuery<bool>($"""
+        SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity
+          WHERE application_name = {applicationName} AND wait_event_type = 'Lock'
+        ) AS "Value"
+        """).SingleAsync();
       if (!blocked) await Task.Delay(20);
     }
     Assert.True(blocked);

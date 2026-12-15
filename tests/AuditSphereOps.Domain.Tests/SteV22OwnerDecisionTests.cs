@@ -144,7 +144,9 @@ public sealed class SteV22OwnerDecisionTests
     // Stop at the migration under test. A later migration intentionally provisions the approved banks.
     // This historical migration must leave a database with no loaded bank untouched.
     Assert.Empty(await db.QuestionnaireTemplates.AsNoTracking().ToListAsync());
-    Assert.Empty(await db.QuestionDefinitions.AsNoTracking().ToListAsync());
+    // The test intentionally stops at a historical schema that predates answer_risk_treatment.
+    // Project only the historical key column; current entity materialization selects newer columns.
+    Assert.Empty(await db.QuestionDefinitions.AsNoTracking().Select(x => x.Id).ToListAsync());
   }
 
   [Fact]

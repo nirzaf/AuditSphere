@@ -41,6 +41,7 @@ const state = {
   clientGeneration: '9007199254740993',
   activation: null,
   commercial,
+  letterTerms: null,
   decision: {
     id: other,
     decision: 'Accepted',
@@ -78,6 +79,7 @@ describe('Activation projection contracts', () => {
     expect(decoded.commercial?.proposalRevision).toBe('9007199254740993');
     expect(decoded.commercial?.quotationRevision).toBe('9007199254740994');
     expect(decoded.commercial?.quotationApprovalIds).toEqual(commercial.quotationApprovalIds);
+    expect(decoded.letterTerms).toBeNull();
     expect(decoded).not.toHaveProperty('privateDetails');
     for (const value of [
       { ...state, engagementGeneration: 9007199254740993 },
