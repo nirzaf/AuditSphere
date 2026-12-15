@@ -61,7 +61,7 @@ public sealed class AngularFirmBooksJourneyTests
       new() { Name = "Firm books", Exact = true })).ToBeVisibleAsync();
     var booksResponse = await preparerPage.Context.APIRequest.GetAsync(preparerOrigin + "/api/ui/finance/books");
     Assert.True(booksResponse.Ok, $"Firm-books API returned HTTP {(int)booksResponse.Status}: {await booksResponse.TextAsync()}");
-    Assert.Equal(1, await preparerPage.Locator("select[name='expenseAccount']").CountAsync());
+    await Assertions.Expect(preparerPage.Locator("select[name='expenseAccount']")).ToHaveCountAsync(1);
     await preparerPage.GetByLabel("Date", new() { Exact = true }).FillAsync("2026-09-15");
     await preparerPage.GetByLabel("Payee", new() { Exact = true }).FillAsync("Synthetic office landlord");
     await preparerPage.GetByLabel("Description", new() { Exact = true }).FillAsync("September office rent");
