@@ -135,6 +135,10 @@ public sealed class SteV22OwnerDecisionTests
     await using var db = new AuditSphereDbContext(pg.Options);
 
     await db.GetService<IMigrator>().MigrateAsync(MigrationBeforeDecisions);
+    // Migration rollback intentionally retains the catalogue. Remove only this disposable test DB's
+    // fixture bank to model a historical tenant that had not loaded it.
+    await db.QuestionDefinitions.ExecuteDeleteAsync();
+    await db.QuestionnaireTemplates.ExecuteDeleteAsync();
     await db.GetService<IMigrator>().MigrateAsync(MigrationBeforeSundayWeek);
 
     // Stop at the migration under test. A later migration intentionally provisions the approved banks.
