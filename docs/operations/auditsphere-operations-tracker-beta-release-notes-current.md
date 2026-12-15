@@ -2,7 +2,12 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
-## CI lanes and beta hold status correction — 2026-12-14 (unreleased)
+## Regression fixture stabilization and beta rollout — 2026-12-15
+
+- Historical migration replay now uses bounded EF service-provider batches in the PostgreSQL test fixture; the firm-books browser journey waits for its asynchronously loaded row. The change retains the full test inventory and assertions and does not alter product behavior. Exact-source Fast CI passed in [run 49637966851](https://github.com/nirzaf/AuditSphere/actions/runs/49637966851); complete release verification [49644844172](https://github.com/nirzaf/AuditSphere/actions/runs/49644844172) was still running when the beta deployed.
+- Beta run [49644740625](https://github.com/nirzaf/AuditSphere/actions/runs/49644740625) deployed `433671ac1c75954eae3d2bdac0cfd3413705529a`. Its receipt confirms the hold was false, the current acceptance evidence migration applied, no database reset, exact API/worker/migration image identities and healthy HTTPS readiness. Host rollout took 127 seconds; request-to-healthy took 281 seconds. Sign-in redirect and anonymous API denial were checked; authenticated smoke was not run.
+
+## CI lanes and beta hold status correction — 2026-12-14 (superseded by the rollout above)
 
 - The API test runner candidate treats the 3 GiB process-tree RSS value as a warning threshold for test shards and retains high-water/process detail, while preserving complete test assignment/results, timeouts, cleanup, the separate hard-capped database-template warmup and the 2.5 GiB .NET GC heap setting. Local protocol checks pass (15/15 runner and 11/11 release evidence); exact-source Actions verification is pending. Predecessor run [49346048831](https://github.com/nirzaf/AuditSphere/actions/runs/49346048831) used the older kill policy and failed both API groups at 3,255,201,792 and 3,235,164,160 bytes. E2E shard 1/4 also had a separate firm-books assertion failure; the other browser shards passed. These are not verification of this candidate. No beta release occurred; `AUDITSPHERE_BETA_HOLD=true` remains.
 - Routine fast CI remains limited to builds, affected checks and critical safeguards. Full .NET, Angular and Playwright/PostgreSQL regression remains in scheduled/manual exact-source release verification and owner-designated high-risk changes. The beta lane records full-regression status separately and does not add a second full-suite gate to each low-risk iteration.
@@ -523,6 +528,7 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 
 | Date | Requested source | Outcome | Improvements and scope | Evidence |
 | --- | --- | --- | --- | --- |
+| 2026-12-15 | `433671ac` | Deployed `433671ac` | [Regression fixture stabilization and beta rollout](#regression-fixture-stabilization-and-beta-rollout) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/49644740625) · [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/49637966851) · [Full verification](https://github.com/nirzaf/AuditSphere/actions/runs/49644844172) |
 | 2026-12-02 | `b2d62a5f` | Deployed `b2d62a5f` | [Record section links and release recovery](#record-section-links-and-release-recovery) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46941556907) |
 | 2026-12-02 | `cd20fc2b` | Deployed `cd20fc2b` | [Audit progress page reads](#audit-progress-page-reads) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46922790017) |
 | 2026-12-02 | `d6d95972` | Deployed `d6d95972` | [Signed and archived engagements](#signed-and-archived-engagements) | [Beta run](https://github.com/nirzaf/AuditSphere/actions/runs/46911601308) |

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-15T02:02:21Z",
+  "observedAtUtc": "2026-12-15T21:12:12Z",
   "source": {
     "branch": "master",
     "baseSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
@@ -10,8 +10,8 @@
     "wholeAssignment": "PR #68 migration assembly is merged. Exact-source full run 49484256169 passed build, Angular and Contracts but failed Domain/API/E2E. Focused acceptance/test-fixture repairs are in progress; local migration compilation is resource intensive."
   },
   "activeWork": {
-    "acceptanceQuestionEvidence20261215": "Current-source repair for workbook-backed question evidence and Amber Partner decision fixtures. Full CI run 49484256169 exposed stale/missing fixture evidence and one unrelated billing fixture failure. Focused local verification is in progress. Targeted Domain test compilation is still active after 24 minutes; Roslyn RSS ~12 GB and host swap nearly full, so local verification is resource constrained.",
-    "nextAction": "Finish focused local checks and documentation health. Commit only acceptance repair files; preserve two unrelated dirty edits. Run fast CI and one exact-source full verification. Keep BETA_HOLD unchanged."
+    "priorityBetaRelease20261215": "PUSHED_AND_DEPLOYED 433671ac1c75954eae3d2bdac0cfd3413705529a. Exact-source Fast CI 49637966851 passed. Beta run 49644740625 deployed with BETA_HOLD=false, migration applied, no database reset, exact API/worker/migration image IDs, HTTPS readiness PASS, 127.31s host rollout and 281s request-to-healthy. Full verification 49644844172 is still running; build artifact preparation, Angular/full specs, and contracts/publication passed; complete Domain/API/E2E cohorts pending.",
+    "nextAction": "Monitor exact-source full verification 49644844172 to completion; update this evidence with its actual conclusion. Do not run duplicate suites or touch the two unrelated pre-existing dirty files."
   },
   "externalAndProfessionalAcceptance": "OPEN: Q01/Q02, Q05-Q08 decisions/acceptance and Q04 recovery. Nomination tracker: 13 nominees; 0/9 roles approved; 11 exact scope IDs missing; no Fazrin Administrator approval or grants.",
   "ciCdAccelerationCandidate20261110": {
@@ -84,26 +84,26 @@
       "evidence": ".local/autonomous/evidence/pg19-live-readonly-5d38e40e-20261121T061336Z/role-sheet-readonly-summary.json"
     }
   },
-  "release": "NOT_RELEASED; Hostinger run 49484132341 observed BETA_HOLD=true and NO_DEPLOYMENT. Beta runtime revision/readiness not checked.",
+  "release": "DEPLOYED to https://audit.steaudit.com at 433671ac1c75954eae3d2bdac0cfd3413705529a via Hostinger run 49644740625. No database reset; migration 20261214193000_AcceptanceQuestionSourcePoliciesAndEvidence applied; receipt records imageIdentity PASS, internalHealth PASS and httpsReadiness PASS. Authenticated smoke NOT_RUN. Independent exact-source full verification 49644844172 remains in progress.",
   "currentFullCi": {
-    "sourceSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
-    "runId": 49484256169,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49484256169",
-    "status": "FAILED: Release build outputs, Angular and Contracts passed; complete Domain, API and E2E suites failed on this pre-repair source."
+    "sourceSha": "433671ac1c75954eae3d2bdac0cfd3413705529a",
+    "runId": 49644844172,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49644844172",
+    "status": "IN_PROGRESS. Exact-source Release artifact preparation, Angular/full specs and Contracts/publication passed; complete Domain, API 1/2, API 2/2 and E2E 1/4–4/4 are still running. Deployment receipt captured PENDING at rollout time."
   },
   "currentFastCi": {
-    "sourceSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
-    "runId": 49480153390,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49480153390",
-    "status": "PASSED for current master before local acceptance repair; does not verify the working-tree candidate."
+    "sourceSha": "433671ac1c75954eae3d2bdac0cfd3413705529a",
+    "runId": 49637966851,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49637966851",
+    "status": "PASSED. Release output build, Angular, browser-tooling smoke, documentation health, EF model drift, publication and OpenAPI passed. Exact-run Release artifacts reused downstream; clean-build and temporary-swap fallbacks skipped."
   },
   "currentImagesCi": {
-    "sourceSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
-    "runId": 49484132341,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49484132341",
-    "status": "BETA_HOLD=true; NO_DEPLOYMENT; image/deploy jobs skipped. Green result confirms hold handling, not a rollout."
+    "sourceSha": "433671ac1c75954eae3d2bdac0cfd3413705529a",
+    "runId": 49644740625,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49644740625",
+    "status": "DEPLOYED. AUDITSPHERE_BETA_HOLD=false; canonical Hostinger rollout applied the current migration without resetting beta data and verified exact API/worker/migration images plus internal and HTTPS readiness."
   },
-  "updatedAtUtc": "2026-12-15T10:18:55Z",
+  "updatedAtUtc": "2026-12-15T21:12:12Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
