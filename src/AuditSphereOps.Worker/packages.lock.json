@@ -321,6 +321,15 @@
           "OpenTelemetry": "[1.18.0, )"
         }
       },
+      "auditsphereops.migrations": {
+        "type": "Project",
+        "dependencies": {
+          "AuditSphereOps.Domain": "[1.0.0, )",
+          "AuditSphereOps.Infrastructure": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore.Relational": "[11.0.1, )",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
+        }
+      },
       "DocumentFormat.OpenXml": {
         "type": "CentralTransitive",
         "requested": "[3.5.1, )",

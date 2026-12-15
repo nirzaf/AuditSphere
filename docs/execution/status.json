@@ -1,17 +1,18 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-14T20:50:06Z",
+  "observedAtUtc": "2026-12-15T02:02:21Z",
   "source": {
     "branch": "master",
-    "baseSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
-    "baseTreeSha": "3291ecec856c4e1e4cc2f501beb8841fd7997145",
-    "originMasterSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
-    "workingTree": "Workbook-driven acceptance question policy and per-question PDF evidence implementation; unrelated PermanentFileFreezeMigrationAssertions.cs remains preserved and excluded.",
-    "wholeAssignment": "Question policy and evidence workflow are implemented locally. Domain/Application, Angular, synthetic browser, OpenAPI and docs checks pass; full-source Infrastructure/migration compilation, official EF drift and PostgreSQL migration/evidence tests remain unverified after local compiler memory pressure. Exact-source CI is next. AUDITSPHERE_BETA_HOLD=true; no deployment."
+    "baseSha": "2c1ff5fc407002b1200f798ab664cd033e98d2be",
+    "baseTreeSha": "7b4db1fc578b17563d0b645dea694f33589e79c9",
+    "originMasterSha": "2c1ff5fc407002b1200f798ab664cd033e98d2be",
+    "workingTree": "PR #68 is pushed; test-adapter fix awaits commit. Excluded dirty files: EngagementLifecycleQuery.cs and PermanentFileFreezeMigrationAssertions.cs.",
+    "wholeAssignment": "700 migration files and 345 IDs moved byte-identically; restore and Infrastructure build passed. CI compiled Migrations once, then failed on the test adapter. EF/PostgreSQL/full verification pending; beta held."
   },
   "activeWork": {
-    "acceptanceQuestionEvidence20261214": "Pushed to master as f56a78aa; focused local checks pass, but exact-source Release compilation remains blocked by repeated hosted-runner communication loss.",
-    "nextAction": "Obtain runner-side diagnostics before another compile; continue independent approved commercial work and keep the beta hold."
+    "acceptanceQuestionEvidence20261214": "Workbook implementation f56a78aa is on master; full migration/PostgreSQL verification remains incomplete; not deployed.",
+    "migrationAssemblyIsolation20261215": "PR #68 at 5e6d719. Migrations CI compile passed once; Domain build exposed a missing test DbSet, now fixed locally. EF/PostgreSQL/full verification pending.",
+    "nextAction": "Commit and push the adapter fix; run fast CI once, then EF/PostgreSQL verification. Keep BETA_HOLD=true; no deployment."
   },
   "externalAndProfessionalAcceptance": "OPEN: Q01/Q02, Q05-Q08 decisions/acceptance and Q04 recovery. Nomination tracker: 13 nominees; 0/9 roles approved; 11 exact scope IDs missing; no Fazrin Administrator approval or grants.",
   "ciCdAccelerationCandidate20261110": {
@@ -92,11 +93,11 @@
     "status": "NOT_RUN for f56a78aa; Release compile has not completed successfully."
   },
   "currentFastCi": {
-    "sourceSha": "c41cd4ffac0d3af2fb322fa16c77f64bedd430ab",
+    "sourceSha": "5e6d71924671018a76862df81917b45275a7406a",
     "applicationSourceSha": "f56a78aafd0ead3a06239c0c7da52a1842be41aa",
-    "runId": 49406352318,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49406352318",
-    "status": "FAIL: Docs/classifier/Angular/browser-tooling passed; .NET Release runner lost communication at compile. Details in ciRunnerDisconnectDiagnostic20261215."
+    "runId": 49445258033,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49445258033",
+    "status": "PR #68: docs, classifier, Angular and browser tooling passed. Migrations compiled; Domain test adapter compile failed. Narrow fix pending."
   },
   "currentImagesCi": {
     "sourceSha": "f1d6d5a0a8a2f4fa75d176a50d8c9b195f00ae03",
@@ -104,7 +105,7 @@
     "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49370323601",
     "status": "BETA_HOLD=true was observed; image and deployment jobs skipped. No deployment."
   },
-  "updatedAtUtc": "2026-12-14T23:26:53Z",
+  "updatedAtUtc": "2026-12-15T02:02:21Z",
   "mcpVerification20261124": {
     "base": "a96af9ff",
     "local": "4 MCP tests passed; Chrome anonymous reads and profile cleanup verified.",
@@ -1021,12 +1022,6 @@
     ],
     "reason": "Moved closed Dec 1 workspace/release history out of the bounded live ledger without changing its content."
   },
-  "ciTestExecutionRemoval20261214": {
-    "status": "SUPERSEDED_BY_OWNER_DIRECTION_2026-12-14",
-    "policy": "Routine fast CI remains testless; targeted local cohorts are allowed; complete suites run only in exact-source nightly/manual release verification.",
-    "sourceBaseSha": "4aacf6365a6427cfe951c857dd763434b0caa3a1",
-    "evidence": "docs/execution/auditsphere-execution-current-slice.md#ci-cd-test-case-execution-policy-history--2026-12-14"
-  },
   "betaHoldDeploymentStatus20261214": {
     "status": "CAUSE_CONFIRMED; FIX_ON_MASTER; FAST_CI_PASS; HOLD_NO_DEPLOYMENT_VERIFIED; FALSE_SUCCESS_STATUS_CORRECTED_INACTIVE",
     "runId": 49308322765,
@@ -1161,5 +1156,10 @@
     "evidence": "Both runs show GitHub hosted-runner lost-communication annotations. Logs unavailable; diagnostic run retained only the 1,522,240-byte Angular bundle. No OOM or compiler error is confirmed.",
     "localChecks": "Sampler 10/10, timing-summary 3/3, Python compilation, actionlint, diff check passed; run Docs Health, classifier, Angular and browser-tooling jobs passed.",
     "nextAction": "Obtain runner-side host memory/OOM/transport telemetry before another compile attempt. AUDITSPHERE_BETA_HOLD=true; no Hostinger run or deployment."
+  },
+  "ciTestExecutionRemoval20261214": {
+    "status": "SUPERSEDED_BY_OWNER_DIRECTION_2026-12-14",
+    "archive": "docs/execution/archive/auditsphere-ci-test-policy-superseded-20261214.json",
+    "currentPolicy": "AGENTS.md §4: targeted local checks; affected fast CI and complete regression verification remain in CI/CD."
   }
 }

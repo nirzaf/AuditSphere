@@ -402,7 +402,7 @@ jobs:
       - name: Check EF model drift
         run: |
           set -euo pipefail
-          dotnet ef migrations has-pending-model-changes --project src/AuditSphereOps.Infrastructure \
+          dotnet ef migrations has-pending-model-changes --project src/AuditSphereOps.Migrations \
             --startup-project src/AuditSphereOps.Api --no-build --configuration Release
 
       - name: Download Angular browser bundle
@@ -482,7 +482,7 @@ jobs:
           set -euo pipefail
           bundle="$RUNNER_TEMP/efbundle"
           dotnet ef migrations bundle --configuration Release --no-build --target-runtime linux-x64 \
-            --project src/AuditSphereOps.Infrastructure --startup-project src/AuditSphereOps.Api \
+            --project src/AuditSphereOps.Migrations --startup-project src/AuditSphereOps.Api \
             --output "$bundle"
           "$bundle" --help
 

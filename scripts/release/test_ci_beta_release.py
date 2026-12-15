@@ -316,7 +316,7 @@ class ReleaseIdentityTests(unittest.TestCase):
     def test_integrity_cohort_only_skips_known_off_boundary_changes(self):
         for path in ("src/AuditSphereOps.Api/Authentication/TrustedActorResolver.cs",
                      "src/AuditSphereOps.Application/Practice/LedgerService.cs",
-                     "src/AuditSphereOps.Infrastructure/Persistence/Migrations/New.cs"):
+                     "src/AuditSphereOps.Migrations/Persistence/Migrations/New.cs"):
             with self.subTest(path=path):
                 self.assertTrue(ci_change_scope.requires_integrity_checks([path]))
         self.assertTrue(ci_change_scope.requires_integrity_checks([]))

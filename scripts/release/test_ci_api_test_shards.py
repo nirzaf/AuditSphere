@@ -344,6 +344,13 @@ class ProtocolTests(unittest.TestCase):
                     Path(folder), "nirzaf/AuditSphere", source_sha, 77, 1,
                     expected_sdk="11.0.101", expected_target_framework="net11.0"))
 
+                # Release verification's schema-2 build manifest adds exact host-output digests.
+                source.update(schemaVersion=2, hostArtifacts=[], hostOutputSha256={})
+                shards.write(output / "source.json", source)
+                self.assertEqual(1, shards.retained_count(
+                    Path(folder), "nirzaf/AuditSphere", source_sha, 77, 1,
+                    expected_sdk="11.0.101", expected_target_framework="net11.0"))
+
                 # Crossing the API-shard threshold is retained telemetry, not a
                 # test result. Full exact assignment/result reconciliation still passes.
                 threshold_exit = output / "shard-000.exit.json"

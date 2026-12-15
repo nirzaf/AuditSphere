@@ -14,6 +14,7 @@ COPY global.json Directory.Build.props Directory.Packages.props AuditSphereOps.s
 COPY src/AuditSphereOps.Domain/AuditSphereOps.Domain.csproj src/AuditSphereOps.Domain/packages.lock.json src/AuditSphereOps.Domain/
 COPY src/AuditSphereOps.Application/AuditSphereOps.Application.csproj src/AuditSphereOps.Application/packages.lock.json src/AuditSphereOps.Application/
 COPY src/AuditSphereOps.Infrastructure/AuditSphereOps.Infrastructure.csproj src/AuditSphereOps.Infrastructure/packages.lock.json src/AuditSphereOps.Infrastructure/
+COPY src/AuditSphereOps.Migrations/AuditSphereOps.Migrations.csproj src/AuditSphereOps.Migrations/packages.lock.json src/AuditSphereOps.Migrations/
 COPY src/AuditSphereOps.Worker/AuditSphereOps.Worker.csproj src/AuditSphereOps.Worker/packages.lock.json src/AuditSphereOps.Worker/
 RUN dotnet restore src/AuditSphereOps.Worker/AuditSphereOps.Worker.csproj --locked-mode
 COPY src/ src/

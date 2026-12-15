@@ -529,6 +529,7 @@ public sealed class AuthorizationDecisionTests
   {
     public bool AdministratorOversightObserved { get => db.AdministratorOversightObserved; set => db.AdministratorOversightObserved = value; }
     public DbSet<AdministratorOversightAccessEvent> AdministratorOversightAccessEvents => db.AdministratorOversightAccessEvents;
+    public DbSet<AcceptanceQuestionEvidenceAction> AcceptanceQuestionEvidenceActions => db.AcceptanceQuestionEvidenceActions;
     public DbSet<AcceptanceScoringRuleSetRevision> AcceptanceScoringRuleSetRevisions => db.Set<AcceptanceScoringRuleSetRevision>();
     public DbSet<AcceptanceScoringRuleSetDecision> AcceptanceScoringRuleSetDecisions => db.Set<AcceptanceScoringRuleSetDecision>();
     public DbSet<UnlistedServiceRouteRequest> UnlistedServiceRouteRequests => db.Set<UnlistedServiceRouteRequest>();

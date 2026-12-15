@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_RELATIVE = "docs/execution/ste-v2-1-acceptance-manifest.json"
 DEFAULT_OUTPUT = ROOT / MANIFEST_RELATIVE
-MIGRATIONS = ROOT / "src" / "AuditSphereOps.Infrastructure" / "Persistence" / "Migrations"
+MIGRATIONS = ROOT / "src" / "AuditSphereOps.Migrations" / "Persistence" / "Migrations"
 MIGRATION_FILE = re.compile(r"^\d{14}_\w+\.cs$")
 TEST_REMOVAL_COMMIT = "47ca0b05"
 
@@ -102,7 +102,7 @@ STORIES = [
             "src/AuditSphereOps.Application/Audit/AuditPlanningService.cs",
             "src/AuditSphereOps.Application/Audit/AuditPlanWorkspaceQuery.cs",
             "src/AuditSphereOps.Api/Ui/UiEndpoints.AuditPlan.cs",
-            "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261007214800_MaterialityPracticalRounding.cs",
+            "src/AuditSphereOps.Migrations/Persistence/Migrations/20261007214800_MaterialityPracticalRounding.cs",
             "src/AuditSphereOps.Ui/src/app/features/audit/plan.ts",
             "src/AuditSphereOps.Ui/src/app/features/audit/plan.spec.ts",
         ],
@@ -158,8 +158,8 @@ STORIES = [
             "src/AuditSphereOps.Application/Completion/AuditDeliverableService.cs",
             "src/AuditSphereOps.Application/Completion/EngagementCompletionWorkspaceQuery.cs",
             "src/AuditSphereOps.Api/Ui/UiEndpoints.Completion.cs",
-            "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261008085154_HoldingLetterDispatch.cs",
-            "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261008094929_HoldingLetterBlockerKey.cs",
+            "src/AuditSphereOps.Migrations/Persistence/Migrations/20261008085154_HoldingLetterDispatch.cs",
+            "src/AuditSphereOps.Migrations/Persistence/Migrations/20261008094929_HoldingLetterBlockerKey.cs",
             "src/AuditSphereOps.Ui/src/app/features/audit/completion.ts",
         ],
         "implemented": [
@@ -184,7 +184,7 @@ STORIES = [
         "localEvidence": [
             "src/AuditSphereOps.Application/Records/FileFreezeService.cs",
             "src/AuditSphereOps.Domain/Records/FileFreeze.cs",
-            "src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261007215407_EarlyComplianceLock.cs",
+            "src/AuditSphereOps.Migrations/Persistence/Migrations/20261007215407_EarlyComplianceLock.cs",
             "src/AuditSphereOps.Api/Ui/UiEndpoints.Completion.cs",
             "src/AuditSphereOps.Ui/src/app/features/audit/completion.ts",
             "src/AuditSphereOps.Ui/src/app/features/audit/completion.spec.ts",

@@ -1002,7 +1002,7 @@ Complete migration/constraint execution could not run here. Existing triggers an
 
 **[Target Files]**
 
-- READ: src/AuditSphereOps.Domain/; src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext*.cs; src/AuditSphereOps.Infrastructure/Persistence/Migrations/
+- READ: src/AuditSphereOps.Domain/; src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext*.cs; src/AuditSphereOps.Migrations/Persistence/Migrations/
 - NEW fallback test: tests/AuditSphereOps.Domain.Tests/CompletionSchemaInvariantTests.cs
 - CREATE only for reproduced defect: a new EF migration and matching capability partial; exact emitted files must be recorded before approval
 
@@ -1016,7 +1016,7 @@ Complete migration/constraint execution could not run here. Existing triggers an
 **[CLI Verification Command]** — specified for the implementation runner; NOT RUN in this audit.
 
 ```bash
-dotnet ef migrations has-pending-model-changes --project src/AuditSphereOps.Infrastructure --startup-project src/AuditSphereOps.Api --configuration Release
+dotnet ef migrations has-pending-model-changes --project src/AuditSphereOps.Migrations --startup-project src/AuditSphereOps.Api --configuration Release
 dotnet test tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj --no-restore -c Release --maxcpucount:1 --filter 'CompletionUnit=WU-004' --logger 'trx;LogFileName=WU-004.trx' --results-directory artifacts/completion/WU-004
 python3 scripts/verification/assert-test-results.py artifacts/completion/WU-004/WU-004.trx
 ```

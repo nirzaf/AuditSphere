@@ -150,6 +150,10 @@ public partial class AcceptanceQuestionSourcePoliciesAndEvidence : Migration
         END IF;
       END $$;
 
+      -- Preserve the refusal as the first Down operation. Once it passes, remove the
+      -- cross-column invariant before restoring the legacy requires_evidence values.
+      ALTER TABLE question_definitions DROP CONSTRAINT ck_question_acceptance_policy;
+
       DROP TRIGGER IF EXISTS trg_acceptance_question_evidence_actions_no_truncate ON acceptance_question_evidence_actions;
       DROP TRIGGER IF EXISTS trg_acceptance_question_evidence_actions_append_only ON acceptance_question_evidence_actions;
 
@@ -169,7 +173,6 @@ public partial class AcceptanceQuestionSourcePoliciesAndEvidence : Migration
       WHERE id IN ('00000000-0000-0000-0000-0000000000ce','00000000-0000-0000-0000-0000000000ba');
       """);
 
-    migrationBuilder.DropCheckConstraint(name: "ck_question_acceptance_policy", table: "question_definitions");
     migrationBuilder.DropTable(name: "acceptance_question_evidence_actions");
     migrationBuilder.DropColumn(name: "question_requirement", table: "question_definitions");
     migrationBuilder.DropColumn(name: "attachment_requirement", table: "question_definitions");

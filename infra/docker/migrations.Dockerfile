@@ -1,5 +1,5 @@
 # Migration bundle image for the dedicated migration deployment step. The EF migration bundle
-# is built from the pinned SDK against the same Application/Infrastructure sources as the
+# is built from the pinned SDK against the Migrations, Application and Infrastructure projects as the
 # runtime artifacts, then executed as a Container Apps Job before any new API/worker revision
 # receives traffic. Application containers never apply schema migrations at startup.
 #   docker build -f infra/docker/migrations.Dockerfile -t auditsphere-migrations:<git-sha> .
@@ -16,6 +16,7 @@ COPY docs/task_breakdown/tracking/pack_manifest.json docs/task_breakdown/trackin
 COPY src/AuditSphereOps.Domain/ src/AuditSphereOps.Domain/
 COPY src/AuditSphereOps.Application/ src/AuditSphereOps.Application/
 COPY src/AuditSphereOps.Infrastructure/ src/AuditSphereOps.Infrastructure/
+COPY src/AuditSphereOps.Migrations/ src/AuditSphereOps.Migrations/
 COPY src/AuditSphereOps.Api/ src/AuditSphereOps.Api/
 # The migration bundle only needs executable IL, not analyzer diagnostics or PDBs. The model
 # snapshot and migration designers are large generated files; disabling analyzers/PDBs keeps
@@ -34,7 +35,7 @@ RUN PATH="$PATH:/root/.dotnet/tools" \
     RunAnalyzers=false BuildInParallel=false UseSharedCompilation=false \
     PublishAngularUi=false DebugType=None DebugSymbols=false \
     CscEnvironment=DOTNET_PROCESSOR_COUNT=1 dotnet ef migrations bundle --configuration Release --no-build \
-    --project src/AuditSphereOps.Infrastructure --startup-project src/AuditSphereOps.Api \
+    --project src/AuditSphereOps.Migrations --startup-project src/AuditSphereOps.Api \
     -o /out/efbundle
 
 # Framework-dependent bundle: the self-contained publish of the full design-time host exceeded

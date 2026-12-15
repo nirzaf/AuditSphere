@@ -1,6 +1,6 @@
 # AuditSphere — Data Model Contract
 
-**Status: CURRENT.** An index, not a copy. The executable truth is the EF Core model (`src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext*.cs`), the Domain classes (`src/AuditSphereOps.Domain/`) and the migrations (`src/AuditSphereOps.Infrastructure/Persistence/Migrations/`). Read the partial for your capability; do not read the model snapshot.
+**Status: CURRENT.** An index, not a copy. The executable truth is the EF Core model (`src/AuditSphereOps.Infrastructure/Persistence/AuditSphereDbContext*.cs`), the Domain classes (`src/AuditSphereOps.Domain/`) and the migrations (`src/AuditSphereOps.Migrations/Persistence/Migrations/`). Read the partial for your capability; do not read the model snapshot.
 
 ## 1. Storage conventions (binding)
 
@@ -79,10 +79,10 @@ Conditional task applicability uses `workflow_task_applicability_proposals` and 
 2. Add constraints and any trigger SQL in the same migration. Keep trigger SQL in a `*Sql.cs` helper when it is longer than a few statements.
 3. Create the migration from the repository root (name it for the business change, PascalCase, as existing migrations do):
    ```bash
-   dotnet ef migrations add <BusinessChangeName> --project src/AuditSphereOps.Infrastructure \
+   dotnet ef migrations add <BusinessChangeName> --project src/AuditSphereOps.Migrations \
      --startup-project src/AuditSphereOps.Api
    ```
-4. Confirm there is no pending model drift with the pinned EF tool and the matching built Infrastructure/API configuration; the CI workflow retains the full build and drift gate.
+4. Confirm there is no pending model drift with the pinned EF tool and the matching built Migrations/API configuration; the CI workflow retains the full build and drift gate.
 5. Never edit or delete an applied migration. Focused migration checks use an owned test database; Development or live migrations require the separately authorized operator deployment/recovery procedure. A model-drift check is not migration authority.
 6. If the change alters a request or response shape, regenerate `contracts/auditsphere-openapi.json` (section 4) and update the Angular decoder.
 

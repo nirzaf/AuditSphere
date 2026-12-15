@@ -91,7 +91,7 @@ def requires_integrity_checks(paths: list[str]) -> bool:
         "src/AuditSphereOps.Application/Accounting/", "src/AuditSphereOps.Domain/Accounting/",
         "src/AuditSphereOps.Application/Practice/Ledger", "src/AuditSphereOps.Domain/Practice/FirmLedger",
         "src/AuditSphereOps.Application/Practice/PracticeTimeService",
-        "src/AuditSphereOps.Infrastructure/Persistence/Migrations/",
+        "src/AuditSphereOps.Migrations/",
     )
     owners = FAST_GATE_PATHS | {
         "src/AuditSphereOps.Api/Ui/UiEndpoints.Administration.cs",
