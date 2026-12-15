@@ -25,6 +25,7 @@
     <ProjectReference Include="..\AuditSphereOps.Domain\AuditSphereOps.Domain.csproj" />
     <ProjectReference Include="..\AuditSphereOps.Application\AuditSphereOps.Application.csproj" />
     <ProjectReference Include="..\AuditSphereOps.Infrastructure\AuditSphereOps.Infrastructure.csproj" />
+    <ProjectReference Include="..\AuditSphereOps.Migrations\AuditSphereOps.Migrations.csproj" />
   </ItemGroup>
 
   <ItemGroup>

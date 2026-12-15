@@ -26,7 +26,7 @@ Explicit exclusions:
 
 ## 2. File Map
 
-- `src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261128120000_ClientFiscalLeapDayTransitionGuard.cs` — `VERIFY-ONLY` — `EF/Migration` — Verify clean snapshot parity with zero pending model changes.
+- `src/AuditSphereOps.Migrations/Persistence/Migrations/20261128120000_ClientFiscalLeapDayTransitionGuard.cs` — `VERIFY-ONLY` — `EF/Migration` — Verify clean snapshot parity with zero pending model changes.
 - `src/AuditSphereOps.Application/Documents/PbcService.cs` — `MODIFY` — `Domain/CQRS` — Emit `originatorSessionEpoch` in transfer payload and add `AuthorizeClientUploadTransferAsync`.
 - `src/AuditSphereOps.Application/Documents/PbcDocumentTransferHandler.cs` — `MODIFY` — `Domain/CQRS` — Validate `OriginatorSessionEpoch` and dispatch `Staff` vs `Client` requester revalidation.
 - `src/AuditSphereOps.Application/Records/ArchiveCopyService.cs` — `MODIFY` — `Domain/CQRS` — Fail closed on `ResultDigest` mismatch and corrupt `ResultIdentity` JSON in `ReadEvidenceAsync`.
@@ -131,7 +131,7 @@ Explicit exclusions:
 
 ### Layer 1: Schema / Migration (`VERIFY-ONLY`)
 
-1. `[REM-01|P0]` Run `dotnet ef migrations has-pending-model-changes --project src/AuditSphereOps.Infrastructure --startup-project src/AuditSphereOps.Api --configuration Release` -> Precondition: `src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261128120000_ClientFiscalLeapDayTransitionGuard.cs` is present and compiled -> Command exits `0` with `No changes have been made to the model since the last migration`.
+1. `[REM-01|P0]` Run `dotnet ef migrations has-pending-model-changes --project src/AuditSphereOps.Migrations --startup-project src/AuditSphereOps.Api --configuration Release` -> Precondition: `src/AuditSphereOps.Migrations/Persistence/Migrations/20261128120000_ClientFiscalLeapDayTransitionGuard.cs` is present and compiled -> Command exits `0` with `No changes have been made to the model since the last migration`.
 
 ### Layer 2: Domain / CQRS (`P0` -> `P1` -> `P2`)
 

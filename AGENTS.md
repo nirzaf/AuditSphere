@@ -22,7 +22,8 @@ Backend containers remain framework-dependent and use the standard .NET JIT. Do 
 | --- | --- |
 | `AuditSphereOps.Domain/` | Domain types, invariants, pure deterministic calculators |
 | `AuditSphereOps.Application/` | Static commands/queries, authorization, financial workflows and durable-operation contracts |
-| `AuditSphereOps.Infrastructure/` | EF Core, capability-split `AuditSphereDbContext`, migrations, providers |
+| `AuditSphereOps.Infrastructure/` | EF Core, capability-split `AuditSphereDbContext`, providers |
+| `AuditSphereOps.Migrations/` | Historical and current EF migrations, model snapshot, migration bundle inputs |
 | `AuditSphereOps.Api/` | Authenticated `/api/ui/*` endpoints, HTTP/OpenAPI contracts, Angular serving |
 | `AuditSphereOps.Ui/` | Angular staff/client UI, same-origin API, server-projected `can*` states |
 | `AuditSphereOps.Worker/` | Durable background work, retries and reconciliation |
@@ -30,6 +31,8 @@ Backend containers remain framework-dependent and use the standard .NET JIT. Do 
 Preserve three independent financial domains: firm's own ledger/billing, per-client accounting/TB/GL/adjustments, and group consolidation. Consolidation never writes component books; client books never post into the firm's ledger. Native client bookkeeping requires an explicitly approved service/cutover; import-first clients must continue working. VAT/tax is separately scoped. Inventory/procurement operations, payroll execution, payment initiation and external tax filing are not implied.
 
 Use existing partial capability files (`<Service>.<Capability>.cs`, `AuditSphereDbContext.<Module>.cs`) and stable public APIs. Cross-layer work proceeds only as needed: Domain → Application → Infrastructure → API/OpenAPI → Angular. Never place business-state mutations/authorization solely in UI, or let Angular call Graph, access credentials or bypass API.
+
+EF migration sources and the model snapshot live in `src/AuditSphereOps.Migrations/Persistence/Migrations/`. Keep Infrastructure model/configuration changes separate; generate migrations and run pending-model checks with `--project src/AuditSphereOps.Migrations --startup-project src/AuditSphereOps.Api`. API and Worker reference the migration assembly so publishing and migration execution carry the same compiled history.
 
 ## 3. Fast, minimal implementation
 

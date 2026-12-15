@@ -340,12 +340,22 @@
           "OpenTelemetry": "[1.18.0, )"
         }
       },
+      "auditsphereops.migrations": {
+        "type": "Project",
+        "dependencies": {
+          "AuditSphereOps.Domain": "[1.0.0, )",
+          "AuditSphereOps.Infrastructure": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore.Relational": "[11.0.1, )",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
+        }
+      },
       "auditsphereops.worker": {
         "type": "Project",
         "dependencies": {
           "AuditSphereOps.Application": "[1.0.0, )",
           "AuditSphereOps.Domain": "[1.0.0, )",
           "AuditSphereOps.Infrastructure": "[1.0.0, )",
+          "AuditSphereOps.Migrations": "[1.0.0, )",
           "Microsoft.Extensions.DependencyModel": "[11.0.1, )",
           "Microsoft.Extensions.Hosting": "[11.0.1, )",
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.18.0, )",

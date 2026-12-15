@@ -10,7 +10,7 @@
 
 **Working-tree state observed at audit time (`git status --short`):**
 - 13 modified tracked files: `docs/architecture/auditsphere-architecture-code-map.md`, `docs/execution/auditsphere-execution-current-slice.md`, `docs/execution/status.json`, `infra/hostinger-acceptance/auditsphere-deployment-hostinger-acceptance-current.md`, `scripts/release/ci_build_artifact.py`, `scripts/release/test_ci_build_artifact.py`, `src/AuditSphereOps.Application/Accounting/ClientAccounting/ClientAccountingService.Profiles.cs`, `src/AuditSphereOps.Application/Documents/PbcDocumentTransferHandler.cs`, `src/AuditSphereOps.Application/Documents/PbcService.cs`, `src/AuditSphereOps.Ui/src/app/features/accounting/workspace.spec.ts`, `src/AuditSphereOps.Ui/src/app/features/accounting/workspace.ts`, `tests/AuditSphereOps.Domain.Tests/ClientAccountingTests/ClientAccountingTests.Profiles.cs`, `tests/AuditSphereOps.Domain.Tests/PbcSelectedSiteWorkerTests.cs`.
-- 1 untracked migration: `src/AuditSphereOps.Infrastructure/Persistence/Migrations/20261128120000_ClientFiscalLeapDayTransitionGuard.cs`.
+- 1 untracked migration: `src/AuditSphereOps.Migrations/Persistence/Migrations/20261128120000_ClientFiscalLeapDayTransitionGuard.cs`.
 
 **Recorded preflight command outputs:**
 1. **OpenAPI contract drift (`bash scripts/contracts/verify-openapi.sh`):** **PASS** — exited `0` (`OpenAPI contract is current.`), matching `contracts/auditsphere-openapi.json` (**776 paths / 829 operations**).

@@ -272,7 +272,7 @@ jobs:
             --dotnet-sdk "$(dotnet --version)" \
             --runner-image ubuntu-24.04
 
-          for project in AuditSphereOps.Domain AuditSphereOps.Application AuditSphereOps.Infrastructure AuditSphereOps.Worker; do
+          for project in AuditSphereOps.Domain AuditSphereOps.Application AuditSphereOps.Infrastructure AuditSphereOps.Migrations AuditSphereOps.Worker; do
             for output in bin obj; do
               test -d "src/$project/$output/Release/net11.0"
             done
@@ -285,6 +285,8 @@ jobs:
             src/AuditSphereOps.Application/obj/Release/net11.0 \
             src/AuditSphereOps.Infrastructure/bin/Release/net11.0 \
             src/AuditSphereOps.Infrastructure/obj/Release/net11.0 \
+            src/AuditSphereOps.Migrations/bin/Release/net11.0 \
+            src/AuditSphereOps.Migrations/obj/Release/net11.0 \
             src/AuditSphereOps.Worker/bin/Release/net11.0 \
             src/AuditSphereOps.Worker/obj/Release/net11.0
           cp "$RUNNER_TEMP/worker-release-build.tar.gz" \

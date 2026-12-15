@@ -1,0 +1,6 @@
+{
+  "status": "SUPERSEDED_BY_OWNER_DIRECTION_2026-12-14",
+  "policy": "Routine fast CI remains testless; targeted local cohorts are allowed; complete suites run only in exact-source nightly/manual release verification.",
+  "sourceBaseSha": "4aacf6365a6427cfe951c857dd763434b0caa3a1",
+  "evidence": "docs/execution/auditsphere-execution-current-slice.md#ci-cd-test-case-execution-policy-history--2026-12-14"
+}
