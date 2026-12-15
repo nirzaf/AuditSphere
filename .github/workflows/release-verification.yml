@@ -455,8 +455,8 @@ jobs:
                 dll_sha256="$(jq -er --arg assembly "$host_assembly" ".hostOutputSha256[\$assembly].dll" "$manifest")"
                 deps_sha256="$(jq -er --arg assembly "$host_assembly" ".hostOutputSha256[\$assembly].depsJson" "$manifest")"
                 [[ "$dll_sha256" =~ ^[0-9a-f]{64}$ && "$deps_sha256" =~ ^[0-9a-f]{64}$ ]]
-                printf '%s  %s\n' "$dll_sha256" "$host_binary_root/$host_assembly.dll" | sha256sum --check --status
-                printf '%s  %s\n' "$deps_sha256" "$host_binary_root/$host_assembly.deps.json" | sha256sum --check --status
+                printf "%s  %s\n" "$dll_sha256" "$host_binary_root/$host_assembly.dll" | sha256sum --check --status
+                printf "%s  %s\n" "$deps_sha256" "$host_binary_root/$host_assembly.deps.json" | sha256sum --check --status
                 case "$host" in
                   infrastructure|application|domain|migrations) ;;
                   *) test -s "$host_binary_root/$host_assembly.runtimeconfig.json" ;;

@@ -6,8 +6,10 @@ import api_test_shards as shards
 import hashlib
 import importlib.util
 import json
+import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import textwrap
 import tempfile
 import unittest
 import zipfile
@@ -419,6 +421,20 @@ class ReleaseEvidenceTests(unittest.TestCase):
             _, errors = verify_source.build_record(*args, toolchain=wrong)
             self.assertTrue(any(error.startswith('api shard evidence is missing, malformed, incomplete or unbound')
                                 for error in errors), errors)
+
+
+class ReleaseArtifactWorkflowSyntaxTests(unittest.TestCase):
+    def test_test_artifact_consumer_bash_payload_is_safe_to_nest(self):
+        root = Path(__file__).resolve().parents[2]
+        lines = (root / '.github/workflows/release-verification.yml').read_text().splitlines()
+        start = next(i for i, line in enumerate(lines)
+                     if 'run-verification-step.sh "Verify source-bound test build artifact' in line)
+        end = next(i for i in range(start + 1, len(lines)) if lines[i] == "          '")
+        payload = textwrap.dedent('\n'.join(lines[start + 1:end]))
+
+        self.assertNotIn("'", payload, 'single quotes terminate the surrounding bash -c payload')
+        result = subprocess.run(['bash', '-n', '-c', payload], capture_output=True, text=True, check=False)
+        self.assertEqual(0, result.returncode, result.stderr)
 
 
 if __name__ == '__main__':
