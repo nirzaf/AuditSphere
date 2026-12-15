@@ -353,14 +353,14 @@ describe('Assessment Signal Forms and retained request recovery', () => {
     expect(decision.intent().engagementId).toBe(other);
     TestBed.inject(HttpTestingController).expectNone((r) => r.method === 'POST');
   });
-  it('preserves category, required evidence and key-change context before answering', () => {
+  it('preserves category, required attachment and continuance context before answering', () => {
     const f = open();
     read();
     TestBed.tick();
     const question = f.nativeElement.querySelector('[aria-label="CE-001 assessment question"]');
     expect(question.textContent).toContain('Category: KYC');
-    expect(question.textContent).toContain('Evidence required');
-    expect(question.textContent).toContain('Key change item');
+    expect(question.textContent).toContain('Attachment requirement: Required');
+    expect(question.textContent).toContain('Key continuance change item');
     TestBed.inject(HttpTestingController).expectNone(r => r.method === 'POST');
   });
   it('renders exact review, requires fresh assent and invalidates it on model changes', async () => {
