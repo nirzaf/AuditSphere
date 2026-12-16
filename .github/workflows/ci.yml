@@ -145,9 +145,8 @@ jobs:
     if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' && (needs.change-scope.result != 'success' || needs.change-scope.outputs.dotnet_build != 'false') }}
     name: Build · .NET Release outputs
     runs-on: ubuntu-24.04
-    # Leave time for checkout, restore and artifact upload after the cold .NET 11 build.
-    # The previous 60-minute job deadline interrupted compilation on 02b91d24.
-    timeout-minutes: 75
+    # Use the GitHub-hosted job limit for cold Release builds. A shorter job deadline
+    # can interrupt compilation before verified outputs are packaged.
     env:
       DOTNET_gcServer: '0'
       DOTNET_GCConserveMemory: '9'
