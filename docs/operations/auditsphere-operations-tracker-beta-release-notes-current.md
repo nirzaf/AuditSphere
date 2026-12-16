@@ -1,5 +1,7 @@
 # AuditSphere beta release notes
 
+[Beta](https://github.com/nirzaf/AuditSphere/actions/runs/49917174910) deployed 73257e26 with migration, image identity and health verified in 253s from request. [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/49911314393) passed 3,035 cases. Authenticated smoke was not run.
+
 ## CI scheduling and beta — 2026-12-16
 
 [Beta](https://github.com/nirzaf/AuditSphere/actions/runs/49885578108) deployed 341eb585 with migration, image identity and health passing. Authenticated smoke was not run. [Full verification](https://github.com/nirzaf/AuditSphere/actions/runs/49881332865) passed all 3,035 .NET and browser cases. API verification now uses three isolated runners.

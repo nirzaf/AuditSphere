@@ -1086,14 +1086,16 @@
   },
   "ciStabilisation20261216": {
       "sourceSha": "68b736788a1b960d3b3ad8da80909b102e636d7d",
-      "fastRun": 49880164997,
-      "betaRun": 49885578108,
-      "fullRun": 49881332865,
-      "fullStatus": "PASSED: 491 API, 2184 Domain, 360 browser; no skips or failures.",
-      "beta": "DEPLOYED: 289s request-to-healthy, 96s rollout, migration applied and image identity/internal/HTTPS health pass. Anonymous session 401 and sign-in 302; authenticated smoke NOT_RUN.",
+      "fastRun": 49911298066,
+      "betaRun": 49917174910,
+      "fullRun": 49911314393,
+      "fullStatus": "PASSED: 491 API, 2184 Domain, 360 browser; zero skips or failures.",
+      "beta": "DEPLOYED: 253s request-to-healthy, 100.8s rollout, migration applied, image identity and health pass. Anonymous session 401, sign-in 302, authenticated smoke NOT_RUN.",
       "scheduling": "Three API groups passed. Longest API job 46m 54s versus 71m 41s on 68b73678. Full verification 90m 17s versus 96m 15s. Single comparative sample; targets remain unmet.",
-      "targets": "Fast CI 25m 47s, full 90m 17s, beta 289s, push-to-healthy 1855s. Fast/full/push targets unmet.",
-      "latestVerifiedSha": "341eb5857aeb7139f324b49294ce0111569a95cd",
-      "dependencyRepair": "Pending exact-source CI for Vite 8.3.8, Angular build/CLI 22.3.2 and angular-eslint 22.8.0. Local npm ci, audit zero findings, lint, build and focused spec 10/10 passed."
+      "targets": "Fast CI 29m 56s, full 86m 25s, push-to-healthy 34m 12s. Fast/full/push targets unmet.",
+      "latestVerifiedSha": "73257e2671b4252c0a012e78597df4873cf1c5d3",
+      "dependencyRepair": "Angular tooling and Vite updated; zero npm audit findings. Exact-source Angular build and full specs passed.",
+      "postgresMirror": "Docker Hub rate limit blocked run 49901207857 before tests. Official PG19 manifest mirrored by digest; role guard retained exact image allowlist. Full run 49911314393 passed.",
+      "next": "Manual exact-source verification can wait for fast CI artifact reuse. Runtime and deployment safeguards unchanged."
   }
 }

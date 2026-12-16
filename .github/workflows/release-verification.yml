@@ -730,8 +730,10 @@ jobs:
           bash scripts/release/run-verification-step.sh "dotnet restore (locked mode)" \
             dotnet restore AuditSphereOps.slnx --locked-mode
 
-      - name: Wait for active exact-source fast CI on scheduled runs
-        if: github.event_name == 'schedule'
+      - name: Wait for active exact-source fast CI
+        # Manual verification of the dispatched master SHA may reuse its trusted
+        # fast-CI build too. Other source requests retain the clean fallback.
+        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.pr_ci_run_id == '' && inputs.ref == github.sha && needs.resolve-ref.outputs.commit == github.sha) }}
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
