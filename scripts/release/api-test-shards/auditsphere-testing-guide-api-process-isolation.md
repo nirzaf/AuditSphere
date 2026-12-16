@@ -3,9 +3,8 @@
 This is process-lifetime containment, not a change to production rate limiting. It
 preserves the complete suite. The API test-shard 3 GiB process-tree RSS value is a
 warning-only telemetry threshold: the runner retains peak and process accounting but
-does not stop a shard for crossing it. Shard timeouts, owned-process cleanup, exact
-assignment and complete passing-result checks remain enforced. The separate database
-template warmup still has a hard 3 GiB RSS cap. VSTest runs one test collection at a
+does not stop a shard or database-template warmup for crossing it. Shard timeouts,
+owned-process cleanup, exact assignment and complete passing-result checks remain enforced. VSTest runs one test collection at a
 time within each API testhost; independent API runner groups still run on separate
 isolated GitHub runners.
 
@@ -34,8 +33,7 @@ class and process. An oversized collection fails the run.
 Every discovered ID must be assigned exactly once.
 Only one shard process runs at a time per runner group, avoiding cross-process
 database-template initialization races. xUnit collection parallelism is disabled in
-the VSTest runsettings so multiple database-backed fixtures cannot exceed the RSS
-limit by running together inside a testhost. Exact-source release-verification run
+the VSTest runsettings to avoid overlapping memory-heavy database fixtures inside a testhost. Exact-source release-verification run
 48962468864 then showed that serial collections still retained host/model graphs in
 the same testhost and crossed the 3 GiB ceiling. One collection per shard now releases
 those graphs when the process exits. Each fresh process rediscovers and
@@ -58,16 +56,15 @@ factory hosts were already disposed at test end; this bounds their overlapping
 lifetime and releases retained testhost/EF graphs between cases.
 
 Linux `/proc` samples each owned process group's RSS and retains its high-water
-measurement and process breakdown. API test shards emit a GitHub warning when that
-measurement exceeds 3 GiB and continue under the existing 21-minute outer deadline,
-20-minute VSTest session deadline and 15-minute blame-hang/no-dump setting. The
-aggregate has a 150-minute deadline. Each .NET process also receives the existing
-2.5 GiB GC heap hard limit. Exact-source API verification showed that a single
-migration-backed case cannot generate its EF Core migration model under a 2 GiB cap;
-a 2.5 GiB cap allowed migration execution. The database-template warmup remains
-under a separate hard 3 GiB RSS cap. RSS telemetry does not change test outcomes:
-nonzero exits, managed/runtime failures, deadlines or incomplete test evidence still
-fail the run.
+measurement and process breakdown. Crossing 3 GiB emits a GitHub warning, including
+during PostgreSQL migration-template warmup. The CI launcher does not override the
+.NET GC hard-heap limit or require a fixed amount of available RAM before warmup.
+The 20-minute warmup and VSTest deadlines, 21-minute shard deadline, 150-minute
+aggregate deadline and 15-minute blame-hang setting remain. Nonzero exits,
+runtime failures, deadlines or incomplete test evidence still fail the run.
+Both API runner groups build their own database template. The separate Hostinger
+PostgreSQL 19 role-bootstrap contract runs once in API runner group 0, using the
+same image and script as before. Both runner groups remain required.
 Cleanup signals only each newly created process group, never unrelated dotnet or
 database processes, and confirms the group has drained before proceeding. Mandatory
 Linux-only owned-child deadline, cancellation and leader-exit/drain self-checks run

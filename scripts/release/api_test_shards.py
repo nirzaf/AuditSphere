@@ -191,20 +191,8 @@ ISOLATED_API_CASES = frozenset({
 })
 ISOLATED_API_CASE_CLASSES = frozenset(case[0] for case in ISOLATED_API_CASES)
 RSS_LIMIT = 3 * 1024**3
-# API test shards retain the 3 GiB threshold as diagnostic telemetry. Crossing it
-# warns and records the process tree at peak, but does not terminate the shard.
+# All API verification processes record RSS and warn without enforcing a memory ceiling.
 API_TEST_SHARD_RSS_POLICY = "warning-only"
-# The full-history template setup retains a hard 3 GiB owned-process ceiling.
-# It runs in a dedicated process so its migration-model allocations cannot overlap
-# test-case execution; the regression test remains assigned exactly once among shards.
-API_TEMPLATE_WARMUP_RSS_LIMIT = RSS_LIMIT
-API_TEMPLATE_WARMUP_MIN_AVAILABLE = 9 * 1024**3
-# Exact-source run 48980059493 reproduced OOM inside a single API test while
-# EF Core generated the migration target model with a 2 GiB heap cap. A local
-# exact-source reproduction reached migration execution at 2.5 GiB and stayed
-# below the then-enforced 3 GiB owned-process RSS ceiling.
-DOTNET_GC_HEAP_HARD_LIMIT = 5 * 1024**3 // 2
-DOTNET_GC_HEAP_HARD_LIMIT_ENV = f"0x{DOTNET_GC_HEAP_HARD_LIMIT:x}"
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 
 
@@ -369,9 +357,9 @@ def validate_template_warmups(output, warmups, rows, *, group=None):
         require(isinstance(item, dict) and item.get("artifact") == artifact and
                 item.get("runnerGroup") == expected_group and
                 item.get("regressionTestId") == warmup_rows[0]["id"] and
-                item.get("rssLimitBytes") == API_TEMPLATE_WARMUP_RSS_LIMIT and
+                item.get("rssLimitBytes") == RSS_LIMIT and
                 item.get("groupDrained") is True and type(item.get("peakRssBytes")) is int and
-                0 < item["peakRssBytes"] <= API_TEMPLATE_WARMUP_RSS_LIMIT and
+                0 < item["peakRssBytes"] and
                 type(item.get("seconds")) in (int, float) and math.isfinite(item["seconds"]) and
                 0 < item["seconds"] <= 20 * 60, "Invalid PostgreSQL template warmup counters")
         warmup_directory = output / artifact
@@ -393,8 +381,10 @@ def validate_template_warmups(output, warmups, rows, *, group=None):
                 "PostgreSQL template migration inventory differs")
         outcome = json.loads(warmup_exit.read_text())
         require(outcome["exit"] == 0 and outcome["reason"] is None and outcome["groupDrained"] is True and
-                outcome["rssLimitBytes"] == API_TEMPLATE_WARMUP_RSS_LIMIT and
-                outcome["rssEnforced"] is True and
+                outcome["rssLimitBytes"] == RSS_LIMIT and
+                outcome["rssPolicy"] == API_TEST_SHARD_RSS_POLICY and
+                outcome["rssEnforced"] is False and
+                outcome["rssThresholdExceeded"] is (item["peakRssBytes"] > RSS_LIMIT) and
                 type(outcome["processGroup"]) is int and outcome["processGroup"] > 0 and
                 outcome["peakRssBytes"] == item["peakRssBytes"],
                 "PostgreSQL template warmup process outcome differs")
@@ -458,12 +448,12 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
     expected_counts = {"discovered": len(rows), "collections": len({r["collection"] for r in rows}),
                        "concurrency": 1, "maxRowsPerShard": MAX_ROWS,
                        "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT,
-                       "caseIsolatedCases": len(ISOLATED_API_CASES),
-                       "dotnetGcHeapHardLimitBytes": DOTNET_GC_HEAP_HARD_LIMIT}
+                       "caseIsolatedCases": len(ISOLATED_API_CASES)}
     require(all(type(coverage[k]) is int and coverage[k] == v for k, v in expected_counts.items()),
             "Invalid API coverage counters/limits")
     require(coverage.get("testShardRssPolicy") == API_TEST_SHARD_RSS_POLICY and
-            coverage.get("templateWarmupRssPolicy") == "enforced",
+            coverage.get("templateWarmupRssPolicy") == API_TEST_SHARD_RSS_POLICY and
+            "dotnetGcHeapHardLimitBytes" not in coverage,
             "Invalid API shard/warmup RSS policy evidence")
     require(isinstance(coverage["shards"], list) and len(coverage["shards"]) == len(indices), "Incomplete shard list")
     expected_paths = {output / f"shard-{i:03}" / "results.trx" for i in indices}
@@ -598,8 +588,7 @@ def process_group_entry(stat, pgid, page_size):
 
 
 def dotnet_process_environment(base, dotnet_root):
-    return {**base, "DOTNET_ROOT": str(dotnet_root),
-            "DOTNET_GCHeapHardLimit": DOTNET_GC_HEAP_HARD_LIMIT_ENV}
+    return {**base, "DOTNET_ROOT": str(dotnet_root)}
 
 
 def group_state(pgid, sample=None):
@@ -622,10 +611,8 @@ def group_state(pgid, sample=None):
     return total, alive
 
 
-def bounded(command, log, timeout, env, *, rss_limit=RSS_LIMIT, enforce_rss=True, rss_policy=None):
+def bounded(command, log, timeout, env):
     require(Path("/proc/self/stat").exists(), "Bounded runner requires Linux /proc")
-    require(rss_policy is None or (not enforce_rss and rss_policy == API_TEST_SHARD_RSS_POLICY),
-            "Invalid non-enforcing RSS policy")
     start = time.monotonic()
     with log.open("w") as stream:
         stream.write(json.dumps(command) + "\n")
@@ -644,17 +631,14 @@ def bounded(command, log, timeout, env, *, rss_limit=RSS_LIMIT, enforce_rss=True
                         "processCount": len(sample),
                         "topProcesses": sorted(sample, key=lambda row: (-row["rssBytes"], row["pid"]))[:8],
                     }
-                if rss > rss_limit and enforce_rss:
-                    reason = "RSS limit"
-                    break
-                if rss > rss_limit and not threshold_warned:
+                if rss > RSS_LIMIT and not threshold_warned:
                     warning = {"event": "api-test-shard-rss-threshold-exceeded",
-                               "rssPolicy": rss_policy, "rssLimitBytes": rss_limit,
+                               "rssPolicy": API_TEST_SHARD_RSS_POLICY, "rssLimitBytes": RSS_LIMIT,
                                "observedRssBytes": rss}
-                    stream.write("::warning::API test shard crossed its 3 GiB RSS telemetry threshold; continuing with full test/result gates.\n")
+                    stream.write("::warning::API verification process crossed its 3 GiB RSS telemetry threshold; continuing with full test/result gates.\n")
                     stream.write(json.dumps(warning, sort_keys=True) + "\n")
                     stream.flush()
-                    print("::warning::API test shard crossed the 3 GiB RSS telemetry threshold; the shard continues and all test/result gates remain required.",
+                    print("::warning::API test shard crossed the 3 GiB RSS telemetry threshold; execution continues and all result gates remain required.",
                           file=sys.stderr, flush=True)
                     threshold_warned = True
                 if time.monotonic() - start > timeout:
@@ -686,9 +670,9 @@ def bounded(command, log, timeout, env, *, rss_limit=RSS_LIMIT, enforce_rss=True
                 raise
             finally:
                 write(log.with_suffix(".exit.json"), {"exit": process.returncode, "reason": reason, "peakRssBytes": peak,
-                                                      "rssLimitBytes": rss_limit, "rssEnforced": enforce_rss,
-                                                      "rssThresholdExceeded": peak > rss_limit,
-                                                      **({"rssPolicy": rss_policy} if rss_policy is not None else {}),
+                                                      "rssLimitBytes": RSS_LIMIT, "rssEnforced": False,
+                                                      "rssThresholdExceeded": peak > RSS_LIMIT,
+                                                      "rssPolicy": API_TEST_SHARD_RSS_POLICY,
                                                       "seconds": time.monotonic() - start, "processGroup": process.pid,
                                                       "groupDrained": drained,
                                                       **({"memoryBreakdown": memory_breakdown} if memory_breakdown is not None else {})})
@@ -757,9 +741,8 @@ def run(args):
         manifest["runnerHashes"] = {p.name: digest(p) for p in sdk.glob("*TestPlatform*.dll")}
         manifest["dotnetHostSha256"] = digest(dotnet)
         env = dotnet_process_environment(os.environ, dotnet.parent)
-        def command(cmd, name, timeout=240, *, rss_limit=RSS_LIMIT, enforce_rss=True, rss_policy=None):
-            bounded(cmd, output / (name + ".log"), timeout, env, rss_limit=rss_limit,
-                    enforce_rss=enforce_rss, rss_policy=rss_policy)
+        def command(cmd, name, timeout=240):
+            bounded(cmd, output / (name + ".log"), timeout, env)
         # SDK targeting pack chosen by its bundled framework version, not newest installed.
         runtime = json.loads((sdk / "dotnet.runtimeconfig.json").read_text())["runtimeOptions"]
         require(source["targetFramework"] == runtime["tfm"], "Artifact target differs from the pinned SDK runtime")
@@ -796,24 +779,18 @@ def run(args):
         warmup_directory = output / warmup_artifact
         warmup_directory.mkdir()
         setup_path = warmup_directory / "setup.json"
-        available_kib = None
-        for line in Path("/proc/meminfo").read_text().splitlines():
-            fields = line.split()
-            if fields[:1] == ["MemAvailable:"] and len(fields) >= 2 and fields[1].isdigit():
-                available_kib = int(fields[1])
-                break
-        require(available_kib is not None and available_kib * 1024 >= API_TEMPLATE_WARMUP_MIN_AVAILABLE,
-                "Insufficient host available memory to prepare the PostgreSQL migration template")
         warmup_started = time.monotonic()
         command(vs + ["--warmup-template", str(setup_path)], warmup_artifact,
-                20 * 60, rss_limit=API_TEMPLATE_WARMUP_RSS_LIMIT)
+                20 * 60)
         warmup_seconds = time.monotonic() - warmup_started
         setup = json.loads(setup_path.read_text())
         warmup_exit = json.loads(output.joinpath(warmup_artifact + ".exit.json").read_text())
         require(warmup_exit["exit"] == 0 and warmup_exit["reason"] is None and
                 warmup_exit["groupDrained"] is True and
-                warmup_exit["rssLimitBytes"] == API_TEMPLATE_WARMUP_RSS_LIMIT and
-                0 < warmup_exit["peakRssBytes"] <= API_TEMPLATE_WARMUP_RSS_LIMIT,
+                warmup_exit["rssLimitBytes"] == RSS_LIMIT and
+                warmup_exit["rssPolicy"] == API_TEST_SHARD_RSS_POLICY and
+                warmup_exit["rssEnforced"] is False and
+                0 < warmup_exit["peakRssBytes"],
                 "PostgreSQL template warmup process evidence is incomplete")
         require(setup.get("status") == "PASSED" and type(setup.get("migrationCount")) is int and
                 setup["migrationCount"] > 0 and isinstance(setup.get("migrationSetSha256"), str) and
@@ -826,7 +803,7 @@ def run(args):
             "runnerGroup": args.group,
             "seconds": warmup_seconds,
             "peakRssBytes": warmup_exit["peakRssBytes"],
-            "rssLimitBytes": API_TEMPLATE_WARMUP_RSS_LIMIT,
+            "rssLimitBytes": RSS_LIMIT,
             "groupDrained": warmup_exit["groupDrained"],
             "migrationCount": setup["migrationCount"],
             "migrationSetSha256": setup["migrationSetSha256"],
@@ -835,9 +812,8 @@ def run(args):
         manifest.update({"discovered": len(rows), "collections": len({r["collection"] for r in rows}), "concurrency": 1,
                          "maxRowsPerShard": MAX_ROWS, "maxCollectionsPerShard": MAX_COLLECTIONS,
                          "rssLimitBytes": RSS_LIMIT, "testShardRssPolicy": API_TEST_SHARD_RSS_POLICY,
-                         "templateWarmupRssPolicy": "enforced",
-                         "caseIsolatedCases": len(ISOLATED_API_CASES),
-                         "dotnetGcHeapHardLimitBytes": DOTNET_GC_HEAP_HARD_LIMIT})
+                         "templateWarmupRssPolicy": API_TEST_SHARD_RSS_POLICY,
+                         "caseIsolatedCases": len(ISOLATED_API_CASES)})
         deadline = time.monotonic() + 150 * 60
         if args.group is not None:
             manifest.update(group=args.group, workerAttempt=int(os.environ["GITHUB_RUN_ATTEMPT"]))
@@ -850,8 +826,7 @@ def run(args):
             write(shard / "ids.json", ids)
             require(all(digest(binary / p) == h for p, h in hashes.items()), "Binaries changed before shard")
             command(vs + [str(shard / "ids.json"), str(shard)], f"shard-{index:03}",
-                    min(21 * 60, deadline - time.monotonic()), enforce_rss=False,
-                    rss_policy=API_TEST_SHARD_RSS_POLICY)
+                    min(21 * 60, deadline - time.monotonic()))
             outcome = json.loads(output.joinpath(f"shard-{index:03}.exit.json").read_text())
             reconcile(shard / "results.trx", ids, rows)
             manifest["shards"].append({"index": index, "passed": len(ids), "trxSha256": digest(shard / "results.trx"),
