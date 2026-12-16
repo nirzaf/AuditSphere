@@ -1083,5 +1083,15 @@
     },
     "coverage": "No cases, assertions or workflows removed; full suites were not run locally.",
     "pending": "Push candidate, exact-source Fast CI, canonical beta verification and one complete exact-source release-verification run."
+  },
+  "ciStabilisation20261216": {
+      "sourceSha": "68b736788a1b960d3b3ad8da80909b102e636d7d",
+      "fastRun": 49864434244,
+      "betaRun": 49868746695,
+      "fullRun": 49864461882,
+      "fullStatus": "IN_PROGRESS at 19:05 UTC",
+      "beta": "DEPLOYED; migration applied, image identities and public/internal health passed; authenticated smoke NOT_RUN",
+      "scheduling": "API group 1 passed in 2708s, including 2516s of shard execution. Three-runner scheduling is a separate unverified change; exact coverage and provenance remain mandatory.",
+      "targets": "Fast CI 1224s, beta request-to-healthy 262s. Full verification and three-runner timing pending."
   }
 }

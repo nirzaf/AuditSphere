@@ -279,14 +279,19 @@ jobs:
             key: domain
             project: tests/AuditSphereOps.Domain.Tests/AuditSphereOps.Domain.Tests.csproj
             assembly: AuditSphereOps.Domain.Tests
-          - name: API 1/2
+          - name: API 1/3
             key: api
             shard: 0
             project: tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj
             assembly: AuditSphereOps.Api.Tests
-          - name: API 2/2
+          - name: API 2/3
             key: api
             shard: 1
+            project: tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj
+            assembly: AuditSphereOps.Api.Tests
+          - name: API 3/3
+            key: api
+            shard: 2
             project: tests/AuditSphereOps.Api.Tests/AuditSphereOps.Api.Tests.csproj
             assembly: AuditSphereOps.Api.Tests
           - name: Playwright E2E 1/4
@@ -502,7 +507,7 @@ jobs:
           bash scripts/release/run-verification-step.sh "Playwright Google Chrome install" \
             pwsh tests/AuditSphereOps.E2E.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chrome
 
-      # Both API groups use the same PostgreSQL image and bootstrap script. Run the
+      # All API groups use the same PostgreSQL image and bootstrap script. Run the
       # host-role contract once; each group still initializes its own test database.
       - name: Verify Hostinger PostgreSQL 19 role bootstrap on isolated service
         if: ${{ matrix.key == 'api' && matrix.shard == 0 }}
@@ -1444,7 +1449,7 @@ jobs:
               os.environ["GITHUB_REPOSITORY"], os.environ["SOURCE_COMMIT"],
               int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"]),
               expected_sdk=sdk, expected_target_framework=framework)
-          print(f"Verified {passed} passing API tests across two isolated runners.")
+          print(f"Verified {passed} passing API tests across isolated runners.")
           PY
 
       - name: Upload canonical API TRX aggregate

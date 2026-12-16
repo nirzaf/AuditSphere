@@ -55,6 +55,11 @@ For offboarding and reconciliation, verify the UI decoder matches the server con
 
 ## Result vocabulary
 
+Full release verification distributes the complete API inventory across three isolated
+PostgreSQL runners. Each runner executes its assigned fresh-process shards serially.
+The aggregate requires all three matching source-bound manifests, warmup evidence
+and exact test results. This changes runner scheduling only.
+
 - `NOT_RUN`: no relevant execution was observed.
 - `BLOCKED_TEST_ENV`: an applicable test could not start because its approved test environment was unavailable; assertions did not run.
 - `FAST_CI_PASS`: the required non-test build and contract workflow succeeded on the exact recorded commit.

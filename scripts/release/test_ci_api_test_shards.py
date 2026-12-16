@@ -224,12 +224,12 @@ class ProtocolTests(unittest.TestCase):
                     "setupSha256": shards.digest(setup_path),
                 }
 
-            first_group = make_evidence(0)
-            second_group = make_evidence(1)
+            groups = [make_evidence(i) for i in range(shards.RUNNER_GROUPS)]
+            first_group, second_group = groups[:2]
             standalone = make_evidence(None)
             self.assertEqual(set(), shards.validate_template_warmups(output, [first_group], [row], group=0))
             self.assertEqual(set(), shards.validate_template_warmups(
-                output, [first_group, second_group], [row]))
+                output, groups, [row]))
             self.assertEqual(set(), shards.validate_template_warmups(output, [standalone], [row]))
 
             with self.assertRaisesRegex(ValueError, "Incomplete PostgreSQL template warmup evidence"):
@@ -237,10 +237,10 @@ class ProtocolTests(unittest.TestCase):
             stale_digest = copy.deepcopy(second_group)
             stale_digest["setupSha256"] = "0" * 64
             with self.assertRaisesRegex(ValueError, "setup result/digest differs"):
-                shards.validate_template_warmups(output, [first_group, stale_digest], [row])
+                shards.validate_template_warmups(output, [first_group, stale_digest, *groups[2:]], [row])
 
             # Exercise canonical reconciliation with a separately assigned test result.
-            for group in (0, 1):
+            for group in range(shards.RUNNER_GROUPS):
                 shutil.rmtree(output / f"template-warmup-group-{group}")
                 (output / f"template-warmup-group-{group}.exit.json").unlink()
             (output / "shard-000").mkdir()

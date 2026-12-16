@@ -21,7 +21,9 @@ import time
 import xml.etree.ElementTree as ET
 
 MAX_ROWS = 24
-RUNNER_GROUPS = 2
+# Three isolated PostgreSQL runners reduce the serial critical path without
+# changing collection boundaries, test inventory or per-runner concurrency.
+RUNNER_GROUPS = 3
 # Exact-source release-verification run 48962468864 crossed the 3 GiB process-group
 # RSS ceiling even with xUnit collection parallelism disabled: sequential collections
 # retained host/model graphs in one testhost. Give each complete fixture collection a
@@ -342,7 +344,7 @@ def validate_template_warmups(output, warmups, rows, *, group=None):
     elif len(warmups) == 1 and isinstance(warmups[0], dict) and warmups[0].get("runnerGroup") is None:
         expected_warmup_groups = [None]
     else:
-        expected_warmup_groups = [0, 1]
+        expected_warmup_groups = list(range(RUNNER_GROUPS))
     require(len(warmups) == len(expected_warmup_groups), "Incomplete PostgreSQL template warmup evidence")
     warmup_identity = (
         "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests",

@@ -128,7 +128,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
             inputs = root / "groups"
             inputs.mkdir()
             source = "b" * 40
-            for group in range(2):
+            for group in range(shards.RUNNER_GROUPS):
                 original = root / f"fixture-{group}"
                 original.mkdir()
                 baseline = api_fixture(original, "nirzaf/AuditSphere", source, 12, 1, runner_group=group)
@@ -136,7 +136,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
                 shutil.copytree(baseline, target)
                 manifest = json.loads((target / "coverage.json").read_text())
                 if group == 0:
-                    index = next(item["index"] for item in manifest["shards"] if item["index"] % 2 == group)
+                    index = next(item["index"] for item in manifest["shards"] if item["index"] % shards.RUNNER_GROUPS == group)
                     peak = shards.RSS_LIMIT + 1
                     exit_path = target / f"shard-{index:03}.exit.json"
                     exit_evidence = json.loads(exit_path.read_text())
@@ -147,16 +147,21 @@ class ReleaseEvidenceTests(unittest.TestCase):
                     manifest["shards"][index].update(peakRssBytes=peak, rssThresholdExceeded=True)
                 for item in manifest["shards"]:
                     index = item["index"]
-                    if index % 2 != group:
+                    if index % shards.RUNNER_GROUPS != group:
                         shutil.rmtree(target / f"shard-{index:03}")
                         (target / f"shard-{index:03}.exit.json").unlink()
                 manifest.update(group=group, workerAttempt=1, runnerHashes={"test": "c" * 64},
-                                dotnetHostSha256="d" * 64, shards=manifest["shards"][group::2])
+                                dotnetHostSha256="d" * 64, shards=manifest["shards"][group::shards.RUNNER_GROUPS])
                 shards.write(target / "coverage.json", manifest)
             kwargs = dict(expected_sdk="10.0.300", expected_target_framework="net10.0")
             def aggregate(output):
                 return shards.aggregate_groups(inputs, root / output, "nirzaf/AuditSphere", source, 12, 1, **kwargs)
             self.assertEqual(10 + len(shards.ISOLATED_API_CASES), aggregate("verified"))
+            missing_group = inputs / f"api-runner-group-{shards.RUNNER_GROUPS - 1}"
+            missing_group.rename(root / "missing-group")
+            with self.assertRaises((ValueError, FileNotFoundError)):
+                aggregate("missing")
+            (root / "missing-group").rename(missing_group)
             other = inputs / "api-runner-group-1/api-shards"
             manifest = json.loads((other / "coverage.json").read_text())
             shards.write(other / "coverage.json", {**manifest, "dotnetHostSha256": "e" * 64})
