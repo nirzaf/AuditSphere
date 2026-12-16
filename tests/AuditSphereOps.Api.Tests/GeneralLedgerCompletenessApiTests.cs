@@ -267,9 +267,9 @@ public sealed class GeneralLedgerCompletenessMigrationApiTests
     }
     await using(var db=new AuditSphereDbContext(pg.Options))
     {
-      var rollback=await Assert.ThrowsAsync<InvalidOperationException>(()=>db.Database.MigrateAsync(previousMigration));
-      var databaseError=Assert.IsType<PostgresException>(rollback.InnerException);
-      Assert.Contains("Version 2 completeness proofs prevent rollback",databaseError.Message);
+      var databaseError=await Assert.ThrowsAsync<PostgresException>(()=>db.Database.MigrateAsync(previousMigration));
+      Assert.Equal("55000",databaseError.SqlState);
+      Assert.Contains("Version 2 completeness proofs prevent rollback",databaseError.MessageText);
     }
     await using(var db=new AuditSphereDbContext(pg.Options))
     {

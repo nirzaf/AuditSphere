@@ -70,7 +70,7 @@ public sealed class AngularWorkpaperSaveRecoveryJourneyTests
     await Assertions.Expect(dialog.GetByRole(AriaRole.Heading, new() { Name = "Unsubmitted edits", Exact = true }))
       .ToBeVisibleAsync();
     await dialog.GetByRole(AriaRole.Button, new() { Name = "Discard edits and continue", Exact = true }).ClickAsync();
-    await ConfirmReviewedAction(page, "DISCARD_DRAFT");
+    await ConfirmReviewedAction(page, "DISCARD_DRAFT", expectedStatusCode: 409);
     await Assertions.Expect(dialog.GetByRole(AriaRole.Alert).GetByText(
       "This record changed since you loaded it. Refresh and review the current revision.", new() { Exact = true }))
       .ToBeVisibleAsync();
@@ -463,7 +463,7 @@ public sealed class AngularWorkpaperSaveRecoveryJourneyTests
     return body.RootElement.GetProperty("fields").GetProperty("action").GetString()!;
   }
 
-  private static async Task ConfirmReviewedAction(IPage page, string action, bool keyboard = false)
+  private static async Task ConfirmReviewedAction(IPage page, string action, bool keyboard = false, int expectedStatusCode = 200)
   {
     var review = page.GetByRole(AriaRole.Dialog).Filter(new LocatorFilterOptions
     { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Review exact workpaper action", Exact = true }) });
@@ -474,6 +474,12 @@ public sealed class AngularWorkpaperSaveRecoveryJourneyTests
     await Assertions.Expect(confirm).ToBeDisabledAsync();
     var assent = review.GetByRole(AriaRole.Checkbox,
       new() { Name = "I reviewed this exact workpaper, acknowledged draft and proposed effect.", Exact = true });
+    var actionResponse = page.WaitForResponseAsync(response =>
+      response.Request.Method == "POST" &&
+      Uri.TryCreate(response.Url, UriKind.Absolute, out var uri) &&
+      uri.AbsolutePath.EndsWith("/commands/actions", StringComparison.Ordinal) &&
+      Action(response.Request) == action,
+      new() { Timeout = 30_000 });
     if (keyboard)
     {
       foreach (var width in new[] { 320, 390, 768, 1024, 1440 })
@@ -492,6 +498,8 @@ public sealed class AngularWorkpaperSaveRecoveryJourneyTests
       await page.Keyboard.PressAsync("Space");
     }
     else { await assent.CheckAsync(); await confirm.ClickAsync(); }
+    var response = await actionResponse;
+    Assert.Equal(expectedStatusCode, response.Status);
   }
 
 }

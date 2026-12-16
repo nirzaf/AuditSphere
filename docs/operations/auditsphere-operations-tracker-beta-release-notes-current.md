@@ -2,6 +2,12 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## Full-regression failure repair — 2026-12-16
+
+- Corrected the PostgreSQL migration refusal test to assert the direct SQLSTATE `55000` exception emitted by the existing safety guard. The rollback refusal and retained-row checks remain intact.
+- Made the workpaper discard browser journey wait for its exact asynchronous API response before checking the success UI, with the expected HTTP status asserted and all lifecycle/data checks retained. This changes test synchronization only.
+- The two focused checks passed locally: API 1/1; Playwright 1/1 in two consecutive runs. Exact-source Fast CI, complete regression and the new Hostinger runtime-equivalent receipt are pending for this test-only candidate.
+
 ## Regression fixture stabilization and beta rollout — 2026-12-15
 
 - Historical migration replay now uses bounded EF service-provider batches in the PostgreSQL test fixture; the firm-books browser journey waits for its asynchronously loaded row. The change retains the full test inventory and assertions and does not alter product behavior. Exact-source Fast CI passed in [run 49637966851](https://github.com/nirzaf/AuditSphere/actions/runs/49637966851); complete release verification [49644844172](https://github.com/nirzaf/AuditSphere/actions/runs/49644844172) was still running when the beta deployed.
