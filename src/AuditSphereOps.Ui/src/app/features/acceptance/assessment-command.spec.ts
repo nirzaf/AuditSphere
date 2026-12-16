@@ -331,7 +331,7 @@ describe('Assessment Signal Forms and retained request recovery', () => {
     request.flush(null);
     await save;
     read(responseWorkspace('NOT_APPLICABLE', null, null, 'Outside this engagement scope'));
-    expect(f.nativeElement.textContent).toContain('Missing required evidence');
+    expect(f.nativeElement.textContent).toContain('Source-requested attachments not yet supplied');
     expect(f.nativeElement.textContent).toContain('CE-001');
     http.expectNone(url + '/preview');
   });
@@ -368,13 +368,14 @@ describe('Assessment Signal Forms and retained request recovery', () => {
     expect(decision.intent().engagementId).toBe(other);
     TestBed.inject(HttpTestingController).expectNone((r) => r.method === 'POST');
   });
-  it('preserves category, required attachment and continuance context before answering', () => {
+  it('preserves category, optional source-requested attachment and continuance context before answering', () => {
     const f = open();
     read();
     TestBed.tick();
     const question = f.nativeElement.querySelector('[aria-label="CE-001 assessment question"]');
     expect(question.textContent).toContain('Category: KYC');
-    expect(question.textContent).toContain('Attachment requirement: Required');
+    expect(question.textContent).toContain('Requested by source · upload optional');
+    expect(question.querySelector('input[type="file"]')).not.toBeNull();
     expect(question.textContent).toContain('Key continuance change item');
     TestBed.inject(HttpTestingController).expectNone(r => r.method === 'POST');
   });
