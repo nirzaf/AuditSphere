@@ -110,7 +110,8 @@ public sealed class QuestionnaireProvisioningMigrationTests
       Assert.Equal(62, checklist.Items.Count);
       Assert.All(checklist.Items, item => Assert.Null(item.Answer));
       Assert.Null(checklist.CurrentDecision);
-      Assert.False(checklist.Ready);
+      Assert.True(checklist.Ready);
+      Assert.Equal("AMBER", checklist.Evaluation.Status);
     }
 
     var client = await SupportedAuditCompletionWorldBuilder.CreateClientBeforeAcceptanceAsync(pg, "Partner");

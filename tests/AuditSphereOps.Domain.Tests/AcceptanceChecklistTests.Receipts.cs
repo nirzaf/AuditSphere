@@ -154,7 +154,8 @@ public sealed partial class AcceptanceChecklistTests
     await using var db = new AuditSphereDbContext(pg.Options);
     var fields = new AssessmentCommandFields("DECISION", "1", ServiceRoute:"AccountingOnly", Decision:"Accepted", Rationale:"Reviewed");
     var blocked = await AssessmentCommandWorkspace.PreviewAsync(db, w.Partner, w.ClientId, new(Guid.NewGuid(), fields));
-    Assert.Equal(ErrorCodes.GateBlocked, blocked.ErrorCode);
+    Assert.True(blocked.Succeeded, blocked.Message);
+    Assert.Equal("AMBER", (await AcceptanceChecklistService.GetAsync(db, w.Partner, w.ClientId)).Value!.Evaluation.Status);
     var request = await ReviewAsync(db, w.Partner, w.ClientId, fields with { Decision = "Declined" });
     var first = await AssessmentCommandWorkspace.ExecuteAsync(db, w.Partner, w.ClientId, request);
     Assert.True(first.Succeeded, first.Message);

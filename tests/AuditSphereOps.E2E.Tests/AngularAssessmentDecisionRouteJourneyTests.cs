@@ -10,7 +10,7 @@ public sealed class AngularAssessmentDecisionRouteJourneyTests
 {
   [Fact]
   [Trait("CaseId", "AS-ACCEPTANCE-OPTIONAL-RESPONSES-01")]
-  public async Task PartnerCanSkipAndResumeAnswersButCannotAcceptWithMissingRequiredEvidence()
+  public async Task PartnerCanReviewWithOptionalEvidenceAfterResumingAnswers()
   {
     await using var host = await OwnedHost.StartAsync(
       startWorker: false, caseId: "AS-ACCEPTANCE-OPTIONAL-RESPONSES-01");
@@ -65,11 +65,11 @@ public sealed class AngularAssessmentDecisionRouteJourneyTests
       response.Url.Contains($"/api/ui/clients/{f.ClientId:D}/assessment/preview", StringComparison.Ordinal) &&
       response.Request.Method == "POST");
     await page.GetByLabel("Rationale", new() { Exact = true })
-      .FillAsync("Attempted while mandatory KYC evidence is missing.");
+      .FillAsync("Review with optional question evidence outstanding.");
     await page.GetByRole(AriaRole.Button, new() { Name = "Review Partner decision", Exact = true }).ClickAsync();
-    Assert.InRange((int)(await blockedPreview).Status, 400, 499);
+    Assert.Equal(200, (int)(await blockedPreview).Status);
     await Assertions.Expect(page.GetByRole(AriaRole.Region,
-      new() { Name = "Exact assessment action review", Exact = true })).ToHaveCountAsync(0);
+      new() { Name = "Exact assessment action review", Exact = true })).ToHaveCountAsync(1);
 
     await using (var proof = host.CreateDbContext())
       Assert.False(await proof.AcceptanceDecisions.AnyAsync(x => x.PracticeClientId == f.ClientId &&

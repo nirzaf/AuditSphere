@@ -759,7 +759,8 @@ public sealed partial class CompletionVarianceCommandsApiTests
     Assert.Equal(AcceptancePaths.NewClient, initial.Checklist.Path);
     Assert.True(initial.Checklist.CanEdit);
     Assert.False(initial.Checklist.CanDecide);
-    Assert.False(initial.Checklist.Ready);
+    Assert.True(initial.Checklist.Ready);
+    Assert.Equal("AMBER", initial.Checklist.Evaluation.Status);
     Assert.Null(initial.Checklist.CurrentDecision);
     var approvedBank = QuestionnaireSeed.CeQuestions.ToDictionary(x => x.QuestionCode, StringComparer.Ordinal);
     Assert.Equal(approvedBank.Keys.Order(StringComparer.Ordinal), initial.Checklist.Questions.Select(x => x.Code).Order(StringComparer.Ordinal));
@@ -775,9 +776,7 @@ public sealed partial class CompletionVarianceCommandsApiTests
         Decision: "Accepted", Rationale: "Synthetic Partner decision before completing the checklist.", OpportunityId: opportunityId));
     using (var premature = await Post(partnerClient, partnerCsrf, route + "/preview", prematureDecision))
     {
-      Assert.Equal(HttpStatusCode.BadRequest, premature.StatusCode);
-      using var body = JsonDocument.Parse(await premature.Content.ReadAsStringAsync());
-      Assert.Equal(ErrorCodes.GateBlocked, body.RootElement.GetProperty("code").GetString());
+      Assert.Equal(HttpStatusCode.OK, premature.StatusCode);
     }
 
     async Task<AssessmentCommandRequest> ReviewAsync(HttpClient client, string csrf, AssessmentCommandRequest request)

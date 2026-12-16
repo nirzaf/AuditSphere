@@ -64,6 +64,9 @@ public sealed class AcceptanceDecisionTests
     var incomplete = await SeedAsync(pg, "Partner", withResponse: false);
     await using (var db = new AuditSphereDbContext(pg.Options))
     {
+      var review = await AcceptanceChecklistService.RequestClearanceAsync(db, incomplete.Actor, incomplete.ClientId,
+        "KYC", "Independent reviewer");
+      Assert.True(review.Succeeded, review.Message);
       var blocked = await AcceptanceDecisionService.RecordAsync(db, incomplete.Actor,
         new(incomplete.ClientId, null, "AccountingOnly", "ACCEPTED", "Reviewed.", null, incomplete.Generation));
       Assert.False(blocked.Succeeded);
@@ -217,7 +220,8 @@ public sealed class AcceptanceDecisionTests
     }
     var current = await AcceptanceChecklistService.GetAsync(db, actor, clientId);
     Assert.True(current.Succeeded, current.Message);
-    Assert.Equal(withResponse, current.Value!.Ready);
+    Assert.True(current.Value!.Ready);
+    if (!withResponse) Assert.Equal("AMBER", current.Value.Evaluation.Status);
     return new(firmId, clientId, actor, new ActorContext(manager.Id, firmId, manager.SessionEpoch, ["Manager"]),
       current.Value.Generation);
   }

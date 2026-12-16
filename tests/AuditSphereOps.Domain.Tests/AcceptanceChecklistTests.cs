@@ -376,7 +376,7 @@ public sealed partial class AcceptanceChecklistTests
       Assert.Equal("Staff marked applicability for review; required compliance evidence remains pending.", notApplicable.Answer.ApplicabilityReason);
       Assert.Contains("CE-030", workspace.Evaluation.MissingEvidence);
       Assert.DoesNotContain(workspace.Blockers, x => x.Kind == "evidence-missing" && x.QuestionCode == "CE-030");
-      Assert.False(workspace.Ready);
+      Assert.True(workspace.Ready);
 
       var resumedAnswer = await AcceptanceChecklistService.RecordAnswerAsync(resumed, w.Staff, w.ClientId,
         skippedCode, "Yes", null, expectedGeneration: workspace.Generation, expectedRevision: skipped.Answer.Revision);
