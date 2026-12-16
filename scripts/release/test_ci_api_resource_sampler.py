@@ -23,7 +23,10 @@ class SamplerTests(unittest.TestCase):
         self.assertEqual(set(sample), {'kind', 'sampler_pid', 'unix_seconds', 'memory_kib',
             'cgroup_memory_events', 'cgroup_cpu', 'disk_available_bytes', 'host_cpu_ticks', 'host_vm_events',
             'host_process_rss_kib', 'host_process_count', 'process_tree_root_pid',
-            'process_tree_rss_kib', 'process_tree_process_count'})
+            'process_tree_rss_kib', 'process_tree_process_count', 'compiler_process_count',
+            'compiler_rss_kib', 'compiler_max_process_rss_kib'})
+        self.assertGreaterEqual(sample['compiler_process_count'], 0)
+        self.assertGreaterEqual(sample['compiler_rss_kib'], sample['compiler_max_process_rss_kib'])
         self.assertEqual(set(sample['host_vm_events']), {'oom_kill', 'pgmajfault', 'pswpin', 'pswpout'})
         self.assertTrue(all(value is None or isinstance(value, int) for value in sample['host_vm_events'].values()))
         json.dumps(sample, allow_nan=False)

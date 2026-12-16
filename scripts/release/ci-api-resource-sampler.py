@@ -61,6 +61,7 @@ def sample(kind='API_RUNNER_RESOURCES', root_pid=None):
     count = 0
     parent_by_pid = {}
     rss_by_pid = {}
+    compiler_rss = {}
     try:
         for entry in Path('/proc').iterdir():
             if entry.name.isdigit():
@@ -69,6 +70,7 @@ def sample(kind='API_RUNNER_RESOURCES', root_pid=None):
                     stat = (entry / 'stat').read_text()
                     fields = stat[stat.rfind(')') + 1:].split()
                     parent_by_pid[pid] = int(fields[1])
+                    name = stat[stat.find('(') + 1:stat.rfind(')')]
                 except (OSError, ValueError, IndexError):
                     continue
                 value = counters(entry / 'status', ('VmRSS',))['VmRSS']
@@ -76,6 +78,10 @@ def sample(kind='API_RUNNER_RESOURCES', root_pid=None):
                     rss += value
                     count += 1
                     rss_by_pid[pid] = value
+                    # Roslyn can be launched through an MSBuild server outside the
+                    # shell's process tree. Count named compiler processes separately.
+                    if name in ('csc', 'VBCSCompiler'):
+                        compiler_rss[pid] = value
         result.update(host_process_rss_kib=rss, host_process_count=count)
     except OSError:
         result.update(host_process_rss_kib=None, host_process_count=None)
@@ -83,6 +89,9 @@ def sample(kind='API_RUNNER_RESOURCES', root_pid=None):
     result['process_tree_root_pid'] = root_pid
     result['process_tree_rss_kib'] = sum(rss_by_pid[pid] for pid in tree if pid in rss_by_pid) if tree else None
     result['process_tree_process_count'] = sum(pid in rss_by_pid for pid in tree) if tree else None
+    result['compiler_process_count'] = len(compiler_rss)
+    result['compiler_rss_kib'] = sum(compiler_rss.values())
+    result['compiler_max_process_rss_kib'] = max(compiler_rss.values(), default=0)
     return result
 
 

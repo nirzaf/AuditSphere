@@ -2,6 +2,11 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
+## CI recovery and beta release — 2026-12-16
+
+- [Beta](https://github.com/nirzaf/AuditSphere/actions/runs/49771228174) deployed `17325eeb` with the expected migration and image identities. Internal and HTTPS health passed in 258 seconds. Sign-in redirected and anonymous workspace access was denied. Authenticated smoke was not run.
+- [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/49767612673) and [full regression](https://github.com/nirzaf/AuditSphere/actions/runs/49771397174) passed. The new workflow retries a confirmed master runner disconnect once. A compiler telemetry update records host-wide Roslyn RSS for future diagnosis.
+
 ## Regression fixture and keyboard repair — 2026-12-16
 
 - The variance test now attaches required synthetic PDFs to the exact opportunity; the workpaper browser test waits for confirmation to be enabled before tabbing. Focused API and browser checks passed locally. No product behavior changed.

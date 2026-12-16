@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAtUtc": "2026-12-16T06:14:00Z",
+  "observedAtUtc": "2026-12-16T11:11:00Z",
   "source": {
     "branch": "master",
     "baseSha": "3dc784f4cbfd233b4c8bb28d7e7d13edc195a7d6",
@@ -10,7 +10,7 @@
     "wholeAssignment": "PR #68 migration assembly is merged. Exact-source full run 49484256169 passed build, Angular and Contracts but failed Domain/API/E2E. Focused acceptance/test-fixture repairs are in progress; local migration compilation is resource intensive."
   },
   "activeWork": {
-    "nextAction": "Push scoped test repairs and verify exact-source Fast CI, beta receipt and one full regression run; exclude unrelated local edits.",
+    "nextAction": "Measure compiler RSS with the new sampler on the next build. Migration compilation remains the main bottleneck.",
     "fullRegressionRepair20261216": "LOCAL_TARGETED_PASS on a4bbafa0c5ab2568253fb2d74de1727f8c56166a: API migration test 1/1 (2m45s); workpaper discard Playwright test 1/1 twice (40s, 56s); API/E2E test project builds 15.84s/15.91s without rebuilding dependencies. Only GeneralLedgerCompletenessApiTests.cs and AngularWorkpaperSaveRecoveryJourneyTests.cs are intended code changes; unrelated dirty files excluded. Next: validate docs, push, monitor exact-source Fast CI and Hostinger receipt, then run one full exact-source release verification.",
     "latestRegressionRepair20261216": "API variance fixture now attaches required PDFs; focused 1/1 in 80s. Browser waits for enabled confirm before tabbing; focused 1/1 twice in 53s and 59s. Test builds 14.24s and 15.59s. No tests or assertions removed."
   },
@@ -85,24 +85,24 @@
       "evidence": ".local/autonomous/evidence/pg19-live-readonly-5d38e40e-20261121T061336Z/role-sheet-readonly-summary.json"
     }
   },
-  "release": "BETA runtime remains 433671ac1c75954eae3d2bdac0cfd3413705529a. Hostinger 49723789721 verified 785f442e as runtime equivalent; no new images or migrations. Full verification has failed jobs; focused test repairs passed locally, new exact-source verification pending.",
+  "release": "BETA deployed 17325eebf9c01bea56721d1160032f717f9d82d1. Receipt verifies image identity, migration and readiness. Anonymous workspace returned 401 and sign-in redirected. Authenticated smoke was not run. Full regression passed independently.",
   "currentFullCi": {
-    "sourceSha": "785f442e92dc82ec55aeae493973f875130c6118",
-    "runId": 49723886569,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49723886569",
-    "status": "FAILED JOBS: API 1/2 omitted required PDF evidence in variance fixture; E2E 2/4 tabbed before confirm was enabled. Angular, contracts, build, API 2/2 and E2E 1/4, 3/4, 4/4 passed; Domain still running at observation."
+    "sourceSha": "17325eebf9c01bea56721d1160032f717f9d82d1",
+    "runId": 49771397174,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49771397174",
+    "status": "PASSED. Complete Domain, API 1/2 and 2/2, all four browser groups, Angular and contracts/publication passed."
   },
   "currentFastCi": {
-    "sourceSha": "785f442e92dc82ec55aeae493973f875130c6118",
-    "runId": 49712663805,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49712663805",
-    "status": "PASSED on retry after hosted runner lost communication; compile 18m09s on successful attempt."
+    "sourceSha": "17325eebf9c01bea56721d1160032f717f9d82d1",
+    "runId": 49767612673,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49767612673",
+    "status": "PASSED. Compile 998 seconds; migration project approximately 876 seconds in MSBuild summary."
   },
   "currentImagesCi": {
-    "sourceSha": "785f442e92dc82ec55aeae493973f875130c6118",
-    "runId": 49723789721,
-    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49723789721",
-    "status": "VERIFIED_NO_OP; hold false, image identity and readiness pass, no migration or image change. Runtime SHA 433671ac1c75954eae3d2bdac0cfd3413705529a; authenticated smoke NOT_RUN."
+    "sourceSha": "17325eebf9c01bea56721d1160032f717f9d82d1",
+    "runId": 49771228174,
+    "url": "https://github.com/nirzaf/AuditSphere/actions/runs/49771228174",
+    "status": "DEPLOYED. Exact image identity, internal/HTTPS health and migration applied. 258 seconds request to healthy. Authenticated smoke NOT_RUN."
   },
   "updatedAtUtc": "2026-12-16T03:44:32Z",
   "mcpVerification20261124": {

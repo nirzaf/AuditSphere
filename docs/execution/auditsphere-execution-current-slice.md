@@ -2,6 +2,12 @@
 
 Closed execution history is preserved in the [12 December archive](archive/auditsphere-execution-current-slice-history-20261212.md), [14 December archive](archive/auditsphere-execution-current-slice-history-20261214.md), and [15 December status archive](archive/auditsphere-status-history-20261215.json). Current-source evidence is recorded below; archived runs are not current acceptance.
 
+## CI recovery and compiler telemetry — 2026-12-16
+
+- [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/49767612673), [beta rollout](https://github.com/nirzaf/AuditSphere/actions/runs/49771228174) and [full regression](https://github.com/nirzaf/AuditSphere/actions/runs/49771397174) passed for `17325eebf9c01bea56721d1160032f717f9d82d1`. The receipt reports the same deployed SHA, migration applied, image identity and internal/HTTPS health passed, and 258 seconds to healthy. Anonymous workspace access returned 401 and sign-in redirected. Authenticated smoke was not run.
+- The successful Fast CI compile took 998 seconds. MSBuild attributed 876 seconds to the migration project. The old sampler's shell process tree missed Roslyn launched outside that tree. The sampler now records host-wide compiler process count and RSS separately. These values may include other compiler processes. A local unoptimized compile was stopped under memory pressure at approximately 10.4 GiB RSS and is inconclusive.
+- A confirmed GitHub runner communication loss in [49733033825](https://github.com/nirzaf/AuditSphere/actions/runs/49733033825) recovered on one retry. The new trusted master workflow requests one retry only for the matching annotation and job, with no retry for ordinary build failures. Performance targets for Fast CI and full regression remain unmet.
+
 ## Regression fixture and keyboard synchronization repair — 2026-12-16
 
 - Exact-source [full run 49723886569](https://github.com/nirzaf/AuditSphere/actions/runs/49723886569) on `785f442e92dc82ec55aeae493973f875130c6118` passed Angular, artifact reuse, contracts/publication, API 2/2 and browser 1/4, 3/4, 4/4. API 1/2 failed because the variance fixture omitted required retained PDFs. Browser 2/4 failed because keyboard navigation began before the confirmation button became enabled. Domain was still running at this checkpoint.
