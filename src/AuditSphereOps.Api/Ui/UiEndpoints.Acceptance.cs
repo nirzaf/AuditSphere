@@ -139,7 +139,7 @@ public static partial class UiEndpoints
         if (actor is null) return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
         try { await csrf.ValidateRequestAsync(http); }
         catch (AntiforgeryValidationException) { return Results.Json(new { code = "csrf.invalid" }, statusCode: 403); }
-        var upload = await ReadUploadAsync(http, "file", AcceptanceQuestionEvidenceService.MaxPdfBytes);
+        var upload = await ReadUploadAsync(http, "file", AcceptanceQuestionEvidenceService.MaxEvidenceBytes);
         if (upload is null) return Results.Json(new { code = "acceptance.evidence.invalid" }, statusCode: 400);
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
         var serviceRoute = form["serviceRoute"].ToString();
@@ -168,8 +168,8 @@ public static partial class UiEndpoints
       .WithMetadata(new ApiRateClassAttribute(ApiRateClass.FileUpload))
       .Accepts<AcceptanceQuestionEvidenceUploadForm>("multipart/form-data")
       .WithUiResponse<UiIdentifierResponse>(includeConflict: true, includePayloadTooLarge: true)
-      .WithSummary("Attach a PDF to an acceptance question")
-      .WithDescription("Stores an immutable, client-scoped PDF evidence revision for the current question and evaluation generation.");
+      .WithSummary("Attach a PDF, Word document or image to an acceptance question")
+      .WithDescription("Stores an immutable, client-scoped file evidence revision for the current question and evaluation generation.");
 
     var skipQuestionEvidence = group.MapPost("/clients/{id:guid}/acceptance/answers/{code}/evidence/skip",
       async (Guid id, string code, AcceptanceQuestionEvidenceSkipInput input, HttpContext http,
@@ -210,12 +210,14 @@ public static partial class UiEndpoints
           statusCode: StatusFor(result.ErrorCode));
         if (await resolver.ResolveAsync(http.User, http.RequestAborted) is null)
           return Results.Json(new { code = "session.unavailable" }, statusCode: 401);
-        return Results.File(result.Value!.Content, "application/pdf", result.Value.FileName, enableRangeProcessing: false);
+        http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return Results.File(result.Value!.Content, result.Value.ContentType, result.Value.FileName, enableRangeProcessing: false);
       })
-      .Produces<Stream>(StatusCodes.Status200OK, "application/pdf")
+      .Produces<Stream>(StatusCodes.Status200OK, "application/pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png")
       .Produces<UiCodeErrorResponse>(StatusCodes.Status401Unauthorized, "application/json")
       .Produces<UiCodeErrorResponse>(StatusCodes.Status403Forbidden, "application/json")
       .WithSummary("Download acceptance-question evidence")
-      .WithDescription("Returns one retained PDF only after rechecking internal client authorization and its content hash.");
+      .WithDescription("Returns one retained file only after rechecking internal client authorization and its content hash.");
   }
 }

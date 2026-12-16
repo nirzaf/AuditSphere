@@ -309,8 +309,7 @@ export class AcceptanceChecklist implements NavigationProtected {
   canUploadQuestionEvidence(question: Checklist['questions'][number]): boolean {
     const file = this.evidenceFile(question);
     return this.data()?.canEdit === true && !this.busy() && !this.uncertain() && !this.evidenceUploadBusy() &&
-      !!file && file.size > 0 && file.size <= 10 * 1024 * 1024 && file.name.toLowerCase().endsWith('.pdf') &&
-      (!file.type || file.type === 'application/pdf') && question.attachmentRequirement !== 'NONE';
+      !!file && file.size > 0 && file.size <= 10 * 1024 * 1024 && /\.(pdf|docx|jpe?g|png)$/i.test(file.name) && question.attachmentRequirement !== 'NONE';
   }
   async uploadQuestionEvidence(question: Checklist['questions'][number]) {
     if (!this.canUploadQuestionEvidence(question) || !this.data()) return;

@@ -343,8 +343,8 @@
         @if (question.attachmentRequirement !== 'NONE' && checklist.canEdit) {
           <fieldset [disabled]="locked() || evidenceUploadBusy()">
             <legend>{{ question.code }} supporting document</legend>
-            <label [for]="question.code + '-attachment'">Attach PDF evidence (up to 10 MB)</label>
-            <input [id]="question.code + '-attachment'" type="file" accept=".pdf,application/pdf"
+            <label [for]="question.code + '-attachment'">Attach evidence (PDF, Word, JPEG or PNG; up to 10 MB)</label>
+            <input [id]="question.code + '-attachment'" type="file" accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png"
               (change)="selectEvidenceFile(question, $event)" />
             @if (evidenceFile(question); as file) {
               <p>{{ file.name }} · {{ file.size }} bytes</p>

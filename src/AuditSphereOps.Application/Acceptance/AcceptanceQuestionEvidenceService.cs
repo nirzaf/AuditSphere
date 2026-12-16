@@ -1,4 +1,8 @@
 using System.Text.Json;
+using System.IO.Compression;
+using System.Xml;
+using System.Buffers.Binary;
+using PdfSharp.Drawing;
 using AuditSphereOps.Application.Abstractions;
 using AuditSphereOps.Application.Operations;
 using AuditSphereOps.Application.Security;
@@ -9,12 +13,12 @@ using PdfSharp.Pdf.IO;
 
 namespace AuditSphereOps.Application.Acceptance;
 
-public sealed record AcceptanceQuestionEvidenceDownload(string FileName, byte[] Content);
+public sealed record AcceptanceQuestionEvidenceDownload(string FileName, byte[] Content, string ContentType);
 
 /// <summary>Secure, append-only question evidence uploads and explicit deferrals for one client evaluation generation.</summary>
 public static class AcceptanceQuestionEvidenceService
 {
-  public const int MaxPdfBytes = 10 * 1024 * 1024;
+  public const int MaxEvidenceBytes = 10 * 1024 * 1024;
   private static readonly string[] EditRoles = ["Partner", "Manager", "Senior", "Staff", "EngagementLeader", "Auditor"];
   private static readonly string[] ReadRoles = ["Administrator", "Partner", "Manager", "Senior", "Staff", "EngagementLeader", "Auditor"];
 
@@ -23,13 +27,11 @@ public static class AcceptanceQuestionEvidenceService
     CancellationToken ct = default, string? serviceRoute = null, Guid? opportunityId = null, Guid? engagementId = null)
   {
     questionCode = (questionCode ?? string.Empty).Trim().ToUpperInvariant();
-    var safeName = Path.GetFileName(fileName ?? string.Empty).Trim();
+    var safeName = (fileName ?? string.Empty).Trim();
     if (!ValidIdentity(clientId, questionCode, generation, expectedRevision, requestId) ||
         !ValidScope(serviceRoute, opportunityId, engagementId) ||
-        safeName.Length is < 5 or > 255 || safeName.Contains('/') || safeName.Contains('\\') || safeName.Contains("..", StringComparison.Ordinal) ||
-        safeName.Any(char.IsControl) || !safeName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ||
-        content is null || content.Length is < 1 or > MaxPdfBytes || !ValidPdf(content))
-      return CommandResult<Guid>.Fail("acceptance.evidence.invalid", "Attach a readable, unencrypted PDF of at most 10 MB.");
+        content is null || ValidatedType(safeName, content) is null)
+      return CommandResult<Guid>.Fail("acceptance.evidence.invalid", "Attach a readable PDF, Word (.docx), JPEG or PNG file of at most 10 MB.");
 
     var authorization = await AuthorizeAsync(db, actor, clientId, EditRoles, ct, engagementId);
     if (!authorization.Succeeded) return CommandResult<Guid>.Fail(authorization.ErrorCode!, authorization.Message!);
@@ -73,12 +75,15 @@ public static class AcceptanceQuestionEvidenceService
       x.FirmId == actor.FirmId && x.PracticeClientId == clientId && x.Id == evidenceId &&
       x.Action == AcceptanceQuestionEvidenceActions.Attached, ct);
     if (row?.Content is null || row.ByteCount != row.Content.LongLength ||
-        row.ContentSha256 is null || Hashing.Sha256Hex(row.Content) != row.ContentSha256 || !ValidPdf(row.Content))
+        row.ContentSha256 is null || Hashing.Sha256Hex(row.Content) != row.ContentSha256)
       return CommandResult<AcceptanceQuestionEvidenceDownload>.Fail(ErrorCodes.ScopeDenied, "Evidence unavailable.");
-    var safeName = Path.GetFileName(row.FileName ?? string.Empty);
+    var safeName = row.FileName ?? string.Empty;
+    var contentType = ValidatedType(safeName, row.Content);
+    if (contentType is null || contentType != row.ContentType)
+      return CommandResult<AcceptanceQuestionEvidenceDownload>.Fail(ErrorCodes.ScopeDenied, "Evidence unavailable.");
     if (await AuthorizeAsync(db, actor, clientId, ReadRoles, ct) is { Succeeded: false } recheck)
       return CommandResult<AcceptanceQuestionEvidenceDownload>.Fail(recheck.ErrorCode!, recheck.Message!);
-    return CommandResult<AcceptanceQuestionEvidenceDownload>.Ok(new(safeName, row.Content.ToArray()));
+    return CommandResult<AcceptanceQuestionEvidenceDownload>.Ok(new(safeName, row.Content.ToArray(), contentType));
   }
 
   private static async Task<CommandResult<Guid>> RecordAsync(IAuditSphereDbContext db, ActorContext actor,
@@ -157,7 +162,7 @@ public static class AcceptanceQuestionEvidenceService
       Id = Guid.CreateVersion7(), FirmId = actor.FirmId, PracticeClientId = clientId,
       Bank = item.Question.Bank, QuestionId = item.Question.Code, Generation = generation, Revision = revision,
       Action = action, SkipReason = skipReason, FileName = fileName,
-      ContentType = content is null ? null : "application/pdf", Content = content,
+      ContentType = content is null ? null : EvidenceType(fileName!), Content = content,
       ByteCount = content?.LongLength, ContentSha256 = contentSha, ActorUserId = actor.UserId,
       CreatedAt = DateTimeOffset.UtcNow, RequestId = requestId, RequestSha256 = requestSha
     };
@@ -193,6 +198,119 @@ public static class AcceptanceQuestionEvidenceService
       actorId, clientId, questionCode, generation, expectedRevision, action, fileName, fileSha, reason,
       serviceRoute, opportunityId, engagementId
     }));
+
+
+  private static string? EvidenceType(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
+  {
+    ".pdf" => "application/pdf",
+    ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".jpeg" or ".jpg" => "image/jpeg",
+    ".png" => "image/png",
+    _ => null
+  };
+
+  private static string? ValidatedType(string fileName, byte[] bytes)
+  {
+    if (bytes.Length is < 1 or > MaxEvidenceBytes || fileName.Length is < 5 or > 255 ||
+        fileName.Contains('/') || fileName.Contains('\\') || fileName.Contains("..", StringComparison.Ordinal) ||
+        fileName.Any(char.IsControl)) return null;
+    var type = EvidenceType(fileName);
+    var valid = type switch
+    {
+      "application/pdf" => ValidPdf(bytes),
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => ValidWord(bytes),
+      "image/png" => ValidImage(bytes, false),
+      "image/jpeg" => ValidImage(bytes, true),
+      _ => false
+    };
+    return valid ? type : null;
+  }
+
+  private static bool ValidWord(byte[] bytes)
+  {
+    if (bytes.Length < 4 || !bytes.AsSpan(0, 4).SequenceEqual("PK\x03\x04"u8)) return false;
+    try
+    {
+      using var stream = new MemoryStream(bytes, 0, bytes.Length, writable: false, publiclyVisible: true);
+      using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+      if (zip.Entries.Count is < 3 or > 2048 || zip.Entries.Any(e => e.Length > 32 * 1024 * 1024) ||
+          zip.Entries.Sum(e => e.Length) > 64 * 1024 * 1024 ||
+          zip.Entries.Select(e => e.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != zip.Entries.Count)
+        return false;
+      var options = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null,
+        MaxCharactersInDocument = 8 * 1024 * 1024 };
+      bool HasRoot(string path, string name, string ns, Func<XmlReader, bool>? child = null)
+      {
+        if (zip.GetEntry(path) is not { } entry) return false;
+        using var reader = XmlReader.Create(entry.Open(), options);
+        if (reader.MoveToContent() != XmlNodeType.Element || reader.LocalName != name || reader.NamespaceURI != ns)
+          return false;
+        var found = child is null;
+        while (reader.Read())
+          if (child is not null && reader.NodeType == XmlNodeType.Element && reader.Depth == 1 &&
+              child(reader)) found = true;
+        return found;
+      }
+      const string types = "http://schemas.openxmlformats.org/package/2006/content-types";
+      const string rels = "http://schemas.openxmlformats.org/package/2006/relationships";
+      return HasRoot("[Content_Types].xml", "Types", types, r => r.LocalName == "Override" &&
+             r.NamespaceURI == types && r.GetAttribute("PartName") == "/word/document.xml" &&
+             r.GetAttribute("ContentType") == "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml") &&
+             HasRoot("_rels/.rels", "Relationships", rels, r => r.LocalName == "Relationship" &&
+             r.NamespaceURI == rels && r.GetAttribute("Target") is "word/document.xml" or "/word/document.xml" &&
+             r.GetAttribute("Type") == "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" &&
+             r.GetAttribute("TargetMode") is null or "Internal") &&
+             HasRoot("word/document.xml", "document",
+               "http://schemas.openxmlformats.org/wordprocessingml/2006/main");
+    }
+    catch (Exception e) when (e is IOException or XmlException or InvalidDataException or ArgumentException)
+    { return false; }
+  }
+
+  private static bool ValidImage(byte[] bytes, bool jpeg)
+  {
+    // Refuse oversized decoded rasters before PDFsharp parses the image.
+    var b = bytes.AsSpan();
+    uint w = 0, h = 0;
+    if (!jpeg)
+    {
+      if (b.Length < 45 || !b[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
+          !b.Slice(12, 4).SequenceEqual("IHDR"u8) || !b.Slice(b.Length - 8, 4).SequenceEqual("IEND"u8))
+        return false;
+      w = BinaryPrimitives.ReadUInt32BigEndian(b[16..]);
+      h = BinaryPrimitives.ReadUInt32BigEndian(b[20..]);
+    }
+    else
+    {
+      if (b.Length < 8 || b[0] != 255 || b[1] != 216 || b[^2] != 255 || b[^1] != 217) return false;
+      for (var i = 2; i + 4 <= b.Length;)
+      {
+        if (b[i++] != 255) return false;
+        while (i < b.Length && b[i] == 255) i++;
+        if (i + 2 >= b.Length) return false;
+        var marker = b[i++];
+        var segment = BinaryPrimitives.ReadUInt16BigEndian(b[i..]);
+        if (segment < 2 || i + segment > b.Length) return false;
+        if (marker is 0xc0 or 0xc1 or 0xc2)
+        {
+          if (segment < 8) return false;
+          h = BinaryPrimitives.ReadUInt16BigEndian(b[(i + 3)..]);
+          w = BinaryPrimitives.ReadUInt16BigEndian(b[(i + 5)..]);
+          break;
+        }
+        if (marker is 0xda or 0xd9) return false;
+        i += segment;
+      }
+    }
+    if (w == 0 || h == 0 || (ulong)w * h > 16_000_000) return false;
+    try
+    {
+      using var stream = new MemoryStream(bytes, 0, bytes.Length, writable: false, publiclyVisible: true);
+      using var image = XImage.FromStream(stream);
+      return image.PixelWidth == w && image.PixelHeight == h;
+    }
+    catch { return false; }
+  }
 
   private static bool ValidPdf(byte[] bytes)
   {
