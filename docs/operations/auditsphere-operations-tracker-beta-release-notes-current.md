@@ -1,5 +1,9 @@
 # AuditSphere beta release notes
 
+## CI scheduling and beta — 2026-12-16
+
+[Beta](https://github.com/nirzaf/AuditSphere/actions/runs/49885578108) deployed 341eb585 with migration, image identity and health passing. Authenticated smoke was not run. [Full verification](https://github.com/nirzaf/AuditSphere/actions/runs/49881332865) passed all 3,035 .NET and browser cases. API verification now uses three isolated runners.
+
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
 ## CI recovery and beta release — 2026-12-16

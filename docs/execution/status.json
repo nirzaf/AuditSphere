@@ -1086,12 +1086,14 @@
   },
   "ciStabilisation20261216": {
       "sourceSha": "68b736788a1b960d3b3ad8da80909b102e636d7d",
-      "fastRun": 49864434244,
-      "betaRun": 49868746695,
-      "fullRun": 49864461882,
-      "fullStatus": "IN_PROGRESS at 19:05 UTC",
-      "beta": "DEPLOYED; migration applied, image identities and public/internal health passed; authenticated smoke NOT_RUN",
-      "scheduling": "API group 1 passed in 2708s, including 2516s of shard execution. Three-runner scheduling is a separate unverified change; exact coverage and provenance remain mandatory.",
-      "targets": "Fast CI 1224s, beta request-to-healthy 262s. Full verification and three-runner timing pending."
+      "fastRun": 49880164997,
+      "betaRun": 49885578108,
+      "fullRun": 49881332865,
+      "fullStatus": "PASSED: 491 API, 2184 Domain, 360 browser; no skips or failures.",
+      "beta": "DEPLOYED: 289s request-to-healthy, 96s rollout, migration applied and image identity/internal/HTTPS health pass. Anonymous session 401 and sign-in 302; authenticated smoke NOT_RUN.",
+      "scheduling": "Three API groups passed. Longest API job 46m 54s versus 71m 41s on 68b73678. Full verification 90m 17s versus 96m 15s. Single comparative sample; targets remain unmet.",
+      "targets": "Fast CI 25m 47s, full 90m 17s, beta 289s, push-to-healthy 1855s. Fast/full/push targets unmet.",
+      "latestVerifiedSha": "341eb5857aeb7139f324b49294ce0111569a95cd",
+      "dependencyRepair": "Pending exact-source CI for Vite 8.3.8, Angular build/CLI 22.3.2 and angular-eslint 22.8.0. Local npm ci, audit zero findings, lint, build and focused spec 10/10 passed."
   }
 }
