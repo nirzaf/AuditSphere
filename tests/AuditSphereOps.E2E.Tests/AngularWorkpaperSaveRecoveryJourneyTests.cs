@@ -489,12 +489,12 @@ public sealed class AngularWorkpaperSaveRecoveryJourneyTests
         Assert.True(await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth") <= width + 1, $"Workpaper review overflows at {width}px.");
       }
       await assent.FocusAsync(); await assent.PressAsync("Space"); await Assertions.Expect(assent).ToBeCheckedAsync();
+      await Assertions.Expect(confirm).ToBeEnabledAsync();
       await page.Keyboard.PressAsync("Tab");
       await Assertions.Expect(review.GetByRole(AriaRole.Button,
         new() { Name = "Stay on workpaper", Exact = true })).ToBeFocusedAsync();
       await page.Keyboard.PressAsync("Tab");
       await Assertions.Expect(confirm).ToBeFocusedAsync();
-      await Assertions.Expect(confirm).ToBeEnabledAsync();
       await page.Keyboard.PressAsync("Space");
     }
     else { await assent.CheckAsync(); await confirm.ClickAsync(); }

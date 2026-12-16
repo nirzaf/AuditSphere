@@ -2,7 +2,14 @@
 
 Closed execution history is preserved in the [12 December archive](archive/auditsphere-execution-current-slice-history-20261212.md), [14 December archive](archive/auditsphere-execution-current-slice-history-20261214.md), and [15 December status archive](archive/auditsphere-status-history-20261215.json). Current-source evidence is recorded below; archived runs are not current acceptance.
 
-## Full-regression blocker repair — 2026-12-16
+## Regression fixture and keyboard synchronization repair — 2026-12-16
+
+- Exact-source [full run 49723886569](https://github.com/nirzaf/AuditSphere/actions/runs/49723886569) on `785f442e92dc82ec55aeae493973f875130c6118` passed Angular, artifact reuse, contracts/publication, API 2/2 and browser 1/4, 3/4, 4/4. API 1/2 failed because the variance fixture omitted required retained PDFs. Browser 2/4 failed because keyboard navigation began before the confirmation button became enabled. Domain was still running at this checkpoint.
+- The fixture now stores each required synthetic PDF through the existing authorized evidence service, scoped to the exact opportunity. The browser test waits for the confirm button to become enabled before tabbing. No product gates, test cases or assertions were removed. The focused API case passed (1/1, 80s); the browser case passed twice (1/1, 53s and 59s). Targeted test project builds passed in 14.24s and 15.59s.
+- [Fast CI 49712663805](https://github.com/nirzaf/AuditSphere/actions/runs/49712663805) passed on retry after a hosted runner communication loss. The successful Release compile took 18m09s; no cause for the disconnect was confirmed. [Hostinger 49723789721](https://github.com/nirzaf/AuditSphere/actions/runs/49723789721) returned `VERIFIED_NO_OP`, with hold false, image identity and readiness passing; the runtime remains `433671ac1c75954eae3d2bdac0cfd3413705529a`. Authenticated smoke was not run. Full verification remains failed on `785f442e`.
+- Next: push the two focused test repairs, verify exact-source Fast CI and the canonical beta receipt, then run one full verification on the new SHA. Keep unrelated local edits out of the commit.
+
+## Previous full-regression blocker repair — 2026-12-16
 
 - Latest full exact-source run [49653298331](https://github.com/nirzaf/AuditSphere/actions/runs/49653298331) on `a4bbafa0c5ab2568253fb2d74de1727f8c56166a` completed with Domain, API 2/2, Angular, E2E 1/4, 3/4, 4/4 and Contracts/publication passing. API 1/2 failed one migration refusal assertion; E2E 2/4 failed `AngularWorkpaperSaveRecoveryJourneyTests.DiscardDraftFromWorkpaperPagePersistsDiscardedLifecycle`. Previous full run [49644844172](https://github.com/nirzaf/AuditSphere/actions/runs/49644844172) had the same API assertion failure; the browser cohort passed.
 - The migration intentionally surfaces PostgreSQL SQLSTATE `55000` directly. The old test incorrectly required an `InvalidOperationException` wrapper. Its assertion now checks the direct `PostgresException`, SQLSTATE and refusal message; existing post-refusal row-preservation assertions remain.

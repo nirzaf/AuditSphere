@@ -2,7 +2,12 @@
 
 This record starts with the December 2026 sidebar rollout. It covers the enrolled Hostinger beta at [AuditSphere](https://audit.steaudit.com/app).
 
-## Full-regression failure repair — 2026-12-16
+## Regression fixture and keyboard repair — 2026-12-16
+
+- The variance test now attaches required synthetic PDFs to the exact opportunity; the workpaper browser test waits for confirmation to be enabled before tabbing. Focused API and browser checks passed locally. No product behavior changed.
+- [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/49712663805) passed on `785f442e` after a runner disconnect. [Beta](https://github.com/nirzaf/AuditSphere/actions/runs/49723789721) verified a runtime-equivalent no-op at `433671ac`, with readiness and image identity passing; authenticated smoke was not run. [Full verification](https://github.com/nirzaf/AuditSphere/actions/runs/49723886569) had two failed test groups; the new repairs await exact-source verification.
+
+## Previous full-regression failure repair — 2026-12-16
 
 - Corrected the PostgreSQL migration refusal test to assert the direct SQLSTATE `55000` exception emitted by the existing safety guard. The rollback refusal and retained-row checks remain intact.
 - Made the workpaper discard browser journey wait for its exact asynchronous API response before checking the success UI, with the expected HTTP status asserted and all lifecycle/data checks retained. This changes test synchronization only.

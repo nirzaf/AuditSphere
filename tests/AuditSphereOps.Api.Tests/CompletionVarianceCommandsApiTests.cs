@@ -827,6 +827,22 @@ public sealed partial class CompletionVarianceCommandsApiTests
       }
     }
 
+    // The decision requires retained PDFs, independently of the answer's reference text.
+    await using (var evidenceDb = new AuditSphereDbContext(pg.Options))
+    {
+      var checklist = await AcceptanceChecklistService.GetAsync(evidenceDb, staff, clientId,
+        serviceRoute: initial.TargetOpportunity.ServiceRoute, opportunityId: opportunityId);
+      Assert.True(checklist.Succeeded, checklist.Message);
+      var pdf = CompletionTestFixtures.SignedPdf();
+      foreach (var item in checklist.Value!.Items.Where(x => x.Question.AttachmentRequirement == AcceptanceAttachmentRequirements.Required))
+      {
+        var attached = await AcceptanceQuestionEvidenceService.UploadAsync(evidenceDb, staff, clientId,
+          item.Question.Code, checklist.Value.Generation, item.Evidence?.Revision ?? 0, Guid.NewGuid(),
+          $"{item.Question.Code}.pdf", pdf, serviceRoute: initial.TargetOpportunity.ServiceRoute, opportunityId: opportunityId);
+        Assert.True(attached.Succeeded, $"{item.Question.Code}: {attached.Message}");
+      }
+    }
+
     var prepared = (await partnerClient.GetFromJsonAsync<AssessmentWorkspace>(opportunityRoute))!;
     Assert.Equal(AcceptancePaths.NewClient, prepared.Checklist.Path);
     Assert.True(prepared.Checklist.Ready, string.Join("; ", prepared.Checklist.Blockers.Select(x => x.Message)));
