@@ -17,6 +17,7 @@ fi
 image="$(docker inspect --format '{{.Config.Image}}' "$container_id")"
 case "$image" in
   postgres:19.*) ;;
+  mirror.gcr.io/library/postgres@sha256:6ce69b5c941d3b4216a299a612b9b823547ac47e947190e5541ea4be9ff9dab7) ;;
   *) echo "Refusing role-bootstrap test against unexpected container image: $image" >&2; exit 78 ;;
 esac
 
