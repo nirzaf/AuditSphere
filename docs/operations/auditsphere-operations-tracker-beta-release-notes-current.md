@@ -576,3 +576,5 @@ Dates are UTC. Each outcome comes from the linked run's receipt. A verified no-o
 Add a short entry for each improvement to its delivery slice. Describe what users or operators can now do and include the source or verification link when available. Keep entries clear of client records, credentials and internal diagnostic details.
 
 Use the beta run summary and receipt as the release record once the rollout is healthy or a runtime-equivalent no-op is verified. Record the actual source, relevant checks, migration or data impact and independent full-regression status. Fold verified entries into the history during the next regular change so recording the receipt does not trigger another rollout.
+
+- Client acceptance question evidence supports optional PDF, Word and image uploads with versioned history, scoped download and preview for supported formats. Source-requested attachments remain visible without blocking progression.

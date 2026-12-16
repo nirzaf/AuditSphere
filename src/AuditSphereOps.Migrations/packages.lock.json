@@ -93,7 +93,9 @@
           "DocumentFormat.OpenXml": "[3.5.1, )",
           "Microsoft.EntityFrameworkCore": "[11.0.1, )",
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.1, )",
+          "OpenMcdf": "[3.4.0, )",
           "PDFsharp-MigraDoc": "[6.2.4, )",
+          "StbImageSharp": "[2.30.16, )",
           "System.Security.Cryptography.Pkcs": "[11.0.1, )"
         }
       },
@@ -189,6 +191,12 @@
         "resolved": "11.0.0",
         "contentHash": "ozQ8GJcEAiW6XSKz2RUpdJDvM4l380BdHx/MRB7QJHL2cTH/0js7f/cisCaYMrZvVUj4/HIW80UjXxI+ikQQzQ=="
       },
+      "OpenMcdf": {
+        "type": "CentralTransitive",
+        "requested": "[3.4.0, )",
+        "resolved": "3.4.0",
+        "contentHash": "HO/oY3oEUJw1DEcjSxR/dMEhYbJ/psUH1mZ0OFDhqrDaZg/kEPc4Go1U7eRjYgEgsEqujYueE+0+A67VlttemQ=="
+      },
       "OpenTelemetry": {
         "type": "CentralTransitive",
         "requested": "[1.18.0, )",
@@ -209,6 +217,12 @@
           "PDFsharp": "6.2.4",
           "System.Security.Cryptography.Pkcs": "8.0.1"
         }
+      },
+      "StbImageSharp": {
+        "type": "CentralTransitive",
+        "requested": "[2.30.16, )",
+        "resolved": "2.30.16",
+        "contentHash": "qg1i+NHihXVKLKYacGKrauhSQIGL31eBWcTC4Vc7jnGmBFj87LkRuCdXB5aDZisWMRnB6x2mcfwYXQxMWEG/lw=="
       },
       "System.Security.Cryptography.Pkcs": {
         "type": "CentralTransitive",

@@ -9,12 +9,12 @@ using PdfSharp.Pdf.IO;
 
 namespace AuditSphereOps.Application.Acceptance;
 
-public sealed record AcceptanceQuestionEvidenceDownload(string FileName, byte[] Content);
+public sealed record AcceptanceQuestionEvidenceDownload(string FileName, byte[] Content, string ContentType, bool CanPreview);
 
 /// <summary>Secure, append-only question evidence uploads and explicit deferrals for one client evaluation generation.</summary>
 public static class AcceptanceQuestionEvidenceService
 {
-  public const int MaxPdfBytes = 10 * 1024 * 1024;
+  public const int MaxFileBytes = AcceptanceEvidenceFile.MaxBytes;
   private static readonly string[] EditRoles = ["Partner", "Manager", "Senior", "Staff", "EngagementLeader", "Auditor"];
   private static readonly string[] ReadRoles = ["Administrator", "Partner", "Manager", "Senior", "Staff", "EngagementLeader", "Auditor"];
 
@@ -24,21 +24,22 @@ public static class AcceptanceQuestionEvidenceService
   {
     questionCode = (questionCode ?? string.Empty).Trim().ToUpperInvariant();
     var safeName = Path.GetFileName(fileName ?? string.Empty).Trim();
-    if (!ValidIdentity(clientId, questionCode, generation, expectedRevision, requestId) ||
+    if (content is null || !ValidIdentity(clientId, questionCode, generation, expectedRevision, requestId) ||
         !ValidScope(serviceRoute, opportunityId, engagementId) ||
-        safeName.Length is < 5 or > 255 || safeName.Contains('/') || safeName.Contains('\\') || safeName.Contains("..", StringComparison.Ordinal) ||
-        safeName.Any(char.IsControl) || !safeName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ||
-        content is null || content.Length is < 1 or > MaxPdfBytes || !ValidPdf(content))
-      return CommandResult<Guid>.Fail("acceptance.evidence.invalid", "Attach a readable, unencrypted PDF of at most 10 MB.");
+        content.Length is < 1 or > MaxFileBytes)
+      return CommandResult<Guid>.Fail("acceptance.evidence.invalid", "Attach a supported, readable document or image of at most 10 MB.");
 
     var authorization = await AuthorizeAsync(db, actor, clientId, EditRoles, ct, engagementId);
     if (!authorization.Succeeded) return CommandResult<Guid>.Fail(authorization.ErrorCode!, authorization.Message!);
+    var contentType = AcceptanceEvidenceFile.Validate(safeName, content);
+    if (contentType is null)
+      return CommandResult<Guid>.Fail("acceptance.evidence.invalid", "Attach a supported, readable document or image of at most 10 MB.");
     var sha = Hashing.Sha256Hex(content);
     var requestSha = RequestSha256(actor.UserId, clientId, questionCode, generation, expectedRevision,
       AcceptanceQuestionEvidenceActions.Attached, safeName, sha, null, serviceRoute, opportunityId, engagementId);
     return await RecordAsync(db, actor, clientId, questionCode.Trim(), generation, expectedRevision, requestId,
       requestSha, AcceptanceQuestionEvidenceActions.Attached, safeName, content.ToArray(), sha, null, EditRoles, ct,
-      serviceRoute, opportunityId, engagementId);
+      serviceRoute, opportunityId, engagementId, contentType);
   }
 
   public static async Task<CommandResult<Guid>> SkipAsync(IAuditSphereDbContext db, ActorContext actor, Guid clientId,
@@ -73,18 +74,24 @@ public static class AcceptanceQuestionEvidenceService
       x.FirmId == actor.FirmId && x.PracticeClientId == clientId && x.Id == evidenceId &&
       x.Action == AcceptanceQuestionEvidenceActions.Attached, ct);
     if (row?.Content is null || row.ByteCount != row.Content.LongLength ||
-        row.ContentSha256 is null || Hashing.Sha256Hex(row.Content) != row.ContentSha256 || !ValidPdf(row.Content))
+        row.ContentSha256 is null || Hashing.Sha256Hex(row.Content) != row.ContentSha256 || row.ContentType is null)
+      return CommandResult<AcceptanceQuestionEvidenceDownload>.Fail(ErrorCodes.ScopeDenied, "Evidence unavailable.");
+    var validatedType = AcceptanceEvidenceFile.Validate(row.FileName ?? string.Empty, row.Content);
+    // Historical PDFs were accepted under the original readable-PDF policy. Retain download
+    // access to those exact hashed bytes, while allowing inline preview only after current validation.
+    if (validatedType != row.ContentType && !(row.ContentType == AcceptanceEvidenceFile.Pdf && ReadableHistoricalPdf(row.Content)))
       return CommandResult<AcceptanceQuestionEvidenceDownload>.Fail(ErrorCodes.ScopeDenied, "Evidence unavailable.");
     var safeName = Path.GetFileName(row.FileName ?? string.Empty);
     if (await AuthorizeAsync(db, actor, clientId, ReadRoles, ct) is { Succeeded: false } recheck)
       return CommandResult<AcceptanceQuestionEvidenceDownload>.Fail(recheck.ErrorCode!, recheck.Message!);
-    return CommandResult<AcceptanceQuestionEvidenceDownload>.Ok(new(safeName, row.Content.ToArray()));
+    return CommandResult<AcceptanceQuestionEvidenceDownload>.Ok(new(safeName, row.Content.ToArray(), row.ContentType, validatedType == row.ContentType &&
+      row.ContentType is AcceptanceEvidenceFile.Pdf or AcceptanceEvidenceFile.Jpeg or AcceptanceEvidenceFile.Png));
   }
 
   private static async Task<CommandResult<Guid>> RecordAsync(IAuditSphereDbContext db, ActorContext actor,
     Guid clientId, string questionCode, long generation, long expectedRevision, Guid requestId, string requestSha,
     string action, string? fileName, byte[]? content, string? contentSha, string? skipReason,
-    string[] roles, CancellationToken ct, string? serviceRoute, Guid? opportunityId, Guid? engagementId)
+    string[] roles, CancellationToken ct, string? serviceRoute, Guid? opportunityId, Guid? engagementId, string? contentType = null)
   {
     await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
     if (!await AcceptanceCommandAuthority.LockFirmAsync(db, actor, ct))
@@ -120,9 +127,7 @@ public static class AcceptanceQuestionEvidenceService
     var checklist = await AcceptanceChecklistService.LoadAsync(db, actor.FirmId, clientId, engagementId, generation, ct,
       serviceRoute, opportunityId);
     var item = checklist.Items.SingleOrDefault(x => string.Equals(x.Question.Code, questionCode, StringComparison.OrdinalIgnoreCase));
-    if (item is null || !string.Equals(item.Question.AttachmentRequirement,
-          AcceptanceAttachmentRequirements.Required, StringComparison.Ordinal) &&
-        !string.Equals(item.Question.AttachmentRequirement, AcceptanceAttachmentRequirements.Optional, StringComparison.Ordinal))
+    if (item is null)
       return CommandResult<Guid>.Fail(ErrorCodes.ScopeDenied, "Evidence unavailable.");
     if (action == AcceptanceQuestionEvidenceActions.Skipped &&
         item.Question.AttachmentRequirement != AcceptanceAttachmentRequirements.Required)
@@ -157,7 +162,7 @@ public static class AcceptanceQuestionEvidenceService
       Id = Guid.CreateVersion7(), FirmId = actor.FirmId, PracticeClientId = clientId,
       Bank = item.Question.Bank, QuestionId = item.Question.Code, Generation = generation, Revision = revision,
       Action = action, SkipReason = skipReason, FileName = fileName,
-      ContentType = content is null ? null : "application/pdf", Content = content,
+      ContentType = contentType, Content = content,
       ByteCount = content?.LongLength, ContentSha256 = contentSha, ActorUserId = actor.UserId,
       CreatedAt = DateTimeOffset.UtcNow, RequestId = requestId, RequestSha256 = requestSha
     };
@@ -194,15 +199,15 @@ public static class AcceptanceQuestionEvidenceService
       serviceRoute, opportunityId, engagementId
     }));
 
-  private static bool ValidPdf(byte[] bytes)
+  private static bool ReadableHistoricalPdf(byte[] bytes)
   {
-    if (bytes.Length < 5 || !bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8)) return false;
+    if (!bytes.AsSpan().StartsWith("%PDF-"u8)) return false;
     try
     {
       using var stream = new MemoryStream(bytes);
-      using var document = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
-      return document.PageCount > 0 && !document.SecuritySettings.IsEncrypted;
+      using var pdf = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
+      return pdf.PageCount > 0 && !pdf.SecuritySettings.IsEncrypted;
     }
-    catch { return false; }
+    catch (Exception) { return false; }
   }
 }

@@ -192,3 +192,7 @@ the error schema, decimal-as-string schemas, and serialization determinism.
 
 Rate limiting and the new middleware do not change business authorization semantics; the
 existing PostgreSQL-backed authorization and E2E suites remain the regression authority.
+
+### Acceptance question evidence
+
+The existing client-scoped multipart evidence command accepts optional PDF, DOC, DOCX, JPG, JPEG and PNG files up to 10 MiB. Each replacement appends a revision. The authorized download route supports ?preview=true for validated PDFs and images. Word files download as attachments. Historical explicit deferrals remain readable. Missing question attachments do not waive or satisfy independent compliance and specialist evidence requirements.

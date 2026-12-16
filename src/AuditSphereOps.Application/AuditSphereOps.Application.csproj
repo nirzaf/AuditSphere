@@ -8,6 +8,8 @@
   <ItemGroup>
     <ProjectReference Include="..\AuditSphereOps.Domain\AuditSphereOps.Domain.csproj" />
     <PackageReference Include="DocumentFormat.OpenXml" />
+    <PackageReference Include="OpenMcdf" />
+    <PackageReference Include="StbImageSharp" />
     <PackageReference Include="PDFsharp-MigraDoc" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />

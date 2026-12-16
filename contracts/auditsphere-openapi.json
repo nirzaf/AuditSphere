@@ -1840,8 +1840,8 @@
         "tags": [
           "AuditSphereOps.Api"
         ],
-        "summary": "Attach a PDF to an acceptance question",
-        "description": "Stores an immutable, client-scoped PDF evidence revision for the current question and evaluation generation.",
+        "summary": "Attach a document or image to an acceptance question",
+        "description": "Stores an immutable, client-scoped evidence revision for the current question and evaluation generation.",
         "parameters": [
           {
             "name": "id",
@@ -1993,7 +1993,7 @@
           "AuditSphereOps.Api"
         ],
         "summary": "Defer required acceptance evidence",
-        "description": "Records an immutable reason for deferring a required question attachment. The missing evidence continues to block acceptance until attached.",
+        "description": "Retains a historical explicit deferral for compatibility. Question attachments are optional.",
         "parameters": [
           {
             "name": "id",
@@ -2106,7 +2106,7 @@
           "AuditSphereOps.Api"
         ],
         "summary": "Download acceptance-question evidence",
-        "description": "Returns one retained PDF only after rechecking internal client authorization and its content hash.",
+        "description": "Returns one retained document or image only after rechecking internal client authorization and its content hash.",
         "parameters": [
           {
             "name": "id",
@@ -2132,6 +2132,26 @@
             "description": "OK",
             "content": {
               "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              },
+              "application/msword": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              },
+              "image/png": {
                 "schema": {
                   "$ref": "#/components/schemas/Stream"
                 }

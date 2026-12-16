@@ -317,9 +317,9 @@
         </p>
         <p>Attachment requirement:
           @switch (question.attachmentRequirement) {
-            @case ('REQUIRED') { <strong>Required</strong> }
+            @case ('REQUIRED') { <strong>Requested by source · upload optional</strong> }
             @case ('OPTIONAL') { <strong>Optional</strong> }
-            @default { <strong>No attachment requested</strong> }
+            @default { <strong>Optional upload available</strong> }
           }
         </p>
         <p>Answer treatment:
@@ -329,6 +329,9 @@
             @default { An unfavorable answer requires authorized Partner review and holds progression Amber. }
           }
         </p>
+        @if (isOwnershipReview(question.code)) {
+          <p>Internal audit applicability review: confirm relevance to this engagement.</p>
+        }
         <p class="question-context">
           @if (question.escalatesOnChange) { <span>Key continuance change item</span> }
         </p>
@@ -336,30 +339,25 @@
           @if (attachment.action === 'ATTACHED') {
             <p role="status">Evidence attached: {{ attachment.fileName }} · {{ attachment.byteCount }} bytes · SHA-256 {{ attachment.contentSha256 }}</p>
             <a [href]="evidenceDownloadUrl(checklist.clientId, attachment.id)">Download attached evidence for {{ question.code }}</a>
+            @if (attachment.fileName && canPreviewEvidence(attachment.fileName)) {
+              <a [href]="evidenceDownloadUrl(checklist.clientId, attachment.id) + '?preview=true'" target="_blank" rel="noopener">Preview evidence</a>
+            }
           } @else {
-            <p role="status">Evidence deferred by decision on {{ attachment.createdAt }}. Reason: {{ attachment.skipReason }}. Required evidence still blocks acceptance until uploaded.</p>
+            <p role="status">Evidence deferred by decision on {{ attachment.createdAt }}. Reason: {{ attachment.skipReason }}. Attachment may be added later.</p>
           }
         }
-        @if (question.attachmentRequirement !== 'NONE' && checklist.canEdit) {
+        @if (checklist.canEdit) {
           <fieldset [disabled]="locked() || evidenceUploadBusy()">
             <legend>{{ question.code }} supporting document</legend>
-            <label [for]="question.code + '-attachment'">Attach PDF evidence (up to 10 MB)</label>
-            <input [id]="question.code + '-attachment'" type="file" accept=".pdf,application/pdf"
+            <label [for]="question.code + '-attachment'">Attach optional evidence (PDF, Word, JPG or PNG, up to 10 MB)</label>
+            <input [id]="question.code + '-attachment'" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
               (change)="selectEvidenceFile(question, $event)" />
             @if (evidenceFile(question); as file) {
               <p>{{ file.name }} · {{ file.size }} bytes</p>
             }
             <button matButton type="button" [disabled]="!canUploadQuestionEvidence(question)"
               (click)="uploadQuestionEvidence(question)">Attach evidence</button>
-            @if (question.attachmentRequirement === 'REQUIRED' && question.attachment?.action !== 'ATTACHED') {
-              <label [for]="question.code + '-defer-reason'">Reason for attaching this required evidence later</label>
-              <textarea [id]="question.code + '-defer-reason'" rows="2" maxlength="2000"
-                [value]="evidenceSkipReason(question)" [disabled]="locked() || evidenceUploadBusy()"
-                (input)="setEvidenceSkipReason(question, $any($event.target).value)"></textarea>
-              <button matButton type="button" [disabled]="!canSkipQuestionEvidence(question)"
-                (click)="skipQuestionEvidence(question)">Skip attachment for now</button>
-              <p>Skipping records the reason and lets you resume later. It does not waive the requirement or permit acceptance.</p>
-            }
+
           </fieldset>
         }
         @if (question.priorAnswer) {
@@ -476,7 +474,7 @@
       @if (checklist.evaluation.unansweredQuestions.length) {
         <ul>@for (code of checklist.evaluation.unansweredQuestions; track code) { <li>{{ code }}</li> }</ul>
       } @else { <p>None.</p> }
-      <h3>Missing required evidence</h3>
+      <h3>Source-requested attachments not yet supplied</h3>
       @if (checklist.evaluation.missingEvidence.length) {
         <ul>@for (code of checklist.evaluation.missingEvidence; track code) { <li>{{ code }}</li> }</ul>
       } @else { <p>None.</p> }

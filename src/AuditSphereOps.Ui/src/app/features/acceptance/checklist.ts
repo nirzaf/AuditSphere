@@ -83,7 +83,6 @@ export class AcceptanceChecklist implements NavigationProtected {
   readonly commandStatus = signal('');
   readonly answerDrafts = signal<Record<string, AnswerDraft>>({});
   readonly evidenceFiles = signal<Record<string, File | null>>({});
-  readonly evidenceSkipReasons = signal<Record<string, string>>({});
   readonly evidenceUploadBusy = signal(false);
   readonly scoringWorkspace = signal<AcceptanceScoringWorkspace | null>(null);
   readonly scoringRulesJson = signal('');
@@ -104,7 +103,6 @@ export class AcceptanceChecklist implements NavigationProtected {
   readonly dirty = computed(
     () => !!this.preview() || Object.values(this.dirtyEditors()).some(Boolean) || Object.keys(this.answerDrafts()).length > 0 ||
       Object.values(this.evidenceFiles()).some((file) => file !== null) ||
-      Object.values(this.evidenceSkipReasons()).some((reason) => reason.trim().length > 0) ||
       this.scoringRulesJson().trim().length > 0 || !!this.scoringCreateIntent() || !!this.scoringDecisionIntent(),
   );
   readonly locked = computed(() => this.busy() || this.uncertain() || this.evidenceUploadBusy() || !!this.preview());
@@ -289,11 +287,12 @@ export class AcceptanceChecklist implements NavigationProtected {
       }
     }
   }
+  canPreviewEvidence(name: string): boolean { return /\.(pdf|jpe?g|png)$/i.test(name); }
+  isOwnershipReview(code: string): boolean {
+    return ['CE-010', 'CE-011', 'CE-012', 'CE-013', 'CE-014', 'CE-015', 'CE-020', 'CE-031', 'CE-037', 'RV-002'].includes(code);
+  }
   evidenceFile(question: Checklist['questions'][number]): File | null {
     return this.evidenceFiles()[question.code] ?? null;
-  }
-  evidenceSkipReason(question: Checklist['questions'][number]): string {
-    return this.evidenceSkipReasons()[question.code] ?? '';
   }
   selectEvidenceFile(question: Checklist['questions'][number], event: Event) {
     const input = event.target as HTMLInputElement;
@@ -302,15 +301,13 @@ export class AcceptanceChecklist implements NavigationProtected {
     this.evidenceFiles.update((current) => ({ ...current, [question.code]: file }));
     this.editRevision++;
   }
-  setEvidenceSkipReason(question: Checklist['questions'][number], reason: string) {
-    this.evidenceSkipReasons.update((current) => ({ ...current, [question.code]: reason }));
-    this.editRevision++;
-  }
   canUploadQuestionEvidence(question: Checklist['questions'][number]): boolean {
     const file = this.evidenceFile(question);
     return this.data()?.canEdit === true && !this.busy() && !this.uncertain() && !this.evidenceUploadBusy() &&
-      !!file && file.size > 0 && file.size <= 10 * 1024 * 1024 && file.name.toLowerCase().endsWith('.pdf') &&
-      (!file.type || file.type === 'application/pdf') && question.attachmentRequirement !== 'NONE';
+      !!file && file.size > 0 && file.size <= 10 * 1024 * 1024 &&
+      /\.(pdf|doc|docx|jpe?g|png)$/i.test(file.name) &&
+      (!file.type || ['application/pdf', 'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png'].includes(file.type.toLowerCase()));
   }
   async uploadQuestionEvidence(question: Checklist['questions'][number]) {
     if (!this.canUploadQuestionEvidence(question) || !this.data()) return;
@@ -343,40 +340,7 @@ export class AcceptanceChecklist implements NavigationProtected {
       return;
     }
     this.evidenceFiles.update((current) => ({ ...current, [question.code]: null }));
-    this.evidenceSkipReasons.update((current) => ({ ...current, [question.code]: '' }));
     this.commandStatus.set('Evidence attached. Refreshing the consolidated evaluation.');
-    this.load();
-  }
-  canSkipQuestionEvidence(question: Checklist['questions'][number]): boolean {
-    return question.attachmentRequirement === 'REQUIRED' && question.attachment?.action !== 'ATTACHED' &&
-      this.data()?.canEdit === true && !this.busy() && !this.uncertain() && !this.evidenceUploadBusy() &&
-      this.evidenceSkipReason(question).trim().length >= 3 && this.evidenceSkipReason(question).length <= 2000;
-  }
-  async skipQuestionEvidence(question: Checklist['questions'][number]) {
-    if (!this.canSkipQuestionEvidence(question) || !this.data()) return;
-    const owner = this.owner();
-    this.evidenceUploadBusy.set(true);
-    const result = await this.api.command<void>(
-      '/api/ui/clients/' + this.id + '/acceptance/answers/' + encodeURIComponent(question.code) + '/evidence/skip',
-      {
-        requestId: crypto.randomUUID(), generation: this.data()!.generation,
-        evidenceRevision: question.evidenceRevision, reason: this.evidenceSkipReason(question).trim(),
-        serviceRoute: this.assessment()?.targetOpportunity?.serviceRoute ?? this.assessment()?.targetEngagement?.serviceRoute ?? null,
-        opportunityId: this.assessment()?.targetOpportunity?.id ?? null,
-        engagementId: this.assessment()?.targetEngagement?.id ?? null,
-      },
-    );
-    if (!this.current(owner)) return;
-    this.evidenceUploadBusy.set(false);
-    if (!result.ok) {
-      this.commandStatus.set(result.unknown
-        ? 'Deferral result is unconfirmed. Refresh the evaluation before submitting another deferral.'
-        : result.message);
-      this.load();
-      return;
-    }
-    this.evidenceSkipReasons.update((current) => ({ ...current, [question.code]: '' }));
-    this.commandStatus.set('Evidence deferral recorded. Required evidence still blocks acceptance until attached.');
     this.load();
   }
   evidenceDownloadUrl(clientId: string, evidenceId: string): string {
@@ -539,7 +503,6 @@ export class AcceptanceChecklist implements NavigationProtected {
     this.dirtyEditors.set({});
     this.answerDrafts.set({});
     this.evidenceFiles.set({});
-    this.evidenceSkipReasons.set({});
     this.evidenceUploadBusy.set(false);
     this.preview.set(null);
     this.receipt.set(null);

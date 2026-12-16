@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Fixtures/audit-working-process-source.json" />
+    <None Update="Fixtures/AcceptanceEvidence/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

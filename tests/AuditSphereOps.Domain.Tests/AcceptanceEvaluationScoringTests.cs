@@ -51,7 +51,7 @@ public sealed class AcceptanceEvaluationScoringTests
   }
 
   [Fact]
-  public void MissingRulesAndRequiredEvidenceNeverAllowGreenProgression()
+  public void MissingRulesAndUnansweredItemsNeverAllowGreenButQuestionUploadsAreOptional()
   {
     var question = BooleanQuestion(evidence: true);
     var item = Item(question, "Yes");
@@ -65,11 +65,11 @@ public sealed class AcceptanceEvaluationScoringTests
 
     Assert.Equal("AMBER", missingRules.Status);
     Assert.Null(missingRules.Score);
-    Assert.Equal("AMBER", incompleteEvidence.Status);
+    Assert.Equal("GREEN", incompleteEvidence.Status);
     Assert.Contains("CE-001", incompleteEvidence.MissingEvidence);
 
     var unanswered = AcceptanceRules.Evaluate([question], new Dictionary<(string Bank, string Code), ChecklistAnswer>(), []);
-    Assert.Contains(unanswered, blocker => blocker.Kind == "evidence-missing" && blocker.QuestionCode == "CE-001");
+    Assert.DoesNotContain(unanswered, blocker => blocker.Kind == "evidence-missing" && blocker.QuestionCode == "CE-001");
     var unansweredSummary = AcceptanceRules.Summarize([question], [Item(question, null, EvaluationAnswerStates.Unanswered)],
       unanswered, Rules(question), "test-v1");
     Assert.Equal("AMBER", unansweredSummary.Status);
@@ -89,9 +89,9 @@ public sealed class AcceptanceEvaluationScoringTests
       }, []);
     var notApplicableSummary = AcceptanceRules.Summarize([question], [notApplicable], notApplicableBlockers,
       Rules(question), "test-v1");
-    Assert.Equal("AMBER", notApplicableSummary.Status);
+    Assert.Equal("GREEN", notApplicableSummary.Status);
     Assert.Contains("CE-001", notApplicableSummary.MissingEvidence);
-    Assert.Contains(notApplicableBlockers, blocker => blocker.Kind == "evidence-missing");
+    Assert.DoesNotContain(notApplicableBlockers, blocker => blocker.Kind == "evidence-missing");
   }
 
   [Fact]

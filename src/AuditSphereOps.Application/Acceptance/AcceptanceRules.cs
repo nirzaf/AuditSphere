@@ -24,9 +24,8 @@ public sealed record AcceptanceEvaluationSummary(string Status, decimal? Score, 
   IReadOnlyList<string> MissingEvidence);
 
 /// <summary>
-/// Pure acceptance-readiness evaluation. Filling every answer is not enough: answers that need evidence must carry a
-/// reference, and an adverse answer (or a change in a key continuance item) needs a cleared specialist review of its
-/// area recorded after that answer, with evidence. Nothing here reads a database, a clock or an identity.
+/// Pure acceptance-readiness evaluation. An adverse answer or a change in a key continuance item needs a cleared
+/// specialist review of its area recorded after that answer, with evidence. Question uploads are optional.
 /// </summary>
 public static class AcceptanceRules
 {
@@ -43,12 +42,10 @@ public static class AcceptanceRules
     return string.Equals(answer.Answer.Trim(), question.AdverseAnswer, StringComparison.OrdinalIgnoreCase);
   }
 
-  public static bool RequiresAttachment(ChecklistQuestion question) => question.AttachmentRequirement switch
-  {
-    AcceptanceAttachmentRequirements.Required => true,
-    AcceptanceAttachmentRequirements.Optional or AcceptanceAttachmentRequirements.None => false,
-    _ => question.RequiresEvidence
-  };
+  // Source attachment classifications remain visible for review. Question uploads are optional;
+  // independent compliance and specialist evidence gates continue to be evaluated separately.
+  public static bool IsSourceEvidenceRequested(ChecklistQuestion question) =>
+    question.AttachmentRequirement == AcceptanceAttachmentRequirements.Required || question.RequiresEvidence;
 
   /// <summary>True for a valid boolean answer spelling (yes/no in any case).</summary>
   public static string? NormalizeBoolean(string? value) => (value ?? string.Empty).Trim().ToUpperInvariant() switch
@@ -72,17 +69,6 @@ public static class AcceptanceRules
     {
       if (question.QuestionRequirement == AcceptanceQuestionRequirements.PendingDecision)
         blockers.Add(new("question-policy-pending", $"{question.Code} remains in the source workbook with a pending firm decision.", question.Code));
-      var hasAttachment = evidenceActions is not null &&
-        evidenceActions.TryGetValue((question.Bank, question.Code), out var evidence) &&
-        evidence.Action == AcceptanceQuestionEvidenceActions.Attached;
-      if (RequiresAttachment(question) && !hasAttachment)
-      {
-        var deferred = evidenceActions is not null && evidenceActions.TryGetValue((question.Bank, question.Code), out evidence) &&
-          evidence.Action == AcceptanceQuestionEvidenceActions.Skipped;
-        blockers.Add(new("evidence-missing", deferred
-          ? $"{question.Code} evidence was deferred; attach the required document before progression."
-          : $"{question.Code} needs its required supporting document before progression.", question.Code));
-      }
       if (!answers.TryGetValue((question.Bank, question.Code), out var answer))
         continue;
       if (answer.State == EvaluationAnswerStates.Unanswered)
@@ -106,7 +92,7 @@ public static class AcceptanceRules
 
   /// <summary>
   /// A pending source-workbook disposition is an Amber hold for an authorized Partner's decision. It may be
-  /// resolved only by that decision; missing required evidence and unresolved specialist checks remain hard blockers.
+  /// resolved only by that decision; unresolved specialist checks remain hard blockers.
   /// </summary>
   public static bool HasOnlyPendingQuestionPolicyBlockers(IReadOnlyList<AcceptanceBlocker> blockers) =>
     blockers.Count > 0 && blockers.All(x => x.Kind == "question-policy-pending");
@@ -125,7 +111,7 @@ public static class AcceptanceRules
   {
     var unanswered = items.Where(x => x.Answer is null || x.Answer.State == EvaluationAnswerStates.Unanswered)
       .Select(x => x.Question.Code).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-    var missingEvidence = items.Where(x => RequiresAttachment(x.Question) &&
+    var missingEvidence = items.Where(x => IsSourceEvidenceRequested(x.Question) &&
         (x.Evidence is null || x.Evidence.Action != AcceptanceQuestionEvidenceActions.Attached))
       .Select(x => x.Question.Code).OrderBy(x => x, StringComparer.Ordinal).ToArray();
     var risks = items.Where(x => x.Adverse).Select(x => $"{x.Question.Code}: {x.Question.Prompt}")
@@ -177,10 +163,10 @@ public static class AcceptanceRules
         status = band.Status;
         reasons.Add($"Score {total} falls within the firm-approved {band.Status} band ({band.Minimum} to {band.Maximum}).");
       }
-      if (status == "GREEN" && (unanswered.Length > 0 || missingEvidence.Length > 0 || blockers.Count > 0))
+      if (status == "GREEN" && (unanswered.Length > 0 || blockers.Count > 0))
       {
         status = "AMBER";
-        reasons.Add("Incomplete answers or unresolved mandatory evidence and specialist checks prevent Green progression.");
+        reasons.Add("Incomplete answers or unresolved mandatory specialist checks prevent Green progression.");
       }
     }
 
@@ -195,7 +181,7 @@ public static class AcceptanceRules
     if (unanswered.Length > 0)
       reasons.Add($"{unanswered.Length} question(s) are unanswered; unanswered items did not contribute favorable points.");
     if (missingEvidence.Length > 0)
-      reasons.Add($"{missingEvidence.Length} required evidence reference(s) are missing.");
+      reasons.Add($"{missingEvidence.Length} source-requested question attachment(s) are absent; uploads are optional.");
     var unresolved = blockers.Where(x => x.Kind is "adverse-uncleared" or "clearance-open").ToArray();
     if (unresolved.Length > 0)
       reasons.Add($"{unresolved.Length} adverse-answer or specialist-clearance item(s) remain unresolved.");

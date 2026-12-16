@@ -375,7 +375,7 @@ public sealed partial class AcceptanceChecklistTests
       Assert.Equal(EvaluationAnswerStates.NotApplicable, notApplicable.Answer!.State);
       Assert.Equal("Staff marked applicability for review; required compliance evidence remains pending.", notApplicable.Answer.ApplicabilityReason);
       Assert.Contains("CE-030", workspace.Evaluation.MissingEvidence);
-      Assert.Contains(workspace.Blockers, x => x.Kind == "evidence-missing" && x.QuestionCode == "CE-030");
+      Assert.DoesNotContain(workspace.Blockers, x => x.Kind == "evidence-missing" && x.QuestionCode == "CE-030");
       Assert.False(workspace.Ready);
 
       var resumedAnswer = await AcceptanceChecklistService.RecordAnswerAsync(resumed, w.Staff, w.ClientId,
@@ -390,7 +390,7 @@ public sealed partial class AcceptanceChecklistTests
   }
 
   [Fact]
-  public async Task NewClient_AllowsSkippedAnswersButRequiresEvidenceAndClearedAdverseAnswers()
+  public async Task NewClient_AllowsOptionalEvidenceButRequiresClearedAdverseAnswers()
   {
     await using var pg = await PgTestSchema.CreateAsync();
     var w = await SeedAsync(pg);
@@ -400,12 +400,13 @@ public sealed partial class AcceptanceChecklistTests
     Assert.Equal((AcceptancePaths.NewClient, 62), (start.Path, start.Items.Count));
     Assert.All(start.Items, x => Assert.Equal("CE", x.Question.Bank));
     Assert.Null(start.PriorDecision);
-    Assert.False(start.Ready);
+    Assert.True(start.Ready);
+    Assert.Equal("AMBER", start.Evaluation.Status);
     Assert.Equal(62, start.Evaluation.UnansweredQuestions.Count);
     Assert.DoesNotContain(start.Blockers, x => x.Kind == "unanswered");
-    Assert.Contains(start.Blockers, x => x.Kind == "evidence-missing");
+    Assert.DoesNotContain(start.Blockers, x => x.Kind == "evidence-missing");
 
-    // Incomplete answers remain resumable, while missing required evidence still blocks progression.
+    // Incomplete answers remain resumable and optional attachments do not block progression.
     var noEvidence = await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "CE-030", "Yes", null);
     Assert.True(noEvidence.Succeeded, noEvidence.Message);
     var incomplete = (await AcceptanceChecklistService.GetAsync(db, w.Staff, w.ClientId)).Value!;
@@ -413,15 +414,12 @@ public sealed partial class AcceptanceChecklistTests
     Assert.Equal(EvaluationAnswerStates.Answered, incompleteItem.Answer!.State);
     Assert.Null(incompleteItem.Answer.EvidenceReference);
     Assert.Contains("CE-030", incomplete.Evaluation.MissingEvidence);
-    Assert.Contains(incomplete.Blockers, x => x.Kind == "evidence-missing" && x.QuestionCode == "CE-030");
-    Assert.False(incomplete.Ready);
+    Assert.DoesNotContain(incomplete.Blockers, x => x.Kind == "evidence-missing" && x.QuestionCode == "CE-030");
+    Assert.True(incomplete.Ready);
+    Assert.Equal("AMBER", incomplete.Evaluation.Status);
     Assert.False((await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "CE-030", "Perhaps", "DOC")).Succeeded);
     Assert.Equal(ErrorCodes.ScopeDenied, (await AcceptanceChecklistService.RecordAnswerAsync(db, w.Staff, w.ClientId, "RV-003", "No", null)).ErrorCode); // a delta question is not on this path
 
-    // Skipped questions do not create blockers; required evidence and other compliance gates still do.
-    var early = await AcceptanceDecisionService.RecordAsync(db, w.Partner, new(w.ClientId, null, "AccountingOnly", "ACCEPTED", "Reviewed.", null, 1));
-    Assert.Equal(ErrorCodes.GateBlocked, early.ErrorCode);
-    Assert.Contains("supporting document", early.Message, StringComparison.OrdinalIgnoreCase);
 
     // Every field filled, but a sanctions match (adverse) is reported: still not acceptable.
     await AnswerAllAsync(pg, w, ("CE-032", "Yes"));

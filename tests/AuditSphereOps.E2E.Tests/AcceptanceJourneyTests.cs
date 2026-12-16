@@ -116,21 +116,15 @@ public sealed class AcceptanceJourneyTests
 
     // Record the question response directly. The consolidated Partner review remains separate.
     var identity = page.GetByRole(AriaRole.Region, new() { Name = "CE-001 assessment question", Exact = true });
-    await identity.GetByLabel("Reason for attaching this required evidence later", new() { Exact = true })
-      .FillAsync("Synthetic source file will be attached after review.");
-    var skipResponse = await page.RunAndWaitForResponseAsync(
-      () => identity.GetByRole(AriaRole.Button, new() { Name = "Skip attachment for now", Exact = true }).ClickAsync(),
-      response => response.Url.Contains("/acceptance/answers/CE-001/evidence/skip", StringComparison.Ordinal));
-    Assert.True(skipResponse.Status == 204,
-      $"Required evidence deferral returned HTTP {skipResponse.Status}: {await skipResponse.TextAsync()}");
-    await Assertions.Expect(identity).ToContainTextAsync("Evidence deferred by decision");
+    // An unanswered question accepts optional evidence without a deferral or justification.
+    await Assertions.Expect(identity.GetByLabel("Attach optional evidence (PDF, Word, JPG or PNG, up to 10 MB)", new() { Exact = true })).ToBeVisibleAsync();
     await identity.GetByLabel("Response", new() { Exact = true }).SelectOptionAsync("ANSWERED");
     await identity.GetByLabel("Answer", new() { Exact = true }).SelectOptionAsync("Yes");
     await identity.GetByLabel("Evidence note (optional context)", new() { Exact = true }).FillAsync("Client registration verified.");
     await identity.GetByRole(AriaRole.Button, new() { Name = "Save response", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "CE-001 assessment question", Exact = true }))
       .ToContainTextAsync("Recorded: Yes");
-    await identity.GetByLabel("Attach PDF evidence (up to 10 MB)", new() { Exact = true }).SetInputFilesAsync(new FilePayload
+    await identity.GetByLabel("Attach optional evidence (PDF, Word, JPG or PNG, up to 10 MB)", new() { Exact = true }).SetInputFilesAsync(new FilePayload
     {
       Name = "registration-certificate.pdf", MimeType = "application/pdf", Buffer = CompletionTestFixtures.SignedPdf()
     });

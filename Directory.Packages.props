@@ -37,6 +37,8 @@
     <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageVersion Include="CsvHelper" Version="33.1.0" />
+    <PackageVersion Include="OpenMcdf" Version="3.4.0" />
+    <PackageVersion Include="StbImageSharp" Version="2.30.16" />
     <PackageVersion Include="DocumentFormat.OpenXml" Version="3.5.1" />
     <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <!-- Keep the cryptography override on the current .NET target's servicing line. -->

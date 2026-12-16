@@ -32,7 +32,7 @@ public sealed class AcceptanceQuestionEvidenceTests
     Assert.Equal(AcceptanceQuestionEvidenceActions.Skipped, deferredQuestion.Evidence!.Action);
     Assert.Equal(reason, deferredQuestion.Evidence.SkipReason);
     Assert.Contains(code, deferred.Value.Evaluation.MissingEvidence);
-    Assert.Contains(deferred.Value.Blockers, x => x.Kind == "evidence-missing" && x.QuestionCode == code);
+    Assert.DoesNotContain(deferred.Value.Blockers, x => x.Kind == "evidence-missing" && x.QuestionCode == code);
 
     var attached = await AcceptanceQuestionEvidenceService.UploadAsync(db, client.Actor, client.ClientId,
       code, 1, deferredQuestion.Evidence.Revision, uploadRequest, $"{code}.pdf", bytes);
@@ -50,6 +50,18 @@ public sealed class AcceptanceQuestionEvidenceTests
     Assert.True(download.Succeeded, download.Message);
     Assert.Equal(bytes, download.Value!.Content);
     Assert.Equal($"{code}.pdf", download.Value.FileName);
+
+    var image = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "AcceptanceEvidence", "sample.png"));
+    var replacement = await AcceptanceQuestionEvidenceService.UploadAsync(db, client.Actor, client.ClientId,
+      code, 1, currentQuestion.Evidence.Revision, Guid.NewGuid(), $"{code}.png", image);
+    Assert.True(replacement.Succeeded, replacement.Message);
+    var imageDownload = await AcceptanceQuestionEvidenceService.DownloadAsync(db, client.Actor, client.ClientId, replacement.Value);
+    Assert.True(imageDownload.Succeeded, imageDownload.Message);
+    Assert.Equal(AcceptanceEvidenceFile.Png, imageDownload.Value!.ContentType);
+    Assert.True(imageDownload.Value.CanPreview);
+    var retained = await AcceptanceQuestionEvidenceService.DownloadAsync(db, client.Actor, client.ClientId, currentQuestion.Evidence.Id);
+    Assert.True(retained.Succeeded, retained.Message);
+    Assert.Equal(bytes, retained.Value!.Content);
 
     var foreignClient = Guid.NewGuid();
     var denied = await AcceptanceQuestionEvidenceService.DownloadAsync(db, client.Actor, foreignClient,
