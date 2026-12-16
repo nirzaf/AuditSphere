@@ -533,6 +533,9 @@ jobs:
           set -euo pipefail
           python3 scripts/docs/validate-markdown-documentation.py
 
+      - name: Verify CI resource sampler
+        run: python3 -m unittest discover -s scripts/release -p 'test_ci_api_resource_sampler.py'
+
       - name: Verify audit programme source manifest against Word source
         run: python3 scripts/docs/verify-audit-program-source.py
 

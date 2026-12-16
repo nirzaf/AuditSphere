@@ -21,6 +21,9 @@ LOCAL_PACKET_PATHS = frozenset({"scripts/agent/agent-check.py", "scripts/agent/t
 UI_APP_SPEC_PREFIX = "src/AuditSphereOps.Ui/src/app/"
 # This timing input is validated by the always-on release-helper test cohort and is not shipped.
 E2E_TIMING_PROFILE_PATH = "scripts/release/e2e_test_collection_duration_profile.json"
+# These files only collect diagnostic counters. They are never copied into runtime images.
+CI_SAMPLER_PATHS = frozenset({"scripts/release/ci-api-resource-sampler.py",
+                              "scripts/release/test_ci_api_resource_sampler.py"})
 
 
 def classify_paths(paths: list[str], *, preflight_files_present: bool = True) -> str:
@@ -32,6 +35,7 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
     has_local_packet = False
     has_ui_specs = False
     has_e2e_timing_profile = False
+    has_ci_sampler = False
     for raw_path in paths:
         path = PurePosixPath(raw_path)
         if path.is_absolute() or ".." in path.parts or "\\" in raw_path:
@@ -47,6 +51,9 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         if raw_path == E2E_TIMING_PROFILE_PATH:
             has_e2e_timing_profile = True
             continue
+        if raw_path in CI_SAMPLER_PATHS:
+            has_ci_sampler = True
+            continue
         if raw_path.startswith(UI_APP_SPEC_PREFIX) and raw_path.endswith(".spec.ts"):
             has_ui_specs = True
             continue
@@ -60,6 +67,10 @@ def classify_paths(paths: list[str], *, preflight_files_present: bool = True) ->
         )
         if not docs_markdown:
             return "application-paths"
+    if has_ci_sampler and (has_ui_specs or has_pg19_preflight or has_local_packet or has_e2e_timing_profile):
+        return "application-paths"
+    if has_ci_sampler:
+        return "ci-sampler-only"
     if has_ui_specs and (has_pg19_preflight or has_local_packet):
         return "application-paths"
     if has_pg19_preflight:

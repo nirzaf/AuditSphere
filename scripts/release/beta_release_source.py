@@ -12,7 +12,7 @@ import time
 import zipfile
 
 from ci_build_artifact import find_fast_build_artifact
-from ci_change_scope import classify_paths
+from ci_change_scope import CI_SAMPLER_PATHS, classify_paths
 
 REPO = "nirzaf/AuditSphere"
 CI = "ci.yml"
@@ -130,7 +130,7 @@ def fingerprint(sha):
         if not entry:
             continue
         path = entry.split(b"\t", 1)[1].decode()
-        if path.startswith("tests/"):
+        if path.startswith("tests/") or path in CI_SAMPLER_PATHS:
             continue
         if (
             classify_paths([path])

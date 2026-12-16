@@ -13,6 +13,23 @@ import beta_release_source
 
 
 class CiChangeScopeTests(unittest.TestCase):
+    def test_sampler_only_uses_focused_check_but_mixed_paths_build(self) -> None:
+        paths = [*ci_change_scope.CI_SAMPLER_PATHS, 'docs/architecture/guide.md']
+        self.assertEqual('ci-sampler-only', ci_change_scope.classify_paths(paths))
+        self.assertFalse(ci_change_scope.requires_dotnet_build(paths))
+        self.assertFalse(ci_change_scope.requires_application_checks(paths))
+        for extra in ('.github/workflows/ci.yml', 'src/AuditSphereOps.Api/Program.cs',
+                      'scripts/release/unknown.py', 'src/AuditSphereOps.Ui/src/app/example.spec.ts'):
+            self.assertEqual('application-paths', ci_change_scope.classify_paths([*paths, extra]))
+        self.assertEqual('application-paths', ci_change_scope.classify_paths(
+            [*paths, *ci_change_scope.PG19_PREFLIGHT_PATHS]))
+
+    def test_sampler_is_excluded_from_runtime_fingerprint(self) -> None:
+        app = b'100644 blob ' + b'a' * 40 + b'\tsrc/AuditSphereOps.Api/Program.cs\0'
+        sampler = (b'100644 blob ' + b'b' * 40 + b'\tscripts/release/ci-api-resource-sampler.py\0')
+        with patch.object(beta_release_source.subprocess, 'check_output', return_value=app + sampler):
+            self.assertEqual(hashlib.sha256(app).hexdigest(), beta_release_source.fingerprint('1' * 40))
+
     def test_e2e_timing_profile_uses_helper_checks_without_application_builds(self) -> None:
         profile = ci_change_scope.E2E_TIMING_PROFILE_PATH
         paths = [profile, "docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md"]
