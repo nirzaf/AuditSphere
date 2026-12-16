@@ -69,14 +69,14 @@ def api_fixture(folder, repository, source, run_id, attempt, *, runner_group=Non
     warmup_peak_rss = 2 * 1024 ** 3
     save(f"{warmup_artifact}.exit.json", dict(
         exit=0, reason=None, groupDrained=True,
-        rssLimitBytes=shards.API_TEMPLATE_WARMUP_RSS_LIMIT, processGroup=123, rssEnforced=True,
+        rssLimitBytes=shards.RSS_LIMIT, processGroup=123, rssEnforced=False, rssPolicy=shards.API_TEST_SHARD_RSS_POLICY, rssThresholdExceeded=False,
         peakRssBytes=warmup_peak_rss))
     (output / f"{warmup_artifact}.log").write_text(
         f"API_TEMPLATE phase=complete migrations=1 sha256={setup['migrationSetSha256']}\n", encoding="utf-8")
     template_warmups = [dict(
         artifact=warmup_artifact, regressionTestId=warmup_row["id"], runnerGroup=runner_group,
         seconds=1.0, peakRssBytes=warmup_peak_rss,
-        rssLimitBytes=shards.API_TEMPLATE_WARMUP_RSS_LIMIT, groupDrained=True,
+        rssLimitBytes=shards.RSS_LIMIT, groupDrained=True,
         migrationCount=setup["migrationCount"], migrationSetSha256=setup["migrationSetSha256"],
         setupSha256=shards.digest(setup_path))]
     coverage = dict(status="PASSED", source=source, sdk="10.0.300", discovered=len(rows),
@@ -84,7 +84,7 @@ def api_fixture(folder, repository, source, run_id, attempt, *, runner_group=Non
         concurrency=1, maxRowsPerShard=shards.MAX_ROWS, maxCollectionsPerShard=shards.MAX_COLLECTIONS,
         caseIsolatedCases=len(shards.ISOLATED_API_CASES),
         rssLimitBytes=shards.RSS_LIMIT, testShardRssPolicy=shards.API_TEST_SHARD_RSS_POLICY,
-        templateWarmupRssPolicy="enforced", dotnetGcHeapHardLimitBytes=shards.DOTNET_GC_HEAP_HARD_LIMIT,
+        templateWarmupRssPolicy=shards.API_TEST_SHARD_RSS_POLICY,
         helpers=helper_hashes, binaryManifestSha256=shards.digest(output / "binary-hashes.json"),
         templateWarmups=template_warmups, shards=[])
     ns = "{" + shards.NS["t"] + "}"
@@ -322,8 +322,8 @@ class ReleaseEvidenceTests(unittest.TestCase):
             'missing manifest': lambda p: (p / 'coverage.json').unlink(),
             'missing template warmup evidence': lambda p: update(p / 'coverage.json', lambda c: c.pop('templateWarmups')),
             'changed template setup digest': lambda p: update(p / 'coverage.json', lambda c: c['templateWarmups'][0].update(setupSha256='0' * 64)),
-            'template warmup RSS exceeded': lambda p: update(p / 'template-warmup-all.exit.json',
-                lambda c: c.update(peakRssBytes=shards.API_TEMPLATE_WARMUP_RSS_LIMIT + 1)),
+            'template warmup RSS telemetry inconsistent': lambda p: update(p / 'template-warmup-all.exit.json',
+                lambda c: c.update(peakRssBytes=shards.RSS_LIMIT + 1)),
             'malformed manifest': lambda p: (p / 'coverage.json').write_text('{'),
             'legacy top-level only': lambda p: shutil.rmtree(p),
             'partial status': lambda p: update(p / 'coverage.json', lambda c: c.update(status='FAILED')),
