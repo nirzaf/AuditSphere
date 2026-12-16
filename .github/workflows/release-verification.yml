@@ -502,8 +502,10 @@ jobs:
           bash scripts/release/run-verification-step.sh "Playwright Google Chrome install" \
             pwsh tests/AuditSphereOps.E2E.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chrome
 
+      # Both API groups use the same PostgreSQL image and bootstrap script. Run the
+      # host-role contract once; each group still initializes its own test database.
       - name: Verify Hostinger PostgreSQL 19 role bootstrap on isolated service
-        if: ${{ matrix.key == 'api' }}
+        if: ${{ matrix.key == 'api' && matrix.shard == 0 }}
         run: |
           set -euo pipefail
           container_id="$(docker ps -q --filter 'ancestor=postgres:19.0-bookworm' | head -n 1)"

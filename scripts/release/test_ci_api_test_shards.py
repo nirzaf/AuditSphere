@@ -25,15 +25,14 @@ def discoveries():
 
 
 class ProtocolTests(unittest.TestCase):
-    def test_dotnet_gc_heap_hard_limit_remains_configured(self):
-        self.assertEqual(5 * 1024 ** 3 // 2, shards.DOTNET_GC_HEAP_HARD_LIMIT)
-        self.assertEqual("0xa0000000", shards.DOTNET_GC_HEAP_HARD_LIMIT_ENV)
+    def test_ci_does_not_override_dotnet_gc_heap_limit(self):
         environment = shards.dotnet_process_environment({"KEEP": "value"}, Path("/dotnet"))
-        self.assertEqual("/dotnet", environment["DOTNET_ROOT"])
-        self.assertEqual("0xa0000000", environment["DOTNET_GCHeapHardLimit"])
-        self.assertEqual("value", environment["KEEP"])
+        self.assertEqual({"KEEP": "value", "DOTNET_ROOT": "/dotnet"}, environment)
+        external = {"DOTNET_GCHeapHardLimit": "0x100000001"}
+        self.assertEqual(external["DOTNET_GCHeapHardLimit"],
+                         shards.dotnet_process_environment(external, Path("/dotnet"))["DOTNET_GCHeapHardLimit"])
 
-    def test_vstest_helper_serializes_xunit_collections_within_the_rss_bound(self):
+    def test_vstest_helper_serializes_xunit_collections_to_limit_peak_memory(self):
         helper = Path(__file__).with_name("api-test-shards") / "VsDiscover.cs"
         source = helper.read_text(encoding="utf-8")
         self.assertIn("<MaxCpuCount>1</MaxCpuCount>", source)
@@ -172,11 +171,9 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(expected, shards.partition(list(reversed(rows))))
         self.assertEqual(3 * 1024 ** 3, shards.RSS_LIMIT)
 
-    def test_api_rss_threshold_is_warning_only_and_template_warmup_stays_hard_capped(self):
+    def test_api_rss_threshold_is_warning_only_and_warmup_test_is_retained(self):
         self.assertEqual(3 * 1024 ** 3, shards.RSS_LIMIT)
         self.assertEqual("warning-only", shards.API_TEST_SHARD_RSS_POLICY)
-        self.assertEqual(3 * 1024 ** 3, shards.API_TEMPLATE_WARMUP_RSS_LIMIT)
-        self.assertEqual(9 * 1024 ** 3, shards.API_TEMPLATE_WARMUP_MIN_AVAILABLE)
         self.assertEqual(1, sum(case[0] == "AuditSphereOps.Api.Tests.ApiTestDatabaseTemplateWarmupTests"
                                 for case in shards.ISOLATED_API_CASES))
         self.assertIn((
@@ -205,11 +202,13 @@ class ProtocolTests(unittest.TestCase):
                 setup = {"status": "PASSED", "migrationCount": 1, "migrationSetSha256": "a" * 64}
                 setup_path = directory / "setup.json"
                 shards.write(setup_path, setup)
-                peak = 2 * 1024 ** 3
+                peak = shards.RSS_LIMIT + 1
                 exit_evidence = {"exit": 0, "reason": None, "groupDrained": True,
-                                 "rssLimitBytes": shards.API_TEMPLATE_WARMUP_RSS_LIMIT,
+                                 "rssLimitBytes": shards.RSS_LIMIT,
                                  "processGroup": 123,
-                                 "rssEnforced": True,
+                                 "rssEnforced": False,
+                                 "rssPolicy": shards.API_TEST_SHARD_RSS_POLICY,
+                                 "rssThresholdExceeded": True,
                                  "peakRssBytes": peak}
                 shards.write(output / (artifact + ".exit.json"), exit_evidence)
                 return {
@@ -218,7 +217,7 @@ class ProtocolTests(unittest.TestCase):
                     "runnerGroup": group,
                     "seconds": 2.5,
                     "peakRssBytes": peak,
-                    "rssLimitBytes": shards.API_TEMPLATE_WARMUP_RSS_LIMIT,
+                    "rssLimitBytes": shards.RSS_LIMIT,
                     "groupDrained": True,
                     "migrationCount": setup["migrationCount"],
                     "migrationSetSha256": setup["migrationSetSha256"],
@@ -323,9 +322,8 @@ class ProtocolTests(unittest.TestCase):
                 "maxCollectionsPerShard": shards.MAX_COLLECTIONS,
                 "rssLimitBytes": shards.RSS_LIMIT,
                 "testShardRssPolicy": shards.API_TEST_SHARD_RSS_POLICY,
-                "templateWarmupRssPolicy": "enforced",
+                "templateWarmupRssPolicy": shards.API_TEST_SHARD_RSS_POLICY,
                 "caseIsolatedCases": len(shards.ISOLATED_API_CASES),
-                "dotnetGcHeapHardLimitBytes": shards.DOTNET_GC_HEAP_HARD_LIMIT,
                 "shards": [{"index": 0, "passed": 1,
                             "trxSha256": shards.digest(shard_trx),
                             "eventsSha256": shards.digest(shard_events),
@@ -452,17 +450,16 @@ class ProtocolTests(unittest.TestCase):
                      patch.object(shards, "group_state", side_effect=sample_state), patch.object(shards.os, "killpg") as kill, \
                      patch.object(shards.time, "sleep"), patch.object(shards.signal, "signal"):
                     log = Path(folder) / "command.log"
-                    rss_limit = shards.API_TEMPLATE_WARMUP_RSS_LIMIT if branch == "success" else shards.RSS_LIMIT
-                    if branch == "success":
-                        shards.bounded(["fake"], log, 1, {}, rss_limit=rss_limit)
+                    if branch in ("success", "rss"):
+                        shards.bounded(["fake"], log, 1, {})
                     else:
                         with self.assertRaises((ValueError, InterruptedError, PermissionError)):
                             shards.bounded(["fake"], log, -1 if branch == "timeout" else 1, {})
                     kill.assert_called_once_with(1234, shards.signal.SIGKILL)
                     evidence = json.loads(log.with_suffix(".exit.json").read_text())
-                    self.assertEqual(rss_limit, evidence["rssLimitBytes"])
+                    self.assertEqual(shards.RSS_LIMIT, evidence["rssLimitBytes"])
                     self.assertEqual(evidence["groupDrained"], branch != "drain-error")
-                    self.assertTrue(evidence["rssEnforced"])
+                    self.assertFalse(evidence["rssEnforced"])
                     if branch == "rss":
                         self.assertTrue(evidence["rssThresholdExceeded"])
                         sample = evidence["memoryBreakdown"]
@@ -493,8 +490,7 @@ class ProtocolTests(unittest.TestCase):
                  patch.object(shards.signal, "signal"), \
                  patch("builtins.print") as warning:
                 log = Path(folder) / "shard.log"
-                shards.bounded(["fake"], log, 10, {}, enforce_rss=False,
-                               rss_policy=shards.API_TEST_SHARD_RSS_POLICY)
+                shards.bounded(["fake"], log, 10, {})
 
             evidence = json.loads(log.with_suffix(".exit.json").read_text())
             self.assertEqual(0, evidence["exit"])
@@ -508,25 +504,6 @@ class ProtocolTests(unittest.TestCase):
             self.assertIn("continuing with full test/result gates", log.read_text())
             warning.assert_called_once()
             kill.assert_called_once_with(1234, shards.signal.SIGKILL)
-
-    def test_template_warmup_rss_limit_remains_enforced(self):
-        with tempfile.TemporaryDirectory() as folder:
-            process = Mock(pid=1234, returncode=-9)
-            process.poll.side_effect = [None, 0]
-            state = [(shards.API_TEMPLATE_WARMUP_RSS_LIMIT + 1, [1234]), (0, [])]
-            with patch.object(shards.Path, "exists", return_value=True), \
-                 patch.object(shards.subprocess, "Popen", return_value=process), \
-                 patch.object(shards, "group_state", side_effect=lambda *_: state.pop(0)), \
-                 patch.object(shards.os, "killpg"), patch.object(shards.time, "sleep"), \
-                 patch.object(shards.signal, "signal"):
-                log = Path(folder) / "warmup.log"
-                with self.assertRaisesRegex(ValueError, "RSS limit"):
-                    shards.bounded(["fake"], log, 10, {}, rss_limit=shards.API_TEMPLATE_WARMUP_RSS_LIMIT)
-            evidence = json.loads(log.with_suffix(".exit.json").read_text())
-            self.assertEqual("RSS limit", evidence["reason"])
-            self.assertTrue(evidence["rssEnforced"])
-            self.assertTrue(evidence["rssThresholdExceeded"])
-
 
 if __name__ == "__main__":
     unittest.main()
