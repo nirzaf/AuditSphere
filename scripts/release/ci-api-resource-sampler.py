@@ -38,6 +38,22 @@ def process_tree_pids(root_pid, parent_by_pid, exclude=()):
     return sorted(result)
 
 
+
+def is_compiler(name, cmdline_path):
+    """Recognize Roslyn hosts without retaining or emitting command arguments."""
+    if name in ('csc', 'VBCSCompiler'):
+        return True
+    if name != 'dotnet':
+        return False
+    try:
+        with Path(cmdline_path).open('rb') as stream:
+            args = stream.read(8192).split(b'\0')
+    except OSError:
+        return False
+    # dotnet exec <compiler.dll> [arguments] or dotnet <compiler.dll>.
+    return any(arg.rsplit(b'/', 1)[-1] in (b'csc.dll', b'VBCSCompiler.dll')
+               for arg in args[1:4])
+
 def sample(kind='API_RUNNER_RESOURCES', root_pid=None):
     # Host totals, not a claim about just the test process. Never read /proc/*/cmdline.
     result = {'kind': kind, 'sampler_pid': os.getpid(), 'unix_seconds': int(time.time()),
@@ -80,7 +96,7 @@ def sample(kind='API_RUNNER_RESOURCES', root_pid=None):
                     rss_by_pid[pid] = value
                     # Roslyn can be launched through an MSBuild server outside the
                     # shell's process tree. Count named compiler processes separately.
-                    if name in ('csc', 'VBCSCompiler'):
+                    if is_compiler(name, entry / 'cmdline'):
                         compiler_rss[pid] = value
         result.update(host_process_rss_kib=rss, host_process_count=count)
     except OSError:

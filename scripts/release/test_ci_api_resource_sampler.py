@@ -31,6 +31,18 @@ class SamplerTests(unittest.TestCase):
         self.assertTrue(all(value is None or isinstance(value, int) for value in sample['host_vm_events'].values()))
         json.dumps(sample, allow_nan=False)
 
+    def test_compiler_host_identification_never_logs_arguments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cmdline = Path(directory) / 'cmdline'
+            cmdline.write_bytes(b'dotnet\0exec\0/sdk/Roslyn/bincore/csc.dll\0secret-token\0')
+            self.assertTrue(sampler.is_compiler('dotnet', cmdline))
+            cmdline.write_bytes(b'dotnet\0application.dll\0secret-token\0')
+            self.assertFalse(sampler.is_compiler('dotnet', cmdline))
+            cmdline.write_bytes(b'dotnet\0/sdk/Roslyn/bincore/VBCSCompiler.dll\0')
+            self.assertTrue(sampler.is_compiler('dotnet', cmdline))
+            self.assertTrue(sampler.is_compiler('csc', '/missing'))
+            self.assertFalse(sampler.is_compiler('dotnet', '/missing'))
+
     def test_process_tree_includes_only_root_descendants_and_can_exclude_sampler(self):
         parents = {10: 1, 11: 10, 12: 11, 13: 1, 14: 10}
         self.assertEqual([10, 11, 12, 14], sampler.process_tree_pids(10, parents))
