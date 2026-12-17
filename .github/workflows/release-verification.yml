@@ -1377,6 +1377,7 @@ jobs:
             python3 -m unittest discover -s scripts/agent -p 'test_*.py'
           bash scripts/release/run-verification-step.sh "Fast CI recovery observation tests" \
             python3 -m unittest discover -s scripts/release -p 'test_wait_fast_ci_artifact.py'
+            python3 -m unittest discover -s scripts/release -p 'test_ci_run_timing.py'
           bash scripts/release/run-verification-step.sh "Domain shard coverage protocol tests" \
             python3 -m unittest discover -s scripts/release -p 'test_domain_test_shards.py'
           bash scripts/release/run-verification-step.sh "Exact-source release evidence unit tests" \
