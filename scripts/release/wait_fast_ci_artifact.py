@@ -24,7 +24,7 @@ def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sle
     if successful:
         record(max(successful, key=lambda r: r.get("run_number", 0))["id"])
         return "success"
-    active = [r for r in matches if r.get("status") in ("queued", "in_progress") or
+    active = [r for r in matches if r.get("status") in ("queued", "in_progress", "pending", "waiting", "requested") or
               (r.get("status") == "completed" and r.get("conclusion") == "failure"
                and r.get("event") == "push" and r.get("run_attempt") == 1)]
     if not active:
@@ -35,7 +35,7 @@ def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sle
         run = get(f"{prefix}/actions/runs/{run_id}")
         if run.get("head_sha") != source or run.get("head_branch") != "master":
             return "unavailable"
-        if run.get("status") in ("queued", "in_progress"):
+        if run.get("status") in ("queued", "in_progress", "pending", "waiting", "requested"):
             sleep(20)
             continue
         if run.get("status") != "completed":

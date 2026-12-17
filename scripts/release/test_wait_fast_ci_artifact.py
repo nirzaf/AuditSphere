@@ -48,6 +48,20 @@ class WaitTests(unittest.TestCase):
         self.assertEqual([12], recorded)
         self.assertGreaterEqual(elapsed[0], 6000)
 
+    def test_pending_runner_is_observed_without_duplicate_build(self):
+        sha = "a" * 40
+        base = dict(id=12, head_sha=sha, head_branch="master", event="push", run_number=1,
+                    repository={"full_name": REPOSITORY}, head_repository={"full_name": REPOSITORY})
+        pending = dict(**base, status="pending", run_attempt=1)
+        waiting = dict(**base, status="waiting", run_attempt=1)
+        passed = dict(**base, status="completed", conclusion="success", run_attempt=1)
+        responses = iter([pending, waiting, passed])
+        def get(path):
+            return {"workflow_runs": [pending]} if "/workflows/" in path else next(responses)
+        record = Mock()
+        self.assertEqual("success", observe(REPOSITORY, sha, get=get, sleep=lambda _: None, record=record))
+        record.assert_called_once_with(12)
+
     def test_deterministic_failure_does_not_wait(self):
         sha = "a" * 40
         run = dict(id=1, head_sha=sha, head_branch="master", event="push", status="completed",
