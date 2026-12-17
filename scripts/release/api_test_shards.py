@@ -21,9 +21,9 @@ import time
 import xml.etree.ElementTree as ET
 
 MAX_ROWS = 24
-# Three isolated PostgreSQL runners reduce the serial critical path without
+# Six isolated PostgreSQL runners reduce the serial critical path without
 # changing collection boundaries, test inventory or per-runner concurrency.
-RUNNER_GROUPS = 3
+RUNNER_GROUPS = 6
 # Exact-source release-verification run 48962468864 crossed the 3 GiB process-group
 # RSS ceiling even with xUnit collection parallelism disabled: sequential collections
 # retained host/model graphs in one testhost. Give each complete fixture collection a
