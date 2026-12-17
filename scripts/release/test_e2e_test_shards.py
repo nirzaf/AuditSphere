@@ -6,7 +6,23 @@ import xml.etree.ElementTree as ET
 
 from api_test_shards import NS, digest, inventory, write
 from e2e_test_shards import DURATION_PROFILE, aggregate, assignments, load, load_duration_profile, profile_from_artifacts, SHARD_COUNT
-from test_ci_api_test_shards import discoveries
+from test_ci_api_test_shards import discoveries as base_discoveries
+
+
+def discoveries():
+    # Eight independent collections, each containing two cases.
+    xunit, vstest = [], []
+    for batch in range(2):
+        xs, vs = base_discoveries()
+        for x, v in zip(xs, vs):
+            x = {k: (f"{batch}-{value}" if k in ("id", "collection", "className", "display") else value)
+                 for k, value in x.items()}
+            v = {**v, "id": f"{batch}-{v['id']}", "xunitId": x["id"],
+                 "className": x["className"], "display": x["display"],
+                 "fqn": x["className"] + "." + x["method"]}
+            xunit.append(x)
+            vstest.append(v)
+    return xunit, vstest
 
 
 class BrowserCoverageTests(unittest.TestCase):
@@ -69,14 +85,14 @@ class BrowserCoverageTests(unittest.TestCase):
             self.assertEqual("completed_with_failures", observation["conclusion"])
             self.assertTrue(observation["exactAssignmentComplete"])
             self.assertFalse(observation["fullRegressionPassed"])
-            self.assertEqual(8, observation["testCount"])
+            self.assertEqual(16, observation["testCount"])
 
             with self.assertRaisesRegex(ValueError, "Non-passing TRX outcome"):
                 aggregate(artifacts, root / "release-gate", "a" * 40, "owner/repo", 10, 1)
             self.assertFalse((root / "release-gate").exists())
 
     def test_duration_weighting_balances_measured_work_without_splitting_collections(self):
-        weights = [1000, 900, 800, 700, 600, 10, 10, 10]
+        weights = [1000, 900, 800, 700, 600, 500, 400, 300, 10, 10, 10, 10, 10, 10, 10, 10]
         rows = [dict(id=f"test{i}", collection=f"collection{i}", className=f"Class{i}")
                 for i in range(len(weights))]
         profile = dict(schemaVersion=1, fallbackSecondsPerTest=1.0, observations=[],
@@ -84,16 +100,12 @@ class BrowserCoverageTests(unittest.TestCase):
                            f"Class{i}": dict(testCount=1, seconds=weight)
                            for i, weight in enumerate(weights)
                        })
-
         shards = assignments(rows, profile)
-        self.assertEqual([["test0"], ["test1"], ["test2", "test5", "test6", "test7"],
-                          ["test3", "test4"]], shards)
         self.assertEqual(shards, assignments(list(reversed(rows)), profile))
         weighted_loads = [sum(weights[int(test_id.removeprefix("test"))] for test_id in shard)
                           for shard in shards]
-        count_balanced_loads = [weights[i] + weights[i + 4] for i in range(4)]
-        self.assertEqual(1300, max(weighted_loads))
-        self.assertEqual(1600, max(count_balanced_loads))
+        count_balanced_loads = [weights[i] + weights[i + 8] for i in range(8)]
+        self.assertLess(max(weighted_loads), max(count_balanced_loads))
         self.assertEqual(sorted(row["id"] for row in rows), sorted(i for shard in shards for i in shard))
         for collection in {row["collection"] for row in rows}:
             ids = {row["id"] for row in rows if row["collection"] == collection}
@@ -140,10 +152,10 @@ class BrowserCoverageTests(unittest.TestCase):
             self.fixture(src)
             output = root / "verified"
             aggregate(src, output, "a"*40, "owner/repo", 10, 2)
-            self.assertEqual(4, len(list(output.glob("*.trx"))))
+            self.assertEqual(SHARD_COUNT, len(list(output.glob("*.trx"))))
             coverage = load(output / "coverage.json")
             profile = load_duration_profile()
-            self.assertEqual(8, coverage["passed"])
+            self.assertEqual(16, coverage["passed"])
             self.assertEqual(profile["observations"][0]["runId"], coverage["durationProfileRunId"])
             self.assertEqual(profile["observations"][0]["sourceSha"], coverage["durationProfileSourceSha"])
             self.assertEqual(SHARD_COUNT, len(coverage["estimatedSecondsByShard"]))

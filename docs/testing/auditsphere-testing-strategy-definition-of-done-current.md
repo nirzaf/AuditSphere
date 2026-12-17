@@ -81,3 +81,10 @@ display names are truncated. The aggregate requires matching source, run,
 assembly and result digests, complete passing TRX and runner events. Missing
 or failed shards block release evidence. Reprofile from a successful complete
 run when the workload changes materially.
+
+
+Browser release verification uses eight isolated PostgreSQL/browser runners,
+with complete collection assignment and exact result reconciliation. The
+duration profile is measured from complete run 49958900999. Additional runners
+reduce the expected critical path at the cost of startup overhead; compare
+actual job durations and total runner minutes after verification.

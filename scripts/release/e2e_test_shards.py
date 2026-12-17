@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 from api_test_shards import NS, digest, inventory, reconcile, require, write
 
-SHARD_COUNT = 4
+SHARD_COUNT = 8
 DURATION_PROFILE = Path(__file__).with_name("e2e_test_collection_duration_profile.json")
 
 
