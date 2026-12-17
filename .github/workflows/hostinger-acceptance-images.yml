@@ -100,7 +100,6 @@ jobs:
           github.event.workflow_run.head_repository.full_name == github.repository))
       }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 95
     permissions:
       contents: read
       actions: write # Explicit repair can start a missing exact-master fast CI run.
@@ -137,9 +136,6 @@ jobs:
     if: ${{ needs.resolve-source.outputs.mode == 'build' }}
     name: Build and publish private linux/amd64 image (${{ matrix.name }})
     runs-on: ubuntu-24.04
-    # The migration source fallback builds the startup host and then publishes an EF bundle.
-    # Retain both compiler budgets for that fallback.
-    timeout-minutes: ${{ matrix.timeout_minutes }}
     permissions:
       contents: read
       actions: read
@@ -151,17 +147,14 @@ jobs:
         include:
           - name: API
             key: api
-            timeout_minutes: 75
             image: auditsphere-acceptance-api
             dockerfile: src/AuditSphereOps.Api/Dockerfile
           - name: worker
             key: worker
-            timeout_minutes: 75
             image: auditsphere-acceptance-worker
             dockerfile: src/AuditSphereOps.Worker/Dockerfile
           - name: migrations
             key: migrations
-            timeout_minutes: 165
             image: auditsphere-acceptance-migrations
             dockerfile: infra/docker/migrations.Dockerfile
     steps:
@@ -385,7 +378,6 @@ jobs:
            needs.resolve-source.outputs.mode == 'probe' ||
            (needs.resolve-source.outputs.mode == 'build' && needs.build-and-push.result == 'success')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 27
     environment: hostinger-production-beta
     permissions:
       contents: read
