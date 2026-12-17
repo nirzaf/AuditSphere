@@ -765,8 +765,8 @@ jobs:
     name: Build · Exact-source Release and test artifacts
     needs: [resolve-ref]
     runs-on: ubuntu-24.04
-    # Allow the scheduled reuse window plus the existing clean-build budget.
-    timeout-minutes: ${{ github.event_name == 'schedule' && 90 || 60 }}
+    # Allow a bounded fast-CI reuse window and the existing clean-build fallback.
+    timeout-minutes: 180
     permissions:
       actions: read
       contents: read
@@ -845,8 +845,11 @@ jobs:
           if [[ ! "$run_id" =~ ^[1-9][0-9]*$ ]]; then
             exit 0
           fi
-          echo "Exact-source fast CI run $run_id is active. Waiting up to 30 minutes for reuse."
-          deadline=$((SECONDS + 1800))
+          # Cold compilation can outlast 30 minutes, especially after the one
+          # authorized runner-disconnect retry. Avoid launching a competing clean
+          # build while the exact-source producer is still making progress.
+          echo "Exact-source fast CI run $run_id is active. Waiting up to 90 minutes for reuse."
+          deadline=$((SECONDS + 5400))
           while (( SECONDS < deadline )); do
             if ! status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq .status); then
               break
@@ -856,7 +859,7 @@ jobs:
             fi
             sleep 20
           done
-          echo "Fast CI observation finished after $((SECONDS + 1800 - deadline)) seconds."
+          echo "Fast CI observation finished after $((SECONDS + 5400 - deadline)) seconds."
 
       # A successful master push or manually dispatched master run of ci.yml may have compiled
       # this exact commit in the same pinned SDK and ubuntu-24.04 image family. Hosted image patch

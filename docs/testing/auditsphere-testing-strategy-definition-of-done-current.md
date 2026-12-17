@@ -88,3 +88,10 @@ with complete collection assignment and exact result reconciliation. The
 duration profile is measured from complete run 49958900999. Additional runners
 reduce the expected critical path at the cost of startup overhead; compare
 actual job durations and total runner minutes after verification.
+
+
+Full verification waits up to 90 minutes for an active trusted exact-source
+fast-CI producer before starting its existing clean-build fallback. This
+avoids competing cold builds during a bounded runner retry. Artifact integrity
+and provenance checks still apply, and unavailable or rejected outputs use
+the clean fallback.
