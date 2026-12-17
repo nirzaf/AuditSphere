@@ -136,7 +136,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
                 shutil.copytree(baseline, target)
                 manifest = json.loads((target / "coverage.json").read_text())
                 if group == 0:
-                    index = next(item["index"] for item in manifest["shards"] if item["index"] % shards.RUNNER_GROUPS == group)
+                    index = next(item["index"] for item in manifest["shards"] if item["index"] in shards.runner_assignments(json.loads((target / "assignments.json").read_text()))[group])
                     peak = shards.RSS_LIMIT + 1
                     exit_path = target / f"shard-{index:03}.exit.json"
                     exit_evidence = json.loads(exit_path.read_text())
@@ -147,11 +147,11 @@ class ReleaseEvidenceTests(unittest.TestCase):
                     manifest["shards"][index].update(peakRssBytes=peak, rssThresholdExceeded=True)
                 for item in manifest["shards"]:
                     index = item["index"]
-                    if index % shards.RUNNER_GROUPS != group:
+                    if index not in shards.runner_assignments(json.loads((target / "assignments.json").read_text()))[group]:
                         shutil.rmtree(target / f"shard-{index:03}")
                         (target / f"shard-{index:03}.exit.json").unlink()
                 manifest.update(group=group, workerAttempt=1, runnerHashes={"test": "c" * 64},
-                                dotnetHostSha256="d" * 64, shards=manifest["shards"][group::shards.RUNNER_GROUPS])
+                                dotnetHostSha256="d" * 64, shards=[item for item in manifest["shards"] if item["index"] in shards.runner_assignments(json.loads((target / "assignments.json").read_text()))[group]])
                 shards.write(target / "coverage.json", manifest)
             kwargs = dict(expected_sdk="10.0.300", expected_target_framework="net10.0")
             def aggregate(output):
