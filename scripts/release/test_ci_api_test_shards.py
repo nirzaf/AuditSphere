@@ -25,21 +25,6 @@ def discoveries():
 
 
 class ProtocolTests(unittest.TestCase):
-    def test_runner_assignment_balances_measured_shards_and_covers_each_once(self):
-        assignments = [[str(i)] for i in range(12)]
-        import hashlib
-        weights = {hashlib.sha256(json.dumps(ids, separators=(",", ":")).encode()).hexdigest(): i + 1
-                   for i, ids in enumerate(assignments)}
-        profile = {"schemaVersion": 1, "secondsByAssignmentSha256": weights}
-        groups = shards.runner_assignments(assignments, profile)
-        self.assertEqual(list(range(12)), sorted(i for group in groups for i in group))
-        self.assertEqual([13] * 6, [sum(i + 1 for i in group) for group in groups])
-        self.assertEqual(groups, shards.runner_assignments(assignments, profile))
-        self.assertEqual(list(range(12)), sorted(i for group in shards.runner_assignments(
-            assignments, {"schemaVersion": 1, "secondsByAssignmentSha256": {}}) for i in group))
-        with self.assertRaises(ValueError):
-            shards.runner_assignments(assignments, {"schemaVersion": 1, "secondsByAssignmentSha256": {"bad": -1}})
-
     def test_ci_does_not_override_dotnet_gc_heap_limit(self):
         environment = shards.dotnet_process_environment({"KEEP": "value"}, Path("/dotnet"))
         self.assertEqual({"KEEP": "value", "DOTNET_ROOT": "/dotnet"}, environment)

@@ -290,28 +290,6 @@ def partition(rows, *, require_case_inventory=False):
     return shards
 
 
-
-def runner_assignments(shards, profile=None):
-    """Assign complete process shards by measured duration, with a deterministic fallback."""
-    if profile is None:
-        profile = json.loads(Path(__file__).with_name("api_test_duration_profile.json").read_text())
-    require(profile.get("schemaVersion") == 1 and isinstance(profile.get("secondsByAssignmentSha256"), dict),
-            "Invalid API duration profile")
-    weights = profile["secondsByAssignmentSha256"]
-    require(all(isinstance(key, str) and len(key) == 64 and type(value) in (int, float) and
-                math.isfinite(value) and value > 0 for key, value in weights.items()), "Invalid API duration weights")
-    fallback = sorted(weights.values())[len(weights) // 2] if weights else 1
-    def weight(ids):
-        key = hashlib.sha256(json.dumps(ids, separators=(",", ":")).encode()).hexdigest()
-        return weights.get(key, fallback)
-    loads = [0.0] * RUNNER_GROUPS
-    groups = [[] for _ in loads]
-    for index in sorted(range(len(shards)), key=lambda i: (-weight(shards[i]), i)):
-        group = min(range(RUNNER_GROUPS), key=lambda i: (loads[i], i))
-        groups[group].append(index)
-        loads[group] += weight(shards[index])
-    return [sorted(group) for group in groups]
-
 def reconcile(path, expected, rows):
     require(expected and len(set(expected)) == len(expected), "Empty/duplicate result assignment")
     root = ET.parse(path).getroot()
@@ -469,7 +447,7 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
         require(type(coverage.get("group")) is int and coverage["group"] == group and
                 type(coverage.get("workerAttempt")) is int and
                 source["runAttempt"] <= coverage["workerAttempt"] <= run_attempt, "Unbound API runner group")
-        indices = runner_assignments(assignments)[group]
+        indices = list(range(group, len(assignments), RUNNER_GROUPS))
     expected_counts = {"discovered": len(rows), "collections": len({r["collection"] for r in rows}),
                        "concurrency": 1, "maxRowsPerShard": MAX_ROWS,
                        "maxCollectionsPerShard": MAX_COLLECTIONS, "rssLimitBytes": RSS_LIMIT,
@@ -835,7 +813,7 @@ def run(args):
                          "caseIsolatedCases": len(ISOLATED_API_CASES)})
         if args.group is not None:
             manifest.update(group=args.group, workerAttempt=int(os.environ["GITHUB_RUN_ATTEMPT"]))
-        indices = range(len(shards)) if args.group is None else runner_assignments(shards)[args.group]
+        indices = range(len(shards)) if args.group is None else range(args.group, len(shards), RUNNER_GROUPS)
         for index in indices:
             ids = shards[index]
             shard = output / f"shard-{index:03}"
