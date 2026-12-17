@@ -95,3 +95,6 @@ fast-CI producer before starting its existing clean-build fallback. This
 avoids competing cold builds during a bounded runner retry. Artifact integrity
 and provenance checks still apply, and unavailable or rejected outputs use
 the clean fallback.
+The observer allows a short grace period for the separately authorized retry
+of a confirmed runner disconnect. Deterministic failures and missing evidence
+take the existing clean fallback. The observer never requests a retry.
