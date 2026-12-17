@@ -163,8 +163,10 @@ def resolve():
     emit(source_sha=sha, runtime_inputs=inputs)
 
     dispatched = False
-    deadline = time.monotonic() + 5400
-    while time.monotonic() < deadline:
+    missing_dispatch_polls = 0
+    # A productive CI run may outlast a fixed observer deadline. GitHub job
+    # status and the current master SHA remain authoritative while waiting.
+    while True:
         if master() != sha:
             emit(mode="superseded")
             return
@@ -206,12 +208,14 @@ def resolve():
         if ci_runs and success is None:
             raise ValueError("exact-source fast CI failed; repair the failed job before rollout")
         if dispatched:
+            missing_dispatch_polls += 1
+            if missing_dispatch_polls >= 20:
+                raise ValueError("dispatched CI has not appeared for the exact source; inspect GitHub before retrying")
             time.sleep(15)
             continue
         subprocess.run(["gh", "workflow", "run", CI, "--repo", REPO, "--ref", "master"], check=True)
         dispatched = True
         time.sleep(10)
-    raise TimeoutError("timed out awaiting exact-source CI outputs")
 
 
 if __name__ == "__main__":

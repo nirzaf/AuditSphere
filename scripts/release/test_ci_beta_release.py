@@ -556,6 +556,27 @@ class ResolverTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fast CI failed"):
                 source.resolve()
 
+    def test_productive_ci_is_observed_until_completion(self):
+        active = {"id": 10, "status": "in_progress", "conclusion": None, "event": "push"}
+        completed = {**active, "status": "completed", "conclusion": "success"}
+        build = {"available": True, "runId": 10, "runAttempt": 1, "artifactName": "ci-build"}
+        with patch.object(source, "runs", side_effect=[[active], [completed], []]), patch.object(
+            source, "previous_runtime_matches", return_value=False
+        ), patch.object(source, "find_fast_build_artifact", return_value=build), patch.object(
+            source.time, "sleep"
+        ) as sleep, patch.object(subprocess, "run", side_effect=AssertionError("duplicate CI")):
+            source.resolve()
+        sleep.assert_called_once_with(20)
+        self.emit.assert_called_with(mode="build", run_id=10, run_attempt=1, artifact_name="ci-build")
+
+    def test_unobserved_dispatch_fails_without_duplicate_dispatch(self):
+        with patch.object(source, "runs", return_value=[]), patch.object(source.time, "sleep"), patch.object(
+            subprocess, "run"
+        ) as dispatch:
+            with self.assertRaisesRegex(ValueError, "dispatched CI has not appeared"):
+                source.resolve()
+        dispatch.assert_called_once()
+
     def test_index_delay_reuses_only_the_trusted_completed_run_and_its_artifact(self):
         ci = {
             "id": 10, "run_attempt": 1, "head_sha": SHA, "head_branch": "master",
