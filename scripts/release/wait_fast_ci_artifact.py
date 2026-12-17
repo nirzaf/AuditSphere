@@ -12,7 +12,7 @@ def api(path):
     return json.loads(subprocess.check_output(["gh", "api", path], text=True))
 
 
-def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sleep, budget=5400, record=lambda _: None):
+def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sleep, record=lambda _: None):
     prefix = f"repos/{repository}"
     runs = get(f"{prefix}/actions/workflows/ci.yml/runs?branch=master&head_sha={source}&per_page=20")
     matches = [r for r in runs["workflow_runs"] if r.get("head_sha") == source
@@ -30,14 +30,13 @@ def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sle
     if not active:
         return "unavailable"
     run_id = max(active, key=lambda r: r.get("run_number", 0))["id"]
-    deadline = clock() + budget
     grace_deadline = None
-    while clock() < deadline:
+    while True:
         run = get(f"{prefix}/actions/runs/{run_id}")
         if run.get("head_sha") != source or run.get("head_branch") != "master":
             return "unavailable"
         if run.get("status") in ("queued", "in_progress"):
-            sleep(min(20, max(0, deadline - clock())))
+            sleep(20)
             continue
         if run.get("status") != "completed":
             return "unavailable"
@@ -56,11 +55,10 @@ def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sle
                 return "unavailable"
             # The separate trusted retry workflow requests the rerun. Observe it
             # briefly without issuing a duplicate request.
-            grace_deadline = min(deadline, clock() + 180)
+            grace_deadline = clock() + 180
         if clock() >= grace_deadline:
             return "retry-not-observed"
         sleep(min(20, max(0, grace_deadline - clock())))
-    return "wait-budget-exhausted"
 
 
 if __name__ == "__main__":

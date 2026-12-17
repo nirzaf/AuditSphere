@@ -29,6 +29,25 @@ class WaitTests(unittest.TestCase):
         self.assertEqual("success", observe(REPOSITORY, sha, get=get, clock=lambda: elapsed[0], sleep=sleep))
         self.assertEqual(60, elapsed[0])
 
+    def test_active_compile_can_exceed_previous_wait_budget(self):
+        sha = "a" * 40
+        base = dict(id=12, head_sha=sha, head_branch="master", event="push", run_number=1,
+                    repository={"full_name": REPOSITORY}, head_repository={"full_name": REPOSITORY})
+        active = dict(**base, status="in_progress", conclusion=None, run_attempt=1)
+        passed = dict(**base, status="completed", conclusion="success", run_attempt=1)
+        elapsed = [0]
+        recorded = []
+        def sleep(seconds):
+            elapsed[0] += seconds
+        def get(path):
+            if "/workflows/" in path:
+                return {"workflow_runs": [active]}
+            return passed if elapsed[0] >= 6000 else active
+        self.assertEqual("success", observe(REPOSITORY, sha, get=get, clock=lambda: elapsed[0],
+                                           sleep=sleep, record=recorded.append))
+        self.assertEqual([12], recorded)
+        self.assertGreaterEqual(elapsed[0], 6000)
+
     def test_deterministic_failure_does_not_wait(self):
         sha = "a" * 40
         run = dict(id=1, head_sha=sha, head_branch="master", event="push", status="completed",
