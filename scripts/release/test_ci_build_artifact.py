@@ -18,6 +18,34 @@ import ci_build_artifact as build_artifact
 SOURCE_SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
+class ObservedRunTests(unittest.TestCase):
+    def test_direct_lookup_requires_trusted_workflow_and_exact_source(self):
+        repo = "owner/repo"
+        run = dict(id=123, workflow_id=8, head_sha=SOURCE_SHA, head_branch="master",
+                   event="push", status="completed", conclusion="success", run_attempt=1,
+                   path=".github/workflows/ci.yml", repository={"full_name": repo},
+                   head_repository={"full_name": repo})
+        artifacts = {"artifacts": [dict(id=9, name="auditsphere-release-build-123-1",
+                                       expired=False, size_in_bytes=100)]}
+        def api(_url, _token, path):
+            if path.endswith("/runs/123"):
+                return run
+            if path.endswith("/workflows/ci.yml"):
+                return {"id": 8}
+            if path.endswith("/artifacts?per_page=100"):
+                return artifacts
+            raise AssertionError(path)
+        args = dict(api_url="https://api.github.com", token="test", repository=repo,
+                    branch="master", source_sha=SOURCE_SHA, run_id=123)
+        with patch.object(build_artifact, "_github_json", side_effect=api):
+            self.assertTrue(build_artifact.find_observed_fast_build_artifact(**args)["available"])
+            self.assertFalse(build_artifact.find_observed_fast_build_artifact(
+                **{**args, "source_sha": "a" * 40})["available"])
+            run["workflow_id"] = 99
+            with self.assertRaisesRegex(ValueError, "trusted workflow"):
+                build_artifact.find_observed_fast_build_artifact(**args)
+
+
 class PrMergeArtifactTests(unittest.TestCase):
     def test_reuses_only_successful_exact_same_repository_pr_merge_artifact(self):
         repo = "owner/repo"

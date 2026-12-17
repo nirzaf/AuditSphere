@@ -12,7 +12,7 @@ def api(path):
     return json.loads(subprocess.check_output(["gh", "api", path], text=True))
 
 
-def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sleep, budget=5400):
+def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sleep, budget=5400, record=lambda _: None):
     prefix = f"repos/{repository}"
     runs = get(f"{prefix}/actions/workflows/ci.yml/runs?branch=master&head_sha={source}&per_page=20")
     matches = [r for r in runs["workflow_runs"] if r.get("head_sha") == source
@@ -20,7 +20,9 @@ def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sle
                and r.get("event") in ("push", "workflow_dispatch")
                and (r.get("repository") or {}).get("full_name") == repository
                and (r.get("head_repository") or {}).get("full_name") == repository]
-    if any(r.get("status") == "completed" and r.get("conclusion") == "success" for r in matches):
+    successful = [r for r in matches if r.get("status") == "completed" and r.get("conclusion") == "success"]
+    if successful:
+        record(max(successful, key=lambda r: r.get("run_number", 0))["id"])
         return "success"
     active = [r for r in matches if r.get("status") in ("queued", "in_progress") or
               (r.get("status") == "completed" and r.get("conclusion") == "failure"
@@ -40,6 +42,7 @@ def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sle
         if run.get("status") != "completed":
             return "unavailable"
         if run.get("conclusion") == "success":
+            record(run_id)
             return "success"
         if run.get("run_attempt") != 1 or run.get("event") != "push":
             return "unavailable"
@@ -62,7 +65,12 @@ def observe(repository, source, *, get=api, clock=time.monotonic, sleep=time.sle
 
 if __name__ == "__main__":
     try:
-        result = observe(os.environ["GITHUB_REPOSITORY"], os.environ["SOURCE_COMMIT"])
+        def record(run_id):
+            if type(run_id) is not int or run_id < 1:
+                raise ValueError("Invalid observed run ID")
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                print(f"run_id={run_id}", file=output)
+        result = observe(os.environ["GITHUB_REPOSITORY"], os.environ["SOURCE_COMMIT"], record=record)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print(f"Fast CI observation unavailable ({type(error).__name__}); using verified clean fallback.")
     else:

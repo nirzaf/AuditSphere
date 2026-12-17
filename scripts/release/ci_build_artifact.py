@@ -490,6 +490,23 @@ def find_fast_build_artifact(
     return _select_fast_build_artifact(runs, api_url, token, repo, branch, source_sha)
 
 
+def find_observed_fast_build_artifact(*, api_url, token, repository, branch, source_sha, run_id, workflow_id="ci.yml"):
+    """Resolve an observed run directly, then apply the usual artifact checks."""
+    _validate_sha(source_sha)
+    if (not token or type(run_id) is not int or run_id < 1 or
+            re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None):
+        raise ValueError("Invalid observed run request")
+    repo = urllib.parse.quote(repository, safe="/")
+    workflow = urllib.parse.quote(workflow_id, safe="")
+    run = _github_json(api_url, token, f"/repos/{repo}/actions/runs/{run_id}")
+    identity = _github_json(api_url, token, f"/repos/{repo}/actions/workflows/{workflow}")
+    if (run.get("id") != run_id or run.get("workflow_id") != identity.get("id") or
+            (run.get("repository") or {}).get("full_name") != repository or
+            (run.get("head_repository") or {}).get("full_name") != repository):
+        raise ValueError("Observed run is not the trusted workflow")
+    return _select_fast_build_artifact([run], api_url, token, repo, branch, source_sha)
+
+
 def _select_fast_build_artifact(
     runs: list[dict[str, Any]], api_url: str, token: str, repo: str, branch: str, source_sha: str,
 ) -> dict[str, Any]:
@@ -815,6 +832,7 @@ def _parser() -> argparse.ArgumentParser:
     find.add_argument("--branch", required=True)
     find.add_argument("--source-sha", required=True)
     find.add_argument("--workflow-id", default="ci.yml")
+    find.add_argument("--run-id", type=int, help="Inspect the observed run directly after completion")
     find.add_argument("--github-output", type=Path)
 
     find_pr = commands.add_parser("find-pr-merge", help="find verification-only same-repository PR merge artifacts")
@@ -877,14 +895,19 @@ def main() -> int:
             extension = ({"pr_run_id": args.pr_run_id} if args.command == "find-pr-merge"
                          else {"workflow_id": args.workflow_id})
             finder = finders[args.command]
-            result = finder(
-                api_url=args.api_url,
-                token=os.environ.get("GH_TOKEN", ""),
-                repository=args.repository,
-                branch=args.branch,
-                source_sha=args.source_sha,
-                **extension,
-            )
+            if args.command == "find" and args.run_id is not None:
+                result = find_observed_fast_build_artifact(api_url=args.api_url,
+                    token=os.environ.get("GH_TOKEN", ""), repository=args.repository, branch=args.branch,
+                    source_sha=args.source_sha, run_id=args.run_id, workflow_id=args.workflow_id)
+            else:
+                result = finder(
+                    api_url=args.api_url,
+                    token=os.environ.get("GH_TOKEN", ""),
+                    repository=args.repository,
+                    branch=args.branch,
+                    source_sha=args.source_sha,
+                    **extension,
+                )
             if args.github_output:
                 output = {
                     "available": str(result["available"]).lower(),

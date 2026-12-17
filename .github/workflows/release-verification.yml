@@ -823,6 +823,7 @@ jobs:
             dotnet restore AuditSphereOps.slnx --locked-mode
 
       - name: Wait for active exact-source fast CI
+        id: observe-fast-ci
         # Manual verification of the dispatched master SHA may reuse its trusted
         # fast-CI build too. Other source requests retain the clean fallback.
         if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.pr_ci_run_id == '' && inputs.ref == github.sha && needs.resolve-ref.outputs.commit == github.sha) }}
@@ -859,6 +860,7 @@ jobs:
           API_URL: ${{ github.api_url }}
           SOURCE_COMMIT: ${{ needs.resolve-ref.outputs.commit }}
           PR_CI_RUN_ID: ${{ inputs.pr_ci_run_id }}
+          OBSERVED_RUN_ID: ${{ steps.observe-fast-ci.outputs.run_id }}
         run: |
           set -euo pipefail
           if [[ -n "$PR_CI_RUN_ID" ]]; then
@@ -867,7 +869,12 @@ jobs:
               --source-sha "$SOURCE_COMMIT" --pr-run-id "$PR_CI_RUN_ID" --github-output "$GITHUB_OUTPUT"
             exit
           fi
-          python3 scripts/release/ci_build_artifact.py find \
+          observed_run="${OBSERVED_RUN_ID:-}"
+          args=()
+          if [[ "$observed_run" =~ ^[1-9][0-9]*$ ]]; then
+            args+=(--run-id "$observed_run")
+          fi
+          python3 scripts/release/ci_build_artifact.py find "${args[@]}" \
             --api-url "$API_URL" \
             --repository "$GITHUB_REPOSITORY" \
             --branch master \
