@@ -374,22 +374,42 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  summarize:
-    name: Summarize image references
-    needs: [resolve-source, build-and-push]
-    if: ${{ always() && needs.resolve-source.outputs.mode == 'build' && needs.build-and-push.result == 'success' }}
+  deploy-beta:
+    name: Deploy or verify the enrolled Hostinger beta
+    needs: [beta-hold-check, resolve-source, build-and-push]
+    if: >-
+      ${{ always() && needs.resolve-source.result == 'success' &&
+          needs.beta-hold-check.result == 'success' &&
+          needs.beta-hold-check.outputs.deploy == 'true' &&
+          (needs.resolve-source.outputs.mode == 'reuse' ||
+           needs.resolve-source.outputs.mode == 'probe' ||
+           (needs.resolve-source.outputs.mode == 'build' && needs.build-and-push.result == 'success')) }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    environment: hostinger-production-beta
     permissions:
       contents: read
       actions: read
     steps:
-      - name: Check out image workflow source
+      - name: Check out exact-source release helpers
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve-source.outputs.source_sha }}
           persist-credentials: false
 
+      - name: Download previous verified image manifest
+        if: ${{ needs.resolve-source.outputs.mode == 'reuse' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.resolve-source.outputs.manifest_id }}
+          path: ${{ runner.temp }}/beta-manifest
+          # Extract the single verified manifest at the rollout script's input path.
+          merge-multiple: true
+          run-id: ${{ needs.resolve-source.outputs.image_run_id }}
+          github-token: ${{ github.token }}
+
       - name: Select exact-run image digest records from current or prior attempts
+        if: ${{ needs.resolve-source.outputs.mode == 'build' }}
         id: image-records
         env:
           GH_TOKEN: ${{ github.token }}
@@ -419,12 +439,14 @@ jobs:
           printf 'artifact_ids=%s\n' "$(IFS=,; echo "${selected[*]}")" >> "$GITHUB_OUTPUT"
 
       - name: Download selected image digest records
+        if: ${{ needs.resolve-source.outputs.mode == 'build' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ steps.image-records.outputs.artifact_ids }}
           path: ${{ runner.temp }}/hostinger-image-records/downloaded
 
       - name: Select one source-bound record for each image
+        if: ${{ needs.resolve-source.outputs.mode == 'build' }}
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/hostinger-image-records"
@@ -439,6 +461,7 @@ jobs:
           done
 
       - name: Assemble complete source-bound image manifest
+        if: ${{ needs.resolve-source.outputs.mode == 'build' }}
         env:
           SOURCE_SHA: ${{ needs.resolve-source.outputs.source_sha }}
         run: |
@@ -448,67 +471,29 @@ jobs:
             echo "::error::master advanced during image publication; this run cannot publish a release manifest."
             exit 1
           fi
+          mkdir -p "$RUNNER_TEMP/beta-manifest"
           python3 scripts/release/hostinger_image_manifest.py assemble \
             --records-dir "$RUNNER_TEMP/hostinger-image-records/selected" \
-            --output "$RUNNER_TEMP/hostinger-image-manifest.json" \
+            --output "$RUNNER_TEMP/beta-manifest/hostinger-image-manifest.json" \
             --repository "$GITHUB_REPOSITORY" \
             --source-sha "$SOURCE_SHA" \
             --run-id "$GITHUB_RUN_ID" \
             --run-attempt "$GITHUB_RUN_ATTEMPT" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload complete immutable image manifest
+        if: ${{ needs.resolve-source.outputs.mode == 'build' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hostinger-image-manifest-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/hostinger-image-manifest.json
+          path: ${{ runner.temp }}/beta-manifest/hostinger-image-manifest.json
           if-no-files-found: error
           retention-days: 30
 
       - name: Summarize image references
+        if: ${{ needs.resolve-source.outputs.mode == 'build' }}
         run: |
           jq -r '"Source commit: `\(.sourceSha)`\n\nImmutable GHCR image references:\n" + ([.images[] | "- `\(.immutableReference)`"] | join("\n"))' \
-            "$RUNNER_TEMP/hostinger-image-manifest.json" >> "$GITHUB_STEP_SUMMARY"
-
-  deploy-beta:
-    name: Deploy or verify the enrolled Hostinger beta
-    needs: [beta-hold-check, resolve-source, summarize]
-    if: >-
-      ${{ always() && needs.resolve-source.result == 'success' &&
-          needs.beta-hold-check.result == 'success' &&
-          needs.beta-hold-check.outputs.deploy == 'true' &&
-          (needs.resolve-source.outputs.mode == 'reuse' ||
-           needs.resolve-source.outputs.mode == 'probe' ||
-           (needs.resolve-source.outputs.mode == 'build' && needs.summarize.result == 'success')) }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 27
-    environment: hostinger-production-beta
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - name: Check out exact-source release helpers
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.resolve-source.outputs.source_sha }}
-          persist-credentials: false
-
-      - name: Download previous verified image manifest
-        if: ${{ needs.resolve-source.outputs.mode == 'reuse' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.resolve-source.outputs.manifest_id }}
-          path: ${{ runner.temp }}/beta-manifest
-          # Extract the single verified manifest at the rollout script's input path.
-          merge-multiple: true
-          run-id: ${{ needs.resolve-source.outputs.image_run_id }}
-          github-token: ${{ github.token }}
-
-      - name: Download this run's image manifest
-        if: ${{ needs.resolve-source.outputs.mode == 'build' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: hostinger-image-manifest-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/beta-manifest
+            "$RUNNER_TEMP/beta-manifest/hostinger-image-manifest.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Restore checksum-pinned Cloudflare tunnel client
         id: cloudflared-cache
