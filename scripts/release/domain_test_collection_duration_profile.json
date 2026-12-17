@@ -1,0 +1,833 @@
+{
+  "fallbackSecondsPerTest": 0.59315755,
+  "runId": 49945228494,
+  "schemaVersion": 1,
+  "secondsPerTestByClass": {
+    "AuditSphereOps.Domain.Tests.AcceptanceChecklistTests": {
+      "seconds": 1.8636797096774194,
+      "testCount": 31
+    },
+    "AuditSphereOps.Domain.Tests.AcceptanceDecisionTests": {
+      "seconds": 3.1269174250000003,
+      "testCount": 4
+    },
+    "AuditSphereOps.Domain.Tests.AcceptanceEvaluationScoringTests": {
+      "seconds": 0.0035378,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.AcceptanceEvidenceFileTests": {
+      "seconds": 0.1174072,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AcceptanceQuestionEvidenceTests": {
+      "seconds": 2.300842,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AccountingAnalysisReviewQueryTests": {
+      "seconds": 4.9616970600000005,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.AccountingBackfillMigrationTests": {
+      "seconds": 161.1786064,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AccountingBenchmarkTests": {
+      "seconds": 6.816153366666666,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.AccountingEvidenceQueueAccessTests": {
+      "seconds": 0.7120584333333334,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.AccountingIntegrityTests": {
+      "seconds": 0.52674604,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.AccountingPeriodRecordQueryTests": {
+      "seconds": 1.151232,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AccountingRecordsApprovalTests": {
+      "seconds": 1.7354529199999997,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.AccountingWorkflowStatesTests": {
+      "seconds": 0.00024285,
+      "testCount": 6
+    },
+    "AuditSphereOps.Domain.Tests.AdjustmentBridgeTests": {
+      "seconds": 0.910816109090909,
+      "testCount": 33
+    },
+    "AuditSphereOps.Domain.Tests.AdjustmentEligibilityQueryTests": {
+      "seconds": 60.6274426,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.AdministrationRuntimeQueryTests": {
+      "seconds": 0.5317228,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AnnualEngagementPreparationTests": {
+      "seconds": 0.30778204285714283,
+      "testCount": 7
+    },
+    "AuditSphereOps.Domain.Tests.ApprovalTests": {
+      "seconds": 0.57162125,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.ArchitectureGuardTests": {
+      "seconds": 0.00044080000000000004,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.ArchiveRecordQueryTests": {
+      "seconds": 0.727011,
+      "testCount": 4
+    },
+    "AuditSphereOps.Domain.Tests.ArchiveResourceActivationTests": {
+      "seconds": 2.586135825,
+      "testCount": 4
+    },
+    "AuditSphereOps.Domain.Tests.AuditAreaAssessmentIsolationTests": {
+      "seconds": 1.5015776,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditAreaSummaryTests": {
+      "seconds": 1.0960703,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditCompletionTests": {
+      "seconds": 11.17979374,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.AuditConfirmationBatchTests": {
+      "seconds": 1.3389127,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditConfirmationCommandIsolationTests": {
+      "seconds": 0.7112197307692308,
+      "testCount": 13
+    },
+    "AuditSphereOps.Domain.Tests.AuditDeliverablesTests": {
+      "seconds": 26.738630936764707,
+      "testCount": 68
+    },
+    "AuditSphereOps.Domain.Tests.AuditDifferenceCommandIsolationTests": {
+      "seconds": 0.7320461333333333,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.AuditFieldworkWorkflowTests": {
+      "seconds": 12.4300689,
+      "testCount": 4
+    },
+    "AuditSphereOps.Domain.Tests.AuditFindingCommandIsolationTests": {
+      "seconds": 0.5314203,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditPlanningCommandIsolationTests": {
+      "seconds": 0.7499283,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditPlanningCommandReceiptTests": {
+      "seconds": 5.0256686904761905,
+      "testCount": 42
+    },
+    "AuditSphereOps.Domain.Tests.AuditPlanningCompletionConcurrencyTests": {
+      "seconds": 8.68845965,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.AuditPlanningCompletionIsolationTests": {
+      "seconds": 12.1135312,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditPlanningCompletionTests": {
+      "seconds": 103.7217909,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditPlanningTests": {
+      "seconds": 0.3613548869565218,
+      "testCount": 23
+    },
+    "AuditSphereOps.Domain.Tests.AuditProcedureSubmissionConcurrencyTests": {
+      "seconds": 2.0535026,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditProcedureSupportMapTests": {
+      "seconds": 0.0031969,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditProgramCatalogSourceTests": {
+      "seconds": 0.0032418,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditProgramCommandIsolationTests": {
+      "seconds": 1.4942009,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditProgramLibraryReadTests": {
+      "seconds": 0.6059522444444444,
+      "testCount": 18
+    },
+    "AuditSphereOps.Domain.Tests.AuditProgramWorkflowTests": {
+      "seconds": 0.9214947500000001,
+      "testCount": 10
+    },
+    "AuditSphereOps.Domain.Tests.AuditRecordPublicationTests": {
+      "seconds": 0.52949095,
+      "testCount": 10
+    },
+    "AuditSphereOps.Domain.Tests.AuditReviewNoteIsolationTests": {
+      "seconds": 0.4830293,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.AuditSamplingEngineTests": {
+      "seconds": 0.0026771470588235298,
+      "testCount": 17
+    },
+    "AuditSphereOps.Domain.Tests.AuditSamplingSelectionIsolationTests": {
+      "seconds": 59.0861004,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.AuditSamplingServiceTests": {
+      "seconds": 0.9861035666666668,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.AuditScheduleControlReconciliationTests": {
+      "seconds": 0.0014513428571428573,
+      "testCount": 7
+    },
+    "AuditSphereOps.Domain.Tests.AuditScheduleCsvProfileTests": {
+      "seconds": 0.004685711904761905,
+      "testCount": 42
+    },
+    "AuditSphereOps.Domain.Tests.AuditScheduleIntakeSourcesTests": {
+      "seconds": 67.2283613,
+      "testCount": 4
+    },
+    "AuditSphereOps.Domain.Tests.AuditScheduleSourceBindingTests": {
+      "seconds": 0.8151485199999999,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.AuditScopeIntegrityTests": {
+      "seconds": 1.2212419916666666,
+      "testCount": 12
+    },
+    "AuditSphereOps.Domain.Tests.AuthorizationDecisionTests": {
+      "seconds": 0.47535008823529407,
+      "testCount": 17
+    },
+    "AuditSphereOps.Domain.Tests.BillingCommandScopeIsolationTests": {
+      "seconds": 2.24020565,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.BillingTests": {
+      "seconds": 0.8996248545454546,
+      "testCount": 11
+    },
+    "AuditSphereOps.Domain.Tests.BudgetApprovalReviewTests": {
+      "seconds": 0.5815659000000001,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.BudgetPreparationReviewTests": {
+      "seconds": 0.6588661,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.CashFlowContractTests": {
+      "seconds": 0.8173193608695652,
+      "testCount": 23
+    },
+    "AuditSphereOps.Domain.Tests.ClientAccountingTests": {
+      "seconds": 5.7170956707865175,
+      "testCount": 178
+    },
+    "AuditSphereOps.Domain.Tests.ClientContactCreationTests": {
+      "seconds": 0.6306359,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.ClientConversionReviewTests": {
+      "seconds": 4.6190898,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.ClientInvoiceCalculatorTests": {
+      "seconds": 0.0009952307692307693,
+      "testCount": 13
+    },
+    "AuditSphereOps.Domain.Tests.ClientOperationalJournalCalculatorTests": {
+      "seconds": 0.00033378333333333336,
+      "testCount": 6
+    },
+    "AuditSphereOps.Domain.Tests.ClientPortalActivityQueryTests": {
+      "seconds": 0.5881907666666667,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.ClientPortalOnboardingTests": {
+      "seconds": 14.940626247368419,
+      "testCount": 19
+    },
+    "AuditSphereOps.Domain.Tests.ClientProfileWorkspaceTests": {
+      "seconds": 2.794557419047619,
+      "testCount": 21
+    },
+    "AuditSphereOps.Domain.Tests.ClientRelationshipsAndRoutingTests": {
+      "seconds": 4.292105844,
+      "testCount": 25
+    },
+    "AuditSphereOps.Domain.Tests.ClientSharePointSitesTests": {
+      "seconds": 0.9818212708333333,
+      "testCount": 24
+    },
+    "AuditSphereOps.Domain.Tests.CommercialPricingPolicyTests": {
+      "seconds": 16.904088075,
+      "testCount": 16
+    },
+    "AuditSphereOps.Domain.Tests.CommercialWorkflowTests": {
+      "seconds": 4.788688732608696,
+      "testCount": 46
+    },
+    "AuditSphereOps.Domain.Tests.CompletionCapabilityReadinessTests": {
+      "seconds": 0.19634451428571428,
+      "testCount": 7
+    },
+    "AuditSphereOps.Domain.Tests.CompletionSchemaInvariantTests": {
+      "seconds": 33.39443778387096,
+      "testCount": 31
+    },
+    "AuditSphereOps.Domain.Tests.CompletionWorkerCompositionTests": {
+      "seconds": 0.0004587888888888889,
+      "testCount": 9
+    },
+    "AuditSphereOps.Domain.Tests.ConsolidationQueryTests": {
+      "seconds": 20.4463903375,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.ContractContributionCalculatorTests": {
+      "seconds": 0.0018930600000000002,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.CoreEntityCatalogTests": {
+      "seconds": 0.5457953999999999,
+      "testCount": 6
+    },
+    "AuditSphereOps.Domain.Tests.DirectoryBindingTests": {
+      "seconds": 0.5282244230769231,
+      "testCount": 13
+    },
+    "AuditSphereOps.Domain.Tests.DocumentSnapshotTests": {
+      "seconds": 0.3586082666666666,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.DurableOutboxTests": {
+      "seconds": 1.0781620136363637,
+      "testCount": 22
+    },
+    "AuditSphereOps.Domain.Tests.EndOfServiceAccrualTests": {
+      "seconds": 1.1119344333333332,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.EngagementActivationAdvanceGateTests": {
+      "seconds": 0.8723234777777777,
+      "testCount": 9
+    },
+    "AuditSphereOps.Domain.Tests.EngagementActivationHistoryTests": {
+      "seconds": 1.18029535,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.EngagementActivationReviewTests": {
+      "seconds": 1.3057939,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.EngagementActivityTimelineTests": {
+      "seconds": 1.5669373333333334,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.EngagementArchiveHandoffTests": {
+      "seconds": 9.7953329,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.EngagementCommunicationTimelineTests": {
+      "seconds": 1.0744723666666667,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.EngagementCreationReviewTests": {
+      "seconds": 0.59306962,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.EngagementCreationSafetyTests": {
+      "seconds": 0.4678306666666667,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.EngagementDeadlineReminderTests": {
+      "seconds": 0.8657108333333333,
+      "testCount": 6
+    },
+    "AuditSphereOps.Domain.Tests.EngagementLetterTemplatesTests": {
+      "seconds": 0.0001111375,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.EngagementLifecycleQueryTests": {
+      "seconds": 1.91236238,
+      "testCount": 40
+    },
+    "AuditSphereOps.Domain.Tests.EngagementPeriodOverlapTests": {
+      "seconds": 0.4647429,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.EngagementProfileWorkspaceTests": {
+      "seconds": 82.92981345,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.EngagementProgressCalculatorTests": {
+      "seconds": 0.0005071428571428572,
+      "testCount": 14
+    },
+    "AuditSphereOps.Domain.Tests.EngagementWorkflowPlanTests": {
+      "seconds": 2.5861978166666666,
+      "testCount": 6
+    },
+    "AuditSphereOps.Domain.Tests.EngagementWorkflowProjectionTests": {
+      "seconds": 0.5994363454545455,
+      "testCount": 11
+    },
+    "AuditSphereOps.Domain.Tests.EngagementWorkflowTaskTests": {
+      "seconds": 6.758014714285714,
+      "testCount": 14
+    },
+    "AuditSphereOps.Domain.Tests.EngagementWorkspaceProvisioningTests": {
+      "seconds": 0.9197863285714286,
+      "testCount": 7
+    },
+    "AuditSphereOps.Domain.Tests.ErrorCatalogTests": {
+      "seconds": 0.00022835,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.FieldworkConnectionsTests": {
+      "seconds": 41.22209970625,
+      "testCount": 16
+    },
+    "AuditSphereOps.Domain.Tests.FileFreezeParentScopeMigrationTests": {
+      "seconds": 18.91321302,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.FinanceCommandAuthorityTests": {
+      "seconds": 0.8809859392857142,
+      "testCount": 28
+    },
+    "AuditSphereOps.Domain.Tests.FinancialPackageGateTests": {
+      "seconds": 1.59321592,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.FinancialPackageValidationReadinessTests": {
+      "seconds": 0.00010074347826086955,
+      "testCount": 23
+    },
+    "AuditSphereOps.Domain.Tests.FinancialScheduleSourceQueryTests": {
+      "seconds": 0.6435716666666667,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.FinancialStatementCompositionMigrationTests": {
+      "seconds": 123.6751782,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.FinancialStatementPresentationTests": {
+      "seconds": 0.022635279310344827,
+      "testCount": 29
+    },
+    "AuditSphereOps.Domain.Tests.FinancialStatementSourceManifestTests": {
+      "seconds": 0.001089813043478261,
+      "testCount": 23
+    },
+    "AuditSphereOps.Domain.Tests.FinancialStatementTests": {
+      "seconds": 1.0636461083333333,
+      "testCount": 12
+    },
+    "AuditSphereOps.Domain.Tests.FindingCommandReceiptTests": {
+      "seconds": 2.8979956833333333,
+      "testCount": 36
+    },
+    "AuditSphereOps.Domain.Tests.FirmFinanceProfileServiceTests": {
+      "seconds": 8.3103465,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.FirmOperationsTests": {
+      "seconds": 1.0897868153846153,
+      "testCount": 13
+    },
+    "AuditSphereOps.Domain.Tests.FirmPortalLogoSchemaTests": {
+      "seconds": 149.94472869999998,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.FirmReceivablesAgingPolicyTests": {
+      "seconds": 0.00020216666666666668,
+      "testCount": 9
+    },
+    "AuditSphereOps.Domain.Tests.FirmReceivablesAgingQueryTests": {
+      "seconds": 1.3585461666666667,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.FirmUnbilledTimeTests": {
+      "seconds": 2.553742325,
+      "testCount": 4
+    },
+    "AuditSphereOps.Domain.Tests.FirmWidePartnerLookupTests": {
+      "seconds": 0.8621859,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.GeneralLedgerCsvProfileTests": {
+      "seconds": 0.0040219875,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.GeneralLedgerQueryTests": {
+      "seconds": 0.91731985,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.GlobalSearchQueryTests": {
+      "seconds": 1.071299125,
+      "testCount": 20
+    },
+    "AuditSphereOps.Domain.Tests.GraphPbcMailSenderTests": {
+      "seconds": 0.28427395,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.GraphPreauthenticatedTransportTests": {
+      "seconds": 0.002433057142857143,
+      "testCount": 7
+    },
+    "AuditSphereOps.Domain.Tests.GraphSelectedResourceProbeTests": {
+      "seconds": 0.5719290125000001,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.GraphTenantAdministrationProviderTests": {
+      "seconds": 0.2125782409090909,
+      "testCount": 22
+    },
+    "AuditSphereOps.Domain.Tests.LedgerTests": {
+      "seconds": 0.5986975769230769,
+      "testCount": 13
+    },
+    "AuditSphereOps.Domain.Tests.LineTranslationTests": {
+      "seconds": 0.0011731875,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.LiveMicrosoftTenantAcceptanceTests": {
+      "seconds": 0.0035805,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.LivePbcSelectedSiteAcceptanceTests": {
+      "seconds": 0.037980599999999996,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.LiveTenantAdministrationMutationTests": {
+      "seconds": 0.0122157,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.MailAuthorizationAttestationTests": {
+      "seconds": 0.7751501611111111,
+      "testCount": 36
+    },
+    "AuditSphereOps.Domain.Tests.MarkdownNamingGuardTests": {
+      "seconds": 0.00865795,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.MaterialityPracticalRoundingTests": {
+      "seconds": 0.00019513076923076926,
+      "testCount": 13
+    },
+    "AuditSphereOps.Domain.Tests.Microsoft365AccessTests": {
+      "seconds": 0.5071348666666666,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.Microsoft365OnboardingTests": {
+      "seconds": 0.48844398,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.OnboardingDisplayStatusTests": {
+      "seconds": 0.00014565,
+      "testCount": 16
+    },
+    "AuditSphereOps.Domain.Tests.OpeningBalanceReviewCurrentnessTests": {
+      "seconds": 0.0006246,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.OperationRecoverySafetyTests": {
+      "seconds": 0.59960769375,
+      "testCount": 16
+    },
+    "AuditSphereOps.Domain.Tests.OperationRecoveryTests": {
+      "seconds": 0.9977484375000001,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.OperatorCommandReceiptTests": {
+      "seconds": 0.6115578157894737,
+      "testCount": 19
+    },
+    "AuditSphereOps.Domain.Tests.OutboxMigrationTests": {
+      "seconds": 15.37623117857143,
+      "testCount": 14
+    },
+    "AuditSphereOps.Domain.Tests.PackageSealTests": {
+      "seconds": 0.60568595,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.PbcReminderTests": {
+      "seconds": 0.754320809090909,
+      "testCount": 11
+    },
+    "AuditSphereOps.Domain.Tests.PbcRepositoryBindingResolverTests": {
+      "seconds": 1.5629922,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.PbcSelectedSiteProviderTests": {
+      "seconds": 0.853619025,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.PbcSelectedSiteWorkerTests": {
+      "seconds": 4.89719202631579,
+      "testCount": 19
+    },
+    "AuditSphereOps.Domain.Tests.PbcStagedScheduleContentReaderTests": {
+      "seconds": 0.0062689,
+      "testCount": 16
+    },
+    "AuditSphereOps.Domain.Tests.PbcTests": {
+      "seconds": 0.6792448750000001,
+      "testCount": 12
+    },
+    "AuditSphereOps.Domain.Tests.PbcTransferTests": {
+      "seconds": 1.155426519047619,
+      "testCount": 21
+    },
+    "AuditSphereOps.Domain.Tests.PbcWorkflowTaskTests": {
+      "seconds": 0.5756025666666666,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.PgTestSchemaTemplateLockTests": {
+      "seconds": 0.049732,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.PlanningGateTests": {
+      "seconds": 1.5891397999999999,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.PlanningResourcesAndMaterialityTests": {
+      "seconds": 5.660205513636363,
+      "testCount": 44
+    },
+    "AuditSphereOps.Domain.Tests.PortfolioQueryTests": {
+      "seconds": 1.2807878875,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.PortfolioWorkspaceTests": {
+      "seconds": 7.885381483333333,
+      "testCount": 24
+    },
+    "AuditSphereOps.Domain.Tests.PracticeClientWaitAnalyticsTests": {
+      "seconds": 1.3739624,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.PracticeCrmTests": {
+      "seconds": 9.425933235294119,
+      "testCount": 34
+    },
+    "AuditSphereOps.Domain.Tests.PracticeTimeTests": {
+      "seconds": 1.5076690928571428,
+      "testCount": 14
+    },
+    "AuditSphereOps.Domain.Tests.PrivacyGuardTests": {
+      "seconds": 0.04850276,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.ProfilesChartsAndConsolidationTests": {
+      "seconds": 0.5724438,
+      "testCount": 6
+    },
+    "AuditSphereOps.Domain.Tests.ProviderBoundaryTests": {
+      "seconds": 0.0030481,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.QuestionnaireProvisioningMigrationTests": {
+      "seconds": 99.98676805,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.QuotationCalculatorTests": {
+      "seconds": 0.0008215666666666668,
+      "testCount": 12
+    },
+    "AuditSphereOps.Domain.Tests.ReconciliationWorkspaceQueryTests": {
+      "seconds": 1.0820669,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.RecordsArchiveEngagementPeriodAudienceTests": {
+      "seconds": 0.7558149,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.RecordsArchiveTests": {
+      "seconds": 1.9919466083333335,
+      "testCount": 24
+    },
+    "AuditSphereOps.Domain.Tests.RecurringEngagementRiskTests": {
+      "seconds": 0.8327567,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.RelationshipManagerAnnualPreparationTests": {
+      "seconds": 132.8945654,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.ReleaseEvidenceTests": {
+      "seconds": 0.52754912,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.ReleaseTests": {
+      "seconds": 2.2093168800000003,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.ReportCertificateSigningTests": {
+      "seconds": 0.6115860666666667,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.ReviewPointCommandReceiptTests": {
+      "seconds": 1.6663059184210527,
+      "testCount": 38
+    },
+    "AuditSphereOps.Domain.Tests.RiskRankItemTestsTests": {
+      "seconds": 1.7695173,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.RoleAdministrationTests": {
+      "seconds": 0.6852025714285714,
+      "testCount": 7
+    },
+    "AuditSphereOps.Domain.Tests.RoleAssignmentTests": {
+      "seconds": 0.620645028,
+      "testCount": 25
+    },
+    "AuditSphereOps.Domain.Tests.RouteCatalogTests": {
+      "seconds": 0.5495377333333333,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.SharePointClientSiteProviderTests": {
+      "seconds": 0.37155305,
+      "testCount": 16
+    },
+    "AuditSphereOps.Domain.Tests.SourceAcceptanceAndComparativesTests": {
+      "seconds": 0.7039657,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.StaffCertificationEvidenceTests": {
+      "seconds": 0.00079835,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.StaffCertificationReviewPersistenceTests": {
+      "seconds": 34.375853150000005,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.StaffingChangeReviewTests": {
+      "seconds": 0.84579885,
+      "testCount": 4
+    },
+    "AuditSphereOps.Domain.Tests.StatementCandidatePromotionTests": {
+      "seconds": 1.5983810666666667,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.StatementCompositionTests": {
+      "seconds": 2.0317480333333333,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.StatementFinalReadinessAndDecisionChainTests": {
+      "seconds": 1.4258626142857143,
+      "testCount": 7
+    },
+    "AuditSphereOps.Domain.Tests.StatementLayoutGrammarTests": {
+      "seconds": 0.0016469571428571427,
+      "testCount": 7
+    },
+    "AuditSphereOps.Domain.Tests.StatementLayoutServiceTests": {
+      "seconds": 1.0464845,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.StatutoryMilestonePlanningTests": {
+      "seconds": 0.3156145090909091,
+      "testCount": 11
+    },
+    "AuditSphereOps.Domain.Tests.SteChargeOutRateBaselineTests": {
+      "seconds": 0.061382809999999996,
+      "testCount": 10
+    },
+    "AuditSphereOps.Domain.Tests.SteV22OwnerDecisionTests": {
+      "seconds": 40.615822175,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.TelemetryEndpointTests": {
+      "seconds": 0.00015875,
+      "testCount": 6
+    },
+    "AuditSphereOps.Domain.Tests.TenantAdministrationTests": {
+      "seconds": 0.61196663,
+      "testCount": 20
+    },
+    "AuditSphereOps.Domain.Tests.TenantAdministrationWorkspaceTests": {
+      "seconds": 0.8650886,
+      "testCount": 1
+    },
+    "AuditSphereOps.Domain.Tests.TenantConsentServiceTests": {
+      "seconds": 0.5135047916666667,
+      "testCount": 12
+    },
+    "AuditSphereOps.Domain.Tests.TenantSetupMetadataWorkspaceTests": {
+      "seconds": 0.8022723333333334,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.TrialBalanceCalculatorTests": {
+      "seconds": 0.0008862999999999999,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.TrialBalanceCsvParserTests": {
+      "seconds": 0.012915554166666668,
+      "testCount": 24
+    },
+    "AuditSphereOps.Domain.Tests.TrialBalanceWorkerTests": {
+      "seconds": 1.08676295,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.TrialBalanceXlsxImporterTests": {
+      "seconds": 0.0011980125,
+      "testCount": 8
+    },
+    "AuditSphereOps.Domain.Tests.UseSendPbcMailSenderTests": {
+      "seconds": 0.0011799400000000002,
+      "testCount": 15
+    },
+    "AuditSphereOps.Domain.Tests.UserProfileTests": {
+      "seconds": 0.028518691666666665,
+      "testCount": 12
+    },
+    "AuditSphereOps.Domain.Tests.WorkflowDependencyAmendmentTests": {
+      "seconds": 2.4254012571428567,
+      "testCount": 7
+    },
+    "AuditSphereOps.Domain.Tests.WorkflowEvidenceProcedureTests": {
+      "seconds": 2.21866145,
+      "testCount": 2
+    },
+    "AuditSphereOps.Domain.Tests.WorkflowEvidenceRuleTests": {
+      "seconds": 33.74662348,
+      "testCount": 5
+    },
+    "AuditSphereOps.Domain.Tests.WorkflowReminderRuleTests": {
+      "seconds": 0.8467528176470589,
+      "testCount": 17
+    },
+    "AuditSphereOps.Domain.Tests.WorkflowTemplateTests": {
+      "seconds": 0.6704951666666666,
+      "testCount": 3
+    },
+    "AuditSphereOps.Domain.Tests.WorkpaperCommandReceiptTests": {
+      "seconds": 1.35128343,
+      "testCount": 30
+    },
+    "AuditSphereOps.Domain.Tests.WorkspaceQueryTests": {
+      "seconds": 2.180694211111111,
+      "testCount": 9
+    }
+  },
+  "sourceSha": "f064a1209bce06784ded9380c777f2d843bf228e",
+  "testCount": 2184
+}

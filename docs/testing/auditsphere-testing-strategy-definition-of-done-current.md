@@ -12,7 +12,7 @@ The [historical CI optimization review at revision `0400e2fe`](https://github.co
 
 1. **Local checks:** select the smallest existing named test for routine development and add a minimal regression case when needed. Do not run complete suites locally; use exact-source release verification for full regression evidence.
 2. **Browser checks:** for a user-visible change, prefer the repository-pinned Microsoft Playwright CLI to exercise the affected local/synthetic workflow, inspect visible results, responsive layout, console and network errors, and persistence/authorization where observable. Reuse a named ephemeral session and active app servers, use bounded semantic waits, and check 320 CSS px and 640 CSS px reflow. State exactly what was and was not exercised.
-3. **CI/CD:** `.github/workflows/ci.yml` runs fast build, lint, contract/model-drift, publication, static and documentation checks without complete suites. `.github/workflows/release-verification.yml` runs unfiltered Domain and Angular suites, complete API coverage through verified process-isolated shards, every Playwright/PostgreSQL browser shard, release contracts and exact-source evidence reconciliation. The protected release workflow requires successful exact-source release-verification evidence. Report fast and full results separately.
+3. **CI/CD:** `.github/workflows/ci.yml` runs fast build, lint, contract/model-drift, publication, static and documentation checks without complete suites. `.github/workflows/release-verification.yml` runs complete Domain coverage through verified collection shards and unfiltered Angular suites, complete API coverage through verified process-isolated shards, every Playwright/PostgreSQL browser shard, release contracts and exact-source evidence reconciliation. The protected release workflow requires successful exact-source release-verification evidence. Report fast and full results separately.
 4. **External/professional acceptance:** tenant consent, provider behavior, human audit/accounting decisions, accessibility acceptance, and deployment are separate evidence leaves. Tests and green CI do not supply them.
 
 Pin third-party actions and checkout to full commit SHAs. Prefer native Node 24 actions on GitHub-hosted runners and preserve existing checkout options when updating pins. Pass workflow inputs and upstream step outputs through environment variables before using them as quoted shell arguments.
@@ -68,3 +68,16 @@ and exact test results. This changes runner scheduling only.
 - `FAIL`: an observed check failed and remains unresolved; identify the exact step and evidence.
 
 Every report names the source SHA, exact command or workflow, result, and deferred checks. Never claim browser verification without an actual browser session or claim production readiness from a compile, focused test, or static trace.
+
+
+### Domain release verification
+
+The complete Domain inventory runs on four isolated PostgreSQL runners. The
+existing four-thread collection limit remains in effect within each runner.
+Collections stay together, including nonparallel collections. Assignment uses
+measured class durations from run 49945228494 and falls back to the measured
+median for new classes. Distinct test IDs remain authoritative when theory
+display names are truncated. The aggregate requires matching source, run,
+assembly and result digests, complete passing TRX and runner events. Missing
+or failed shards block release evidence. Reprofile from a successful complete
+run when the workload changes materially.

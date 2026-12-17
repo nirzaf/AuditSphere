@@ -212,7 +212,7 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def inventory(xunit, vstest):
+def inventory(xunit, vstest, *, allow_duplicate_display=False):
     require(xunit and vstest, "Empty discovery")
     require(len({x["id"] for x in xunit}) == len(xunit), "Duplicate xUnit ID")
     require(len({x["id"] for x in vstest}) == len(vstest), "Duplicate VSTest ID")
@@ -232,7 +232,8 @@ def inventory(xunit, vstest):
         row = {**v, "xunitId": x["id"], "caseIsolatable": x["caseIsolatable"]}
         groups[x["collection"]].append(row)
         rows.append(row)
-    require(len({(r["className"], r["method"], r["display"]) for r in rows}) == len(rows), "Ambiguous TRX identity")
+    if not allow_duplicate_display:
+        require(len({(r["className"], r["method"], r["display"]) for r in rows}) == len(rows), "Ambiguous TRX identity")
     # xUnit collection GUIDs are per-discovery values. Canonicalize actual membership,
     # never infer collections from class names or source attributes.
     class_groups = defaultdict(set)
