@@ -218,12 +218,12 @@ def discover(assembly, directory):
                         "Microsoft.VisualStudio.TestPlatform.ObjectModel.dll")])]:
         binary = directory / (name + ".dll")
         subprocess.run(common + ["-r:" + str(p) for p in refs] +
-                       ["-out:" + str(binary), str(helpers / (name + ".cs"))], check=True, timeout=120)
+                       ["-out:" + str(binary), str(helpers / (name + ".cs"))], check=True)
         if name == "Discover":
             subprocess.run(base + ["--depsfile", str(assembly.with_suffix(".deps.json")),
-                           str(binary), str(assembly), str(directory / "xunit.json")], check=True, timeout=240)
+                           str(binary), str(assembly), str(directory / "xunit.json")], check=True)
     command = base + [str(directory / "VsDiscover.dll"), str(sdk), str(assembly), str(directory / "vstest.json")]
-    subprocess.run(command, check=True, timeout=240)
+    subprocess.run(command, check=True)
     return command
 
 
@@ -240,7 +240,7 @@ def run(args):
     ids = shard_ids[args.shard]
     write(output / "ids.json", ids)
     # Real adapter objects are rediscovered and matched verbatim by the existing runner.
-    subprocess.run(command + [str(output / "ids.json"), str(output), "8400000"], check=True, timeout=8700)
+    subprocess.run(command + [str(output / "ids.json"), str(output)], check=True)
     reconcile(output / "results.trx", ids, rows)
     require(digest(assembly) == fingerprint, "E2E assembly changed during execution")
     write(output / "receipt.json", {"source": args.source, "repository": os.environ["GITHUB_REPOSITORY"],

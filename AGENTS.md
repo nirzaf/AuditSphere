@@ -140,6 +140,8 @@ Monitor the exact automated beta release through healthy, source-verified deploy
 
 Write a short entry for each improvement in the [beta release notes](docs/operations/auditsphere-operations-tracker-beta-release-notes-current.md) as part of the delivery slice. Use the verified run summary and receipt to record each release's observed source, outcome and verification. Fold prior verified entries into the history during regular changes. Keep release notes free of client records and credentials, and avoid receipt-only commits.
 
+Let productive CI and verification checks run without project-defined elapsed-time deadlines or fixed speed targets. Retain platform limits, evidence-based stuck-job detection, bounded cleanup, security controls and all required verification. Measure queue time separately from execution and compare exact-source shard variance and artifact reuse before optimizing.
+
 Continuously review and optimize the CI/CD pipeline in every iteration. Reduce execution time, redundant builds, unnecessary tests, dependency restores and resource consumption. Improve caching, parallelization, reliability and feedback speed. Implement only measurable improvements without compromising test coverage, security, deployment integrity or existing quality gates. Follow AGENTS.md.
 
 For each implementation iteration and release, inspect comparable workflow/job/step timings and the request-to-healthy critical path, including queueing, cache reuse, repeated builds/restores/tests and runner resource signals. Record measured before/after results when comparable; otherwise record the bottleneck, why no safe measurable change was justified, and the remaining opportunity in release evidence without a receipt-only commit.

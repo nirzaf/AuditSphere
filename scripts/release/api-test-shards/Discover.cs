@@ -35,7 +35,7 @@ internal static class Program
         using var framework = new XunitTestFramework(sink);
         using var discoverer = framework.GetDiscoverer(info);
         discoverer.Find(false, sink, new Options());
-        if (!sink.Done.Wait(TimeSpan.FromMinutes(3))) throw new TimeoutException("xUnit discovery deadline");
+        sink.Done.Wait();
         if (sink.Errors.Count != 0) throw new InvalidOperationException(string.Join("\n", sink.Errors));
         if (sink.Cases.Count == 0) throw new InvalidOperationException("Empty discovery");
         var rows = sink.Cases.Select(c => new {

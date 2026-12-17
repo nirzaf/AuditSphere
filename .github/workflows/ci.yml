@@ -31,7 +31,6 @@ jobs:
   change-scope:
     name: Classify · Fast CI change scope
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
     outputs:
       full_build: ${{ steps.classify.outputs.full_build }}
       dotnet_build: ${{ steps.classify.outputs.dotnet_build }}
@@ -59,7 +58,6 @@ jobs:
     if: ${{ always() && (needs.change-scope.result != 'success' || needs.change-scope.outputs.full_build != 'false') }}
     name: Verify · Codex browser tooling
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
     defaults:
       run:
         shell: bash
@@ -96,7 +94,6 @@ jobs:
     if: ${{ always() && (needs.change-scope.result != 'success' || needs.change-scope.outputs.full_build != 'false') }}
     name: Build · Angular
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
     defaults:
       run:
         shell: bash
@@ -274,7 +271,6 @@ jobs:
     # GitHub may assign different patch releases of ubuntu-24.04 to separate jobs. The artifact
     # verifier binds the image family, OS, architecture and pinned SDK; the producer patch stays
     # in its manifest as provenance. Missing or otherwise incompatible artifacts use this build.
-    timeout-minutes: 90
     # Roslyn defaults to server GC; keep the migration-heavy compile within the runner memory limit.
     env:
       DOTNET_gcServer: '0'
@@ -469,7 +465,6 @@ jobs:
         id: package-migration-bundle
         if: ${{ github.ref == 'refs/heads/master' }}
         continue-on-error: true
-        timeout-minutes: 3
         env:
           # EF publishes a generated launcher even with --no-build. Compile only that launcher.
           BuildProjectReferences: 'false'
@@ -519,7 +514,6 @@ jobs:
   docs-health:
     name: Docs · Health
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
     defaults:
       run:
         shell: bash

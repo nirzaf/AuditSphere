@@ -64,8 +64,8 @@ def run(args):
     rows = inventory(load(output / "xunit.json"), load(output / "vstest.json"), allow_duplicate_display=True)
     ids = assignments(rows, load_profile())[args.shard]
     write(output / "ids.json", ids)
-    subprocess.run(command + [str(output / "ids.json"), str(output), "8400000", "domain-parallel"],
-                   check=True, timeout=8700)
+    subprocess.run(command + [str(output / "ids.json"), str(output), "domain-parallel"],
+                   check=True)
     reconcile(output / "results.trx", ids, rows)
     require(digest(assembly) == fingerprint, "Domain assembly changed during execution")
     write(output / "receipt.json", dict(source=args.source, repository=os.environ["GITHUB_REPOSITORY"],

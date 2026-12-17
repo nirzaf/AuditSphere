@@ -1,5 +1,10 @@
 # AuditSphere beta release notes
 
+## CI scheduling and verification — 2026-12-17
+
+- [Beta](https://github.com/nirzaf/AuditSphere/actions/runs/50040649090) deployed `14b72c93` with migrations, image identity and readiness passing. Authenticated smoke was not run. [Fast CI](https://github.com/nirzaf/AuditSphere/actions/runs/50037293662) and [full verification](https://github.com/nirzaf/AuditSphere/actions/runs/50037291690) passed all 3,035 .NET and browser cases.
+- Six API runners reduced this sample's full run from 61m16s to 56m32s, with higher aggregate API job time and more shard variance. The manifest handoff was removed in `2298fc0d`. The follow-up removes fixed execution deadlines from productive CI checks while retaining platform limits, stuck-session detection and exact-result gates. Its exact-source outcome remains pending.
+
 [Beta](https://github.com/nirzaf/AuditSphere/actions/runs/49917174910) deployed 73257e26 with migration, image identity and health verified in 253s from request. [Full regression](https://github.com/nirzaf/AuditSphere/actions/runs/49911314393) passed 3,035 cases. Authenticated smoke was not run.
 
 ## CI scheduling and beta — 2026-12-16

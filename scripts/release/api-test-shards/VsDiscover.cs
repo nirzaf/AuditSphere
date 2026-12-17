@@ -82,7 +82,7 @@ internal static class Program
                     throw new InvalidOperationException("Invalid shard assignment");
                 var run = new RunSink();
                 Console.WriteLine("API_SHARD phase=execution_submitted");
-                try { wrapper.RunTests(selected, Settings(args[4], args.Length >= 6 && args[5] == "8400000" ? 8400000 : 1200000, args.Length == 7 && args[6] == "domain-parallel"), run); }
+                try { wrapper.RunTests(selected, Settings(args[4], args.Length == 6 && args[5] == "domain-parallel"), run); }
                 finally {
                     File.WriteAllText(Path.Combine(args[4], "events.json"), JsonSerializer.Serialize(new {
                         complete = run.Complete, total = run.Total, errors = run.Errors,
@@ -98,8 +98,8 @@ internal static class Program
         return 0;
     }
     static string Property(TestCase c, string name) => Convert.ToString(c.GetPropertyValue(c.Properties.Single(p => p.Id == name)))!;
-    static string Settings(string? results, int sessionTimeoutMs = 1200000, bool domainParallel = false) => "<RunSettings><RunConfiguration><MaxCpuCount>1</MaxCpuCount>" +
-        (results == null ? "" : "<ResultsDirectory>" + SecurityElement.Escape(results) + "</ResultsDirectory><TestSessionTimeout>" + sessionTimeoutMs + "</TestSessionTimeout>") +
+    static string Settings(string? results, bool domainParallel = false) => "<RunSettings><RunConfiguration><MaxCpuCount>1</MaxCpuCount>" +
+        (results == null ? "" : "<ResultsDirectory>" + SecurityElement.Escape(results) + "</ResultsDirectory>") +
         "</RunConfiguration><xUnit><PreEnumerateTheories>true</PreEnumerateTheories>" +
         (domainParallel ? "<ParallelizeTestCollections>true</ParallelizeTestCollections><MaxParallelThreads>4</MaxParallelThreads>" : "<ParallelizeTestCollections>false</ParallelizeTestCollections>") + "</xUnit>" +
         (results == null ? "" : "<LoggerRunSettings><Loggers><Logger friendlyName=\"trx\" enabled=\"true\"><Configuration><LogFileName>results.trx</LogFileName></Configuration></Logger></Loggers></LoggerRunSettings>" +

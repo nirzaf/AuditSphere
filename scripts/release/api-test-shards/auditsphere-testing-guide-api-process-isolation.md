@@ -59,12 +59,13 @@ Linux `/proc` samples each owned process group's RSS and retains its high-water
 measurement and process breakdown. Crossing 3 GiB emits a GitHub warning, including
 during PostgreSQL migration-template warmup. The CI launcher does not override the
 .NET GC hard-heap limit or require a fixed amount of available RAM before warmup.
-The 20-minute warmup and VSTest deadlines, 21-minute shard deadline, 150-minute
-aggregate deadline and 15-minute blame-hang setting remain. Nonzero exits,
-runtime failures, deadlines or incomplete test evidence still fail the run.
-Both API runner groups build their own database template. The separate Hostinger
-PostgreSQL 19 role-bootstrap contract runs once in API runner group 0, using the
-same image and script as before. Both runner groups remain required.
+Productive warmup, discovery and test execution have no project-defined elapsed-time
+deadline. GitHub's platform limits still apply. The 15-minute VSTest blame-hang
+setting remains for stuck test sessions, and the supervisor retains bounded cleanup
+and cancellation checks. Nonzero exits, runtime failures and incomplete test evidence
+still fail verification. All six API runner groups build their own database template.
+The separate Hostinger PostgreSQL 19 role-bootstrap contract runs once in API runner
+group 0, using the same image and script as before. All runner groups remain required.
 Cleanup signals only each newly created process group, never unrelated dotnet or
 database processes, and confirms the group has drained before proceeding. Mandatory
 Linux-only owned-child deadline, cancellation and leader-exit/drain self-checks run

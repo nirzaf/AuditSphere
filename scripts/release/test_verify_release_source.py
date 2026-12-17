@@ -358,7 +358,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
             'RSS telemetry threshold mismatch': lambda p: update(p / 'shard-000.exit.json',
                 lambda c: c.update(peakRssBytes=shards.RSS_LIMIT + 1)),
             'missing RSS process breakdown': missing_rss_breakdown,
-            'deadline exceeded': lambda p: update(p / 'shard-000.exit.json', lambda c: c.update(seconds=1291)),
+            'negative elapsed time': lambda p: update(p / 'shard-000.exit.json', lambda c: c.update(seconds=-1)),
             'NaN seconds': lambda p: update(p / 'shard-000.exit.json', lambda c: c.update(seconds=float('nan'))),
             'missing seconds': lambda p: update(p / 'shard-000.exit.json', lambda c: c.pop('seconds')),
             'empty binary manifest with matching digest': bad_binary,

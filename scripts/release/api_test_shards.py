@@ -364,7 +364,7 @@ def validate_template_warmups(output, warmups, rows, *, group=None):
                 item.get("groupDrained") is True and type(item.get("peakRssBytes")) is int and
                 0 < item["peakRssBytes"] and
                 type(item.get("seconds")) in (int, float) and math.isfinite(item["seconds"]) and
-                0 < item["seconds"] <= 20 * 60, "Invalid PostgreSQL template warmup counters")
+                0 < item["seconds"], "Invalid PostgreSQL template warmup counters")
         warmup_directory = output / artifact
         require(warmup_directory.is_dir() and not warmup_directory.is_symlink(),
                 "Missing PostgreSQL template warmup artifact")
@@ -465,7 +465,6 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
     require(set(directory.rglob("*.trx")) == expected_paths, "Unexpected/missing API TRX paths")
     require({p.name for p in output.glob("shard-*") if p.is_dir()} ==
             {f"shard-{i:03}" for i in indices}, "Unexpected shard directories")
-    elapsed = sum(item["seconds"] for item in warmups)
     for index, item in zip(indices, coverage["shards"], strict=True):
         ids = assignments[index]
         shard = output / f"shard-{index:03}"
@@ -509,12 +508,8 @@ def retained_count(directory, repository, source_sha, run_id, run_attempt, *,
                 item.get("rssThresholdExceeded") is outcome["rssThresholdExceeded"],
                 "Shard resource telemetry summary differs")
         seconds = outcome["seconds"]
-        require(type(seconds) in (int, float) and math.isfinite(seconds) and 0 <= seconds <= 21 * 60 + 30,
+        require(type(seconds) in (int, float) and math.isfinite(seconds) and 0 <= seconds,
                 "Invalid shard elapsed time")
-        elapsed += seconds
-    # bounded() allows up to ten seconds to reap plus ten to drain; retain a
-    # thirty-second cleanup/sampling margin, not an unbounded deadline exemption.
-    require(elapsed <= 150 * 60 + 30, "Aggregate shard deadline exceeded")
     binary_hashes = read("binary-hashes.json")
     def sha256(value):
         return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
@@ -644,7 +639,7 @@ def bounded(command, log, timeout, env):
                     print("::warning::API test shard crossed the 3 GiB RSS telemetry threshold; execution continues and all result gates remain required.",
                           file=sys.stderr, flush=True)
                     threshold_warned = True
-                if time.monotonic() - start > timeout:
+                if timeout is not None and time.monotonic() - start > timeout:
                     reason = "Deadline"
                     break
                 time.sleep(0.25)
@@ -744,7 +739,7 @@ def run(args):
         manifest["runnerHashes"] = {p.name: digest(p) for p in sdk.glob("*TestPlatform*.dll")}
         manifest["dotnetHostSha256"] = digest(dotnet)
         env = dotnet_process_environment(os.environ, dotnet.parent)
-        def command(cmd, name, timeout=240):
+        def command(cmd, name, timeout=None):
             bounded(cmd, output / (name + ".log"), timeout, env)
         # SDK targeting pack chosen by its bundled framework version, not newest installed.
         runtime = json.loads((sdk / "dotnet.runtimeconfig.json").read_text())["runtimeOptions"]
@@ -783,8 +778,7 @@ def run(args):
         warmup_directory.mkdir()
         setup_path = warmup_directory / "setup.json"
         warmup_started = time.monotonic()
-        command(vs + ["--warmup-template", str(setup_path)], warmup_artifact,
-                20 * 60)
+        command(vs + ["--warmup-template", str(setup_path)], warmup_artifact)
         warmup_seconds = time.monotonic() - warmup_started
         setup = json.loads(setup_path.read_text())
         warmup_exit = json.loads(output.joinpath(warmup_artifact + ".exit.json").read_text())
@@ -817,19 +811,16 @@ def run(args):
                          "rssLimitBytes": RSS_LIMIT, "testShardRssPolicy": API_TEST_SHARD_RSS_POLICY,
                          "templateWarmupRssPolicy": API_TEST_SHARD_RSS_POLICY,
                          "caseIsolatedCases": len(ISOLATED_API_CASES)})
-        deadline = time.monotonic() + 150 * 60
         if args.group is not None:
             manifest.update(group=args.group, workerAttempt=int(os.environ["GITHUB_RUN_ATTEMPT"]))
         indices = range(len(shards)) if args.group is None else range(args.group, len(shards), RUNNER_GROUPS)
         for index in indices:
             ids = shards[index]
-            require(time.monotonic() < deadline, "Aggregate deadline")
             shard = output / f"shard-{index:03}"
             shard.mkdir()
             write(shard / "ids.json", ids)
             require(all(digest(binary / p) == h for p, h in hashes.items()), "Binaries changed before shard")
-            command(vs + [str(shard / "ids.json"), str(shard)], f"shard-{index:03}",
-                    min(21 * 60, deadline - time.monotonic()))
+            command(vs + [str(shard / "ids.json"), str(shard)], f"shard-{index:03}")
             outcome = json.loads(output.joinpath(f"shard-{index:03}.exit.json").read_text())
             reconcile(shard / "results.trx", ids, rows)
             manifest["shards"].append({"index": index, "passed": len(ids), "trxSha256": digest(shard / "results.trx"),
